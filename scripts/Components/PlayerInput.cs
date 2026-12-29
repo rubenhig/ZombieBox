@@ -7,6 +7,12 @@ public partial class PlayerInput : Node
     /// <summary>De dónde salen los controles: teclado y ratón, un bot o, más adelante, un mando.</summary>
     public IControlSource Controls { get; set; }
 
+    /// <summary>Objeto que se está a punto de colocar.</summary>
+    public Item Holding { get; private set; }
+
+    /// <summary>Si la barricada cabe donde se está apuntando. Lo calcula quien dibuja la silueta.</summary>
+    public bool PlacementFits { get; set; }
+
     private Player _player;
     private float _lastAim;
 
@@ -19,6 +25,7 @@ public partial class PlayerInput : Node
     public PlayerCommand Read(int tick, int viewTick)
     {
         ControlState state = Controls.Read(_player);
+        Holding = state.Holding;
         if (state.Aim != Vector2.Zero) _lastAim = state.Aim.Angle();
         return new PlayerCommand
         {
@@ -29,6 +36,7 @@ public partial class PlayerInput : Node
             Fire = _player.Weapons.WantsToFire(tick, state),
             Reload = _player.Weapons.Reloading,
             Weapon = _player.Weapons.Index,
+            Use = state.Use ? state.Holding : Item.None,
         }.Quantized();
     }
 }

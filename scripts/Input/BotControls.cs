@@ -17,6 +17,7 @@ public class BotControls : IControlSource
     private readonly bool _peaceful;
     private AStarGrid2D _grid;
     private Level _gridLevel;
+    private int _gridVersion;
     private List<Vector2> _path = new();
     private Vector2 _strafe = Vector2.Right, _lastPosition, _lastSeen;
     private float _aimError, _aimErrorTarget;
@@ -30,7 +31,11 @@ public class BotControls : IControlSource
     public ControlState Read(Player player)
     {
         ControlState state = Decide(player);
-        if (_peaceful || LaunchOptions.BotPush) return state;
+        if (LaunchOptions.BotPush) return state;
+        // Prueba los objetos cada pocos segundos.
+        Item next = _tick / 240 % 3 == 1 ? Item.Decoy : Item.Barricade;
+        if (player.Stock(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
+        if (_peaceful) return state;
         // Lo primero es no quedarse fuera de la caja.
         var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
         bool outside = session?.Mode?.SafeArea(session.Netcode.Tick) is { } area && !area.Grow(-120).HasPoint(player.Position)
@@ -114,7 +119,7 @@ public class BotControls : IControlSource
             return toCenter.Length() > 350 ? toCenter.Normalized() : _strafe;
         }
 
-        if (_gridLevel != level) BuildGrid(level, bounds);
+        if (_gridLevel != level || _gridVersion != level.Visibility.Version) BuildGrid(level, bounds);
         if (_path.Count == 0)
         {
             bool chase = _tick - _lastSeenTick < RememberTicks;
@@ -134,6 +139,7 @@ public class BotControls : IControlSource
     {
         const int cell = TextLevel.Cell;
         _gridLevel = level;
+        _gridVersion = level.Visibility.Version;
         _path.Clear();
         _grid = new AStarGrid2D
         {
@@ -145,7 +151,7 @@ public class BotControls : IControlSource
         _grid.Update();
         for (int y = _grid.Region.Position.Y; y < _grid.Region.End.Y; y++)
             for (int x = _grid.Region.Position.X; x < _grid.Region.End.X; x++)
-                _grid.SetPointSolid(new Vector2I(x, y), level.Visibility.IsInsideWall((new Vector2(x, y) + Vector2.One / 2) * cell));
+                _grid.SetPointSolid(new Vector2I(x, y), level.Visibility.IsInsideWall((new Vector2(x, y) + Vector2.One / 2) * cell, 21));
     }
 
     private static CharacterBody2D FindTarget(Player player)

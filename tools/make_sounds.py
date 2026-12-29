@@ -78,6 +78,9 @@ SOUNDS = {
     "respawn": (0.5, notes(330, 440, 550, each=0.07, length=0.25)),
     "match_start": (0.6, notes(440, 440, 660, each=0.16)),
     "match_end": (0.6, notes(660, 550, 440, 330, each=0.17, length=0.6)),
+    # Los nuevos, al final: el ruido sale de una misma serie y cambiaría los demás.
+    "build": (0.7, mix(0.7, *[(at, 1, noise(0.12, 150, 1600) * decay(0.12, 40)) for at in (0, 0.2, 0.4)], *[(at, 0.7, tone(0.1, 260, 140) * decay(0.1, 35)) for at in (0, 0.2, 0.4)])),
+    "break": (0.85, mix(0.7, (0, 1, noise(0.25, 200, 4000) * decay(0.25, 18)), (0.07, 0.7, noise(0.2, 300, 2500) * decay(0.2, 25)), (0.18, 0.6, noise(0.3, 150, 1800) * decay(0.3, 16)), (0, 0.6, tone(0.2, 180, 70) * decay(0.2, 18)))),
 }
 
 os.makedirs(OUT, exist_ok=True)

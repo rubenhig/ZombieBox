@@ -15,7 +15,7 @@ public partial class HUD : CanvasLayer
 
     private SessionSystem _session;
     private Control _root, _death, _scoreboard, _pause, _results;
-    private Label _time, _notice, _standing, _healthNumber, _weapon, _ammo, _deathText, _deathHint, _resultsTitle;
+    private Label _time, _notice, _standing, _healthNumber, _weapon, _ammo, _items, _deathText, _deathHint, _resultsTitle;
     private ProgressBar _health, _reload;
     private VBoxContainer _killFeed;
     private GridContainer _scoreboardTable, _resultsTable;
@@ -52,6 +52,7 @@ public partial class HUD : CanvasLayer
         _health.AddThemeStyleboxOverride("fill", _healthFill);
 
         VBoxContainer bottomRight = Corner(Control.LayoutPreset.BottomRight);
+        _items = Ui.Label(bottomRight, "", 22, null, HorizontalAlignment.Right).Outlined();
         _weapon = Ui.Label(bottomRight, "", 22, null, HorizontalAlignment.Right).Outlined();
         _ammo = Ui.Label(bottomRight, "", 40, null, HorizontalAlignment.Right).Outlined();
         _reload = Bar(bottomRight, 1, 240, 10);
@@ -153,6 +154,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
 
         WeaponHolder weapons = me.Weapons;
+        _items.Text = mode.Barricades == 0 ? "" : me.Input.Holding != Item.None ? "Clic para colocar · clic derecho cancela" : $"[1] Barricadas: {me.Barricades}    [2] Señuelo: {me.Decoys}";
+        _items.Modulate = me.Barricades + me.Decoys > 0 ? Colors.White : Ui.Muted;
         _weapon.Text = weapons.Current.DisplayName;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";
         _ammo.Modulate = !weapons.Reloading && weapons.Ammo <= weapons.Current.MagazineSize / 4 ? Ui.Danger : Colors.White;
