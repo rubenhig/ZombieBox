@@ -12,6 +12,8 @@ public static class LaunchOptions
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
+    /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>
+    public static bool BotPush => Has("--bot-push");
     public static bool BotPeaceful => Has("--bot-peaceful");
     /// <summary>Modo del servidor: deathmatch (por defecto) o zombies.</summary>
     public static string Mode => Value("--mode");

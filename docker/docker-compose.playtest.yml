@@ -1,0 +1,7 @@
+# Para probar con amigos: panel de ajuste (F2) y resumen de cada partida en ~/ZombieBox-playtest.
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.playtest.yml up -d --build
+services:
+  server:
+    command: ["--server", "--port", "7777", "--tuning", "--match-log", "--playtest-dir", "/playtest"]
+    volumes:
+      - ${HOME}/ZombieBox-playtest:/playtest

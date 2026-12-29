@@ -39,6 +39,7 @@ namespace ZombieBox.Netcode
             }
 
             if (NewestTick >= 0) Missing++;
+            _last.ViewTick += tick - _last.Tick;
             _last.Tick = tick;
             _last.Fire = false;
             return _last;

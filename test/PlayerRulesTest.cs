@@ -58,6 +58,27 @@ namespace ZombieBox.Test
 
         [TestCase]
         [RequireGodotRuntime]
+        public void PlayersCannotWalkThroughARival()
+        {
+            Player player = Spawn();
+            Vector2 start = player.Position, rival = start + new Vector2(100, 0);
+            int asked = -1;
+            player.Controller.RivalsAt = view => { asked = view; return new[] { rival }; };
+            float closest = 999;
+            for (int tick = 0; tick < 120; tick++)
+            {
+                player.Controller.Move(new PlayerCommand { Tick = tick, ViewTick = tick - 10, Move = Vector2.Right });
+                closest = Mathf.Min(closest, player.Position.DistanceTo(rival));
+            }
+            Vector2 end = player.Position;
+            player.Free();
+            AssertThat(asked).IsEqual(109); // choca con lo que veía, no con el presente
+            AssertThat(closest > 35).IsTrue();
+            AssertThat(end.X < rival.X).IsTrue();
+        }
+
+        [TestCase]
+        [RequireGodotRuntime]
         public void EverySkinHasAllItsPoses()
         {
             AssertThat(CharacterSkins.Count).IsEqual(8);

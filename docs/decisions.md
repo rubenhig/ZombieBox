@@ -42,6 +42,14 @@ El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más l
 
 ---
 
+### Choques entre jugadores
+
+**Decisión** ([#32](https://github.com/rubenhig/ZombieBox/issues/32)): cada jugador choca con la posición del rival **que estaba viendo**, igual que las balas. El servidor la busca en su historial con el mismo límite.
+
+**Por qué**: chocar con la posición actual daba un resultado distinto en cada lado. Con dos jugadores empujándose 30 s, entre el 69 % y el 99 % de los snapshots llevaban una corrección de unos 8 px, incluso sin latencia. Ahora es menos del 1 %, de medio píxel.
+
+**Coste**: a ojos de un tercero, dos jugadores que se empujan pueden solaparse un poco.
+
 ## D2. Visión de 360 grados, impuesta por el servidor
 
 **Decisión** ([#47](https://github.com/rubenhig/ZombieBox/issues/47)): ves en todas direcciones lo que no tape una pared. Lo tapado se oscurece: el terreno se reconoce y los rivales no aparecen.

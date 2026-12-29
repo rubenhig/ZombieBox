@@ -133,6 +133,7 @@ namespace ZombieBox.Netcode
                     if (id == Multiplayer.GetUniqueId()) command = player.Input.Read(Tick, Tick);
                     else if (_queues.TryGetValue(id, out CommandQueue queue)) command = queue.Take(Tick);
                     else continue;
+                    player.Controller.RivalsAt = view => _projectiles.RivalsAt(id, view, Tick);
                     if (player.Controller.Simulate(command)) FireOnServer(player, command);
                 }
                 _projectiles.RecordHistory(Tick);
@@ -326,6 +327,7 @@ namespace ZombieBox.Netcode
             }
 
             PlaceRemotes(me);
+            if (me != null) me.Controller.RivalsAt = RivalsSeenAt;
             for (int steps = ClockSteps(); steps > 0; steps--) Step(me);
             if (Playing) _projectiles.ClientStep(Multiplayer.GetUniqueId());
             (Stats.Shots, Stats.SeenHits, Stats.ConfirmedHits, Stats.UnseenHits) = _projectiles.HitStats(Tick);
@@ -434,6 +436,15 @@ namespace ZombieBox.Netcode
             return history;
         }
 
+        /// <summary>Cliente: los rivales tal como se veían en un tick, también al repetir comandos.</summary>
+        private IEnumerable<Vector2> RivalsSeenAt(int tick)
+        {
+            foreach (Player player in _players.GetChildren().OfType<Player>())
+                if (player.PeerId != Multiplayer.GetUniqueId() && player.IsAlive && _remotePlayers.TryGetValue(player.PeerId, out RemoteHistory history)
+                    && history.Sample(tick, out Vector2 position, out _))
+                    yield return position;
+        }
+
         private void PlaceRemotes(Player me)
         {
             if (_latestSnapshot < 0) return;
@@ -492,6 +503,7 @@ namespace ZombieBox.Netcode
             }
             else
             {
+                if (countStats && FindPlayer(Multiplayer.GetUniqueId()) is { IsAlive: true } me) Stats.MinGap = Math.Min(Stats.MinGap, me.Position.DistanceTo(position));
                 if (countStats) Stats.RemoteStepMax = Math.Max(Stats.RemoteStepMax, step.Length());
                 body.Velocity = step * Engine.PhysicsTicksPerSecond; // solo para animar
             }

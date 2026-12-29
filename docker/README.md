@@ -28,4 +28,6 @@ docker compose -f docker/docker-compose.yml up -d --build
 sudo ufw allow 7777/udp   # si usa ufw; revisa también el cortafuegos del proveedor
 ```
 
+Con `-f docker/docker-compose.playtest.yml` además del otro archivo, se activa el panel de ajuste (F2) y se guarda un resumen de cada partida.
+
 Para actualizar: `git pull` y repetir el segundo comando.
