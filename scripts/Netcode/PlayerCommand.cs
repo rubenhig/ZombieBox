@@ -15,6 +15,8 @@ namespace ZombieBox.Netcode
         public float Aim;
         /// <summary>Dispara en este tick. No es "gatillo pulsado": la cadencia ya está aplicada.</summary>
         public bool Fire;
+        /// <summary>Está recargando. Se repite cada tick, para que perder un paquete no importe.</summary>
+        public bool Reload;
         public int Weapon;
         /// <summary>Tick de los rivales que el jugador tenía en pantalla.</summary>
         public int ViewTick;
@@ -42,7 +44,7 @@ namespace ZombieBox.Netcode
                 w.Write(Pack(c.Move.X));
                 w.Write(Pack(c.Move.Y));
                 w.Write(c.Aim);
-                w.Write((byte)((c.Fire ? 1 : 0) | c.Weapon << 1));
+                w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | c.Weapon << 2));
                 w.Write((byte)Math.Clamp(c.Tick - c.ViewTick, 0, 255));
             }
         }
@@ -63,7 +65,8 @@ namespace ZombieBox.Netcode
                     c.Aim = r.ReadSingle();
                     byte flags = r.ReadByte();
                     c.Fire = (flags & 1) != 0;
-                    c.Weapon = flags >> 1;
+                    c.Reload = (flags & 2) != 0;
+                    c.Weapon = flags >> 2;
                     c.ViewTick = c.Tick - r.ReadByte();
                     if (!float.IsFinite(c.Aim)) return false;
                     result.Add(c);

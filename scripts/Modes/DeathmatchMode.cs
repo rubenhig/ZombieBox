@@ -6,7 +6,7 @@ using System.Linq;
 public class DeathmatchMode : GameMode
 {
     private const int TicksPerSecond = 60;
-    private const int RespawnTicks = 3 * TicksPerSecond, InvulnerableTicks = 2 * TicksPerSecond;
+    private const int InvulnerableTicks = 2 * TicksPerSecond;
 
     private readonly int _killLimit = LaunchOptions.KillLimit ?? 15;
     private readonly int _matchTicks = (LaunchOptions.MatchSeconds ?? 300) * TicksPerSecond;
@@ -33,6 +33,7 @@ public class DeathmatchMode : GameMode
             else if (_elapsed >= _respawnAt[player])
             {
                 _respawnAt.Remove(player);
+                Session.Log.Born(player, Session.Netcode.Tick);
                 player.Respawn(SpawnPosition(player), InvulnerableTicks);
             }
         }
@@ -42,7 +43,7 @@ public class DeathmatchMode : GameMode
     {
         victim.Deaths++;
         if (damage.Attacker != null && damage.Attacker != victim) damage.Attacker.Kills++;
-        _respawnAt[victim] = _elapsed + RespawnTicks;
+        _respawnAt[victim] = _elapsed + Mathf.RoundToInt(GameSettings.Current.RespawnSeconds * TicksPerSecond);
     }
 
     /// <summary>El punto cuyo rival más cercano está más lejos.</summary>

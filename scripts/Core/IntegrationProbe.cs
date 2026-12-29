@@ -92,6 +92,7 @@ public partial class IntegrationProbe : Node
     private async Task DeathmatchServer()
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+        await Until("aplico el ajuste que pide un cliente", () => GameSettings.Current.RespawnSeconds == 2);
         await Until("alguien muere", () => Session.Players.Any(p => p.Deaths > 0));
         await Until("alguien reaparece con toda la vida", () => Session.Players.Any(p => p.Deaths > 0 && p.IsAlive), 5);
         await Until("acaba al llegar al límite o al tiempo", () => State == GameState.GameOver, 90);
@@ -104,6 +105,13 @@ public partial class IntegrationProbe : Node
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         Check("conozco el modo", Session.Mode is DeathmatchMode);
+        await Until("el servidor me deja ajustar", () => Session.Tuning.Enabled);
+        if (asksRematch)
+        {
+            Session.Tuning.Change("respawn", 2);
+            Session.Tuning.Save();
+        }
+        await Until("me llega el ajuste", () => GameSettings.Current.RespawnSeconds == 2);
         await Until("acaba la partida", () => State == GameState.GameOver, 120);
         await Seconds(1);
         // tools/integration.sh comprueba que todos ven el mismo marcador.

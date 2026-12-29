@@ -1,0 +1,138 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>
+/// Jugador automático para probar (--bot). Patrulla, reacciona con retraso, apunta con error,
+/// dispara a ráfagas y se cubre para recargar. Solo sabe lo que ve.
+/// Con --bot-peaceful no dispara y va hacia los enemigos.
+/// </summary>
+public class BotControls : IControlSource
+{
+    private const int ReactionTicks = 18, RememberTicks = 240;
+    private const float FarDistance = 520, NearDistance = 220, AimErrorDegrees = 5;
+
+    private readonly Random _rng = new();
+    private readonly bool _peaceful;
+    private AStarGrid2D _grid;
+    private Level _gridLevel;
+    private List<Vector2> _path = new();
+    private Vector2 _strafe = Vector2.Right, _lastPosition, _lastSeen;
+    private float _aimError, _aimErrorTarget;
+    private int _tick, _strafeUntil, _seenSince = -1, _lastSeenTick = -10000, _burstUntil, _pauseUntil, _stuck;
+
+    /// <summary>Lo activan las pruebas para pedir un cambio de arma.</summary>
+    public bool SwitchWeapon { get; set; }
+
+    public BotControls(bool peaceful) => _peaceful = peaceful;
+
+    public ControlState Read(Player player)
+    {
+        _tick++;
+        _stuck = player.Position.DistanceTo(_lastPosition) < 1 ? _stuck + 1 : 0;
+        _lastPosition = player.Position;
+        if (_tick >= _strafeUntil || _stuck > 5)
+        {
+            _strafeUntil = _tick + _rng.Next(25, 70);
+            _strafe = Vector2.FromAngle((float)(_rng.NextDouble() * Math.Tau));
+            _aimErrorTarget = (float)(_rng.NextDouble() * 2 - 1) * Mathf.DegToRad(AimErrorDegrees);
+            if (_stuck > 5) _path.Clear();
+        }
+        _aimError = Mathf.Lerp(_aimError, _aimErrorTarget, 0.05f);
+
+        var state = new ControlState { SwitchWeapon = SwitchWeapon || !_peaceful && _rng.Next(900) == 0 };
+        SwitchWeapon = false;
+
+        CharacterBody2D target = FindTarget(player);
+        if (target == null)
+        {
+            _seenSince = -1;
+            state.Move = Patrol(player);
+            state.Aim = state.Move;
+            state.Reload = !_peaceful && player.Weapons.Ammo < player.Weapons.Current.MagazineSize / 2;
+            return state;
+        }
+
+        if (_seenSince < 0) _seenSince = _tick;
+        (_lastSeen, _lastSeenTick) = (target.Position, _tick);
+        Vector2 offset = target.Position - player.Position;
+        float distance = offset.Length();
+        if (_peaceful)
+        {
+            // Se deja atrapar, para que la partida de prueba acabe siempre pronto.
+            state.Move = target is Enemy ? offset.Normalized() : _strafe;
+            state.Aim = offset;
+            return state;
+        }
+
+        Vector2 lead = offset + target.Velocity * (distance / player.Weapons.Current.BulletSpeed);
+        state.Aim = lead.Rotated(_aimError);
+        // Recargando se aleja; si no, mantiene la distancia.
+        float approach = player.Weapons.Reloading ? -1.2f : distance > FarDistance ? 0.9f : distance < NearDistance ? -0.9f : 0;
+        state.Move = (_strafe * 0.8f + offset.Normalized() * approach).LimitLength(1);
+
+        if (_tick - _seenSince >= ReactionTicks && _tick >= _pauseUntil)
+        {
+            if (_tick >= _burstUntil + 1 && _burstUntil <= _pauseUntil) _burstUntil = _tick + _rng.Next(15, 40);
+            if (_tick < _burstUntil) state.Fire = player.Weapons.Current.Automatic || _tick % 20 < 3;
+            else _pauseUntil = _tick + _rng.Next(12, 35);
+        }
+        return state;
+    }
+
+    /// <summary>Va hacia donde vio a alguien por última vez o, si no, a un sitio cualquiera.</summary>
+    private Vector2 Patrol(Player player)
+    {
+        Level level = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession")?.Level;
+        if (level?.Bounds is not { } bounds)
+        {
+            // Mapa abierto: que no se pierda.
+            Vector2 toCenter = new Vector2(960, 540) - player.Position;
+            return toCenter.Length() > 350 ? toCenter.Normalized() : _strafe;
+        }
+
+        if (_gridLevel != level) BuildGrid(level, bounds);
+        if (_path.Count == 0)
+        {
+            bool chase = _tick - _lastSeenTick < RememberTicks;
+            _lastSeenTick = -10000;
+            Vector2 goal = chase ? _lastSeen : bounds.Position + bounds.Size * new Vector2((float)_rng.NextDouble(), (float)_rng.NextDouble());
+            Vector2I to = Cell(goal);
+            if (!_grid.IsPointSolid(to)) _path = _grid.GetPointPath(Cell(player.Position), to).ToList();
+        }
+        while (_path.Count > 0 && _path[0].DistanceTo(player.Position) < 24) _path.RemoveAt(0);
+        return _path.Count > 0 ? (_path[0] - player.Position).Normalized() : _strafe;
+    }
+
+    private Vector2I Cell(Vector2 position) =>
+        ((Vector2I)(position / _grid.CellSize).Floor()).Clamp(_grid.Region.Position, _grid.Region.End - Vector2I.One);
+
+    private void BuildGrid(Level level, Rect2 bounds)
+    {
+        const int cell = TextLevel.Cell;
+        _gridLevel = level;
+        _path.Clear();
+        _grid = new AStarGrid2D
+        {
+            Region = new Rect2I((Vector2I)(bounds.Position / cell), (Vector2I)(bounds.Size / cell)),
+            CellSize = new Vector2(cell, cell),
+            Offset = new Vector2(cell, cell) / 2,
+            DiagonalMode = AStarGrid2D.DiagonalModeEnum.OnlyIfNoObstacles,
+        };
+        _grid.Update();
+        for (int y = _grid.Region.Position.Y; y < _grid.Region.End.Y; y++)
+            for (int x = _grid.Region.Position.X; x < _grid.Region.End.X; x++)
+                _grid.SetPointSolid(new Vector2I(x, y), level.Visibility.IsInsideWall((new Vector2(x, y) + Vector2.One / 2) * cell));
+    }
+
+    private static CharacterBody2D FindTarget(Player player)
+    {
+        var space = player.GetWorld2D().DirectSpaceState;
+        bool InSight(Vector2 to) => space.IntersectRay(PhysicsRayQueryParameters2D.Create(player.Position, to, 1)).Count == 0;
+        return player.GetTree().GetNodesInGroup("enemies").Concat(player.GetTree().GetNodesInGroup("players")).OfType<CharacterBody2D>()
+            .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive))
+            .OrderBy(b => b is Enemy ? 0 : 1).ThenBy(b => b.Position.DistanceSquaredTo(player.Position))
+            .FirstOrDefault(b => b.Position.DistanceTo(player.Position) < 1100 && InSight(b.Position));
+    }
+}

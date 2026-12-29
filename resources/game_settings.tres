@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="GameSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Core/GameSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+PlayerSpeed = 240.0
+RespawnSeconds = 3.0
+CameraZoom = 1.0

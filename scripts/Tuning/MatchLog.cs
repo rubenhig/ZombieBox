@@ -1,0 +1,131 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+/// <summary>
+/// Resumen de una partida, para entender con números lo que se siente al jugar: cuánto
+/// duran los duelos, a qué distancia son y si da tiempo a responder. Lo escribe el servidor.
+/// </summary>
+public class MatchLog
+{
+    private const double TicksPerSecond = 60, DuelGapSeconds = 5;
+
+    private class Stats
+    {
+        public int Shots, Hits, Lives;
+        public readonly Dictionary<string, int> ShotsBy = new(), HitsBy = new(), KillsBy = new();
+        public readonly List<double> FirstFight = new(), Lifetimes = new();
+        public int BornTick, LastShotTick = -1, FirstDamageTick = -1, LastDamageTick = -1;
+        public bool FoughtThisLife;
+    }
+
+    private readonly Dictionary<Player, Stats> _players = new();
+    private readonly List<(double Seconds, float Distance, bool Answered, bool AlreadyHurt, string Killer, string Victim, string Weapon)> _deaths = new();
+    private int _start;
+
+    private Stats Of(Player p) => _players.TryGetValue(p, out var s) ? s : _players[p] = new Stats();
+    private static double Seconds(int ticks) => ticks / TicksPerSecond;
+    private static void Count(Dictionary<string, int> d, string key) => d[key] = d.GetValueOrDefault(key) + 1;
+
+    public void Start(int tick)
+    {
+        _players.Clear();
+        _deaths.Clear();
+        _start = tick;
+    }
+
+    public void Born(Player player, int tick)
+    {
+        Stats s = Of(player);
+        s.Lives++;
+        s.BornTick = tick;
+        s.FirstDamageTick = s.LastDamageTick = -1;
+        s.FoughtThisLife = false;
+    }
+
+    public void Shot(Player player, int tick)
+    {
+        Stats s = Of(player);
+        s.Shots++;
+        s.LastShotTick = tick;
+        Count(s.ShotsBy, player.Weapons.Current.DisplayName);
+    }
+
+    public void Hit(Player attacker, Player victim, WeaponData weapon, int tick)
+    {
+        Stats a = Of(attacker), v = Of(victim);
+        a.Hits++;
+        Count(a.HitsBy, weapon.DisplayName);
+        // Si hace rato que no le daban, empieza otro duelo.
+        if (v.FirstDamageTick < 0 || Seconds(tick - v.LastDamageTick) > DuelGapSeconds) v.FirstDamageTick = tick;
+        v.LastDamageTick = tick;
+        foreach (Stats s in new[] { a, v })
+        {
+            if (s.FoughtThisLife) continue;
+            s.FoughtThisLife = true;
+            s.FirstFight.Add(Seconds(tick - s.BornTick));
+        }
+    }
+
+    public void Death(Player victim, Player killer, WeaponData weapon, int tick)
+    {
+        Stats v = Of(victim);
+        v.Lifetimes.Add(Seconds(tick - v.BornTick));
+        if (killer == null || weapon == null) return;
+        Count(Of(killer).KillsBy, weapon.DisplayName);
+        _deaths.Add((Seconds(tick - v.FirstDamageTick), killer.Position.DistanceTo(victim.Position),
+            v.LastShotTick >= v.FirstDamageTick, v.FirstDamageTick == tick && weapon.Damage < Player.MaxHealth, killer.DisplayName, victim.DisplayName, weapon.DisplayName));
+    }
+
+    public string Report(int tick, IEnumerable<Player> ranking, IReadOnlyDictionary<string, float> settings)
+    {
+        static string N(double v, string format = "0.0") => v.ToString(format, CultureInfo.InvariantCulture);
+        static string Median(IEnumerable<double> values, string format = "0.0")
+        {
+            var sorted = values.OrderBy(v => v).ToList();
+            return sorted.Count == 0 ? "-" : N(sorted[sorted.Count / 2], format);
+        }
+        static string Percent(int part, int total) => total == 0 ? "-" : $"{100 * part / total} %";
+
+        // Rematar a quien ya venía herido de otra pelea no dice cuánto dura un duelo.
+        var fresh = _deaths.Where(d => !d.AlreadyHurt).ToList();
+
+        var text = new StringBuilder();
+        text.AppendLine($"Partida de {N(Seconds(tick - _start), "0")} s, {_deaths.Count} muertes");
+        text.AppendLine();
+        text.AppendLine("DUELOS (valor central)");
+        text.AppendLine($"  Del primer impacto a la muerte: {Median(fresh.Select(d => d.Seconds), "0.00")} s");
+        text.AppendLine($"  Distancia: {Median(_deaths.Select(d => (double)d.Distance), "0")} px");
+        text.AppendLine($"  Víctimas que llegaron a disparar tras el primer impacto: {Percent(fresh.Count(d => d.Answered), fresh.Count)}");
+        text.AppendLine();
+        text.AppendLine("JUGADORES");
+        foreach (Player p in ranking)
+        {
+            Stats s = Of(p);
+            text.AppendLine($"  {p.DisplayName}: {p.Kills} bajas, {p.Deaths} muertes, puntería {Percent(s.Hits, s.Shots)} ({s.Hits}/{s.Shots}), " +
+                $"vida media {(s.Lifetimes.Count == 0 ? "-" : N(s.Lifetimes.Average()))} s, primer combate a los {Median(s.FirstFight)} s de aparecer");
+            foreach (string weapon in s.ShotsBy.Keys.OrderBy(k => k))
+                text.AppendLine($"    {weapon}: {s.ShotsBy[weapon]} disparos, puntería {Percent(s.HitsBy.GetValueOrDefault(weapon), s.ShotsBy[weapon])}, {s.KillsBy.GetValueOrDefault(weapon)} bajas");
+        }
+        text.AppendLine();
+        text.AppendLine("MUERTES");
+        foreach (var d in _deaths)
+            text.AppendLine($"  {d.Killer} mata a {d.Victim} con {d.Weapon} a {N(d.Distance, "0")} px en {N(d.Seconds, "0.00")} s{(d.AlreadyHurt ? ", ya venía herido" : d.Answered ? "" : ", sin respuesta")}");
+        text.AppendLine();
+        text.AppendLine("VALORES");
+        foreach (var (key, value) in settings) text.AppendLine($"  {key} = {N(value, "0.###")}");
+        return text.ToString();
+    }
+
+    public static void Write(string report)
+    {
+        string folder = System.IO.Path.Combine(LaunchOptions.PlaytestDir, "playtests");
+        System.IO.Directory.CreateDirectory(folder);
+        string path = System.IO.Path.Combine(folder, $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt");
+        System.IO.File.WriteAllText(path, report);
+        GD.Print($"MatchLog: {path}");
+    }
+}

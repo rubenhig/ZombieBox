@@ -39,6 +39,7 @@ namespace ZombieBox.Netcode
 
         /// <summary>Servidor: un tick de partida simulado, antes de enviarlo.</summary>
         public event Action ServerTicked;
+        public event Action<Player> ShotFired;
 
         /// <summary>Servidor: tick actual. Cliente: tick que está prediciendo, por delante del servidor.</summary>
         public int Tick { get; private set; }
@@ -130,6 +131,7 @@ namespace ZombieBox.Netcode
             WeaponData weapon = player.Weapons.Current;
             float angle = player.Weapons.SpreadAngle(command, player.PeerId);
             int viewDelay = Tick - command.ViewTick;
+            ShotFired?.Invoke(player);
             Stats.ServerShots++;
             Stats.RewindSum += viewDelay;
             Stats.RewindMax = Math.Max(Stats.RewindMax, viewDelay);

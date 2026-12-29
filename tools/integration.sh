@@ -11,6 +11,7 @@ source tools/godot-path.sh
 
 port="${PORT:-7790}"
 logs="$(mktemp -d)"
+mkdir "$logs/playtest"
 pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; rm -rf "$logs"; }
 trap cleanup EXIT
@@ -24,7 +25,7 @@ run() { # nombre, argumentos
 
 bad_net=(--sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
 run server --server --mode zombies --port "$port"
-run dm-server --server --port "$((port + 1))" --min-players 4 --kill-limit 4 --match-seconds 60 "${bad_net[@]}"
+run dm-server --server --port "$((port + 1))" --min-players 4 --kill-limit 4 --match-seconds 60 --tuning --match-log --playtest-dir "$logs/playtest" "${bad_net[@]}"
 run single --single-player --bot
 sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
@@ -45,5 +46,8 @@ done
 # Todos los clientes del Deathmatch deben ver el mismo marcador.
 grep -h '^RANKING' "$logs"/dm-* | sort | uniq -c
 [ "$(grep -h '^RANKING' "$logs"/dm-* | sort -u | wc -l)" -eq 1 ] || { echo 'marcadores distintos'; failed=1; }
+# El ajuste guardado y el resumen de la partida.
+grep -q '"respawn": *2' "$logs/playtest/tuning.json" || { echo 'no se guardó el ajuste'; failed=1; }
+grep -q 'respawn = 2' "$logs"/playtest/playtests/*.txt || { echo 'falta el resumen de la partida'; failed=1; }
 grep -h '^RESULT' "$logs"/dm-* || true
 [ $failed = 0 ] && echo "INTEGRACIÓN: correcta" || { echo "INTEGRACIÓN: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -25 "$logs/$n"; done; exit 1; }

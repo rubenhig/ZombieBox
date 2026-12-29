@@ -19,6 +19,13 @@ public static class LaunchOptions
     public static int? KillLimit => Whole("--kill-limit");
     public static int? MatchSeconds => Whole("--match-seconds");
     public static int? MinPlayers => Whole("--min-players");
+    public static string PlayerName => Value("--name");
+    /// <summary>Servidor: permite cambiar valores en directo con el panel (F2).</summary>
+    public static bool Tuning => Has("--tuning");
+    /// <summary>Carpeta de tuning.json y playtests/. Por defecto, la del proyecto.</summary>
+    public static string PlaytestDir => Value("--playtest-dir") ?? Godot.ProjectSettings.GlobalizePath("res://");
+    /// <summary>Servidor: escribe un resumen de cada partida en playtests/.</summary>
+    public static bool MatchLog => Has("--match-log");
     /// <summary>Partida sin enemigos ni daño, para medir la red.</summary>
     public static bool Sandbox => Has("--sandbox");
     // Mala red simulada: latencia de ida y vuelta, variación (ms) y pérdida (0 a 1).

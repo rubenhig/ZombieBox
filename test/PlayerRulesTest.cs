@@ -19,8 +19,8 @@ namespace ZombieBox.Test
         /// <summary>Lo que hacen los controles y el arma juntos, como en el juego.</summary>
         private static bool Step(Player player, int tick, bool trigger, bool switchWeapon = false)
         {
-            bool fire = player.Weapons.WantsToFire(tick, trigger, switchWeapon);
-            return player.Controller.Simulate(new PlayerCommand { Tick = tick, Fire = fire, Weapon = player.Weapons.Index });
+            bool fire = player.Weapons.WantsToFire(tick, new ControlState { Fire = trigger, SwitchWeapon = switchWeapon });
+            return player.Controller.Simulate(new PlayerCommand { Tick = tick, Fire = fire, Reload = player.Weapons.Reloading, Weapon = player.Weapons.Index });
         }
 
         [TestCase]
@@ -54,6 +54,45 @@ namespace ZombieBox.Test
             AssertThat(accepted <= 9).IsTrue();
             AssertThat(unknownWeapon).IsFalse();
             AssertThat(index < 2).IsTrue();
+        }
+
+        [TestCase]
+        [RequireGodotRuntime]
+        public void EmptyMagazineForcesAReload()
+        {
+            Player player = Spawn();
+            Step(player, 0, false, switchWeapon: true);
+            int magazine = player.Weapons.Current.MagazineSize, shots = 0, tick = 1;
+            while (!player.Weapons.Reloading) if (Step(player, tick++, true)) shots++;
+            int reloadStart = tick;
+            while (!Step(player, tick, true)) tick++;
+            int reloadTicks = player.Weapons.Current.ReloadTicks;
+            player.Free();
+            AssertThat(shots).IsEqual(magazine);
+            AssertThat(Mathf.Abs(tick - reloadStart - reloadTicks) <= 1).IsTrue();
+        }
+
+        [TestCase]
+        [RequireGodotRuntime]
+        public void LosingPacketsDoesNotDesyncTheMagazine()
+        {
+            Player client = Spawn(), server = Spawn();
+            var rng = new System.Random(1);
+            int fired = 0, rejected = 0, lost = 0;
+            for (int t = 0; t < 3600; t++)
+            {
+                bool fire = client.Weapons.WantsToFire(t, new ControlState { Fire = t % 200 < 150, SwitchWeapon = t % 700 == 0 });
+                var command = new PlayerCommand { Tick = t, Fire = fire, Reload = client.Weapons.Reloading, Weapon = client.Weapons.Index };
+                client.Controller.Simulate(command);
+                if (rng.NextDouble() < 0.05) { lost++; continue; } // no llega al servidor
+                bool accepted = server.Controller.Simulate(command);
+                if (fire) fired++;
+                if (fire && !accepted) rejected++;
+            }
+            client.Free();
+            server.Free();
+            AssertThat(lost > 100 && fired > 100).IsTrue();
+            AssertThat(rejected).IsEqual(0);
         }
 
         [TestCase]

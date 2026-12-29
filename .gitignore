@@ -23,3 +23,7 @@ reports/
 
 # Traza de arranque del servidor
 server_status.txt
+
+# Ajustes y resúmenes de pruebas locales
+tuning.json
+playtests/

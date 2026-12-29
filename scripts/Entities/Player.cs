@@ -15,7 +15,6 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Muerte, con lo que la causó. Solo servidor.</summary>
     public event System.Action<Player, DamageInfo> Died;
 
-    [Export] public float Speed { get; set; } = 300.0f;
     [Export] public PlayerInput Input { get; private set; }
     [Export] public PlayerController Controller { get; private set; }
     [Export] public PlayerVisuals Visuals { get; private set; }
@@ -41,6 +40,9 @@ public partial class Player : CharacterBody2D, IDamageable
             EmitSignal(SignalName.HealthChanged, _health);
         }
     }
+
+    /// <summary>Nombre para el marcador. Lo fija el servidor.</summary>
+    [Export] public string DisplayName { get; set; } = "Jugador";
 
     private int _kills, _deaths;
     [Export] public int Kills { get => _kills; set { _kills = value; EmitSignal(SignalName.ScoreChanged); } }
@@ -80,7 +82,7 @@ public partial class Player : CharacterBody2D, IDamageable
     {
         Position = position;
         Velocity = Vector2.Zero;
-        Weapons.ReleaseTrigger();
+        Weapons.Refill();
         _invulnerableTicks = invulnerableTicks;
         Invulnerable = invulnerableTicks > 0;
         Health = MaxHealth;

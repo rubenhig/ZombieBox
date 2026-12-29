@@ -1,0 +1,31 @@
+using System;
+using System.Collections.Generic;
+
+/// <summary>Un valor que se puede cambiar con la partida en marcha.</summary>
+public record TuningValue(string Key, string Group, string Label, float Min, float Max, float Step, Func<float> Get, Action<float> Set)
+{
+    public static List<TuningValue> All(WeaponData[] weapons)
+    {
+        GameSettings s = GameSettings.Current;
+        var all = new List<TuningValue>
+        {
+            new("speed", "General", "Velocidad (px/s)", 100, 450, 10, () => s.PlayerSpeed, v => s.PlayerSpeed = v),
+            new("respawn", "General", "Reaparición (s)", 0.5f, 10, 0.5f, () => s.RespawnSeconds, v => s.RespawnSeconds = v),
+            new("zoom", "General", "Zoom de cámara", 0.6f, 2, 0.05f, () => s.CameraZoom, v => s.CameraZoom = v),
+        };
+        for (int i = 0; i < weapons.Length; i++)
+        {
+            WeaponData w = weapons[i];
+            void Add(string key, string label, float min, float max, float step, Func<float> get, Action<float> set) =>
+                all.Add(new TuningValue($"weapon{i}.{key}", w.DisplayName, label, min, max, step, get, set));
+            Add("damage", "Daño", 1, 100, 1, () => w.Damage, v => w.Damage = (int)v);
+            Add("rate", "Disparos por segundo", 1, 15, 0.5f, () => w.ShotsPerSecond, v => w.ShotsPerSecond = v);
+            Add("bullet", "Velocidad de bala", 300, 2000, 50, () => w.BulletSpeed, v => w.BulletSpeed = v);
+            Add("spread", "Dispersión quieto (°)", 0, 20, 0.5f, () => w.SpreadDegrees, v => w.SpreadDegrees = v);
+            Add("moving", "Dispersión extra andando (°)", 0, 25, 0.5f, () => w.MovingSpreadDegrees, v => w.MovingSpreadDegrees = v);
+            Add("magazine", "Balas por cargador", 1, 60, 1, () => w.MagazineSize, v => w.MagazineSize = (int)v);
+            Add("reload", "Recarga (s)", 0.2f, 5, 0.1f, () => w.ReloadSeconds, v => w.ReloadSeconds = v);
+        }
+        return all;
+    }
+}
