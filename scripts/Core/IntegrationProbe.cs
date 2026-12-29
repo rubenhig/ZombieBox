@@ -10,8 +10,8 @@ using System.Threading.Tasks;
 public partial class IntegrationProbe : Node
 {
     private const double StepTimeout = 30;
-    /// <summary>Morir ante los zombis puede llevar dos oleadas.</summary>
-    private const double ZombiesEndTimeout = 90;
+    /// <summary>Morir ante los zombis puede llevar dos oleadas, y en las máquinas de GitHub con macOS van despacio.</summary>
+    private const double ZombiesEndTimeout = 150;
     private static double MatchTimeout => (LaunchOptions.MatchSeconds ?? 60) + 60;
     private SessionSystem Session => GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
     private GameState State => Session.GetNode<GameStateManager>("Managers/GameStateManager").CurrentState;
