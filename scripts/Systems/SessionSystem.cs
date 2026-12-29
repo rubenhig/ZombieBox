@@ -22,6 +22,11 @@ public partial class SessionSystem : Node
     private FogOverlay _fog;
     private Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
 
+    private readonly Dictionary<long, string> _names = new();
+    private bool _greeted;
+
+    public MatchLog Log { get; } = new();
+    public TuningSystem Tuning { get; private set; }
     public NetcodeSystem Netcode { get; private set; }
     public GameMode Mode { get; private set; }
     public Level Level { get; private set; }
@@ -53,6 +58,9 @@ public partial class SessionSystem : Node
         _projectiles.Hit += OnBulletHit;
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
         Netcode.ServerTicked += OnServerTick;
+        Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
+        Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
+        AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
 
         _playersContainer.ChildEnteredTree += OnPlayerNodeAdded;
         WaveSystem.WaveChanged += _hud.OnWaveChanged;
@@ -95,10 +103,31 @@ public partial class SessionSystem : Node
         Netcode.Visibility = _projectiles.Visibility = _fog.Map = Level.Visibility;
         _hud.SetMode(id);
         foreach (Player player in Players) SetUpCamera(player);
+        // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
+        if (!_greeted && !NetworkUtils.IsServer())
+        {
+            _greeted = true;
+            RpcId(1, nameof(ServerSetName), LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : "Jugador"));
+            Tuning.AskForValues();
+        }
         GD.Print($"SessionSystem: Mode {id}");
     }
 
     // --- Conexiones (servidor) ---
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer)]
+    private void ServerSetName(string name)
+    {
+        if (!NetworkUtils.IsServer()) return;
+        name = new string(name.Where(c => !char.IsControl(c)).Take(16).ToArray()).Trim();
+        if (name == "") name = "Jugador";
+        // Dos iguales no se distinguirían en el marcador.
+        string unique = name;
+        for (int i = 2; _names.ContainsValue(unique); i++) unique = $"{name} {i}";
+        int id = Multiplayer.GetRemoteSenderId();
+        _names[id] = unique;
+        if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } player) player.DisplayName = unique;
+    }
 
     private void OnPeerConnected(long id)
     {
@@ -115,6 +144,7 @@ public partial class SessionSystem : Node
 
         _connectedPeerIds.Remove(id);
         _projectiles.ForgetPlayer((int)id);
+        _names.Remove(id);
         _playersContainer.GetNodeOrNull(id.ToString())?.QueueFree();
         GD.Print($"SessionSystem: Peer {id} left. Alive: {AlivePlayers}");
 
@@ -135,6 +165,7 @@ public partial class SessionSystem : Node
     {
         SpawnSystem.ClearEnemies();
         _projectiles.Clear();
+        Log.Start(Netcode.Tick);
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
         foreach (long id in _connectedPeerIds) SpawnPlayer(id);
@@ -156,6 +187,7 @@ public partial class SessionSystem : Node
         if (_gameState.CurrentState != global::GameState.Playing || !Mode.IsOver) return;
 
         GD.Print("SessionSystem: Match over. " + string.Join(", ", Ranking.Select(p => $"{p.Name}: {p.Kills}/{p.Deaths}")));
+        if (LaunchOptions.MatchLog) MatchLog.Write(Log.Report(Netcode.Tick, Ranking, Tuning.Snapshot()));
         Mode.End();
         _gameState.SetState(global::GameState.GameOver);
     }
@@ -184,6 +216,8 @@ public partial class SessionSystem : Node
     private void SpawnPlayer(long id)
     {
         Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? SpawnSystem.SpawnPlayer(id);
+        if (_names.TryGetValue(id, out string name)) player.DisplayName = name;
+        Log.Born(player, Netcode.Tick);
         player.ResetForMatch(Mode.SpawnPosition(player));
     }
 
@@ -192,7 +226,8 @@ public partial class SessionSystem : Node
         Node2D target = hit.Target;
         var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
         bool wasAlive = target is Enemy && !target.IsQueuedForDeletion();
-        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(hit.Weapon.Damage, attacker, hit.Position));
+        if (target is Player { IsAlive: true, Invulnerable: false } victim && attacker != null) Log.Hit(attacker, victim, hit.Weapon, Netcode.Tick);
+        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(hit.Weapon.Damage, attacker, hit.Position, hit.Weapon));
         if (wasAlive && target.IsQueuedForDeletion() && attacker != null) Mode.EnemyKilled(attacker);
     }
 
@@ -214,11 +249,21 @@ public partial class SessionSystem : Node
         if (node is not Player player) return;
 
         if (NetworkUtils.IsServer())
-            player.Died += (victim, damage) => Mode.PlayerDied(victim, damage);
+            player.Died += (victim, damage) =>
+            {
+                Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
+                Mode.PlayerDied(victim, damage);
+            };
 
         if (player.PeerId == Multiplayer.GetUniqueId()) _hud.RegisterPlayer(player);
         // El nodo aún está entrando en el árbol.
         Callable.From(() => { if (IsInstanceValid(player)) SetUpCamera(player); }).CallDeferred();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (LocalPlayer?.GetNodeOrNull<Camera2D>("Camera") is { } camera) camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
+        if (LocalPlayer != null) _hud.ShowWeapon(LocalPlayer.Weapons, Netcode.Tick);
     }
 
     /// <summary>La cámara sigue al jugador local, si el mapa no cabe en una pantalla.</summary>

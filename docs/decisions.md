@@ -108,15 +108,17 @@ La vida pasa a una escala de **100**. Con 3 puntos no se puede diferenciar armas
 | Jugador | Valor |
 |---|---|
 | Vida | 100, sin regeneración |
-| Velocidad | 300 px/s |
+| Velocidad | 240 px/s |
 | Colisión | Círculo de 20 px de radio (la cápsula actual es mucho mayor que el dibujo) |
 
-| Arma | Daño | Cadencia | Bala | Dispersión | Mata en |
-|------|------|----------|------|------------|---------|
-| Pistola | 34 | 4 por segundo | 900 px/s | Ninguna | 3 impactos, 0,5 s |
-| Metralleta | 13 | 9 por segundo, automática | 800 px/s | 5 grados | 8 impactos, 0,8 s |
+| Arma | Daño | Cadencia | Bala | Dispersión quieto / corriendo | Cargador | Recarga | Mata en |
+|------|------|----------|------|------------|----------|---------|---------|
+| Pistola | 34 | 4 por segundo | 900 px/s | 0 / 3 grados | 8 | 1,1 s | 3 impactos, 0,5 s |
+| Metralleta | 13 | 9 por segundo, automática | 800 px/s | 2 / 11 grados | 24 | 1,9 s | 8 impactos, 0,8 s |
 
-La pistola premia la puntería; la metralleta perdona fallos. Munición infinita y sin recarga en el MVP.
+La pistola premia la puntería; la metralleta perdona fallos. La munición total es infinita, pero hay cargador y recarga, y moverse abre la dispersión.
+
+**Por qué**: en la primera prueba (29-12-2026) lo mejor era no soltar el gatillo. Ahora disparar y correr tienen un coste. Son valores de partida: se ajustan jugando con el panel (`F2`) y el resumen de cada partida.
 
 | Deathmatch | Valor |
 |---|---|

@@ -73,7 +73,10 @@ tools/integration.sh
 | scripts/Netcode/ProjectileSystem.cs | All bullets: simulation, lag compensation and drawing |
 | scripts/Modes/ | Rules of each game mode |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
-| scripts/Input/ControlSources.cs | Keyboard/mouse and bot controls |
+| scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |
+| scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |
+| scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
+| resources/game_settings.tres | Speed, respawn time, camera zoom |
 
 ## Development Quick Reference
 
@@ -118,7 +121,7 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 
 ## Input Actions
 
-`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `toggle_debug` (F1)
+`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `toggle_debug` (F1). F2 opens the live tuning panel when the server runs with `--tuning`
 
 ## Current Status
 

@@ -7,6 +7,7 @@
 [ext_resource type="SceneReplicationConfig" path="res://scenes/systems/gamestate_server_to_all.tres" id="3_gamestate_sync"]
 [ext_resource type="Script" path="res://scripts/Netcode/NetcodeSystem.cs" id="3_netcode"]
 [ext_resource type="Script" path="res://scripts/Netcode/ProjectileSystem.cs" id="6_projectiles"]
+[ext_resource type="Script" path="res://scripts/Tuning/TuningSystem.cs" id="7_tuning"]
 [ext_resource type="PackedScene" uid="uid://c5w5xpg8iuxf1" path="res://scenes/ui/HUD.tscn" id="4_hud"]
 [ext_resource type="PackedScene" uid="uid://lobbyscreen" path="res://scenes/ui/LobbyScreen.tscn" id="5_lobby"]
 
@@ -44,6 +45,9 @@ spawn_path = NodePath("../../World/Entities/Players")
 [node name="EnemySpawner" type="MultiplayerSpawner" parent="Managers"]
 _spawnable_scenes = PackedStringArray("res://scenes/entities/enemy/enemy.tscn")
 spawn_path = NodePath("../../World/Entities/Enemies")
+
+[node name="TuningSystem" type="Node" parent="Managers"]
+script = ExtResource("7_tuning")
 
 [node name="World" type="Node2D" parent="."]
 

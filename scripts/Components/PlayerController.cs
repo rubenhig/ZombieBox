@@ -15,7 +15,7 @@ public partial class PlayerController : Node
     public void Move(PlayerCommand command)
     {
         _player.Rotation = command.Aim;
-        _player.Velocity = command.Move.LimitLength(1) * _player.Speed;
+        _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed;
         _player.MoveAndSlide();
     }
 

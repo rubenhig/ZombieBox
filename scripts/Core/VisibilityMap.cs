@@ -27,6 +27,8 @@ public class VisibilityMap
 
     public bool HasWalls => _walls.Length > 0;
 
+    public bool IsInsideWall(Vector2 point) => _walls.Any(r => r.HasPoint(point));
+
     public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
 
     /// <summary>
