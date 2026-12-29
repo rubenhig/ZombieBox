@@ -1,0 +1,26 @@
+# Guía visual provisional
+
+Para el MVP. El estilo definitivo se decide en M8. Para ver el resultado: `tools/screens.sh`.
+
+**Orden de lectura**: primero los personajes y las balas, luego las paredes, y al final el suelo.
+
+| Elemento | Cómo se ve |
+|---|---|
+| Suelo | Madera apagada: es fondo y no debe competir |
+| Paredes | Azul grisáceo con borde claro, siempre visibles, por encima de la niebla |
+| Zona sin visión | Oscura; el suelo se intuye |
+| Jugadores | Un personaje distinto cada uno, con sombra. Los rivales llevan su nombre: no se depende solo del color |
+| Balas | Amarillo con borde oscuro |
+| Daño y muerte | Rojo: destello, salpicadura, bordes de la pantalla y cuerpo en el suelo 10 s |
+| Interfaz | Oscura, con amarillo para lo principal y rojo para el peligro (`scripts/UI/Ui.cs`) |
+
+**Mirilla**: su abertura es la dispersión real del arma, así que se ve que correr hace fallar.
+
+**Reglas**: los efectos no mueven al personaje ni sus colisiones, y ninguno aparece donde el jugador no ve.
+
+## Recursos
+
+| Recurso | Origen | Licencia |
+|---|---|---|
+| Personajes y suelo | [Top-down Shooter, de Kenney](https://kenney.nl) (`kenney_top-down-shooter/`) | CC0 |
+| Efectos, mirilla e interfaz | Dibujados por código | Propios |

@@ -20,6 +20,9 @@ public partial class HUD : CanvasLayer
     private VBoxContainer _killFeed;
     private GridContainer _scoreboardTable, _resultsTable;
     private StyleBoxFlat _healthFill;
+    private Crosshair _crosshair;
+    private ColorRect _hurt;
+    private int _lastHealth;
     private string _killer;
     private double _deadFor;
     private int _wave;
@@ -29,6 +32,9 @@ public partial class HUD : CanvasLayer
     public override void _Ready()
     {
         _root = Ui.Root(this);
+
+        _hurt = Ui.Full(_root, new ColorRect { Color = Colors.White, Modulate = Colors.Transparent, Material = new ShaderMaterial { Shader = new Shader { Code = VignetteShader } } });
+        _crosshair = Ui.Full(_root, new Crosshair());
 
         _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
 
@@ -77,7 +83,15 @@ public partial class HUD : CanvasLayer
         Ui.Button(results, "Salir al menú", Leave);
     }
 
+    /// <summary>Bordes rojos al recibir daño: el centro se deja libre para seguir jugando.</summary>
+    private const string VignetteShader = @"shader_type canvas_item;
+void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75, distance(UV, vec2(0.5)))); }";
+
+    public override void _ExitTree() => Input.MouseMode = Input.MouseModeEnum.Visible;
+
     // --- Avisos de la sesión ---
+
+    public void ShowHit() => _crosshair.Hit();
 
     public void OnWaveChanged(int wave) => _wave = wave;
 
@@ -115,6 +129,16 @@ public partial class HUD : CanvasLayer
         _standing.Text = deathmatch
             ? $"{ranking.IndexOf(me) + 1}.º de {ranking.Count}   {me.Kills}{(_session.KillLimit > 0 ? $" / {_session.KillLimit}" : "")} bajas"
             : $"{me.Kills} bajas";
+
+        // La mirilla sustituye al cursor, salvo encima de botones o paneles.
+        bool aiming = playing && me.IsAlive && !_pause.Visible && GetViewport().GuiGetHoveredControl() == null;
+        _crosshair.Player = me;
+        _crosshair.Visible = aiming;
+        if (DisplayServer.GetName() != "headless") Input.MouseMode = aiming ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+
+        float hurt = me.Health < _lastHealth ? 1 : Mathf.MoveToward(_hurt.Modulate.A, 0, (float)delta * 2);
+        _hurt.Modulate = new Color(1, 1, 1, hurt);
+        _lastHealth = me.Health;
 
         _healthNumber.Text = me.Health.ToString();
         _health.Value = me.Health;

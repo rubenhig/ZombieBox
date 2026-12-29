@@ -30,7 +30,11 @@ namespace ZombieBox.Netcode
         public event Action<HitEvent> Hit;
         public readonly record struct HitEvent(int Shooter, int ShotTick, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
-        public event Action<Vector2, bool> ImpactShown;
+        public event Action<Vector2, Vector2, bool, bool> ImpactShown;
+        /// <summary>Cliente: alguien dispara, con el ángulo. No se avisa de balas que ya venían volando.</summary>
+        public event Action<int, float> ShotShown;
+        /// <summary>Una bala que se descubre más tarde que esto salió de alguien que no se veía.</summary>
+        private const int FreshShotTicks = 8;
 
         /// <summary>Lo fija el modo de juego: si una bala de alguien puede dar a otro.</summary>
         public Func<int, Player, bool> CanHit { get; set; } = (_, _) => true;
@@ -64,6 +68,7 @@ namespace ZombieBox.Netcode
                 From = position, Position = position, Direction = Vector2.FromAngle(angle),
             });
             if (own) _ownShots[tick] = (false, false);
+            if (age <= FreshShotTicks) ShotShown?.Invoke(shooter, angle);
         }
 
         // ------------------------------------------------------------ Servidor
@@ -145,7 +150,7 @@ namespace ZombieBox.Netcode
                     _enemies.GetChildren().OfType<Enemy>().Any(e => Touches(bullet, e.Position, EnemyRadius, out _));
                 if (!hit) return false;
                 if (_ownShots.TryGetValue(bullet.ShotTick, out var shot)) _ownShots[bullet.ShotTick] = (true, shot.Confirmed);
-                ImpactShown?.Invoke(bullet.Position, true);
+                ImpactShown?.Invoke(bullet.Position, bullet.Direction, true, true);
                 return true;
             });
         }
@@ -153,8 +158,9 @@ namespace ZombieBox.Netcode
         public void ConfirmHit(int shooter, int shotTick, Vector2 position, int me)
         {
             if (shooter == me && _ownShots.TryGetValue(shotTick, out var shot)) _ownShots[shotTick] = (shot.Seen, true);
+            Vector2 direction = _bullets.Find(b => b.Shooter == shooter && b.ShotTick == shotTick).Direction;
             int removed = _bullets.RemoveAll(b => b.Shooter == shooter && b.ShotTick == shotTick);
-            if (shooter != me || removed > 0) ImpactShown?.Invoke(position, true);
+            if (shooter != me || removed > 0) ImpactShown?.Invoke(position, direction, true, shooter == me);
         }
 
         public void ResetStats() => _ownShots.Clear();
@@ -185,7 +191,7 @@ namespace ZombieBox.Netcode
                 else if (wall.Count > 0)
                 {
                     _bullets.RemoveAt(i);
-                    ImpactShown?.Invoke(b.Position, false);
+                    ImpactShown?.Invoke(b.Position, b.Direction, false, false);
                 }
                 else _bullets[i] = b;
             }

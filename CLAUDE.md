@@ -79,6 +79,7 @@ tools/integration.sh
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |
 | scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
+| scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 

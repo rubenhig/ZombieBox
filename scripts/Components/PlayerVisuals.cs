@@ -1,24 +1,50 @@
 using Godot;
 
-/// <summary>Aspecto del personaje. Nunca cambia su posición ni sus colisiones.</summary>
+/// <summary>
+/// Aspecto del personaje: postura, pasos, retroceso y daño. Solo mueve el dibujo; nunca
+/// cambia su posición ni sus colisiones.
+/// </summary>
 public partial class PlayerVisuals : Node
 {
     [Export] public Player PlayerRef { get; set; }
     [Export] public Node2D VisualRoot { get; set; }
     [Export] public Sprite2D Sprite { get; set; }
 
-    private const float WalkBobFrequency = 15.0f, WalkBobAmplitude = 0.1f;
+    /// <summary>Un paso cada estos píxeles: los pies van con el suelo a cualquier velocidad.</summary>
+    private const float StepLength = 46, FootSwing = 13, RecoilPixels = 7;
     /// <summary>Cuánto queda cada segundo de una corrección del servidor.</summary>
     private const float SmoothingPerSecond = 0.00001f;
 
-    private float _bobTime;
+    /// <summary>De los demás jugadores solo se sabe por la red si están recargando.</summary>
+    public bool RemoteReloading { get; set; }
+    /// <summary>Si se le veía en el último frame. Al morir ya no está visible y hace falta saberlo.</summary>
+    public bool WasShown { get; private set; }
+
+    private Node2D _feet;
     private Vector2 _offset;
+    private float _walked, _recoil, _hurt;
+    private int _lastHealth = Player.MaxHealth;
+
+    public override void _Ready()
+    {
+        _feet = new Node2D { Name = "Feet" };
+        _feet.Draw += DrawFeet;
+        VisualRoot.AddChild(_feet);
+        VisualRoot.MoveChild(_feet, 0);
+        PlayerRef.HealthChanged += health =>
+        {
+            if (health < _lastHealth) _hurt = 1;
+            _lastHealth = health;
+        };
+    }
 
     /// <summary>
     /// Reparte una corrección en unos frames: el personaje ya está en su sitio, pero el
     /// dibujo llega poco a poco.
     /// </summary>
     public void AbsorbCorrection(Vector2 jump) => _offset = (_offset - jump).LimitLength(40);
+
+    public void Recoil() => _recoil = 1;
 
     public override void _PhysicsProcess(double delta)
     {
@@ -28,18 +54,36 @@ public partial class PlayerVisuals : Node
 
     public override void _Process(double delta)
     {
-        Sprite.Texture = PlayerRef.Weapons.Current.PlayerSprite;
-        Sprite.Modulate = PlayerRef.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0 ? new Color(1, 1, 1, 0.35f) : Colors.White;
+        WasShown = PlayerRef.Visible;
+        WeaponHolder weapons = PlayerRef.Weapons;
+        Sprite.Texture = CharacterSkins.Get(PlayerRef.Skin, weapons.Reloading || RemoteReloading ? "reload" : weapons.Current.Pose);
 
-        if (PlayerRef.Velocity.LengthSquared() > 1f)
+        _recoil = Mathf.MoveToward(_recoil, 0, (float)delta * 10);
+        _hurt = Mathf.MoveToward(_hurt, 0, (float)delta * 5);
+        Sprite.Position = new Vector2(-_recoil * RecoilPixels, 0);
+
+        // Por encima de 1 el color se aclara: un destello al recibir daño.
+        Color tint = Colors.White.Lerp(new Color(2.6f, 0.7f, 0.6f), _hurt);
+        if (PlayerRef.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0) tint.A = 0.35f;
+        VisualRoot.Modulate = tint;
+
+        float speed = PlayerRef.Velocity.Length();
+        _walked = speed > 5 ? _walked + speed * (float)delta : 0;
+        Sprite.Rotation = Mathf.Sin(_walked / StepLength * Mathf.Pi) * 0.06f;
+        _feet.QueueRedraw();
+    }
+
+    private void DrawFeet()
+    {
+        _feet.DrawCircle(new Vector2(3, 4), 23, new Color(0, 0, 0, 0.22f)); // sombra
+        if (_walked == 0) return;
+        // Los pies siguen el movimiento, no hacia donde se apunta.
+        Vector2 forward = PlayerRef.Velocity.Normalized().Rotated(-PlayerRef.Rotation), side = forward.Orthogonal() * 8;
+        float swing = Mathf.Sin(_walked / StepLength * Mathf.Pi) * FootSwing;
+        foreach (int foot in new[] { -1, 1 })
         {
-            _bobTime += (float)delta * WalkBobFrequency;
-            Sprite.Rotation = Mathf.Sin(_bobTime) * WalkBobAmplitude;
-        }
-        else
-        {
-            Sprite.Rotation = Mathf.Lerp(Sprite.Rotation, 0, (float)delta * 10.0f);
-            _bobTime = 0;
+            Vector2 center = side * foot + forward * swing * foot;
+            _feet.DrawLine(center - forward * 5, center + forward * 7, new Color("2a2320"), 11);
         }
     }
 }
