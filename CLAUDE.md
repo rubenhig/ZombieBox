@@ -7,7 +7,7 @@ For documentation index, see **[docs/README.md](docs/README.md)**.
 
 ## Project Overview
 
-**ZombieBox** is a cooperative top-down shooter built with Godot 4.x (C#/.NET) using a dedicated server architecture. 2-4 players survive endless waves of zombies with server-authoritative networking.
+**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). The current code only has a zombie wave prototype.
 
 **Tech Stack:** Godot 4.x Mono, C# / .NET 8.0+, ENet (UDP), GdUnit4 for testing.
 

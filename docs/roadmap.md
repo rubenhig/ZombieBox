@@ -8,13 +8,20 @@ El detalle y el estado viven en las [issues](https://github.com/rubenhig/ZombieB
 | M1 · Revisión de diseño y arquitectura | Decisiones cerradas y backlog replanificado | M0 |
 | M2 · Base funcional cerrada | Partida básica sin fallos conocidos | M1 |
 | M3 · Netcode I | Predicción e interpolación medidas con latencia | M2 |
-| M4 · Primera versión divertida | Partida corta probada con amigos | M2, M3 |
-| M5 · MVP cooperativo | Contenido completo del MVP | M4 |
-| M6 · PvP y compensación de lag | Deathmatch con disparos justos | M3, M4 |
-| M7 · Backend y servidores | Login, matchmaking y servidores bajo demanda | M1, M4 |
-| M8 · Profundidad y pulido | Metaprogresión, arte y audio | M5, M7 |
+| M4 · Deathmatch mínimo | Un modo PvP divertido y justo, probado con amigos | M2, M3 |
+| M5 · Zombies: primera versión | Economía, puerta y revivir, probados con amigos | M4 |
+| M6 · Más contenido | Zombies completo, Team Deathmatch y mando | M5 |
+| M7 · Backend y servidores | Login, matchmaking y servidores bajo demanda | M1, M5 |
+| M8 · Profundidad y pulido | Metaprogresión, arte y audio | M6, M7 |
 
-De M4 en adelante el orden y el alcance son provisionales: los fija M1, empezando por decidir si el modo principal es PvP o Endless.
+## Decisiones tomadas
+
+- **Varios modos sobre una base común.** Primero Deathmatch, después Zombies.
+- **Netcode diseñado para PvP** desde el principio, con hasta 8 jugadores.
+- **PC con juego cruzado** entre Windows, macOS y Linux. Móvil se evalúa después del Deathmatch.
+- **Godot y C#**, a confirmar con una prueba corta de netcode dentro de M1. Si no convence, se valora Unity.
+
+De M5 en adelante el alcance es provisional.
 
 ## Forma de trabajar
 
