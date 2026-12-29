@@ -260,6 +260,8 @@ namespace ZombieBox.Netcode
             var position = new Vector2(r.ReadInt16(), r.ReadInt16());
             Vector2 size = r.ReadBoolean() ? new Vector2(BarricadeRules.Thickness, BarricadeRules.Length) : new Vector2(BarricadeRules.Length, BarricadeRules.Thickness);
             int ready = r.ReadInt32(), gone = r.ReadInt32(), health = r.ReadByte();
+            // Un aviso retrasado de la ronda anterior crearía una que el servidor ya no tiene.
+            if (ready - BarricadeSystem.BuildTicks < _gameState.RoundStart) { Stats.LateBarricades++; return; }
             bool isNew = Barricades.All.All(b => b.Id != id);
             Barricade b = Barricades.Set(id, new Rect2(position, size), ready, gone, health);
             // Las que se descubren ya montadas no suenan.
