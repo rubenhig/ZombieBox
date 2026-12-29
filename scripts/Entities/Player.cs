@@ -10,15 +10,7 @@ public partial class Player : CharacterBody2D, IDamageable
 
     [Export] public float PistolFireRate { get; set; } = 4.0f;
     [Export] public float MachineGunFireRate { get; set; } = 5.0f;
-    private ulong _nextFireMsec;
-
-    // Velocity wrapper for MultiplayerSynchronizer (built-in Velocity is not [Export])
-    [Export]
-    public Vector2 SyncedVelocity
-    {
-        get => Velocity;
-        set => Velocity = value;
-    }
+    private int _nextFireTick;
 
     // Signals for external systems (SessionSystem, HUD, SpawnSystem, etc.)
     [Signal]
@@ -95,184 +87,13 @@ public partial class Player : CharacterBody2D, IDamageable
         }
     }
 
-    // Last tick processed by server (for client prediction reconciliation)
-    [Export]
-    public uint LastProcessedTick { get; set; } = 0;
-
-    // ========================================
-    // CHILD NODE REFERENCES
-    // ========================================
-    // Using [Export] for editor-assigned references (robust against scene restructuring)
-
-    /// <summary>
-    /// PlayerInput component - handles input capture and synchronization.
-    /// Assigned via editor (drag & drop in Inspector).
-    /// </summary>
-    [Export]
-    private PlayerInput _input;
-
-    /// <summary>
-    /// ClientPredictor component - handles client-side prediction (optional, only on clients).
-    /// Assigned via editor (drag & drop in Inspector).
-    /// Can be null if not present in scene.
-    /// </summary>
-    [Export]
-    private Node _clientPredictorNode;
-
-    // Cached interface reference for type-safe initialization
-    private ITickSystemUser _clientPredictor;
-
-    private bool _initialized = false;
-
-    public override void _EnterTree()
-    {
-        // Player Body authority is always Server (1)
-        SetMultiplayerAuthority(1);
-    }
+    [Export] public PlayerInput Input { get; private set; }
+    [Export] public PlayerController Controller { get; private set; }
 
     public override void _Ready()
     {
-        // ========================================
-        // VALIDATION: Editor-Assigned References
-        // ========================================
-        // Fail-fast if critical [Export] references are missing
-
-        bool validationFailed = false;
-
-        if (_input == null)
-        {
-            GD.PrintErr("╔════════════════════════════════════════════════════════════════╗");
-            GD.PrintErr("║ CRITICAL ERROR: Player Setup Incomplete                       ║");
-            GD.PrintErr("╠════════════════════════════════════════════════════════════════╣");
-            GD.PrintErr($"║ Player Node: {Name}                                            ");
-            GD.PrintErr("║ Missing: _input (PlayerInput)                                  ║");
-            GD.PrintErr("║                                                                ║");
-            GD.PrintErr("║ FIX:                                                           ║");
-            GD.PrintErr("║ 1. Open: scenes/entities/player/player.tscn                    ║");
-            GD.PrintErr("║ 2. Select root Player node                                     ║");
-            GD.PrintErr("║ 3. In Inspector, find 'Input' property                         ║");
-            GD.PrintErr("║ 4. Drag 'PlayerInput' child node to that property              ║");
-            GD.PrintErr("║ 5. Save scene (Ctrl+S)                                         ║");
-            GD.PrintErr("╚════════════════════════════════════════════════════════════════╝");
-            validationFailed = true;
-        }
-
-        if (validationFailed)
-        {
-            // Disable this player to prevent cascading errors
-            SetPhysicsProcess(false);
-            SetProcess(false);
-            return;
-        }
-
-        // ========================================
-        // SUCCESS: All Critical References Valid
-        // ========================================
-        GD.Print($"✓ Player {Name}: Editor references validated successfully");
-
-        // Cache interface reference for ClientPredictor (optional, only on clients)
-        if (_clientPredictorNode is ITickSystemUser predictor)
-        {
-            _clientPredictor = predictor;
-            GD.Print($"✓ Player {Name}: ClientPredictor found and cached");
-        }
-        else if (_clientPredictorNode != null)
-        {
-            GD.PrintErr($"⚠ Player {Name}: ClientPredictor node assigned but doesn't implement ITickSystemUser!");
-        }
-
-        // Set authority for PlayerInput based on player ID (peer ID encoded in Name)
-        // This is safe because children are guaranteed ready in _Ready()
-        if (int.TryParse(Name, out int authorityId))
-        {
-            _input.SetMultiplayerAuthority(authorityId);
-            if (authorityId == Multiplayer.GetUniqueId())
-            {
-                GD.Print($"✓ Player {Name}: Authority assigned to local client {authorityId}");
-            }
-        }
-
-        // Safety check: Warn if Initialize() was never called
-        GetTree().CreateTimer(0.5).Timeout += () =>
-        {
-            if (!_initialized)
-            {
-                GD.PrintErr("╔════════════════════════════════════════════════════════════════╗");
-                GD.PrintErr("║ WARNING: Dependencies Not Injected                            ║");
-                GD.PrintErr("╠════════════════════════════════════════════════════════════════╣");
-                GD.PrintErr($"║ Player {Name}: Initialize() was never called!                  ");
-                GD.PrintErr("║                                                                ║");
-                GD.PrintErr("║ This should be called by SpawnSystem or SessionSystem.        ║");
-                GD.PrintErr("║ Check that dependency injection is working correctly.         ║");
-                GD.PrintErr("╚════════════════════════════════════════════════════════════════╝");
-            }
-        };
-
-        // UI state will be refreshed when HUD connects via RefreshUI()
-    }
-
-    /// <summary>
-    /// Inject dependencies from external orchestrator (SpawnSystem or SessionSystem).
-    /// MUST be called BEFORE adding to scene tree (before AddChild).
-    ///
-    /// Uses [Export] references (editor-assigned) instead of GetNode strings.
-    /// Uses ITickSystemUser interface for type-safe initialization.
-    ///
-    /// Benefits:
-    /// - Robust against scene restructuring (no hardcoded paths)
-    /// - Compile-time type safety (no reflection)
-    /// - Editor validation (missing references visible in Inspector)
-    /// </summary>
-    public void Initialize(TickManager tickManager)
-    {
-        // Guard: Prevent double initialization
-        if (_initialized)
-        {
-            GD.PrintErr($"⚠ Player {Name}: Initialize() called twice! Ignoring.");
-            return;
-        }
-
-        // Guard: Validate parameters
-        if (tickManager == null)
-        {
-            GD.PrintErr($"✗ Player {Name}: Initialize() called with null TickManager!");
-            return;
-        }
-
-        int successCount = 0;
-        int totalComponents = 0;
-
-        // Inject into PlayerInput (required component)
-        totalComponents++;
-        if (_input != null)
-        {
-            _input.Initialize(tickManager);
-            successCount++;
-            GD.Print($"  ✓ PlayerInput injected for {Name}");
-        }
-        else
-        {
-            GD.PrintErr($"  ✗ PlayerInput is null for {Name} (not assigned in editor)");
-        }
-
-        // Inject into ClientPredictor (optional - only on clients)
-        if (_clientPredictorNode != null)
-        {
-            totalComponents++;
-            if (_clientPredictorNode is ITickSystemUser predictor)
-            {
-                predictor.Initialize(tickManager);
-                successCount++;
-                GD.Print($"  ✓ ClientPredictor injected for {Name}");
-            }
-            else
-            {
-                GD.PrintErr($"  ✗ ClientPredictor node doesn't implement ITickSystemUser for {Name}");
-            }
-        }
-
-        _initialized = true;
-        GD.Print($"✓ Player {Name}: Dependencies injected ({successCount}/{totalComponents} components)");
+        if (Input == null || Controller == null)
+            GD.PrintErr($"Player {Name}: faltan Input o Controller en player.tscn");
     }
 
     /// <summary>
@@ -286,67 +107,19 @@ public partial class Player : CharacterBody2D, IDamageable
         EmitSignal(SignalName.WeaponSwitched, (int)CurrentWeapon);
     }
 
-    // --- Client Input Commands (RPC to Server) ---
-
-    /// <summary>
-    /// Called by PlayerInput when player presses shoot.
-    /// Sends RPC to server for pistol shots.
-    /// </summary>
-    public void TryShoot()
-    {
-        if (CurrentWeapon == WeaponType.Pistol)
-        {
-            RpcId(1, nameof(RequestFire));
-        }
-    }
-
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-    private void RequestFire()
-    {
-        if (CanAcceptRequest()) DoFire();
-    }
-
-    /// <summary>
-    /// Un cliente solo puede actuar sobre su propio personaje, vivo y con la partida en marcha.
-    /// </summary>
-    private bool CanAcceptRequest()
-    {
-        if (!NetworkUtils.IsServer()) return false;
-        // Name es el id del dueño. 0 es una llamada que no viene de la red.
-        int sender = Multiplayer.GetRemoteSenderId();
-        if (sender != 0 && sender.ToString() != Name) return false;
-        return IsAlive && CanProcess();
-    }
-
-    /// <summary>
-    /// Called by PlayerInput when player presses switch weapon.
-    /// Sends RPC to server.
-    /// </summary>
-    public void TrySwitchWeapon()
-    {
-        RpcId(1, nameof(RequestSwitchWeapon));
-    }
-
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-    private void RequestSwitchWeapon()
-    {
-        if (CanAcceptRequest()) SwitchWeapon();
-    }
-
     // --- Server-side Actions ---
 
     /// <summary>
-    /// Dispara si está vivo y ha pasado el tiempo de recarga del último disparo. Solo servidor.
+    /// Dispara si ha pasado la recarga del último disparo. Solo servidor.
     /// La recarga la fija el arma que disparó, así que cambiar de arma no se la salta.
     /// </summary>
-    public bool DoFire()
+    public bool TryFire(int tick, Vector2 direction)
     {
-        ulong now = Time.GetTicksMsec();
-        if (!IsAlive || now < _nextFireMsec) return false;
+        if (!IsAlive || tick < _nextFireTick) return false;
 
         float shotsPerSecond = CurrentWeapon == WeaponType.Pistol ? PistolFireRate : MachineGunFireRate;
-        _nextFireMsec = now + (ulong)(1000f / shotsPerSecond);
-        EmitSignal(SignalName.WeaponFired, GlobalPosition, _input.AimDirection, Name);
+        _nextFireTick = tick + Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / shotsPerSecond);
+        EmitSignal(SignalName.WeaponFired, GlobalPosition, direction, Name);
         return true;
     }
 
@@ -358,7 +131,6 @@ public partial class Player : CharacterBody2D, IDamageable
         Health = MaxHealth;
         Kills = 0;
         CurrentWeapon = WeaponType.Pistol;
-        _nextFireMsec = 0;
         Show();
     }
 

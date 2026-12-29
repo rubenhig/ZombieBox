@@ -16,6 +16,7 @@ public partial class SpawnSystem : Node
     [Export]
     public PackedScene BulletScene { get; set; }
 
+    private int _nextEnemyId = 1;
     private Node _playersContainer;
     private Node _enemiesContainer;
     private Node _bulletsContainer;
@@ -66,33 +67,11 @@ public partial class SpawnSystem : Node
 
         GD.Print($"SpawnSystem: Spawning Player for Peer {peerId}");
 
-        // 1. Instantiate player
         Player player = PlayerScene.Instantiate<Player>();
         player.Name = peerId.ToString();
         player.Position = position;
 
-        // 2. Inject dependencies BEFORE adding to tree (server-side)
-        var tickManager = GetNode<TickManager>("../TickManager");
-        player.Initialize(tickManager);
-
-        // 3. Add to scene tree (triggers replication to clients via MultiplayerSpawner)
         _playersContainer.AddChild(player, true);
-
-        // 4. Configure MultiplayerSynchronizer authorities
-        // ServerSynchronizer: Server has authority (syncs state to all clients)
-        var serverSync = player.GetNodeOrNull<MultiplayerSynchronizer>("ServerSynchronizer");
-        if (serverSync != null)
-        {
-            serverSync.SetMultiplayerAuthority(1);
-        }
-
-        // InputSynchronizer: Client has authority (syncs input to server)
-        var inputSync = player.GetNodeOrNull<MultiplayerSynchronizer>("PlayerInput/InputSynchronizer");
-        if (inputSync != null)
-        {
-            inputSync.SetMultiplayerAuthority((int)peerId);
-        }
-
         return player;
     }
 
@@ -112,8 +91,9 @@ public partial class SpawnSystem : Node
         }
 
         Enemy enemy = EnemyScene.Instantiate<Enemy>();
-        enemy.Name = "Enemy_" + Guid.NewGuid().ToString();
-        enemy.GlobalPosition = position;
+        enemy.Name = $"Enemy_{_nextEnemyId}";
+        _nextEnemyId = _nextEnemyId % ushort.MaxValue + 1;
+        enemy.Position = position;
 
         _enemiesContainer.AddChild(enemy, true);
 
@@ -141,7 +121,7 @@ public partial class SpawnSystem : Node
 
         Bullet bullet = BulletScene.Instantiate<Bullet>();
         bullet.Name = "Bullet_" + ownerName + "_" + Time.GetTicksMsec();
-        bullet.GlobalPosition = position;
+        bullet.Position = position;
         bullet.SetDirection(direction);
 
         _bulletsContainer.AddChild(bullet, true);

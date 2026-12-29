@@ -13,6 +13,9 @@ public partial class Enemy : CharacterBody2D, IDamageable
     [Export]
     public int Health { get; private set; } = 1;
 
+    /// <summary>Identificador en red. Va en el nombre, que ya replica el spawner.</summary>
+    public int NetId { get; private set; }
+
     // IDamageable Implementation
     public event Action Died;
 
@@ -25,6 +28,7 @@ public partial class Enemy : CharacterBody2D, IDamageable
 
     public override void _Ready()
     {
+        NetId = int.Parse(Name.ToString().Split('_')[1]);
         _navAgent = GetNode<NavigationAgent2D>("NavigationAgent2D");
 
         // Connect avoidance callback

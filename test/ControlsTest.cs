@@ -1,5 +1,6 @@
 using Godot;
 using GdUnit4;
+using ZombieBox.Netcode;
 using static GdUnit4.Assertions;
 
 namespace ZombieBox.Test
@@ -13,7 +14,7 @@ namespace ZombieBox.Test
         {
             var player = GD.Load<PackedScene>("res://scenes/entities/player/player.tscn").Instantiate<Player>();
             ((SceneTree)Engine.GetMainLoop()).Root.AddChild(player);
-            MovementUtils.ApplyMovement(player, Vector2.Zero, Vector2.Up, player.Speed);
+            player.Controller.Move(new PlayerCommand { Aim = Vector2.Up.Angle() });
             float rotation = player.Rotation;
             player.Free();
             AssertThat(Mathf.IsEqualApprox(rotation, Vector2.Up.Angle())).IsTrue();

@@ -15,7 +15,6 @@ public partial class DebugOverlay : CanvasLayer
 
     public override void _Process(double delta)
     {
-        // Toggle with F3
         if (Input.IsActionJustPressed("toggle_debug"))
         {
             Visible = !Visible;
@@ -55,10 +54,20 @@ public partial class DebugOverlay : CanvasLayer
             }
         }
 
+        var netcode = GetNodeOrNull<SessionSystem>("/root/Master/GameSession")?.Netcode;
+        string netStats = "";
+        if (netcode != null && !Multiplayer.IsServer())
+        {
+            var s = netcode.Stats;
+            netStats = $"\nCorrections: {s.Corrections} ({s.CorrectionPercent:F2}%) | Avg error: {s.ErrorAverage:F1} px"
+                + $"\nLead: {s.Lead} ticks | Margin: {s.Margin} | Interpolation gaps: {s.StarvedPercent:F2}%"
+                + $"\nIn: {s.KbpsIn:F0} kbps | Out: {s.KbpsOut:F0} kbps";
+        }
+
         _statsLabel.Text = $@"FPS: {fps}
 Mem: {mem} MB
 Net: {netMode} ({isServer}) | Ping: {pingText}
 Entities: P:{players} | E:{enemies} | B:{bullets}
-Scene: {GetTree().CurrentScene?.Name}";
+Scene: {GetTree().CurrentScene?.Name}{netStats}";
     }
 }

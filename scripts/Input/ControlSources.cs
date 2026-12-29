@@ -35,13 +35,15 @@ public class KeyboardMouseControls : IControlSource
 
 /// <summary>
 /// Jugador automático para pruebas (--bot). Se mueve sin parar, apunta al enemigo más
-/// cercano y, salvo con --bot-peaceful, dispara.
+/// cercano y dispara. Con --bot-peaceful no dispara y va hacia los enemigos.
 /// </summary>
 public class BotControls : IControlSource
 {
     private readonly Random _rng = new();
     private readonly bool _peaceful;
     private Vector2 _direction = Vector2.Right;
+    /// <summary>Lo activan las pruebas para pedir un cambio de arma.</summary>
+    public bool SwitchWeapon { get; set; }
     private int _framesLeft;
     private int _frame;
 
@@ -62,8 +64,12 @@ public class BotControls : IControlSource
 
         var target = player.GetTree().GetNodesInGroup("enemies").OfType<Node2D>()
             .OrderBy(e => e.GlobalPosition.DistanceSquaredTo(player.GlobalPosition)).FirstOrDefault();
+        // El bot pacífico se deja atrapar, para que la partida de prueba acabe siempre pronto.
+        if (_peaceful && target != null) _direction = (target.GlobalPosition - player.GlobalPosition).Normalized();
         Vector2 aim = target != null ? (target.GlobalPosition - player.GlobalPosition).Normalized() : _direction;
 
-        return new ControlState { Move = _direction, Aim = aim, Fire = !_peaceful && target != null && _frame % 20 < 10 };
+        bool switchNow = SwitchWeapon;
+        SwitchWeapon = false;
+        return new ControlState { Move = _direction, Aim = aim, Fire = !_peaceful && target != null && _frame % 20 < 10, SwitchWeapon = switchNow };
     }
 }
