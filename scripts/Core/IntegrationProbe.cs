@@ -28,6 +28,9 @@ public partial class IntegrationProbe : Node
                 case "dm-asks": await DeathmatchClient(asksRematch: true); break;
                 case "dm-1": case "dm-2": case "dm-3": case "dm-4": case "dm-5": case "dm-6": case "dm-7":
                     await DeathmatchClient(asksRematch: false); break;
+                case "dm-full": await FullServer(); break;
+                case "no-server": await NoServer(); break;
+                case "screens": await Screens(); break;
                 case "single": await SinglePlayer(); break;
                 case "measure": await Measure(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -105,6 +108,8 @@ public partial class IntegrationProbe : Node
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         Check("conozco el modo", Session.Mode is DeathmatchMode);
+        await Until("el HUD está visible", () => Session.GetNode<HUD>("UI/HUD").IsNodeReady() && Session.KillLimit == 4);
+        Check("el HUD no tapa el ratón", !Session.GetNode<HUD>("UI/HUD").MouseBlockers().Any());
         await Until("el servidor me deja ajustar", () => Session.Tuning.Enabled);
         if (asksRematch)
         {
@@ -125,6 +130,70 @@ public partial class IntegrationProbe : Node
         }
         await Until("empieza la revancha a cero", () => State == GameState.Playing && Me.IsAlive && Me.Kills == 0);
         await Seconds(1);
+    }
+
+    private Menu Menu => GetNode("/root/Master").GetChildren().OfType<Menu>().FirstOrDefault(m => m.IsNodeReady() && !m.IsQueuedForDeletion());
+
+    /// <summary>Entra por el menú cuando ya están los cuatro que caben.</summary>
+    private async Task FullServer()
+    {
+        await Until("veo el menú", () => Menu != null);
+        await Seconds(6);
+        Menu.Join("Sobrante", "127.0.0.1", LaunchOptions.Port.ToString());
+        await Until("me dicen que está lleno", () => Menu != null && Menu.Message.Contains("lleno"));
+    }
+
+    /// <summary>Recorre las pantallas y guarda una imagen de cada una. Lo usa tools/screens.sh.</summary>
+    private async Task Screens()
+    {
+        await Until("veo el menú", () => Menu != null);
+        await Shot("menu");
+        Menu.Join("Ana", "127.0.0.1", LaunchOptions.Port.ToString());
+        await Until("estoy en la sala", () => Session != null);
+        await Seconds(1);
+        await Shot("sala");
+        await Until("juego", () => Me != null && State == GameState.Playing, 60);
+        await Seconds(3);
+        await Shot("partida");
+        Press(Key.Tab, true);
+        await Shot("marcador");
+        Press(Key.Tab, false);
+        Press(Key.Escape, true);
+        Press(Key.Escape, false);
+        await Shot("pausa");
+        Press(Key.Escape, true);
+        Press(Key.Escape, false);
+        await Until("muero", () => State == GameState.GameOver || !Me.IsAlive, 60);
+        await Seconds(0.5);
+        if (State == GameState.Playing) await Shot("muerte");
+        await Until("acaba", () => State == GameState.GameOver, 90);
+        await Shot("resultados");
+    }
+
+    private static void Press(Key key, bool pressed) =>
+        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = pressed });
+
+    private async Task Shot(string name)
+    {
+        await Seconds(0.2);
+        // Se pide dibujar: con la ventana tapada, el sistema no lo hace solo.
+        RenderingServer.ForceDraw();
+        Image image = GetViewport().GetTexture().GetImage();
+        image.Resize(1280, 720, Image.Interpolation.Lanczos);
+        image.SavePng(System.IO.Path.Combine(LaunchOptions.PlaytestDir, name + ".png"));
+    }
+
+    private async Task NoServer()
+    {
+        await Until("veo el menú", () => Menu != null);
+        Menu.Join("Ana", "127.0.0.1", "abc");
+        Check("explica que el puerto está mal", Menu.Message.Contains("puerto"));
+        Menu.Join("Ana", "127.0.0.1", LaunchOptions.Port.ToString());
+        await Until("intento conectar", () => Session != null);
+        await Until("explica que no responde", () => Menu != null && Menu.Message != "");
+        (PlayerSettings.Name, PlayerSettings.Port) = ("", 0);
+        PlayerSettings.Load();
+        Check("recuerda nombre y puerto", PlayerSettings.Name == "Ana" && PlayerSettings.Port == LaunchOptions.Port);
     }
 
     private async Task SinglePlayer()

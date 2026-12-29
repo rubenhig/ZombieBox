@@ -3,7 +3,15 @@ using Godot;
 /// <summary>Abre y cierra conexiones. No sabe nada de la partida.</summary>
 public partial class NetworkSystem : Node
 {
-    private const int MaxPlayers = 8;
+    /// <summary>Plazas de más para poder decirle "está lleno" a quien sobra, en vez de no contestar.</summary>
+    private const int RejectionSlots = 4;
+    private const double ConnectTimeoutSeconds = 8;
+
+    public static int MaxPlayers => LaunchOptions.MaxPlayers ?? 8;
+
+    /// <summary>Servidor al que se está conectado o conectando.</summary>
+    public string Address { get; private set; } = "";
+    private string _leaveReason = "";
 
     /// <summary>True si este proceso es un servidor sin jugador local.</summary>
     public bool IsDedicatedServer { get; private set; }
@@ -13,8 +21,8 @@ public partial class NetworkSystem : Node
         Multiplayer.PeerConnected += id => GD.Print($"NetworkSystem: Peer connected: {id}");
         Multiplayer.PeerDisconnected += id => GD.Print($"NetworkSystem: Peer disconnected: {id}");
         Multiplayer.ConnectedToServer += () => GD.Print("NetworkSystem: Connected to server");
-        Multiplayer.ConnectionFailed += () => ReturnToMenu("no se pudo conectar");
-        Multiplayer.ServerDisconnected += () => ReturnToMenu("se perdió la conexión");
+        Multiplayer.ConnectionFailed += () => ReturnToMenu("No se ha podido conectar con el servidor.");
+        Multiplayer.ServerDisconnected += () => ReturnToMenu("Se ha perdido la conexión con el servidor.");
     }
 
     public void StartSinglePlayer()
@@ -27,7 +35,7 @@ public partial class NetworkSystem : Node
     public bool StartDedicatedServer(int port)
     {
         var peer = new ENetMultiplayerPeer();
-        Error error = peer.CreateServer(port, MaxPlayers);
+        Error error = peer.CreateServer(port, MaxPlayers + RejectionSlots);
         if (error != Error.Ok)
         {
             GD.PrintErr($"NetworkSystem: Cannot listen on port {port}: {error}");
@@ -43,17 +51,47 @@ public partial class NetworkSystem : Node
     public void StartClient(string address, int port)
     {
         IsDedicatedServer = false;
+        Address = $"{address}:{port}";
         var peer = new ENetMultiplayerPeer();
         Error error = peer.CreateClient(address, port);
         if (error != Error.Ok)
         {
-            GD.PrintErr($"NetworkSystem: Cannot connect to {address}:{port}: {error}");
+            ReturnToMenu($"No se encuentra el servidor {Address}. Revisa la dirección.");
             return;
         }
 
         GD.Print($"NetworkSystem: Connecting to {address}:{port}...");
         Multiplayer.MultiplayerPeer = peer;
         GetNode<Master>("/root/Master").LoadGame();
+
+        GetTree().CreateTimer(ConnectTimeoutSeconds).Timeout += () =>
+        {
+            if (Multiplayer.MultiplayerPeer == peer && peer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Connecting)
+                ReturnToMenu($"El servidor {Address} no responde.");
+        };
+    }
+
+    /// <summary>Servidor: explica a alguien por qué no puede entrar y lo desconecta.</summary>
+    public void Reject(int id, string reason)
+    {
+        GD.Print($"NetworkSystem: Rejected {id}: {reason}");
+        RpcId(id, nameof(ClientRejected), reason);
+        // Se va él al leerlo; esto es por si no lo hace.
+        GetTree().CreateTimer(2).Timeout += () =>
+        {
+            if (System.Array.IndexOf(Multiplayer.GetPeers(), id) >= 0) Multiplayer.MultiplayerPeer.DisconnectPeer(id);
+        };
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority)]
+    private void ClientRejected(string reason) => ReturnToMenu(reason);
+
+    /// <summary>Por qué se volvió al menú. Se muestra una sola vez.</summary>
+    public string TakeLeaveReason()
+    {
+        string reason = _leaveReason;
+        _leaveReason = "";
+        return reason;
     }
 
     /// <summary>Cierra la conexión y vuelve al menú.</summary>
@@ -66,7 +104,10 @@ public partial class NetworkSystem : Node
 
     private void ReturnToMenu(string reason)
     {
-        GD.Print($"NetworkSystem: Back to menu, {reason}");
+        // Tras el primer motivo puede llegar además el de la desconexión.
+        if (_leaveReason != "") return;
+        _leaveReason = reason;
+        GD.Print($"NetworkSystem: Back to menu: {reason}");
         CallDeferred(nameof(Leave));
     }
 }

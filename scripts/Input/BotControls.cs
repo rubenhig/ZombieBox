@@ -10,8 +10,8 @@ using System.Linq;
 /// </summary>
 public class BotControls : IControlSource
 {
-    private const int ReactionTicks = 18, RememberTicks = 240;
-    private const float FarDistance = 520, NearDistance = 220, AimErrorDegrees = 5;
+    private const int ReactionTicks = 24, RememberTicks = 240;
+    private const float FarDistance = 520, NearDistance = 220, AimErrorDegrees = 8;
 
     private readonly Random _rng = new();
     private readonly bool _peaceful;

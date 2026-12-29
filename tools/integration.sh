@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prueba el juego real sin interfaz. A la vez: zombies con dos clientes, un jugador y
-# un Deathmatch con cuatro bots y mala red.
+# un Deathmatch con cuatro bots y mala red, y errores de conexión desde el menú.
 # Uso: tools/integration.sh   (GODOT=/ruta/a/godot para elegir binario; NO_BUILD=1 si ya está compilado)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,12 +25,15 @@ run() { # nombre, argumentos
 
 bad_net=(--sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
 run server --server --mode zombies --port "$port"
-run dm-server --server --port "$((port + 1))" --min-players 4 --kill-limit 4 --match-seconds 60 --tuning --match-log --playtest-dir "$logs/playtest" "${bad_net[@]}"
+run dm-server --server --port "$((port + 1))" --min-players 4 --max-players 4 --kill-limit 4 --match-seconds 60 --tuning --match-log --playtest-dir "$logs/playtest" "${bad_net[@]}"
 run single --single-player --bot
 sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 run leaves --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 for c in dm-asks dm-1 dm-2 dm-3; do run "$c" --connect 127.0.0.1 --port "$((port + 1))" --bot "${bad_net[@]}"; done
+
+run dm-full --port "$((port + 1))"
+run no-server --port "$((port + 2))"
 
 failed=0
 for i in "${!pids[@]}"; do

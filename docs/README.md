@@ -5,6 +5,7 @@
 | [roadmap.md](./roadmap.md) | Hitos, orden y forma de trabajar con issues |
 | [game-design.md](./game-design.md) | Visión, mecánicas, modos y alcance del MVP |
 | [decisions.md](./decisions.md) | Decisiones tomadas y su motivo. Manda sobre el resto |
+| [ui-flow.md](./ui-flow.md) | Pantallas, qué muestra cada una y sus reglas |
 | [architecture.md](./architecture.md) | Modelo de red, sistemas, entidades y patrones |
 | [nakama-integration.md](./nakama-integration.md) | Diseño de la integración con el backend, se revisa en M7 |
 | [../CLAUDE.md](../CLAUDE.md) | Guía rápida de comandos y convenciones |

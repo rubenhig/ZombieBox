@@ -38,6 +38,9 @@ tools/test.sh
 # Measure netcode under simulated latency and loss (~40 s)
 tools/netcode-bench.sh
 
+# Save a picture of every screen (~30 s)
+tools/screens.sh [folder]
+
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
 ```
@@ -75,6 +78,7 @@ tools/integration.sh
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |
 | scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |
+| scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 
@@ -121,7 +125,7 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 
 ## Input Actions
 
-`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `toggle_debug` (F1). F2 opens the live tuning panel when the server runs with `--tuning`
+`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `toggle_debug` (F1). Tab shows the scoreboard, Esc the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
 
 ## Current Status
 
