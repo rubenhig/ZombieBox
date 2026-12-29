@@ -3,6 +3,8 @@
 > **Versión**: 1.1 (Fase 1)
 > **Última actualización**: Febrero 2026
 
+> **En revisión.** Este documento describe el prototipo cooperativo. Las decisiones vigentes de red, visión, modos, armas y daño están en [decisions.md](./decisions.md), que manda si hay contradicción. Se actualizará en [#13](https://github.com/rubenhig/ZombieBox/issues/13).
+
 ---
 
 ## Índice

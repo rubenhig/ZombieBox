@@ -63,7 +63,7 @@ Todo lo de esta sección funciona igual en todos los modos.
 
 El personaje mira hacia el cursor, sin ayuda de apuntado. Se dispara con el click izquierdo, con una cadencia propia de cada arma. Las balas son proyectiles visibles que se pueden esquivar.
 
-> *Por confirmar en [#9](https://github.com/rubenhig/ZombieBox/issues/9): si todas las armas usan proyectiles y cómo se compensa la latencia.*
+Cómo se resuelve en red: [decisión D1](./decisions.md).
 
 ### 3.3 Visión y niebla de guerra
 
@@ -73,7 +73,7 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 - Los enemigos que hay en él no se muestran.
 - La visión es de 360 grados, no un cono.
 
-> *Por decidir en [#47](https://github.com/rubenhig/ZombieBox/issues/47): visión compartida en equipo, si se aplica igual en Zombies, pistas de sonido y qué deja de enviar el servidor para evitar trampas.*
+La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
 
 ### 3.4 Armas
 
@@ -135,7 +135,7 @@ El primer modo que se construye. Si no divierte con esto, añadir contenido no l
 | **Marcador** | Bajas y muertes, visible durante la partida |
 | **Final** | Resultados y revancha sin salir del servidor |
 
-**Valores de partida**, para ajustar jugando: 3 de vida, 5 minutos o 15 bajas, 3 segundos para reaparecer y 2 de invulnerabilidad.
+**Valores de partida**, para ajustar jugando: 100 de vida, 5 minutos o 15 bajas, 3 segundos para reaparecer y 2 de invulnerabilidad. Los valores de armas están en la [decisión D5](./decisions.md).
 
 ### 5.2 Mapa
 
@@ -150,6 +150,8 @@ Más armas, armas repartidas por el mapa, equipos, progresión y matchmaking.
 ## 6. Zombies
 
 ### 6.1 Reglas del modo
+
+> En este modo la vida se cuenta en **corazones**: 3 al empezar. Cada uno equivale a 34 puntos de la escala común de 100 ([D5](./decisions.md)).
 
 2-4 jugadores cooperan para sobrevivir oleadas infinitas. No hay victoria: el objetivo es llegar lo más lejos posible.
 

@@ -4,6 +4,7 @@
 |-----------|----------------|
 | [roadmap.md](./roadmap.md) | Hitos, orden y forma de trabajar con issues |
 | [game-design.md](./game-design.md) | Visión, mecánicas, modos y alcance del MVP |
+| [decisions.md](./decisions.md) | Decisiones tomadas y su motivo. Manda sobre el resto |
 | [architecture.md](./architecture.md) | Modelo de red, sistemas, entidades y patrones |
 | [phases/phase2-netcode-plan.md](./phases/phase2-netcode-plan.md) | Plan técnico original del netcode, pendiente de revisar en M1 |
 | [nakama-integration.md](./nakama-integration.md) | Diseño de la integración con el backend, pendiente de revisar en M1 |
