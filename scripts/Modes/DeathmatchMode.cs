@@ -8,15 +8,15 @@ public class DeathmatchMode : GameMode
     private const int TicksPerSecond = 60;
     private const int InvulnerableTicks = 2 * TicksPerSecond;
 
-    private readonly int _killLimit = LaunchOptions.KillLimit ?? 15;
     private readonly int _matchTicks = (LaunchOptions.MatchSeconds ?? 300) * TicksPerSecond;
     private readonly Dictionary<Player, int> _respawnAt = new();
     private int _elapsed;
 
     public override string LevelPath => "res://scenes/modes/Warehouse.tscn";
     public override bool CanHit(int shooter, Player victim) => true;
+    public override int KillLimit { get; } = LaunchOptions.KillLimit ?? 15;
     public override int SecondsLeft => Mathf.CeilToInt((_matchTicks - _elapsed) / (float)TicksPerSecond);
-    public override bool IsOver => _elapsed >= _matchTicks || Session.Players.Any(p => p.Kills >= _killLimit);
+    public override bool IsOver => _elapsed >= _matchTicks || Session.Players.Any(p => p.Kills >= KillLimit);
 
     public override void Begin()
     {

@@ -1,83 +1,227 @@
 using Godot;
+using System.Collections.Generic;
 using System.Linq;
 
+/// <summary>
+/// Lo que se ve durante la partida: vida, arma, tiempo, puesto y bajas recientes. Encima,
+/// según el momento: muerte, marcador (Tab), pausa (Esc) y resultados.
+/// Solo lee el estado; lo que pide el jugador sale por señales.
+/// </summary>
 public partial class HUD : CanvasLayer
 {
-    [Signal]
-    public delegate void RestartRequestedEventHandler();
+    [Signal] public delegate void RestartRequestedEventHandler();
 
-    private Label _healthLabel;
-    private Label _waveLabel;
-    private Label _killsLabel;
-    
-    private Label _resultsLabel, _weaponLabel;
-    private Control _gameOverPanel;
-    private Button _btnRestart;
-    private Button _btnMenu;
+    private const double KillFeedSeconds = 5;
+
+    private SessionSystem _session;
+    private Control _root, _death, _scoreboard, _pause, _results;
+    private Label _time, _standing, _healthNumber, _weapon, _ammo, _deathText, _deathHint, _resultsTitle;
+    private ProgressBar _health, _reload;
+    private VBoxContainer _killFeed;
+    private GridContainer _scoreboardTable, _resultsTable;
+    private StyleBoxFlat _healthFill;
+    private string _killer;
+    private double _deadFor;
+    private int _wave;
+
+    public void Bind(SessionSystem session) => _session = session;
 
     public override void _Ready()
     {
-        _healthLabel = GetNode<Label>("HealthLabel");
-        _waveLabel = GetNode<Label>("WaveLabel");
-        _killsLabel = GetNode<Label>("KillsLabel");
-        
-        _gameOverPanel = GetNode<Control>("GameOverPanel");
-        _resultsLabel = GetNode<Label>("GameOverPanel/CenterContainer/VBoxContainer/Label");
-        _btnRestart = GetNode<Button>("GameOverPanel/CenterContainer/VBoxContainer/BtnRestart");
-        _btnMenu = GetNode<Button>("GameOverPanel/CenterContainer/VBoxContainer/BtnMenu");
+        _root = Ui.Root(this);
 
-        _weaponLabel = new Label
+        _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
+
+        VBoxContainer topRight = Corner(Control.LayoutPreset.TopRight);
+        _standing = Ui.Label(topRight, "", 26, null, HorizontalAlignment.Right).Outlined();
+        _killFeed = new VBoxContainer();
+        topRight.AddChild(_killFeed);
+
+        VBoxContainer bottomLeft = Corner(Control.LayoutPreset.BottomLeft);
+        _healthNumber = Ui.Label(bottomLeft, "", 34).Outlined();
+        _health = Bar(bottomLeft, Player.MaxHealth, 300, 16);
+        _healthFill = Ui.Box(Ui.Good, 6, 0);
+        _health.AddThemeStyleboxOverride("fill", _healthFill);
+
+        VBoxContainer bottomRight = Corner(Control.LayoutPreset.BottomRight);
+        _weapon = Ui.Label(bottomRight, "", 22, null, HorizontalAlignment.Right).Outlined();
+        _ammo = Ui.Label(bottomRight, "", 40, null, HorizontalAlignment.Right).Outlined();
+        _reload = Bar(bottomRight, 1, 240, 10);
+        _reload.AddThemeStyleboxOverride("fill", Ui.Box(Ui.Accent, 6, 0));
+
+        _death = Ui.Full(_root, new CenterContainer());
+        var deathColumn = new VBoxContainer();
+        _death.AddChild(deathColumn);
+        _deathText = Ui.Label(deathColumn, "", 48, Ui.Danger, HorizontalAlignment.Center).Outlined();
+        _deathHint = Ui.Label(deathColumn, "", 28, null, HorizontalAlignment.Center).Outlined();
+
+        _scoreboard = Ui.Full(_root, new CenterContainer());
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(640, 0) };
+        _scoreboard.AddChild(panel);
+        _scoreboardTable = Table(panel);
+
+        IgnoreMouse(_root);
+
+        // Desde aquí, pantallas con botones: estas sí capturan el ratón.
+        _pause = Overlay();
+        VBoxContainer pause = Ui.Dialog(_pause, new Color(0, 0, 0, 0.45f), 440);
+        Ui.Label(pause, "La partida sigue en marcha", 24, Ui.Muted, HorizontalAlignment.Center);
+        Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
+        Ui.Button(pause, "Salir al menú", Leave);
+
+        _results = Overlay();
+        VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
+        _resultsTitle = Ui.Label(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
+        _resultsTable = Table(results);
+        Ui.Button(results, "Revancha", () => EmitSignal(SignalName.RestartRequested), primary: true);
+        Ui.Button(results, "Salir al menú", Leave);
+    }
+
+    // --- Avisos de la sesión ---
+
+    public void OnWaveChanged(int wave) => _wave = wave;
+
+    public void ShowKill(string killer, string victim, string weapon, bool isMe)
+    {
+        if (isMe) _killer = killer;
+        Label line = Ui.Label(_killFeed, killer == "" ? $"{victim} ha muerto" : $"{killer}  ›  {victim}   {weapon}", 20, isMe ? Ui.Danger : null, HorizontalAlignment.Right).Outlined();
+        GetTree().CreateTimer(KillFeedSeconds).Timeout += () => { if (IsInstanceValid(line)) line.QueueFree(); };
+    }
+
+    public void OnStateChanged(GameState state)
+    {
+        _root.Visible = state != GameState.WaitingToStart;
+        _results.Visible = state == GameState.GameOver;
+        _pause.Visible = false;
+        if (state == GameState.Playing)
         {
-            AnchorLeft = 1, AnchorRight = 1, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -420, OffsetRight = -24, OffsetTop = -64, OffsetBottom = -20,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
-        _weaponLabel.AddThemeFontSizeOverride("font_size", 30);
-        _weaponLabel.AddThemeConstantOverride("outline_size", 8);
-        _weaponLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
-        AddChild(_weaponLabel);
-
-        _btnRestart.Pressed += OnRestartPressed;
-        _btnMenu.Pressed += OnMenuPressed;
-
-        // WaveSystem connection is handled by SessionSystem via dependency injection
+            _killer = null;
+            Ui.Clear(_killFeed);
+        }
     }
 
-    public void SetMode(string modeId)
+    // --- Pintado ---
+
+    public override void _Process(double delta)
     {
-        _waveLabel.Text = modeId == GameMode.Zombies ? "Wave: 1" : "";
+        if (_session?.Mode == null || _session.LocalPlayer is not { } me) return;
+        List<Player> ranking = _session.Ranking.ToList();
+        bool playing = _session.GameState.CurrentState == GameState.Playing;
+        bool deathmatch = _session.Mode is DeathmatchMode;
+
+        int seconds = _session.GameState.SecondsLeft;
+        _time.Text = seconds >= 0 ? $"{seconds / 60}:{seconds % 60:00}" : $"Oleada {_wave}";
+        _time.Modulate = seconds is >= 0 and <= 30 ? Ui.Danger : Colors.White;
+        _standing.Text = deathmatch
+            ? $"{ranking.IndexOf(me) + 1}.º de {ranking.Count}   {me.Kills}{(_session.KillLimit > 0 ? $" / {_session.KillLimit}" : "")} bajas"
+            : $"{me.Kills} bajas";
+
+        _healthNumber.Text = me.Health.ToString();
+        _health.Value = me.Health;
+        _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
+
+        WeaponHolder weapons = me.Weapons;
+        _weapon.Text = weapons.Current.DisplayName;
+        _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";
+        _ammo.Modulate = !weapons.Reloading && weapons.Ammo <= weapons.Current.MagazineSize / 4 ? Ui.Danger : Colors.White;
+        _reload.Value = weapons.ReloadProgress(_session.Netcode.Tick);
+        // Transparente y no oculta, para que el texto no salte.
+        _reload.Modulate = weapons.Reloading ? Colors.White : Colors.Transparent;
+
+        _deadFor = me.IsAlive ? 0 : _deadFor + delta;
+        if (me.IsAlive) _killer = null;
+        _scoreboard.Visible = playing && Input.IsPhysicalKeyPressed(Key.Tab);
+        _death.Visible = playing && !me.IsAlive && !_scoreboard.Visible;
+        _deathText.Text = string.IsNullOrEmpty(_killer) ? "Has muerto" : $"Te ha matado {_killer}";
+        _deathHint.Text = deathmatch ? $"Vuelves en {Mathf.CeilToInt(Mathf.Max(0, GameSettings.Current.RespawnSeconds - _deadFor))}" : "";
+
+        if (_scoreboard.Visible) Fill(_scoreboardTable, ranking, me);
+        if (_results.Visible)
+        {
+            Fill(_resultsTable, ranking, me);
+            bool tie = ranking.Count > 1 && ranking[0].Kills == ranking[1].Kills && ranking[0].Deaths == ranking[1].Deaths;
+            _resultsTitle.Text = !deathmatch ? $"Habéis llegado a la oleada {_wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
+        }
     }
 
-    public void RegisterPlayer(Player player)
+    public override void _UnhandledKeyInput(InputEvent @event)
     {
-        player.HealthChanged += health => _healthLabel.Text = $"Health: {health}";
-        player.ScoreChanged += () => _killsLabel.Text = $"Kills: {player.Kills}  Deaths: {player.Deaths}";
-        _healthLabel.Text = $"Health: {player.Health}";
-        _killsLabel.Text = $"Kills: {player.Kills}  Deaths: {player.Deaths}";
+        if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } && _session?.GameState.CurrentState == GameState.Playing)
+            _pause.Visible = !_pause.Visible;
     }
 
-    public void SetGameOver(bool visible, SessionSystem session)
+    private static void Fill(GridContainer table, List<Player> ranking, Player me)
     {
-        _gameOverPanel.Visible = visible;
-        if (visible) _resultsLabel.Text = "GAME OVER\n" + string.Join("\n", session.Ranking.Select((p, i) =>
-            $"{i + 1}. {p.DisplayName}   {p.Kills} / {p.Deaths}"));
+        string[] cells = new[] { "", "Jugador", "Bajas", "Muertes" }
+            .Concat(ranking.SelectMany((p, i) => new[] { $"{i + 1}", p.DisplayName, $"{p.Kills}", $"{p.Deaths}" })).ToArray();
+        while (table.GetChildCount() > cells.Length)
+        {
+            Node last = table.GetChild(-1);
+            table.RemoveChild(last);
+            last.QueueFree();
+        }
+        while (table.GetChildCount() < cells.Length)
+        {
+            int column = table.GetChildCount() % table.Columns;
+            Label cell = Ui.Label(table, "", 26, null, column >= 2 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
+            if (column == 1) cell.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        }
+        int mine = ranking.IndexOf(me) + 1;
+        for (int i = 0; i < cells.Length; i++)
+        {
+            var cell = table.GetChild<Label>(i);
+            cell.Text = cells[i];
+            cell.Modulate = i < table.Columns ? Ui.Muted : i / table.Columns == mine ? Ui.Accent : Colors.White;
+        }
     }
 
-    public void ShowWeapon(WeaponHolder weapons, int tick)
+    /// <summary>Lo que se ve mientras se juega y capturaría el ratón, impidiendo disparar. Debe estar vacío.</summary>
+    public IEnumerable<Control> MouseBlockers() => FindChildren("*", "Control", true, false).OfType<Control>()
+        .Where(c => c.IsVisibleInTree() && c.MouseFilter != Control.MouseFilterEnum.Ignore);
+
+    // --- Piezas ---
+
+    private void Leave() => GetNode<NetworkSystem>("/root/NetworkSystem").Leave();
+
+    private Control Overlay()
     {
-        int bar = Mathf.RoundToInt(weapons.ReloadProgress(tick) * 10);
-        _weaponLabel.Text = weapons.Reloading
-            ? $"{weapons.Current.DisplayName}   Recargando {new string('|', bar)}{new string('.', 10 - bar)}"
-            : $"{weapons.Current.DisplayName}   {weapons.Ammo} / {weapons.Current.MagazineSize}";
+        Control overlay = Ui.Root(this);
+        overlay.Visible = false;
+        return overlay;
     }
 
-    public void OnWaveChanged(int wave) => _waveLabel.Text = $"Wave: {wave}";
-
-    public void OnSecondsChanged(int seconds)
+    private VBoxContainer Corner(Control.LayoutPreset preset)
     {
-        if (seconds >= 0) _waveLabel.Text = $"{seconds / 60}:{seconds % 60:00}";
+        var column = new VBoxContainer();
+        _root.AddChild(column);
+        column.SetAnchorsAndOffsetsPreset(preset, Control.LayoutPresetMode.Minsize, 28);
+        // Que crezca hacia dentro de la pantalla al cambiar el texto.
+        bool right = preset is Control.LayoutPreset.TopRight or Control.LayoutPreset.BottomRight;
+        bool bottom = preset is Control.LayoutPreset.BottomLeft or Control.LayoutPreset.BottomRight;
+        column.GrowHorizontal = right ? Control.GrowDirection.Begin : preset == Control.LayoutPreset.CenterTop ? Control.GrowDirection.Both : Control.GrowDirection.End;
+        column.GrowVertical = bottom ? Control.GrowDirection.Begin : Control.GrowDirection.End;
+        return column;
     }
 
-    private void OnRestartPressed() => EmitSignal(SignalName.RestartRequested);
+    private static ProgressBar Bar(Node parent, double max, float width, float height)
+    {
+        var bar = new ProgressBar { MaxValue = max, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(width, height) };
+        parent.AddChild(bar);
+        return bar;
+    }
 
-    private void OnMenuPressed() => GetNode<NetworkSystem>("/root/NetworkSystem").Leave();
+    private static GridContainer Table(Node parent)
+    {
+        var table = new GridContainer { Columns = 4 };
+        table.AddThemeConstantOverride("h_separation", 32);
+        table.AddThemeConstantOverride("v_separation", 10);
+        parent.AddChild(table);
+        return table;
+    }
+
+    private static void IgnoreMouse(Control control)
+    {
+        control.MouseFilter = Control.MouseFilterEnum.Ignore;
+        foreach (Control child in control.GetChildren().OfType<Control>()) IgnoreMouse(child);
+    }
 }

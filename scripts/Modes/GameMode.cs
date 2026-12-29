@@ -21,6 +21,8 @@ public abstract class GameMode
     public virtual void End() { }
     public virtual void PlayerDied(Player victim, DamageInfo damage) { }
     public virtual void EnemyKilled(Player attacker) { }
+    /// <summary>Bajas para ganar, o 0 si no se gana así.</summary>
+    public virtual int KillLimit => 0;
     /// <summary>Segundos que quedan, o -1 si el modo no tiene límite.</summary>
     public virtual int SecondsLeft => -1;
 

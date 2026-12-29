@@ -19,6 +19,7 @@ public static class LaunchOptions
     public static int? KillLimit => Whole("--kill-limit");
     public static int? MatchSeconds => Whole("--match-seconds");
     public static int? MinPlayers => Whole("--min-players");
+    public static int? MaxPlayers => Whole("--max-players");
     public static string PlayerName => Value("--name");
     /// <summary>Servidor: permite cambiar valores en directo con el panel (F2).</summary>
     public static bool Tuning => Has("--tuning");
