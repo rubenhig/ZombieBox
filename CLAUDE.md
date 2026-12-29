@@ -29,6 +29,9 @@ godot --path . -- --connect 127.0.0.1 --port 7777
 # Run single player directly
 godot --path . -- --single-player
 
+# Play a Deathmatch against bots on this machine: tools/play.sh [latency ms] [bots]
+tools/play.sh 100
+
 # Unit tests (GdUnit4)
 tools/test.sh
 
