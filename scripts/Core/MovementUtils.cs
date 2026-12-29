@@ -31,14 +31,14 @@ public static class MovementUtils
 		float speed
 	)
 	{
+		// Face the aim direction, even when standing still
+		if (aimDirection != Vector2.Zero) player.Rotation = aimDirection.Angle();
+
 		// Apply movement velocity
 		if (moveVector != Vector2.Zero)
 		{
 			// Normalize to prevent diagonal speed boost
 			player.Velocity = moveVector.Normalized() * speed;
-
-			// Rotate player to face aim direction
-			player.Rotation = aimDirection.Angle();
 		}
 		else
 		{

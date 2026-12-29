@@ -23,11 +23,17 @@ godot --path .
 # Run as dedicated server (headless)
 godot --headless --path . -- --server --port 7777
 
-# Run client with auto-connect for testing
-godot --path . -- --client-test
+# Run client connecting directly (add --bot to let it play by itself)
+godot --path . -- --connect 127.0.0.1 --port 7777
 
-# Run tests (GdUnit4)
-godot --headless --path . -s addons/gdUnit4/bin/GdUnitCmdTool.gd -a test/ --ignoreHeadlessMode
+# Run single player directly
+godot --path . -- --single-player
+
+# Unit tests (GdUnit4)
+tools/test.sh
+
+# Integration: real server, two clients and a single player, headless (~45 s)
+tools/integration.sh
 ```
 
 ## Core Architecture Rules

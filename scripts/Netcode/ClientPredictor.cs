@@ -103,8 +103,8 @@ public partial class ClientPredictor : Node, ITickSystemUser
 		_player = GetParent<Player>();
 		_input = _player.GetNode<PlayerInput>("PlayerInput");
 
-		// Disable physics processing until TickManager is injected
-		SetPhysicsProcess(false);
+		// Initialize() may have run before _Ready
+		SetPhysicsProcess(_tickManager != null);
 
 		_inputHistory = new CircularBuffer<InputSnapshot>(HISTORY_SIZE);
 		_stateHistory = new CircularBuffer<StateSnapshot>(HISTORY_SIZE);

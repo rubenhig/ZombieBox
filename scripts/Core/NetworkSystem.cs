@@ -1,94 +1,72 @@
 using Godot;
-using System;
-using System.Collections.Generic;
 
+/// <summary>Abre y cierra conexiones. No sabe nada de la partida.</summary>
 public partial class NetworkSystem : Node
 {
-    [Signal]
-    public delegate void PlayerSpawnedEventHandler(Player player);
+    private const int MaxPlayers = 8;
 
-    private const int Port = 7777;
-    private const int MaxPlayers = 4;
-
-    // private Node _playersContainer; // Removed
+    /// <summary>True si este proceso es un servidor sin jugador local.</summary>
+    public bool IsDedicatedServer { get; private set; }
 
     public override void _Ready()
     {
-        Multiplayer.PeerConnected += OnPeerConnected;
-        Multiplayer.PeerDisconnected += OnPeerDisconnected;
-
-        // Network Logic Only
+        Multiplayer.PeerConnected += id => GD.Print($"NetworkSystem: Peer connected: {id}");
+        Multiplayer.PeerDisconnected += id => GD.Print($"NetworkSystem: Peer disconnected: {id}");
+        Multiplayer.ConnectedToServer += () => GD.Print("NetworkSystem: Connected to server");
+        Multiplayer.ConnectionFailed += () => ReturnToMenu("no se pudo conectar");
+        Multiplayer.ServerDisconnected += () => ReturnToMenu("se perdió la conexión");
     }
-
-    // Logic moved to SessionSystem
-    // public void OnGameLevelLoaded(...)
 
     public void StartSinglePlayer()
     {
-        GD.Print("NetworkSystem: Starting Single Player (Offline Mode)...");
-
-        // Use OfflineMultiplayerPeer for local play without networking overhead/ports
-        var peer = new OfflineMultiplayerPeer();
-        Multiplayer.MultiplayerPeer = peer;
-
-        GD.Print("Offline session initialized.");
-
-        // Load the game scene through Master. 
+        IsDedicatedServer = false;
+        Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer();
         GetNode<Master>("/root/Master").LoadGame();
     }
 
-    public void StartDedicatedServer(int port)
+    public bool StartDedicatedServer(int port)
     {
-        GD.Print($"NetworkSystem: Attempting to start Dedicated Server on port {port}...");
-
         var peer = new ENetMultiplayerPeer();
-        var error = peer.CreateServer(port, MaxPlayers);
+        Error error = peer.CreateServer(port, MaxPlayers);
         if (error != Error.Ok)
         {
-            GD.PrintErr("FATAL: Failed to create dedicated server: " + error);
-            return;
+            GD.PrintErr($"NetworkSystem: Cannot listen on port {port}: {error}");
+            return false;
         }
 
+        IsDedicatedServer = true;
         Multiplayer.MultiplayerPeer = peer;
-        GD.Print($"SUCCESS: Dedicated Server active and listening on port {port}");
-        GD.Print($"Server Peer Status: {peer.GetConnectionStatus()}");
+        GD.Print($"NetworkSystem: Dedicated server listening on port {port}");
+        return true;
     }
 
-    public void StartClient(string ipAddress, int port)
+    public void StartClient(string address, int port)
     {
-        GD.Print($"NetworkSystem: Attempting to connect to {ipAddress}:{port}...");
-
+        IsDedicatedServer = false;
         var peer = new ENetMultiplayerPeer();
-        var error = peer.CreateClient(ipAddress, port);
+        Error error = peer.CreateClient(address, port);
         if (error != Error.Ok)
         {
-            GD.PrintErr("FATAL: Failed to initialize client peer: " + error);
+            GD.PrintErr($"NetworkSystem: Cannot connect to {address}:{port}: {error}");
             return;
         }
 
+        GD.Print($"NetworkSystem: Connecting to {address}:{port}...");
         Multiplayer.MultiplayerPeer = peer;
-        GD.Print("Client peer initialized. Waiting for connection...");
-
-        // Connect signals to track connection state
-        Multiplayer.ConnectedToServer += () => GD.Print("SUCCESS: Connected to Server!");
-        Multiplayer.ConnectionFailed += () => GD.PrintErr("FATAL: Connection to Server Failed!");
-        Multiplayer.ServerDisconnected += () => GD.PrintErr("FATAL: Disconnected from Server!");
-
-        // Load the game scene through Master
         GetNode<Master>("/root/Master").LoadGame();
     }
 
-    private void OnPeerConnected(long id)
+    /// <summary>Cierra la conexión y vuelve al menú.</summary>
+    public void Leave()
     {
-        GD.Print("NetworkSystem: Peer connected: " + id);
-        // SessionSystem will handle spawning via signal subscription
+        Multiplayer.MultiplayerPeer?.Close();
+        Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer();
+        GetNode<Master>("/root/Master").LoadMenu();
     }
 
-    // Replaced by direct signal connection from SessionSystem to Multiplayer.PeerConnected
-    // private void SpawnPlayer(long id) { ... }
-
-    private void OnPeerDisconnected(long id)
+    private void ReturnToMenu(string reason)
     {
-        GD.Print("NetworkSystem: Peer disconnected: " + id);
+        GD.Print($"NetworkSystem: Back to menu, {reason}");
+        CallDeferred(nameof(Leave));
     }
 }

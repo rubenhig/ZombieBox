@@ -50,7 +50,7 @@ De M5 en adelante el alcance es provisional.
 Claude avanza de forma autónoma, issue a issue, hasta completar el MVP.
 
 1. Se coge la siguiente issue de **Lista**. Si es demasiado grande o ambigua, se divide o se concreta antes de empezar.
-2. Una rama y una PR a `develop` por issue, con `Closes #N` y la prueba de que cada criterio se cumple.
+2. Una rama y una PR a `develop` por issue, con `Closes #N` y la prueba de que cada criterio se cumple. Si varias issues tocan el mismo código y se comprueban con la misma prueba, comparten PR.
 3. Se fusiona solo si la CI pasa y se ha comprobado ejecutando el juego, con servidor y clientes cuando afecte a la red.
 4. Las decisiones se toman según el GDD y se escriben en él o en la arquitectura, con el motivo.
 5. Los fallos que aparezcan por el camino se arreglan o se registran como issue.

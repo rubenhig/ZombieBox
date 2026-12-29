@@ -32,3 +32,42 @@ jobs:
           name: informe-tests
           path: reports/
           if-no-files-found: ignore
+
+  integration:
+    name: Servidor y clientes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: barichello/godot-ci:mono-4.5.1
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Partida automática
+        shell: bash
+        run: GODOT="$(command -v godot)" tools/integration.sh
+
+  docker:
+    name: Servidor en Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f docker/Dockerfile -t zombiebox-server .
+      - name: Partida contra el contenedor
+        run: |
+          docker run -d --name server -p 7777:7777/udp zombiebox-server --server --port 7777 --probe server
+          sleep 3
+          client() { docker run --rm --network host zombiebox-server --connect 127.0.0.1 --bot --bot-peaceful --probe "$1"; }
+          client stays > stays.log 2>&1 & a=$!
+          client leaves > leaves.log 2>&1 & b=$!
+          ok=0
+          wait $a || ok=1
+          wait $b || ok=1
+          [ "$(docker wait server)" = 0 ] || ok=1
+          grep PROBE stays.log leaves.log || true
+          docker logs server 2>&1 | grep PROBE || true
+          [ $ok = 0 ] || { cat stays.log leaves.log; docker logs server; exit 1; }

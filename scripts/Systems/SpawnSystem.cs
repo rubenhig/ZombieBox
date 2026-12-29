@@ -48,7 +48,7 @@ public partial class SpawnSystem : Node
     /// Server-only.
     /// </summary>
     /// <returns>The spawned Player instance, or null if spawn failed.</returns>
-    public Player SpawnPlayer(long peerId)
+    public Player SpawnPlayer(long peerId, Vector2 position)
     {
         if (!NetworkUtils.IsServer()) return null;
 
@@ -69,6 +69,7 @@ public partial class SpawnSystem : Node
         // 1. Instantiate player
         Player player = PlayerScene.Instantiate<Player>();
         player.Name = peerId.ToString();
+        player.Position = position;
 
         // 2. Inject dependencies BEFORE adding to tree (server-side)
         var tickManager = GetNode<TickManager>("../TickManager");
@@ -146,6 +147,14 @@ public partial class SpawnSystem : Node
         _bulletsContainer.AddChild(bullet, true);
 
         return bullet;
+    }
+
+    /// <summary>Elimina enemigos y balas para empezar otra partida. Solo servidor.</summary>
+    public void ClearEnemiesAndBullets()
+    {
+        if (!NetworkUtils.IsServer()) return;
+        foreach (Node node in _enemiesContainer.GetChildren()) node.QueueFree();
+        foreach (Node node in _bulletsContainer.GetChildren()) node.QueueFree();
     }
 
     /// <summary>

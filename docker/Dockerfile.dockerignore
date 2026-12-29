@@ -1,0 +1,9 @@
+.git
+.godot
+.vscode
+bin
+obj
+reports
+docs
+ruben.md
+kenney_top-down-shooter

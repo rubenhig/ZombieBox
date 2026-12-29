@@ -20,7 +20,7 @@ public partial class Enemy : CharacterBody2D, IDamageable
     [Signal]
     public delegate void DiedSignalEventHandler();
 
-    private CharacterBody2D _target;
+    private Player _target;
     private NavigationAgent2D _navAgent;
 
     public override void _Ready()
@@ -29,9 +29,6 @@ public partial class Enemy : CharacterBody2D, IDamageable
 
         // Connect avoidance callback
         _navAgent.VelocityComputed += OnVelocityComputed;
-
-        // Default behavior: find nearest player
-        _target = GetTree().GetFirstNodeInGroup("players") as CharacterBody2D;
     }
 
     /// <summary>
@@ -75,18 +72,11 @@ public partial class Enemy : CharacterBody2D, IDamageable
         // Server authority - only server calculates AI and physics
         if (!NetworkUtils.IsServer()) return;
 
-        // Find target if we don't have one
-        if (_target == null || !IsInstanceValid(_target))
+        _target = FindNearestAlivePlayer();
+        if (_target == null)
         {
-            _target = GetTree().GetFirstNodeInGroup("players") as CharacterBody2D;
-
-            if (_target == null)
-            {
-                // No target found, stop moving
-                Velocity = Vector2.Zero;
-                MoveAndSlide();
-                return;
-            }
+            Velocity = Vector2.Zero;
+            return;
         }
 
         // Update navigation target
@@ -120,13 +110,17 @@ public partial class Enemy : CharacterBody2D, IDamageable
         MoveAndSlide();
     }
 
-    /// <summary>
-    /// Manually set the target for this enemy to chase.
-    /// Useful for directing enemies to specific players.
-    /// </summary>
-    public void SetTarget(CharacterBody2D target)
+    private Player FindNearestAlivePlayer()
     {
-        _target = target;
+        Player nearest = null;
+        float best = float.MaxValue;
+        foreach (Node node in GetTree().GetNodesInGroup("players"))
+        {
+            if (node is not Player player || !player.IsAlive || player.IsQueuedForDeletion()) continue;
+            float distance = GlobalPosition.DistanceSquaredTo(player.GlobalPosition);
+            if (distance < best) (nearest, best) = (player, distance);
+        }
+        return nearest;
     }
 
     /// <summary>
@@ -137,7 +131,7 @@ public partial class Enemy : CharacterBody2D, IDamageable
     {
         if (!NetworkUtils.IsServer()) return;
 
-        if (body is IDamageable target)
+        if (body is Player { IsAlive: true } target)
         {
             target.TakeDamage(1);
             Die(); // Zombie attacks once then dies
