@@ -36,9 +36,21 @@ Qué se ha decidido, por qué y qué haría cambiarlo. Si otro documento contrad
 | **Límite 18, constante** | 100 ms | 98-100 % |
 | **Límite 18, constante** | 150 ms | 98-99 % |
 
-El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más latencia, la precisión del tirador empeora; es el límite aceptado.
+El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150 ms. Con más latencia, la precisión del tirador empeora; es el límite aceptado.
 
-**Precio a pagar**: favorece al tirador. Con 100 ms, la víctima está de media a 57 px de donde se la impacta, casi tres radios, así que a veces recibirá una bala que creía haber esquivado. Se revisa en el playtest ([#51](https://github.com/rubenhig/ZombieBox/issues/51)); la primera palanca es reducir el retraso de interpolación (4 ticks).
+**Precio a pagar**: favorece al tirador. A veces recibirás una bala que creías haber esquivado, porque el impacto se decide donde te veía quien disparó.
+
+**Colchones a medida** ([#97](https://github.com/rubenhig/ZombieBox/issues/97)): parte de ese retraso no es de la red, sino del margen que se deja por si algo llega tarde. Era fijo; ahora cada conexión usa el mínimo que necesita en su peor momento reciente (`Cushion`). Medido con tres bots, jitter de 5 ms y 2 % de pérdida, sin correcciones y con el 100 % de los impactos confirmados:
+
+| Latencia | Rebobinado antes | Ahora |
+|---|---|---|
+| 0 ms | 9,7 ticks (162 ms) | 7,1 ticks (118 ms) |
+| 100 ms | 16,1 ticks (268 ms) | 13,3 ticks (222 ms) |
+| 100 ms, jitter de 15 ms y 5 % de pérdida | 16,1 ticks (268 ms) | 14,1 ticks (235 ms) |
+
+**Descartado**: leer la red justo antes de simular cada tick. Ahorraría algo más, pero crea personajes en mitad de la física y Godot da errores.
+
+**Sin resolver**: anular los impactos a quien ya está a cubierto de la bala. En 359 impactos entre bots no hubo ninguno, así que no hay datos para decidirlo; se mira en los playtests (`covered` en las medidas).
 
 ---
 

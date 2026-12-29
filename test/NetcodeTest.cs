@@ -26,6 +26,34 @@ namespace ZombieBox.Test
             return predictor;
         }
 
+        // --- Colchones ---
+
+        /// <summary>Red estable con un tirón cada "every" ticks. Devuelve el colchón final y cuántas veces faltó.</summary>
+        private static (int Size, int Short) RunCushion(int start, int hiccup, int every, int ticks = 3000)
+        {
+            var cushion = new Cushion(0, 1);
+            int size = start, missing = 0;
+            for (int t = 1; t <= ticks; t++)
+            {
+                int left = size - (every > 0 && t % every == 0 ? hiccup : 0);
+                if (left < 0 && t > ticks / 2) missing++;
+                size += cushion.Update(left);
+            }
+            return (size, missing);
+        }
+
+        [TestCase]
+        public void CushionShrinksOnAGoodNetwork() => AssertThat(RunCushion(start: 6, hiccup: 0, every: 0)).IsEqual((1, 0));
+
+        [TestCase]
+        public void CushionGrowsToCoverTheHiccups()
+        {
+            // Aunque solo pase una vez por segundo: cuenta el peor momento, no la media.
+            var (size, missing) = RunCushion(start: 1, hiccup: 4, every: 60);
+            AssertThat(size).IsBetween(4, 5);
+            AssertThat(missing).IsEqual(0);
+        }
+
         // --- Mensajes ---
 
         private static List<PlayerCommand> RoundTrip(byte[] data, out bool ok)

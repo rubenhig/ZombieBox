@@ -81,9 +81,9 @@ Todo lo que ocurre cada tick pasa por `NetcodeSystem`: en el servidor aplica com
 
 ### 3.3 Reloj
 
-El cliente va **por delante** del servidor, lo justo para que sus inputs lleguen a tiempo. En cada snapshot el servidor le dice cuántos ticks de margen le sobran. El objetivo es entre 2 y 5: por debajo el cliente ejecuta un tick extra, por encima se salta uno, como mucho dos ajustes por segundo. Si se aleja mucho, por ejemplo al conectar, salta de golpe.
+El cliente va **por delante** del servidor, lo justo para que sus inputs lleguen a tiempo. En cada snapshot el servidor le dice cuántos ticks de margen le sobran. Si en algún momento faltan, el cliente ejecuta un tick extra; si sobran durante unos segundos, se salta uno. Si se aleja mucho, por ejemplo al conectar, salta de golpe.
 
-Los rivales se dibujan **4 ticks por detrás** del último snapshot, con un reloj propio que se corrige igual de despacio.
+Los rivales se dibujan **un poco por detrás** del último snapshot, con un reloj propio. Los dos márgenes, el de los comandos y el de los rivales, los lleva `Cushion`: se quedan en lo mínimo que cada conexión necesita en su peor momento reciente.
 
 ### 3.4 Predicción, interpolación y compensación
 

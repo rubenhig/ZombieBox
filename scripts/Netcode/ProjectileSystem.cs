@@ -26,9 +26,9 @@ namespace ZombieBox.Netcode
             public HashSet<int> KnownBy;
         }
 
-        /// <summary>Servidor: una bala ha dado a alguien.</summary>
+        /// <summary>Servidor: una bala ha dado a alguien. SeenAt es dónde lo veía quien disparó.</summary>
         public event Action<HitEvent> Hit;
-        public readonly record struct HitEvent(int Shooter, int ShotTick, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy);
+        public readonly record struct HitEvent(int Shooter, int ShotTick, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy, Vector2 From, Vector2 SeenAt);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
         /// <summary>Servidor: una bala ha chocado con una pared o barricada.</summary>
@@ -106,12 +106,13 @@ namespace ZombieBox.Netcode
             Advance(bullet =>
             {
                 Node2D best = null;
+                Vector2 seenAt = default;
                 float bestDistance = float.MaxValue;
                 void Consider(Node2D body, RemoteHistory history, int rewind, float radius)
                 {
                     if (!history.SampleExact(tick - rewind, out Vector2 position)) return;
                     if (!Touches(bullet, position, radius, out float distance) || distance >= bestDistance) return;
-                    (best, bestDistance) = (body, distance);
+                    (best, bestDistance, seenAt) = (body, distance, position);
                 }
 
                 foreach (Player p in _players.GetChildren().OfType<Player>())
@@ -123,7 +124,7 @@ namespace ZombieBox.Netcode
                         Consider(e, Get(_enemyHistory, e.NetId), bullet.Rewind == 0 ? 0 : bullet.Rewind + NetcodeSystem.EnemyExtraDelay, EnemyRadius);
 
                 if (best == null) return false;
-                Hit?.Invoke(new HitEvent(bullet.Shooter, bullet.ShotTick, bullet.Position, best, bullet.Weapon, bullet.KnownBy));
+                Hit?.Invoke(new HitEvent(bullet.Shooter, bullet.ShotTick, bullet.Position, best, bullet.Weapon, bullet.KnownBy, bullet.From, seenAt));
                 return true;
             });
         }
