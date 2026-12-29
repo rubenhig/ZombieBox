@@ -13,6 +13,7 @@ public partial class NetSpike : Node2D
 {
     const float Speed = 300, BulletSpeed = 900, Radius = 20, Dt = 1f / 60f;
     const int InputRedundancy = 8, History = 256, BulletLife = 90, FireEvery = 8;
+    string _shot; bool _shotDone;
     static readonly Rect2 Wall = new(860, 340, 200, 400);
     static readonly Rect2 Arena = new(200, 100, 1520, 880);
 
@@ -52,6 +53,7 @@ public partial class NetSpike : Node2D
         _server = Get("--role", "client") == "server"; _bot = Array.IndexOf(a, "--bot") >= 0;
         _oneWay = double.Parse(Get("--rtt", "0"), ci) / 2000; _jitter = double.Parse(Get("--jitter", "0"), ci) / 1000; _loss = double.Parse(Get("--loss", "0"), ci);
         _seconds = double.Parse(Get("--seconds", "30"), ci); _decay = Get("--rewind", "const"); _interp = int.Parse(Get("--interp", "4")); _cap = int.Parse(Get("--cap", "12")); _port = int.Parse(Get("--port", "7801"));
+        _shot = Get("--screenshot", "");
         AddWall(Wall);
         AddWall(new Rect2(Arena.Position - new Vector2(50, 50), new Vector2(Arena.Size.X + 100, 50))); AddWall(new Rect2(Arena.Position.X - 50, Arena.End.Y, Arena.Size.X + 100, 50));
         AddWall(new Rect2(Arena.Position - new Vector2(50, 0), new Vector2(50, Arena.Size.Y))); AddWall(new Rect2(Arena.End.X, Arena.Position.Y, 50, Arena.Size.Y));
@@ -117,6 +119,7 @@ public partial class NetSpike : Node2D
         while (_in.TryDequeue(out var m)) OnPacket(m.Item1, m.Item2);
         if (_server) ServerTick(); else ClientFrame();
         Flush(); QueueRedraw();
+        if (_shot != "" && !_shotDone && _clock > 5) { _shotDone = true; GetViewport().GetTexture().GetImage().SavePng(_shot); }
         if (_clock > _seconds) { Report(); GetTree().Quit(); }
     }
 
