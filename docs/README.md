@@ -4,6 +4,7 @@
 |-----------|----------------|
 | [roadmap.md](./roadmap.md) | Hitos, orden y forma de trabajar con issues |
 | [game-design.md](./game-design.md) | Visión, mecánicas, modos y alcance del MVP |
+| [ideas.md](./ideas.md) | Banco de ideas por partes: base común, multijugador y Zombies |
 | [decisions.md](./decisions.md) | Decisiones tomadas y su motivo. Manda sobre el resto |
 | [ui-flow.md](./ui-flow.md) | Pantallas, qué muestra cada una y sus reglas |
 | [visual-guide.md](./visual-guide.md) | Aspecto provisional y licencias de los recursos |
