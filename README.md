@@ -30,5 +30,4 @@ See **[docs/README.md](./docs/README.md)** for the full documentation index, inc
 - **[Game Design Document](./docs/game-design.md)** — Game vision, mechanics, enemies, progression, MVP scope
 - **[Architecture](./docs/architecture.md)** — Technical reference: networking model, systems, project structure
 - **[Roadmap](./docs/roadmap.md)** — Milestones and workflow
-- **[Phase 2 Plan](./docs/phases/phase2-netcode-plan.md)** — Netcode implementation plan (prediction, interpolation, lag compensation)
 - **[Nakama Integration](./docs/nakama-integration.md)** — Backend integration design (Phase 4)

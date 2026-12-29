@@ -32,7 +32,7 @@ El MVP es el final de **M4**: un grupo de 2 a 8 amigos descarga el juego, entra 
 
 1. Una partida completa con 8 clientes automáticos acaba sin errores.
 2. Con 100 ms de latencia y 2 % de pérdida, el movimiento propio es inmediato y los disparos cumplen el margen fijado en la prueba de netcode.
-3. Los clientes no reciben la posición de rivales ocultos, si así se decide en #47.
+3. Los clientes no reciben la posición de rivales ocultos ([D2](./decisions.md)).
 4. Las builds arrancan y se conectan a un servidor remoto.
 5. Se ha probado con amigos. Este punto no se puede automatizar.
 
@@ -41,7 +41,7 @@ El MVP es el final de **M4**: un grupo de 2 a 8 amigos descarga el juego, entra 
 - **Varios modos sobre una base común.** Primero Deathmatch, después Zombies.
 - **Netcode diseñado para PvP** desde el principio, con hasta 8 jugadores.
 - **PC con juego cruzado** entre Windows, macOS y Linux. Móvil se evalúa después del Deathmatch.
-- **Godot y C#**, a confirmar con una prueba corta de netcode dentro de M1. Si no convence, se valora Unity.
+- **Godot y C#, confirmado.** La [prueba de netcode](https://github.com/rubenhig/ZombieBox/issues/48) confirmó entre el 98 y el 100 % de los impactos con 50, 100 y 150 ms, sin correcciones apreciables, y el 29 de diciembre de 2026 se probó jugando con 100 ms con buen resultado. No se valora Unity.
 
 De M5 en adelante el alcance es provisional.
 
