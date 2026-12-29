@@ -54,6 +54,9 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Rondas ganadas, en los modos que las tienen.</summary>
     [Export] public int Wins { get => _wins; set { _wins = value; EmitSignal(SignalName.ScoreChanged); } }
 
+    /// <summary>Barricadas que le quedan por colocar.</summary>
+    [Export] public int Barricades { get; set; }
+
     public bool IsAlive => _health > 0;
 
     /// <summary>Si los demás chocan con él.</summary>

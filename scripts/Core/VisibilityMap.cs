@@ -16,18 +16,32 @@ public class VisibilityMap
     public const float PeekMargin = 65;
     private const float Far = 6000;
 
-    private readonly Rect2[] _walls;
-    private readonly Vector2[] _corners;
+    /// <summary>Paredes del mapa, sin contar las que se añaden durante la partida.</summary>
+    public IReadOnlyList<Rect2> Walls { get; }
+    private Rect2[] _walls, _extra = Array.Empty<Rect2>();
+    private Vector2[] _corners;
+
+    /// <summary>Lo que tapa ahora además de las paredes: las barricadas en pie.</summary>
+    public Rect2[] Extra { get => _extra; set { _extra = value; Rebuild(); } }
+    /// <summary>Cambia cada vez que lo hace lo que tapa.</summary>
+    public int Version { get; private set; }
 
     public VisibilityMap(IEnumerable<Rect2> walls)
     {
-        _walls = walls.ToArray();
+        Walls = walls.ToArray();
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        Version++;
+        _walls = Walls.Concat(_extra).ToArray();
         _corners = _walls.SelectMany(r => new[] { r.Position, r.End, new Vector2(r.End.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y) }).Distinct().ToArray();
     }
 
     public bool HasWalls => _walls.Length > 0;
 
-    public bool IsInsideWall(Vector2 point) => _walls.Any(r => r.HasPoint(point));
+    public bool IsInsideWall(Vector2 point, float margin = 0) => _walls.Any(r => r.Grow(margin).HasPoint(point));
 
     public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
 

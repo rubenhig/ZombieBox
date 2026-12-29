@@ -175,6 +175,8 @@ public partial class IntegrationProbe : Node
             Check("puntúa quien queda vivo", round.RoundWinner == (Session.Players.FirstOrDefault(p => p.IsAlive)?.DisplayName ?? ""));
             await Until("empieza otra con todos vivos", () => !round.RoundOver && Session.Players.All(p => p.IsAlive && p.Health == Player.MaxHealth) || State != GameState.Playing);
         }
+        GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}");
+        Check("se han puesto barricadas", Session.Barricades.Placed > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
@@ -192,15 +194,17 @@ public partial class IntegrationProbe : Node
         await Until("juego una ronda", () => Me.IsAlive && Session.Mode.CanShoot(Session.Netcode.Tick), LaunchOptions.RoundSeconds.Value * 2);
         if (leaves) { await Seconds(2); return; }
 
-        bool watched = false, closed = false;
+        bool watched = false, closed = false, barricade = false;
         await Until("acaba la partida", () =>
         {
             if (Session.Viewed is { } v && v != Me && v.Visible) watched = true;
+            barricade |= Session.Barricades.All.Any();
             closed |= Session.Mode.SafeArea(Session.Netcode.Tick) is { } area && area != Session.Level.Bounds;
             return State == GameState.GameOver;
         }, 240);
         await Seconds(1);
         Check("he visto cerrarse la caja", closed);
+        Check("he visto alguna barricada", barricade);
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
@@ -255,8 +259,12 @@ public partial class IntegrationProbe : Node
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Session.Mode is LastStandingMode, 60);
         int Tick() => Session.Netcode.Tick;
-        await Seconds(1);
+        await Until("elijo dónde poner una barricada", () => Me.Input.Placing);
+        await Seconds(0.3);
         await Shot("ronda-preparacion");
+        await Until("la tengo montada", () => Session.Barricades.All.Any(b => b.IsUp(Tick())));
+        await Seconds(0.3);
+        await Shot("ronda-barricada");
         await Until("la caja se está cerrando", () => Session.Mode.SafeArea(Tick()) is { } a && a.Size.X < Session.Level.Bounds.Value.Size.X * 0.7f, 120);
         await Shot("ronda-caja");
         await Until("caigo y sigo a otro", () => !Me.IsAlive && Session.Viewed != Me || State != GameState.Playing, 120);

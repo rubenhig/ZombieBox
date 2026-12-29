@@ -12,7 +12,7 @@ public partial class SoundSystem : Node2D
     private const int Voices = 32;
     /// <summary>Hasta dónde se oye cada cosa, en píxeles.</summary>
     public const float ShotRange = 3000, StepRange = 450;
-    private const float OtherRange = 1100;
+    public const float OtherRange = 1100;
 
     private static readonly Dictionary<string, AudioStream> Streams = new();
     private readonly AudioStreamPlayer2D[] _voices = new AudioStreamPlayer2D[Voices];

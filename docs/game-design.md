@@ -100,6 +100,8 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Ratón | Apuntar | Todos |
 | Click izquierdo | Disparar (mantener en automáticas) | Todos |
 | Q | Cambiar arma | Todos |
+| R | Recargar | Todos |
+| 1 y clic | Colocar barricada (clic derecho cancela) | Último en pie |
 | E cerca de un aliado caído | Revivir | Zombies |
 | F | Comprar arma o perk, abrir puerta | Zombies |
 

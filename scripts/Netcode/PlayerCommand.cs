@@ -17,6 +17,8 @@ namespace ZombieBox.Netcode
         public bool Fire;
         /// <summary>Está recargando. Se repite cada tick, para que perder un paquete no importe.</summary>
         public bool Reload;
+        /// <summary>Coloca una barricada delante.</summary>
+        public bool Place;
         public int Weapon;
         /// <summary>Tick de los rivales que el jugador tenía en pantalla.</summary>
         public int ViewTick;
@@ -44,7 +46,7 @@ namespace ZombieBox.Netcode
                 w.Write(Pack(c.Move.X));
                 w.Write(Pack(c.Move.Y));
                 w.Write(c.Aim);
-                w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | c.Weapon << 2));
+                w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | (c.Place ? 4 : 0) | c.Weapon << 4));
                 w.Write((byte)Math.Clamp(c.Tick - c.ViewTick, 0, 255));
             }
         }
@@ -66,7 +68,8 @@ namespace ZombieBox.Netcode
                     byte flags = r.ReadByte();
                     c.Fire = (flags & 1) != 0;
                     c.Reload = (flags & 2) != 0;
-                    c.Weapon = flags >> 2;
+                    c.Place = (flags & 4) != 0;
+                    c.Weapon = flags >> 4;
                     c.ViewTick = c.Tick - r.ReadByte();
                     if (!float.IsFinite(c.Aim)) return false;
                     result.Add(c);

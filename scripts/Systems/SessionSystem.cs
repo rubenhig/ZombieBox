@@ -21,6 +21,7 @@ public partial class SessionSystem : Node
     private ProjectileSystem _projectiles;
     private FogOverlay _fog;
     private EffectsSystem _effects;
+    public BarricadeSystem Barricades { get; private set; }
 
     public SoundSystem Sound { get; private set; }
     public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
@@ -65,6 +66,9 @@ public partial class SessionSystem : Node
         GetNode("World").AddChild(new BoxOverlay { Name = "Box", Session = this });
         _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Viewed = () => Viewed, Players = () => Players };
         GetNode("World").AddChild(_effects);
+        Barricades = new BarricadeSystem { Name = "Barricades", CurrentTick = () => Netcode.Tick, Preview = PreviewBarricade };
+        GetNode("World").AddChild(Barricades);
+        Netcode.Barricades = Barricades;
         Sound = new SoundSystem { Name = "Sound", Viewed = () => Viewed };
         AddChild(Sound);
         _projectiles.ShotShown += (id, angle, weapon, seen) =>
@@ -90,7 +94,9 @@ public partial class SessionSystem : Node
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
         Netcode.ServerTicked += OnServerTick;
         Netcode.Spectated = dead => Mode.Spectated(dead);
-        Netcode.NoiseHeard += (position, weapon) => Sound.PlayAt(weapon?.Sound ?? "step", position, hidden: true);
+        Netcode.NoiseHeard += (position, sound) => Sound.PlayAt(sound, position, hidden: true);
+        Netcode.BarricadeChanged += (position, sound) => Sound.PlayAt(sound, position);
+        if (NetworkUtils.IsServer()) _projectiles.WallHit += (body, weapon) => { if (Mode.AllowsDamage) Netcode.DamageBarricade(body, weapon.Damage); };
         Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
         Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
         AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
@@ -134,6 +140,7 @@ public partial class SessionSystem : Node
         Level = GD.Load<PackedScene>(Mode.LevelPath).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
         Netcode.Visibility = _projectiles.Visibility = _fog.Map = _effects.Visibility = Level.Visibility;
+        Barricades.Configure(Level);
         ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
@@ -219,6 +226,7 @@ public partial class SessionSystem : Node
     {
         SpawnSystem.ClearEnemies();
         _projectiles.Clear();
+        Barricades.Clear();
         Log.Start(Netcode.Tick);
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
@@ -233,6 +241,7 @@ public partial class SessionSystem : Node
     public void RespawnAll()
     {
         _projectiles.Clear();
+        Barricades.Clear();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         List<Player> players = Players.ToList();
         foreach (Player player in players) player.Health = 0;
@@ -240,6 +249,7 @@ public partial class SessionSystem : Node
         {
             Log.Born(player, Netcode.Tick);
             player.Respawn(Mode.SpawnPosition(player), 0);
+            player.Barricades = Mode.Barricades;
         }
     }
 
@@ -296,6 +306,7 @@ public partial class SessionSystem : Node
         if (_names.TryGetValue(id, out string name)) player.DisplayName = name;
         Log.Born(player, Netcode.Tick);
         player.ResetForMatch(Mode.SpawnPosition(player));
+        player.Barricades = Mode.Barricades;
     }
 
     private void OnBulletHit(ProjectileSystem.HitEvent hit)
@@ -371,6 +382,21 @@ public partial class SessionSystem : Node
 
         if (Viewed is { } viewed && viewed != _cameraOwner && viewed.IsInsideTree()) SetUpCamera(viewed);
         if (IsInstanceValid(_camera)) _camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
+    }
+
+    private (Rect2 Rect, bool Fits)? _preview;
+    private (Rect2, int) _previewFor;
+
+    /// <summary>Silueta de la barricada que se va a colocar. </summary>
+    private (Rect2, bool)? PreviewBarricade()
+    {
+        if (LocalPlayer is not { IsAlive: true } me || !me.Input.Placing) return _preview = null;
+        // Comprobarlo lleva unos milisegundos: basta con hacerlo si cambia de sitio o de vez en cuando.
+        var now = (BarricadeRules.Place(me.Position, me.Rotation), Netcode.Tick / 10);
+        if (_preview == null || now != _previewFor) _preview = Barricades.Plan(me, Players.Where(p => p.Visible));
+        _previewFor = now;
+        me.Input.PlacementFits = _preview.Value.Fits;
+        return _preview;
     }
 
     private Player _cameraOwner;

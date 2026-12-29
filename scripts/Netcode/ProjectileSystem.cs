@@ -31,6 +31,8 @@ namespace ZombieBox.Netcode
         public readonly record struct HitEvent(int Shooter, int ShotTick, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
+        /// <summary>Servidor: una bala ha chocado con una pared o barricada.</summary>
+        public event Action<GodotObject, WeaponData> WallHit;
         /// <summary>Cliente: alguien dispara: quién, ángulo, arma y si se ha visto salir la bala. No se avisa de las que ya venían volando.</summary>
         public event Action<int, float, WeaponData, bool> ShotShown;
         /// <summary>Una bala que se descubre más tarde que esto salió de alguien que no se veía.</summary>
@@ -205,6 +207,7 @@ namespace ZombieBox.Netcode
                 {
                     _bullets.RemoveAt(i);
                     ImpactShown?.Invoke(b.Position, b.Direction, false, false);
+                    WallHit?.Invoke((GodotObject)wall["collider"], b.Weapon);
                 }
                 else _bullets[i] = b;
             }
