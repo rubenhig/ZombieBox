@@ -63,7 +63,7 @@ done
 grep -h '^RANKING' "$logs"/dm-* | sort | uniq -c
 [ "$(grep -h '^RANKING' "$logs"/dm-* | sort -u | wc -l)" -eq 1 ] || { echo 'marcadores distintos'; failed=1; }
 [ "$(grep -h '^RANKING' "$logs"/ls-* | sort -u | wc -l)" -eq 1 ] || { echo 'marcadores distintos en Último en pie'; failed=1; }
-grep -h '^PARTIDAS' "$logs"/raffle-* | sort | uniq -c
+grep -h '^PARTIDAS' "$logs"/raffle-* | sort | uniq -c || true
 [ "$(grep -h '^PARTIDAS' "$logs"/raffle-* | sort -u | wc -l)" -eq 1 ] || { echo 'no todos han jugado a lo mismo'; failed=1; }
 # El ajuste guardado y el resumen de la partida.
 grep -q '"respawn": *2' "$logs/playtest/tuning.json" || { echo 'no se guardó el ajuste'; failed=1; }
