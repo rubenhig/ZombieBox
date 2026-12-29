@@ -18,9 +18,21 @@ Qué se ha decidido, por qué y qué haría cambiarlo. Si otro documento contrad
 | Servidor | Valida vida, cadencia y arma. Simula la bala real y decide los impactos |
 | Resto de clientes | Reciben el disparo (origen, dirección, tick) y simulan la bala en local, sin recibir su posición cada tick |
 
-**Compensación**: el disparo indica el tick en que se hizo y el tick de los rivales que se veía en pantalla. La diferencia es el retraso de visión del tirador. El servidor comprueba la bala contra las posiciones de los rivales con ese retraso, limitado a **12 ticks (200 ms)**. Las paredes no se rebobinan, porque no se mueven.
+**Compensación**: el disparo indica el tick en que se hizo y el tick de los rivales que se veía en pantalla. La diferencia es el retraso de visión del tirador. El servidor comprueba la bala contra las posiciones de los rivales con ese retraso, constante durante todo el vuelo y limitado a **18 ticks (300 ms)**. Las paredes no se rebobinan, porque no se mueven.
 
-**Riesgo conocido**: compensar durante todo el vuelo favorece al tirador, y quien esquiva puede recibir una bala que en su pantalla falló. La prueba de netcode ([#48](https://github.com/rubenhig/ZombieBox/issues/48)) compara dos variantes: retraso constante y retraso que se reduce durante el vuelo.
+**Por qué 18 ticks y constante**: medido en la prueba de netcode ([#48](https://github.com/rubenhig/ZombieBox/issues/48)) con dos bots, jitter de 5 a 15 ms y pérdida del 2 al 5 %. La columna indica cuántos impactos vistos por el tirador confirma el servidor.
+
+| Variante | Latencia (ida y vuelta) | Confirmados |
+|----------|-------------------------|-------------|
+| Límite 12, constante | 100 ms | 80-82 % |
+| Límite 18, se reduce en vuelo | 100 ms | 43-48 % |
+| **Límite 18, constante** | 50 ms | 98-100 % |
+| **Límite 18, constante** | 100 ms | 98-100 % |
+| **Límite 18, constante** | 150 ms | 98-99 % |
+
+El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más latencia, la precisión del tirador empeora; es el límite aceptado.
+
+**Precio a pagar**: favorece al tirador. Con 100 ms, la víctima está de media a 57 px de donde se la impacta, casi tres radios, así que a veces recibirá una bala que creía haber esquivado. Se revisa en el playtest ([#51](https://github.com/rubenhig/ZombieBox/issues/51)); la primera palanca es reducir el retraso de interpolación (4 ticks).
 
 ---
 
@@ -46,7 +58,7 @@ Qué se ha decidido, por qué y qué haría cambiarlo. Si otro documento contrad
 
 ## D3. Movimiento y disparos con mensajes propios
 
-**Decisión** (base para [#10](https://github.com/rubenhig/ZombieBox/issues/10), a confirmar en la prueba de netcode): `MultiplayerSynchronizer` y `MultiplayerSpawner` se quedan para lo que cambia poco. Lo que ocurre cada tick usa mensajes propios.
+**Decisión** (base para [#10](https://github.com/rubenhig/ZombieBox/issues/10), confirmada con datos en [#48](https://github.com/rubenhig/ZombieBox/issues/48)): `MultiplayerSynchronizer` y `MultiplayerSpawner` se quedan para lo que cambia poco. Lo que ocurre cada tick usa mensajes propios.
 
 | Dato | Mecanismo |
 |------|-----------|
@@ -56,6 +68,10 @@ Qué se ha decidido, por qué y qué haría cambiarlo. Si otro documento contrad
 | Vida propia, marcador, tiempo y estado de partida | Sincronización de Godot |
 
 **Por qué**: la sincronización automática no garantiza un input por tick, que es lo que necesita la predicción, ni permite un snapshot distinto por jugador con su último input confirmado.
+
+**Resultado de la prueba**: predicción sin correcciones en condiciones normales (2 en todos los ensayos con la versión final) y unos 18 kbps de bajada por cliente con 2 jugadores. Falta medirlo con 8.
+
+**Trampa a evitar**: los paquetes se guardan al llegar y se procesan dentro de `_PhysicsProcess`. Fuera de él, `MoveAndSlide` usa el tiempo de render y la resimulación avanza de menos. En la prueba causó correcciones en el 25-49 % de los snapshots.
 
 ---
 
