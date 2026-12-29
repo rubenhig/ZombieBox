@@ -1,0 +1,159 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>
+/// Efectos de lo que ocurre: fogonazos, impactos, muertes, apariciones y nombres. Solo
+/// dibuja. Nada de lo que hay aquí puede delatar a quien no se ve: cada efecto comprueba la
+/// línea de visión al crearse.
+/// </summary>
+public partial class EffectsSystem : Node2D
+{
+    private enum Kind { Muzzle, WallHit, BodyHit, Spawn }
+    private record struct Effect(Kind Kind, Vector2 Position, float Angle, double Born, float Life, uint Seed);
+    private record struct Corpse(Vector2 Position, float Angle, Texture2D Texture, double Born);
+
+    private const float MuzzleDistance = 34, CorpseSeconds = 10;
+    private static readonly Color Blood = new("8e1f1c"), Spark = new("ffd76a");
+
+    private readonly List<Effect> _effects = new();
+    private readonly List<Corpse> _corpses = new();
+    private Node2D _ground;
+    private double _now;
+    private float _shake;
+
+    public Func<IEnumerable<Player>> Players { get; set; } = Enumerable.Empty<Player>;
+    public Func<Player> LocalPlayer { get; set; } = () => null;
+    public VisibilityMap Visibility { get; set; } = new(Array.Empty<Rect2>());
+
+    public override void _Ready()
+    {
+        // Encima de la niebla y las paredes; lo del suelo, debajo de los personajes.
+        ZIndex = FogOverlay.Layer + 2;
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+        _ground = new Node2D { Name = "Ground", ZAsRelative = false, ZIndex = 0, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
+        _ground.Draw += DrawGround;
+        GetParent().GetNode("Level").AddSibling(_ground);
+    }
+
+    public void Clear()
+    {
+        _effects.Clear();
+        _corpses.Clear();
+    }
+
+    // --- Lo que ocurre ---
+
+    public void Shot(Player shooter, float angle)
+    {
+        if (!shooter.Visible) return;
+        shooter.Visuals.Recoil();
+        Add(Kind.Muzzle, shooter.Position + Vector2.FromAngle(angle) * MuzzleDistance, angle, 0.06f);
+        if (shooter == LocalPlayer()) _shake = Mathf.Max(_shake, 2.5f);
+    }
+
+    public void Impact(Vector2 position, Vector2 direction, bool body) =>
+        Add(body ? Kind.BodyHit : Kind.WallHit, position, direction.Angle(), body ? 0.3f : 0.22f);
+
+    /// <summary>Vigila la vida de un jugador para mostrar golpes, muertes y apariciones.</summary>
+    public void Watch(Player player)
+    {
+        int last = player.Health;
+        player.HealthChanged += health =>
+        {
+            bool me = player == LocalPlayer();
+            if (health < last && me) _shake = Mathf.Max(_shake, 7);
+            if (health <= 0 && last > 0 && player.Visuals.WasShown)
+                _corpses.Add(new Corpse(player.Position, player.Rotation, CharacterSkins.Get(player.Skin, "stand"), _now));
+            // De los rivales, la posición nueva llega después: su aparición se nota por el parpadeo.
+            if (health > 0 && last <= 0 && me) Callable.From(() => Add(Kind.Spawn, player.Position, 0, 0.5f)).CallDeferred();
+            last = health;
+        };
+    }
+
+    private void Add(Kind kind, Vector2 position, float angle, float life)
+    {
+        if (LocalPlayer() is { } me && !Visibility.CanSee(me.Position, position, 0, 4)) return;
+        _effects.Add(new Effect(kind, position, angle, _now, life, GD.Randi()));
+    }
+
+    // --- Dibujo ---
+
+    public override void _Process(double delta)
+    {
+        _now += delta;
+        _effects.RemoveAll(e => _now - e.Born > e.Life);
+        _corpses.RemoveAll(c => _now - c.Born > CorpseSeconds);
+        _shake = Mathf.MoveToward(_shake, 0, (float)delta * 35);
+        if (LocalPlayer()?.GetNodeOrNull<Camera2D>("Camera") is { } camera)
+            camera.Offset = new Vector2(GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 2 * _shake;
+        QueueRedraw();
+        _ground.QueueRedraw();
+    }
+
+    private void DrawGround()
+    {
+        foreach (Corpse c in _corpses)
+        {
+            float age = (float)(_now - c.Born), alpha = Mathf.Min(1, (CorpseSeconds - age) / 2);
+            float spread = Mathf.Min(1, age * 3);
+            _ground.DrawCircle(c.Position, 14 + 16 * spread, new Color(Blood, 0.55f * alpha));
+            _ground.DrawCircle(c.Position + Vector2.FromAngle(c.Angle) * 18, 10 * spread, new Color(Blood, 0.55f * alpha));
+            _ground.DrawSetTransform(c.Position, c.Angle, new Vector2(1.1f, 1.1f));
+            _ground.DrawTexture(c.Texture, -c.Texture.GetSize() / 2, new Color(0.45f, 0.4f, 0.4f, alpha));
+            _ground.DrawSetTransform(Vector2.Zero);
+        }
+    }
+
+    public override void _Draw()
+    {
+        foreach (Effect e in _effects)
+        {
+            float t = (float)(_now - e.Born) / e.Life;
+            switch (e.Kind)
+            {
+                case Kind.Muzzle:
+                    Vector2 forward = Vector2.FromAngle(e.Angle), side = forward.Orthogonal() * 9 * (1 - t);
+                    DrawColoredPolygon(new[] { e.Position + side, e.Position + forward * (30 - 14 * t), e.Position - side, e.Position - forward * 8 }, new Color(1, 0.85f, 0.4f, 0.95f));
+                    DrawCircle(e.Position, 7 * (1 - t) + 1, Colors.White);
+                    break;
+                case Kind.WallHit:
+                    Burst(e, t, 6, e.Angle + Mathf.Pi, 1.1f, 34, 3, Spark);
+                    break;
+                case Kind.BodyHit:
+                    Burst(e, t, 9, e.Angle, 0.9f, 48, 5, new Color("c8302b"));
+                    break;
+                case Kind.Spawn:
+                    DrawArc(e.Position, 24 + 50 * t, 0, Mathf.Tau, 40, new Color(Ui.Accent, 1 - t), 5);
+                    break;
+            }
+        }
+        DrawNames();
+    }
+
+    /// <summary>Trazos que salen en abanico. La semilla hace que cada uno mantenga su rumbo.</summary>
+    private void Burst(Effect e, float t, int count, float angle, float spread, float reach, float width, Color color)
+    {
+        var rng = new Random((int)e.Seed);
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 direction = Vector2.FromAngle(angle + (float)(rng.NextDouble() * 2 - 1) * spread);
+            float distance = reach * (0.4f + 0.6f * (float)rng.NextDouble()) * Mathf.Sqrt(t);
+            DrawLine(e.Position + direction * distance * 0.6f, e.Position + direction * distance, new Color(color, 1 - t), width * (1 - t * 0.6f));
+        }
+    }
+
+    private void DrawNames()
+    {
+        Font font = ThemeDB.FallbackFont;
+        Player me = LocalPlayer();
+        foreach (Player player in Players())
+        {
+            if (player == me || !player.Visible || !player.IsAlive) continue;
+            Vector2 position = player.GlobalPosition + new Vector2(-100, -36);
+            DrawStringOutline(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, 6, new Color(0, 0, 0, 0.8f));
+            DrawString(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, Ui.Text);
+        }
+    }
+}

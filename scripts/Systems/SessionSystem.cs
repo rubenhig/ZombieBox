@@ -20,6 +20,7 @@ public partial class SessionSystem : Node
     private GameStateManager _gameState;
     private ProjectileSystem _projectiles;
     private FogOverlay _fog;
+    private EffectsSystem _effects;
     public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
 
     private readonly Dictionary<long, string> _names = new();
@@ -56,6 +57,14 @@ public partial class SessionSystem : Node
         Node enemies = GetNode("World/Entities/Enemies");
         _fog = new FogOverlay { Name = "Fog", LocalPlayer = () => LocalPlayer };
         GetNode("World").AddChild(_fog);
+        _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Players = () => Players };
+        GetNode("World").AddChild(_effects);
+        _projectiles.ShotShown += (id, angle) => { if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } p) _effects.Shot(p, angle); };
+        _projectiles.ImpactShown += (position, direction, body, mine) =>
+        {
+            _effects.Impact(position, direction, body);
+            if (body && mine) _hud.ShowHit();
+        };
         _projectiles.Viewpoint = () => LocalPlayer?.Position;
 
         SpawnSystem.Configure(_playersContainer, enemies);
@@ -104,7 +113,7 @@ public partial class SessionSystem : Node
         Level?.QueueFree();
         Level = GD.Load<PackedScene>(Mode.LevelPath).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
-        Netcode.Visibility = _projectiles.Visibility = _fog.Map = Level.Visibility;
+        Netcode.Visibility = _projectiles.Visibility = _fog.Map = _effects.Visibility = Level.Visibility;
         KillLimit = Mode.KillLimit;
         foreach (Player player in Players) SetUpCamera(player);
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
@@ -237,9 +246,18 @@ public partial class SessionSystem : Node
         else ReturnToLobby();
     }
 
+    /// <summary>Crea al jugador con un personaje que nadie más tenga.</summary>
+    private Player AddPlayer(long id)
+    {
+        var used = Players.Select(p => p.Skin).ToHashSet();
+        Player player = SpawnSystem.SpawnPlayer(id);
+        player.Skin = Enumerable.Range(0, CharacterSkins.Count).FirstOrDefault(s => !used.Contains(s));
+        return player;
+    }
+
     private void SpawnPlayer(long id)
     {
-        Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? SpawnSystem.SpawnPlayer(id);
+        Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? AddPlayer(id);
         if (_names.TryGetValue(id, out string name)) player.DisplayName = name;
         Log.Born(player, Netcode.Tick);
         player.ResetForMatch(Mode.SpawnPosition(player));
@@ -262,6 +280,7 @@ public partial class SessionSystem : Node
         var state = (GameState)stateIdx;
         _lobbyScreen.Visible = state == global::GameState.WaitingToStart;
         _hud.OnStateChanged(state);
+        if (state == global::GameState.Playing) _effects.Clear();
         if (state == global::GameState.Playing && !NetworkUtils.IsServer()) Netcode.ResetForMatch();
         UpdateLobby();
     }
@@ -288,6 +307,7 @@ public partial class SessionSystem : Node
                     RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", victim.PeerId);
             };
 
+        _effects.Watch(player);
         // El nodo aún está entrando en el árbol.
         Callable.From(() => { if (IsInstanceValid(player)) SetUpCamera(player); }).CallDeferred();
     }

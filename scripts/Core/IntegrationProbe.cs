@@ -109,6 +109,7 @@ public partial class IntegrationProbe : Node
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         Check("conozco el modo", Session.Mode is DeathmatchMode);
         await Until("el HUD está visible", () => Session.GetNode<HUD>("UI/HUD").IsNodeReady() && Session.KillLimit == 4);
+        Check("cada jugador tiene su personaje", Session.Players.Select(p => p.Skin).Distinct().Count() == Session.Players.Count());
         Check("el HUD no tapa el ratón", !Session.GetNode<HUD>("UI/HUD").MouseBlockers().Any());
         await Until("el servidor me deja ajustar", () => Session.Tuning.Enabled);
         if (asksRematch)

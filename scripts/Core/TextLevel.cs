@@ -12,6 +12,9 @@ public partial class TextLevel : Level
     public const int Cell = 64;
     private static readonly Color WallFill = new(0.23f, 0.25f, 0.29f), WallEdge = new(0.62f, 0.74f, 0.76f);
 
+    /// <summary>La madera, algo más apagada para que resalten los personajes.</summary>
+    private static readonly Color FloorTint = new(0.78f, 0.77f, 0.8f);
+
     private string _layout = "";
     [Export(PropertyHint.MultilineText)]
     public string Layout
@@ -88,7 +91,7 @@ public partial class TextLevel : Level
         for (int y = 0; y < rows.Length; y++)
             for (int x = 0; x < rows[y].Length; x++)
                 if (rows[y][x] != '#' && Tiles != null)
-                    DrawTextureRectRegion(Tiles, new Rect2(x * Cell, y * Cell, Cell, Cell), new Rect2(FloorTile * Cell, new Vector2(Cell, Cell)));
+                    DrawTextureRectRegion(Tiles, new Rect2(x * Cell, y * Cell, Cell, Cell), new Rect2(FloorTile * Cell, new Vector2(Cell, Cell)), FloorTint);
         if (Engine.IsEditorHint()) DrawWalls(this);
     }
 

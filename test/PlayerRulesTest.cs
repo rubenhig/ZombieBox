@@ -58,6 +58,16 @@ namespace ZombieBox.Test
 
         [TestCase]
         [RequireGodotRuntime]
+        public void EverySkinHasAllItsPoses()
+        {
+            AssertThat(CharacterSkins.Count).IsEqual(8);
+            for (int skin = 0; skin < CharacterSkins.Count; skin++)
+                foreach (string pose in new[] { "gun", "machine", "reload", "stand" })
+                    AssertThat(CharacterSkins.Get(skin, pose)).IsNotNull();
+        }
+
+        [TestCase]
+        [RequireGodotRuntime]
         public void EmptyMagazineForcesAReload()
         {
             Player player = Spawn();

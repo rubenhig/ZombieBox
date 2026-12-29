@@ -44,6 +44,9 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Nombre para el marcador. Lo fija el servidor.</summary>
     [Export] public string DisplayName { get; set; } = "Jugador";
 
+    /// <summary>Qué personaje es (ver CharacterSkins). Lo reparte el servidor.</summary>
+    [Export] public int Skin { get; set; }
+
     private int _kills, _deaths;
     [Export] public int Kills { get => _kills; set { _kills = value; EmitSignal(SignalName.ScoreChanged); } }
     [Export] public int Deaths { get => _deaths; set { _deaths = value; EmitSignal(SignalName.ScoreChanged); } }

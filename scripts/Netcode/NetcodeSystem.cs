@@ -26,7 +26,7 @@ namespace ZombieBox.Netcode
         private const int ClockAdjustInterval = 30;
 
         private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5 }
-        private const byte InvulnerableFlag = 128;
+        private const byte InvulnerableFlag = 128, ReloadingFlag = 64;
 
         private Node _players, _enemies;
         private GameStateManager _gameState;
@@ -217,7 +217,7 @@ namespace ZombieBox.Netcode
                     w.Write(p.Position.X);
                     w.Write(p.Position.Y);
                     w.Write(p.Rotation);
-                    w.Write((byte)(p.Weapons.Index | (p.Invulnerable ? InvulnerableFlag : 0)));
+                    w.Write((byte)(p.Weapons.Index | (p.Invulnerable ? InvulnerableFlag : 0) | (p.Weapons.Reloading ? ReloadingFlag : 0)));
                 }
                 _link.Send(peer, stream.ToArray(), reliable: false);
                 if (enemies != null) foreach (byte[] packet in enemies) _link.Send(peer, packet, reliable: false);
@@ -294,7 +294,7 @@ namespace ZombieBox.Netcode
                 received[id] = position;
                 float rotation = r.ReadSingle();
                 byte state = r.ReadByte();
-                int weapon = state & ~InvulnerableFlag;
+                int weapon = state & ~(InvulnerableFlag | ReloadingFlag);
                 Player player = FindPlayer(id);
                 if (player != null && (state & InvulnerableFlag) != 0 != player.Invulnerable) player.Invulnerable = !player.Invulnerable;
                 if (id == Multiplayer.GetUniqueId())
@@ -303,6 +303,7 @@ namespace ZombieBox.Netcode
                     continue;
                 }
                 player?.Weapons.Select(weapon);
+                if (player != null) player.Visuals.RemoteReloading = (state & ReloadingFlag) != 0;
                 History(_remotePlayers, id).Record(tick, position, rotation);
             }
             RecordHidden(tick, received);
