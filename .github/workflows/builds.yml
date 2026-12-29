@@ -42,9 +42,12 @@ jobs:
         with: { name: ZombieBox-macos, path: build/macos }
 
   macos:
-    name: Jugar en macOS
+    name: Jugar en ${{ matrix.os }}
     needs: export
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-latest] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
