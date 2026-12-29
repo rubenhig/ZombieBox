@@ -433,46 +433,6 @@ Los hitos y su orden están en [roadmap.md](./roadmap.md). Las tareas, en las [i
 
 ---
 
-## Banco de Ideas (No priorizadas)
+## Banco de Ideas
 
-Ideas exploradas durante el diseño que no entran en el alcance actual pero se guardan para futuras fases.
-
-### Eventos de oleada adicionales
-
-- **Vínculo de Sangre**: une la vida de dos jugadores durante 30s. Si uno recibe daño, el otro también
-- **Cámara del Pánico**: habitación con suministros, la puerta se cierra, solo caben 1-2
-- **Puertas Trampa**: puertas que se cierran temporalmente al cruzarlas
-- **Bounty Inverso**: un jugador coronado da buff a todos pero todos los zombies le persiguen
-- **Pacto del Diablo**: altar que da arma OP a uno pero quita vida a otro
-- **Estampida Dirigida**: lanza a todos los zombies en una dirección
-- **Enemigo Espejo**: enemigo que copia tus movimientos en espejo
-- **Terreno Reactivo**: partes del mapa se destruyen con explosiones
-
-### Mecánicas permanentes adicionales
-
-- **Cadena de Recarga**: recargas más rápido cerca de un aliado
-- **Magnetismo de Loot**: power-ups caminan hacia el jugador más cercano
-- **Arma de Hielo**: congela enemigos y compañeros
-- **Propulsor**: empuja a todo (zombies y amigos)
-- **Vínculo de Energía**: dos jugadores unidos por un rayo que mata zombies al contacto
-- **Torreta Humana**: un jugador se sube a hombros de otro, el de arriba dispara, el de abajo mueve
-
-### Mecánicas entre oleadas
-
-- **Votación de Suministros**: cae una mejora, se vota quién se la queda
-- **Tienda de un Solo Cliente**: tienda con puntos de equipo compartidos
-- **Elecciones roguelite**: elegir entre 2-3 mejoras al terminar oleada
-
-### Ideas de muerte alternativas
-
-- **Cámara de Muerte**: al morir, controlas un fantasma que marca enemigos para los vivos (o los trollea)
-- **Respawn por oleada**: mueres pero vuelves en la siguiente oleada
-
-### Otros
-
-- **Combo Multiplicador Compartido**: hay que turnarse los kills para mantener el combo
-- **Granadas de Efecto Amigo**: ciegan a todos en el área
-- **Radio de Comunicación**: solo oyes el voice chat de compañeros cercanos en el mapa
-- **El Tótem**: objeto que regenera vida a todos si lo defiendes
-- **Pack-a-Punch**: máquina para mejorar armas existentes (mayor daño, efectos especiales) a cambio de un coste alto de puntos
-- **Barreras/Ventanas reparables**: puntos de spawn de zombies que los jugadores pueden reparar temporalmente por puntos extra
+Las ideas sin comprometer están en [ideas.md](./ideas.md).
