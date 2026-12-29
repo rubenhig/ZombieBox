@@ -14,16 +14,15 @@ namespace ZombieBox.Netcode
     public partial class NetcodeSystem : Node
     {
         private const int InputRedundancy = 8;
-        /// <summary>Ticks de retraso con los que se dibuja a los demás, para tener entre qué interpolar.</summary>
-        public const int InterpolationDelay = 4;
+        /// <summary>Ticks de retraso con los que se empieza a dibujar a los demás. Luego se ajusta a la conexión.</summary>
+        private const int StartDelay = 3;
         // Los enemigos se envían con menos frecuencia, así que necesitan más margen.
         private const int EnemySendInterval = 3;
         public const int EnemyExtraDelay = 4;
         private const int EnemiesPerPacket = 150;
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
-        // Margen con el que deben llegar los comandos al servidor.
-        private const int MinMargin = 2, MaxMargin = 5, JumpMargin = 8;
-        private const int ClockAdjustInterval = 30;
+        /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
+        private const int StartMargin = 3, JumpMargin = 8;
 
         private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Barricade = 7, Decoy = 8 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
@@ -78,7 +77,9 @@ namespace ZombieBox.Netcode
         // Cliente
         private readonly Predictor _predictor = new();
         private readonly Dictionary<int, RemoteHistory> _remotePlayers = new(), _remoteEnemies = new();
-        private int _latestSnapshot = -1, _renderTick = -1, _margin, _framesSinceAdjust;
+        private int _latestSnapshot = -1, _renderTick = -1, _margin;
+        // Todo lo que sobra aquí es retraso: quien dispara ve a los demás más atrás de donde están.
+        private readonly Cushion _commandCushion = new(0, 1), _viewCushion = new(0, 1);
         private long _bytesInStart, _bytesOutStart;
 
         public void Configure(Node players, Node enemies, GameStateManager gameState, ProjectileSystem projectiles)
@@ -154,7 +155,12 @@ namespace ZombieBox.Netcode
                     if (player.IsQueuedForDeletion()) continue;
                     PlayerCommand command;
                     if (id == Multiplayer.GetUniqueId() || _bots.ContainsKey(id)) command = player.Input.Read(Tick, Tick);
-                    else if (_queues.TryGetValue(id, out CommandQueue queue)) command = queue.Take(Tick);
+                    else if (_queues.TryGetValue(id, out CommandQueue queue))
+                    {
+                        int missing = queue.Missing;
+                        command = queue.Take(Tick);
+                        Stats.Missing += queue.Missing - missing;
+                    }
                     else continue;
                     player.Controller.RivalsAt = view => _projectiles.RivalsAt(id, view, Tick);
                     if (player.Controller.Simulate(command)) FireOnServer(player, command);
@@ -355,6 +361,7 @@ namespace ZombieBox.Netcode
         /// <summary>El impacto lo saben quienes ya veían la bala, y la víctima.</summary>
         private void SendHit(ProjectileSystem.HitEvent hit)
         {
+            Stats.AddHit(hit.SeenAt.DistanceTo(hit.Target.Position), !Visibility.CanSee(hit.From, hit.Target.Position, 0, ProjectileSystem.PlayerRadius));
             foreach (int peer in Listeners)
             {
                 if (!hit.KnownBy.Contains(peer) && (hit.Target as Player)?.PeerId != peer) continue;
@@ -616,13 +623,15 @@ namespace ZombieBox.Netcode
         {
             if (_latestSnapshot < 0) return;
 
-            // Avanza un tick por frame y corrige poco a poco, para que no se note.
-            int target = _latestSnapshot - InterpolationDelay;
-            if (_renderTick < 0 || Math.Abs(target - _renderTick) > 20) _renderTick = target;
-            // Un tick de diferencia es variación normal de la red: seguirla movería a los rivales
-            // bajo las balas ya disparadas.
-            else if (Math.Abs(target - _renderTick) > 1 && Engine.GetPhysicsFrames() % ClockAdjustInterval == 0) _renderTick += 1 + Math.Sign(target - _renderTick);
-            else _renderTick++;
+            // Avanza un tick por frame. Solo cambia de ritmo si falta o sobra colchón: cada ajuste
+            // mueve a los rivales bajo las balas ya disparadas.
+            int ahead = _latestSnapshot - _renderTick - 1;
+            if (_renderTick < 0 || Math.Abs(ahead - StartDelay) > 20)
+            {
+                _renderTick = _latestSnapshot - StartDelay;
+                _viewCushion.Restart();
+            }
+            else _renderTick += 1 - _viewCushion.Update(ahead);
 
             Player view = me is { IsAlive: false } ? FindPlayer(ViewedId) ?? me : me;
             var alive = new HashSet<int>();
@@ -694,21 +703,15 @@ namespace ZombieBox.Netcode
             Stats.Lead = Tick - _latestSnapshot;
             if (_latestSnapshot < 0) return 1;
 
-            // El efecto de un ajuste tarda un viaje de ida y vuelta en verse.
-            if (++_framesSinceAdjust < ClockAdjustInterval) return 1;
-            if (_margin >= MinMargin && _margin <= MaxMargin) return 1;
-
-            _framesSinceAdjust = 0;
-            int target = (MinMargin + MaxMargin + 1) / 2;
-            if (Math.Abs(_margin - target) > JumpMargin)
-            {
-                Tick = Math.Max(0, Tick + target - _margin);
-                Stats.ClockJumps++;
-                return 1;
-            }
-
+            int change = _commandCushion.Update(_margin);
+            if (change == 0) return 1;
             Stats.ClockAdjusts++;
-            return _margin < MinMargin ? 2 : 0;
+            if (Math.Abs(_margin - StartMargin) <= JumpMargin) return 1 + change;
+
+            Tick = Math.Max(0, Tick + StartMargin - _margin);
+            Stats.ClockJumps++;
+            _commandCushion.Restart();
+            return 1;
         }
 
         private void Step(Player me)

@@ -24,6 +24,8 @@ namespace ZombieBox.Netcode
         public double KbpsIn => BytesIn * 8 / 1000.0 / Math.Max(0.001, Seconds);
         public double KbpsOut => BytesOut * 8 / 1000.0 / Math.Max(0.001, Seconds);
 
+        /// <summary>Servidor: comandos que no llegaron a tiempo.</summary>
+        public int Missing;
         public int RewindSum, RewindMax, ServerShots;
         /// <summary>Rivales vivos que no llegaron por estar ocultos, y los que llegaron sin deber.</summary>
         public int HiddenRivals, Leaks;
@@ -32,7 +34,19 @@ namespace ZombieBox.Netcode
         public int Ticks;
         public int Shots, SeenHits, ConfirmedHits, UnseenHits;
 
+        /// <summary>Servidor: impactos, a qué distancia de la víctima real fueron y cuántos con ella ya a cubierto de la bala.</summary>
+        public int Hits, CoveredHits;
+        public double HitGapSum, HitGapMax;
+
+        public void AddHit(double gap, bool covered)
+        {
+            Hits++;
+            HitGapSum += gap;
+            HitGapMax = Math.Max(HitGapMax, gap);
+            if (covered) CoveredHits++;
+        }
+
         public override string ToString() => FormattableString.Invariant(
-            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px minGap={MinGap:F0}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} shots={Shots} seenHits={SeenHits} confirmed={ConfirmedHits} ({100.0 * ConfirmedHits / Math.Max(1, SeenHits):F1}%) unseenHits={UnseenHits} hidden={HiddenRivals} leaks={Leaks} viewDelayAvg={RewindSum / (double)Math.Max(1, ServerShots):F1}t viewDelayMax={RewindMax}t tickAvg={TickMsSum / Math.Max(1, Ticks):F2}ms tickMax={TickMsMax:F1}ms in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps");
+            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px minGap={MinGap:F0}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} shots={Shots} seenHits={SeenHits} confirmed={ConfirmedHits} ({100.0 * ConfirmedHits / Math.Max(1, SeenHits):F1}%) unseenHits={UnseenHits} hidden={HiddenRivals} leaks={Leaks} viewDelayAvg={RewindSum / (double)Math.Max(1, ServerShots):F1}t viewDelayMax={RewindMax}t missing={Missing} hits={Hits} hitGapAvg={HitGapSum / Math.Max(1, Hits):F0}px hitGapMax={HitGapMax:F0}px covered={CoveredHits} tickAvg={TickMsSum / Math.Max(1, Ticks):F2}ms tickMax={TickMsMax:F1}ms in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps");
     }
 }
