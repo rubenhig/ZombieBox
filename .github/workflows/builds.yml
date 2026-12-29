@@ -39,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ZombieBox-windows, path: build/windows }
       - uses: actions/upload-artifact@v4
-        with: { name: ZombieBox-macos, path: build/macos }
+        with: { name: ZombieBox-macos-sin-firmar, path: build/macos }
 
   windows:
     name: Jugar en Windows
@@ -61,9 +61,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: ZombieBox-macos, path: game }
+        with: { name: ZombieBox-macos-sin-firmar, path: game }
       - shell: bash
         run: |
           ditto -x -k game/ZombieBox.zip game
-          codesign --verify --deep game/ZombieBox.app
+          rm game/ZombieBox.zip
+          # La firma que pone Godot al exportar desde Linux no la entiende macOS 26 y cierra el juego
+          # al abrirlo ("failed parsing DER entitlements"). La de Apple sí vale.
+          codesign --force --deep --sign - game/ZombieBox.app
+          codesign --verify --deep --strict game/ZombieBox.app
           tools/try-build.sh game/ZombieBox.app/Contents/MacOS/ZombieBox
+          mkdir entrega
+          ditto -c -k --keepParent game/ZombieBox.app entrega/ZombieBox.zip
+      # Esta es la que se reparte: la misma que se acaba de probar.
+      - uses: actions/upload-artifact@v4
+        with: { name: ZombieBox-macos, path: entrega }
