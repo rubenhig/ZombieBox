@@ -113,3 +113,5 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 See **[docs/roadmap.md](docs/roadmap.md)** for milestones. Task status lives in GitHub issues.
 
 Client-side prediction code exists but is **not active yet** (`ClientPredictor` checks the wrong authority). Do not assume it works.
+
+Work autonomously towards the MVP following the workflow, merge rules and stop conditions in the roadmap.
