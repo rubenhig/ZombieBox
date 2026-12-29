@@ -5,6 +5,7 @@
 
 # C# / .NET build artifacts (Important to ignore)
 bin/
+!addons/gdUnit4/bin/
 obj/
 .vs/
 *.csproj.user
@@ -19,3 +20,6 @@ Thumbs.db
 
 # GdUnit4 reports
 reports/
+
+# Traza de arranque del servidor
+server_status.txt
