@@ -17,17 +17,18 @@ namespace ZombieBox.Netcode
         private const uint WorldLayer = 1;
         private const int StatsSettleTicks = 150;
 
-        public enum HitKind : byte { Player, Enemy }
-
         private struct Bullet
         {
             public int Shooter, ShotTick, Age, Rewind;
             public WeaponData Weapon;
             public Vector2 From, Position, Direction;
+            /// <summary>Servidor: quién sabe ya que existe esta bala.</summary>
+            public HashSet<int> KnownBy;
         }
 
         /// <summary>Servidor: una bala ha dado a alguien.</summary>
-        public event Action<int, int, HitKind, Vector2, Node2D, WeaponData> Hit;
+        public event Action<HitEvent> Hit;
+        public readonly record struct HitEvent(int Shooter, int ShotTick, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, bool> ImpactShown;
 
@@ -52,11 +53,14 @@ namespace ZombieBox.Netcode
             QueueRedraw();
         }
 
-        public void Fire(int shooter, int tick, Vector2 position, float angle, WeaponData weapon, int rewind, bool own = false)
+        /// <summary>Paredes del mapa, para no enseñar balas que no se ven.</summary>
+        public VisibilityMap Visibility { get; set; } = new(Array.Empty<Rect2>());
+
+        public void Fire(int shooter, int tick, Vector2 position, float angle, WeaponData weapon, int rewind, bool own = false, int age = 0)
         {
             _bullets.Add(new Bullet
             {
-                Shooter = shooter, ShotTick = tick, Weapon = weapon, Rewind = Math.Clamp(rewind, 0, _maxRewind),
+                Shooter = shooter, ShotTick = tick, Age = age, KnownBy = new HashSet<int> { shooter }, Weapon = weapon, Rewind = Math.Clamp(rewind, 0, _maxRewind),
                 From = position, Position = position, Direction = Vector2.FromAngle(angle),
             });
             if (own) _ownShots[tick] = (false, false);
@@ -103,12 +107,29 @@ namespace ZombieBox.Netcode
                         Consider(e, Get(_enemyHistory, e.NetId), bullet.Rewind == 0 ? 0 : bullet.Rewind + NetcodeSystem.EnemyExtraDelay, EnemyRadius);
 
                 if (best == null) return false;
-                Hit?.Invoke(bullet.Shooter, bullet.ShotTick, best is Player ? HitKind.Player : HitKind.Enemy, bullet.Position, best, bullet.Weapon);
+                Hit?.Invoke(new HitEvent(bullet.Shooter, bullet.ShotTick, bullet.Position, best, bullet.Weapon, bullet.KnownBy));
                 return true;
             });
         }
 
+        /// <summary>
+        /// Avisa de cada bala a un jugador cuando la tiene a la vista, no antes: su origen
+        /// delataría a quien dispara escondido.
+        /// </summary>
+        public void Reveal(int peer, Vector2 viewer, Action<int, int, Vector2, float, WeaponData, int> send)
+        {
+            foreach (Bullet b in _bullets)
+            {
+                if (b.KnownBy.Contains(peer) || !Visibility.CanSee(viewer, b.Position, VisibilityMap.PeekMargin, 0)) continue;
+                b.KnownBy.Add(peer);
+                send(b.Shooter, b.ShotTick, b.Position, b.Direction.Angle(), b.Weapon, b.Age);
+            }
+        }
+
         // ------------------------------------------------------------ Cliente
+
+        /// <summary>Cliente: desde dónde mira el jugador local. Las balas ajenas que no ve no se dibujan.</summary>
+        public Func<Vector2?> Viewpoint { get; set; } = () => null;
 
         /// <summary>
         /// Las balas propias desaparecen al tocar a un rival en pantalla. Las ajenas, cuando
@@ -179,8 +200,10 @@ namespace ZombieBox.Netcode
 
         public override void _Draw()
         {
+            Vector2? viewer = Viewpoint();
             foreach (Bullet b in _bullets)
             {
+                if (viewer is { } v && !Visibility.LineOfSight(v, b.Position)) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);
                 DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f), 7);
                 DrawLine(tail, b.Position, new Color(1f, 0.9f, 0.35f), 4);
