@@ -25,5 +25,7 @@ for i in "${!pids[@]}"; do
 done
 grep -h '^RANKING' "$logs"/* | sort | uniq -c
 [ "$(grep -h '^RANKING' "$logs"/* | sort -u | wc -l)" -eq 1 ] || { echo "marcadores distintos"; failed=1; }
-grep -h '^RESULT' "$logs"/* | grep -oE '^RESULT server|corrections=[0-9]+|confirmed=[^)]*\)|leaks=[0-9]+|tick(Avg|Max)=\S+|(in|out)=\S+' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
+grep -h '^RESULT' "$logs"/* | grep -oE '^RESULT server|corrections=[0-9]+|confirmed=[^)]*\)|leaks=[0-9]+|tick(Avg|Max)=\S+| (in|out)=[0-9]+kbps' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
+# Unas pocas correcciones son normales (choques, tirones). Más del 2 % de los snapshots, no.
+grep -h '^RESULT rtt' "$logs"/* | grep -oE 'corrections=[0-9]+ \([0-9.]+' | awk -F'(' '$2 > 2 { print "desincronización: " $0 ")"; bad = 1 } END { exit bad }' || failed=1
 [ $failed = 0 ] && echo "8 CLIENTES: correcto" || { echo "8 CLIENTES: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -8 "$logs/$n"; done; exit 1; }

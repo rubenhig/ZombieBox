@@ -93,7 +93,7 @@ Los rivales se dibujan **4 ticks por detrás** del último snapshot, con un relo
 
 > **Los paquetes se guardan al llegar y se procesan dentro de `_PhysicsProcess`.** Fuera de él, `MoveAndSlide` usa el tiempo de render y la resimulación avanza de menos.
 
-**Medido** en el juego con `tools/netcode-bench.sh` (tres bots, 35 s, jitter de 5 ms y 2 % de pérdida): ninguna corrección ni hueco de interpolación con 50, 100 y 150 ms de ida y vuelta. En partidas de Deathmatch con paredes y cuatro bots, a 100 ms, hay como mucho una corrección de 5 px por jugador. `F1` muestra estas medidas en la partida.
+**Medido** en el juego con `tools/netcode-bench.sh` (tres bots, 35 s, jitter de 5 ms y 2 % de pérdida): ninguna corrección ni hueco de interpolación con 50, 100 y 150 ms de ida y vuelta. En partidas de Deathmatch con paredes y cuatro bots, a 100 ms, hay como mucho una corrección de 5 px por jugador. Con 8 clientes en una partida entera (`tools/match8.sh`, 100 ms, 2 % de pérdida, 29-12-2026): cada cliente recibe unos 40 kbps y envía 34; el servidor envía 322 kbps y recibe 257; un tick le lleva 1,2 ms de media, con un máximo aislado de 73 ms en un Mac que ejecutaba también a los 8 clientes. `F1` muestra estas medidas en la partida.
 
 La mala red simulada (`--sim-rtt`, `--sim-jitter`, `--sim-loss`) afecta a inputs y snapshots, no a lo que replica Godot.
 
