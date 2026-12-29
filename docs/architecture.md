@@ -32,7 +32,7 @@ Hasta M8 los clientes se conectan por IP. El plan del backend está en [nakama-i
 |------|---------|--------------|
 | Arranque | `scripts/Core/Master.cs` | Argumentos y cambio de escena |
 | Sistemas | `scripts/Systems/` | Orquestan: sesión, aparición, oleadas |
-| Modos | `scripts/Modes/` | Reglas de Deathmatch y Zombies |
+| Modos | `scripts/Modes/` | Reglas de Deathmatch, Último en pie y Zombies, y el sorteo |
 | Armas | `scripts/Weapons/` | Datos, cadencia y daño. Valores en `resources/weapons/` |
 | Entidades | `scripts/Entities/` | Objetos del mundo con estado: Player, Enemy, Bullet |
 | Componentes | `scripts/Components/` | Piezas de una entidad: input, control, visuales |
@@ -115,20 +115,27 @@ El servidor sube unos 0,7 Mbps en una partida de 8 sin comprimir. Es asumible, a
 ## 4. Sesión y modos
 
 ```
-Sala --> Partida --> Resultados --> (revancha) --> Partida
+Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 ```
 
 | Estado | El mundo | Pasa al siguiente cuando |
 |--------|----------|--------------------------|
 | `WaitingToStart` | Congelado | Hay suficientes jugadores |
+| `Drawing` | Congelado | Pasan 6 s. Con el modo fijado (`--mode`) no hay sorteo |
 | `Playing` | Activo | Lo deciden las reglas del modo |
-| `GameOver` | Congelado | Se pide revancha |
+| `GameOver` | Congelado | Pasan 15 s o alguien lo pide. Sin sorteo, solo si alguien pide revancha |
 
 - Solo el servidor cambia de estado. Los clientes lo leen y actualizan la interfaz.
-- Quien entra con la partida empezada aparece al momento. Quien se va deja de contar.
+- Quien entra con la partida empezada aparece al momento o, en Último en pie, en la siguiente ronda. Quien se va deja de contar.
 - Si se van todos, el servidor vuelve a la sala.
 
-**Modos** ([D4](./decisions.md)): `SessionSystem` gestiona conexiones y ciclo sin saber a qué se juega. Una clase base `GameMode` define mapa, inicio, respawn, puntuación, daño permitido y final. `DeathmatchMode` y `ZombiesMode` la implementan, y solo Zombies usa `WaveSystem`.
+**Modos** ([D4](./decisions.md)): `SessionSystem` gestiona conexiones y ciclo sin saber a qué se juega. Una clase base `GameMode` define mapa, inicio, respawn, puntuación, daño permitido y final. La implementan `DeathmatchMode`, `LastStandingMode` y `ZombiesMode`, y solo Zombies usa `WaveSystem`.
+
+**Sorteo**: `Raffle` elige modo y mapa según cuánta gente hay, sin repetir la última combinación. Viajan juntos en `GameStateManager.Setup`, y cada cliente carga el mapa durante el sorteo.
+
+**Bots** (`--bots N`): completan la sala hasta N jugadores. Los mueve el servidor con `BotControls`, solo apuntan a quien verían en su pantalla y reciben los mismos ruidos aproximados que una persona en su sitio. Ceden el puesto a quien entra.
+
+**Barricadas y señuelos** ([decisiones](./decisions.md)): los gestionan `BarricadeSystem` y `DecoySystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve u oye.
 
 **Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 

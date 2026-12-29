@@ -12,11 +12,17 @@ public static class LaunchOptions
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
+    /// <summary>Servidor: rellena con bots hasta que haya tantos jugadores.</summary>
+    public static int Bots => Math.Min(Whole("--bots") ?? 0, NetworkSystem.MaxPlayers);
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>
     public static bool BotPush => Has("--bot-push");
     public static bool BotPeaceful => Has("--bot-peaceful");
-    /// <summary>Modo del servidor: deathmatch (por defecto), last-standing o zombies.</summary>
+    /// <summary>Modo del servidor: deathmatch, last-standing o zombies. Sin él, se sortea en cada partida.</summary>
     public static string Mode => Value("--mode");
+    /// <summary>Mapa: warehouse, patio o corridors. Sin él, se sortea; con --mode, el almacén.</summary>
+    public static string Map => Value("--map");
+    /// <summary>Segundos que se ven los resultados antes del siguiente sorteo.</summary>
+    public static int ResultsSeconds => Whole("--results-seconds") ?? 15;
     // Para partidas de prueba más cortas.
     public static int? KillLimit => Whole("--kill-limit");
     /// <summary>Último en pie: rondas para ganar y segundos que tarda la caja en cerrarse.</summary>

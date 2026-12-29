@@ -7,7 +7,7 @@ For documentation index, see **[docs/README.md](docs/README.md)**.
 
 ## Project Overview
 
-**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). Deathmatch is playable; Zombies is still the wave prototype.
+**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). Deathmatch and Last Standing (rounds, closing box, barricades, decoys) are playable; Zombies is still the wave prototype.
 
 **Tech Stack:** Godot 4.x Mono, C# / .NET 8.0+, ENet (UDP), GdUnit4 for testing.
 
@@ -20,7 +20,8 @@ dotnet build
 # Run as client (GUI)
 godot --path .
 
-# Run as dedicated server (headless). Deathmatch by default; --mode zombies for waves
+# Run as dedicated server (headless). Raffles mode and map each match; --mode deathmatch|last-standing|zombies
+# and --map warehouse|patio|corridors fix them, --bots 4 fills the room
 godot --headless --path . -- --server --port 7777
 
 # Run client connecting directly (add --bot to let it play by itself)
@@ -29,7 +30,7 @@ godot --path . -- --connect 127.0.0.1 --port 7777
 # Run single player directly
 godot --path . -- --single-player
 
-# Play a Deathmatch against bots on this machine: tools/play.sh [latency ms] [bots]
+# Play against bots on this machine: tools/play.sh [latency ms] [bots]
 tools/play.sh 100
 
 # Unit tests (GdUnit4)
@@ -49,6 +50,9 @@ tools/rounds8.sh
 
 # Full match with 8 clients on a bad network (~5 min; first argument: seconds)
 tools/match8.sh 60
+
+# 8 clients on Last Standing with 100 ms and 2 % loss (~90 s)
+tools/rounds8.sh
 
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
@@ -136,7 +140,7 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 
 ## Input Actions
 
-`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `toggle_debug` (F1). Tab shows the scoreboard, Esc the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
+`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `toggle_debug` (F1), `walk` (Shift), `barricade` (1), `decoy` (2). Tab shows the scoreboard, Esc the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
 
 ## Versions
 

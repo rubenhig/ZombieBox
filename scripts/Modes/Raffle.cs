@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>Un mapa y para cuánta gente tiene buen tamaño.</summary>
+public record MapInfo(string Id, string Title, string Path, int MinPlayers, int MaxPlayers)
+{
+    public const string Warehouse = "warehouse", Arena = "arena";
+
+    /// <summary>Los de jugador contra jugador: los que entran en el sorteo.</summary>
+    public static readonly MapInfo[] Versus =
+    {
+        new(Warehouse, "Almacén", "res://scenes/modes/Warehouse.tscn", 3, 8),
+        new("patio", "Patio", "res://scenes/modes/Patio.tscn", 2, 4),
+        new("corridors", "Pasillos", "res://scenes/modes/Pasillos.tscn", 2, 4),
+    };
+    private static readonly MapInfo ZombieArena = new(Arena, "Arena", "res://scenes/modes/Arena01.tscn", 1, 4);
+
+    public static MapInfo Get(string id) => id == Arena ? ZombieArena : Versus.FirstOrDefault(m => m.Id == id) ?? Versus[0];
+}
+
+/// <summary>A qué se juega: modo y mapa. Viaja en un solo texto para que lleguen siempre juntos.</summary>
+public readonly record struct MatchSetup(string Mode, string Map)
+{
+    public override string ToString() => $"{Mode}/{Map}";
+    public static MatchSetup Parse(string text) => new(text.Split('/')[0], text.Split('/')[^1]);
+}
+
+/// <summary>Elige a qué se juega. Solo el servidor; los demás reciben el resultado.</summary>
+public static class Raffle
+{
+    private static readonly string[] Modes = { GameMode.Deathmatch, GameMode.LastStanding };
+
+    /// <param name="map">Si se da, solo se sortea el modo.</param>
+    public static List<MatchSetup> Options(int players, string map = null) => (
+        from mode in Modes
+        from m in MapInfo.Versus
+        where map != null ? m.Id == map : players >= m.MinPlayers && players <= m.MaxPlayers
+        select new MatchSetup(mode, m.Id)).ToList();
+
+    /// <summary>
+    /// Primero el modo y luego el mapa, para que todos los modos salgan igual. No repite la última
+    /// combinación, salvo que no haya otra.
+    /// </summary>
+    public static MatchSetup Pick(int players, MatchSetup last, Random random, string map = null)
+    {
+        List<MatchSetup> all = Options(Math.Clamp(players, 2, 8), map), options = all.Where(o => o != last).ToList();
+        if (options.Count == 0) options = all;
+        string[] modes = options.Select(o => o.Mode).Distinct().ToArray();
+        string mode = modes[random.Next(modes.Length)];
+        options = options.Where(o => o.Mode == mode).ToList();
+        return options[random.Next(options.Count)];
+    }
+}

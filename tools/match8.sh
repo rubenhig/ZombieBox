@@ -13,7 +13,7 @@ trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$logs"' EXIT
 args=(--port "$port" --match-seconds "$seconds" --sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
 run() { "$GODOT" --headless --path . -- --probe "$1" "${@:2}" "${args[@]}" >"$logs/$1" 2>&1 & pids+=($!); }
 pids=(); names=(dm-server dm-asks dm-1 dm-2 dm-3 dm-4 dm-5 dm-6 dm-7)
-run dm-server --server --min-players 8 --kill-limit "$kills" --tuning --playtest-dir "$logs"
+run dm-server --server --mode deathmatch --min-players 8 --kill-limit "$kills" --tuning --playtest-dir "$logs"
 sleep 2
 for c in "${names[@]:1}"; do run "$c" --connect 127.0.0.1 --bot; done
 failed=0

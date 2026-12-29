@@ -11,7 +11,7 @@ Necesitas la versión para tu sistema y la dirección del servidor. Os las pasa 
 2. La primera vez, macOS no lo dejará abrir porque no está firmado con una cuenta de Apple. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 
 ## Entrar
-Escribe tu nombre, la dirección y el puerto (7777 si no te dicen otro) y pulsa **Jugar online**. La partida empieza con dos jugadores y se puede entrar a medias.
+Escribe tu nombre, la dirección y el puerto (7777 si no te dicen otro) y pulsa **Jugar online**. La partida empieza con dos jugadores y se puede entrar a medias. El modo y el mapa se sortean cada vez.
 
 | Control | Acción |
 |---|---|
@@ -19,6 +19,9 @@ Escribe tu nombre, la dirección y el puerto (7777 si no te dicen otro) y pulsa 
 | Ratón y click | Apuntar y disparar |
 | R | Recargar |
 | Q | Cambiar de arma |
+| Shift | Caminar sin hacer ruido |
+| 1 y clic | Colocar una barricada (en Último en pie) |
+| 2 y clic | Lanzar un señuelo (en Último en pie) |
 | Tab | Marcador |
 | Esc | Volumen y salir |
 

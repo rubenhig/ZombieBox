@@ -66,6 +66,12 @@ El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más l
 
 **Por qué**: si el cliente supiera que un ruido es falso, bastaría con mirar la red para no caer nunca.
 
+### Pasos en silencio
+
+**Decisión** ([#89](https://github.com/rubenhig/ZombieBox/issues/89)): por debajo del 60 % de la velocidad normal no se oyen los pasos. Shift camina al 50 %. No hay ningún aviso nuevo en la red: el servidor lo decide por la velocidad.
+
+**Por qué**: funcionará igual con la palanca de un mando y nadie puede fingir que camina. Correr a tirones sí se oye.
+
 ## D2. Visión de 360 grados, impuesta por el servidor
 
 **Decisión** ([#47](https://github.com/rubenhig/ZombieBox/issues/47)): ves en todas direcciones lo que no tape una pared. Lo tapado se oscurece: el terreno se reconoce y los rivales no aparecen.

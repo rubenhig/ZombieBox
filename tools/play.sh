@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Juega un Deathmatch contra bots en este ordenador.
+# Juega contra bots en este ordenador. El modo y el mapa se sortean en cada partida;
+# SERVER_ARGS="--mode last-standing --map patio" los fija.
 # F2 abre el panel de ajuste. Cada partida deja un resumen en playtests/.
 # Uso: tools/play.sh [latencia en ms, 0 por defecto] [bots, 3 por defecto]
 set -euo pipefail
@@ -11,7 +12,7 @@ net=(--port "$port")
 
 dotnet build --nologo -v quiet
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
-"$GODOT" --headless --path . -- --server --min-players "$((bots + 1))" --tuning --match-log "${net[@]}" >/dev/null 2>&1 &
+"$GODOT" --headless --path . -- --server --min-players "$((bots + 1))" --tuning --match-log "${net[@]}" ${SERVER_ARGS:-} >/dev/null 2>&1 &
 sleep 1.5
 for _ in $(seq "$bots"); do "$GODOT" --headless --path . -- --connect 127.0.0.1 --bot "${net[@]}" >/dev/null 2>&1 & done
 "$GODOT" --path . -- --connect 127.0.0.1 "${net[@]}" ${PLAY_ARGS:-} 2>&1 | grep -E 'ERROR|Exception' || true

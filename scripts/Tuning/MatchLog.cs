@@ -24,6 +24,7 @@ public class MatchLog
 
     private readonly Dictionary<Player, Stats> _players = new();
     private readonly List<(double Seconds, float Distance, bool Answered, bool AlreadyHurt, string Killer, string Victim, string Weapon)> _deaths = new();
+    private readonly List<string> _left = new();
     private int _start;
 
     private Stats Of(Player p) => _players.TryGetValue(p, out var s) ? s : _players[p] = new Stats();
@@ -34,6 +35,7 @@ public class MatchLog
     {
         _players.Clear();
         _deaths.Clear();
+        _left.Clear();
         _start = tick;
     }
 
@@ -80,16 +82,34 @@ public class MatchLog
             v.LastShotTick >= v.FirstDamageTick, v.FirstDamageTick == tick && weapon.Damage < Player.MaxHealth, killer.DisplayName, victim.DisplayName, weapon.DisplayName));
     }
 
+    private static string N(double v, string format = "0.0") => v.ToString(format, CultureInfo.InvariantCulture);
+    private static string Median(IEnumerable<double> values, string format = "0.0")
+    {
+        var sorted = values.OrderBy(v => v).ToList();
+        return sorted.Count == 0 ? "-" : N(sorted[sorted.Count / 2], format);
+    }
+    private static string Percent(int part, int total) => total == 0 ? "-" : $"{100 * part / total} %";
+
+    /// <summary>Lo de un jugador, con un renglón por arma.</summary>
+    private string Line(Player p)
+    {
+        var text = new StringBuilder();
+        Stats s = Of(p);
+        text.AppendLine($"  {p.DisplayName}: {p.Kills} bajas, {p.Deaths} muertes, puntería {Percent(s.Hits, s.Shots)} ({s.Hits}/{s.Shots}), " +
+            $"vida media {(s.Lifetimes.Count == 0 ? "-" : N(s.Lifetimes.Average()))} s, primer combate a los {Median(s.FirstFight)} s de aparecer");
+        foreach (string weapon in s.ShotsBy.Keys.OrderBy(k => k))
+            text.AppendLine($"    {weapon}: {s.ShotsBy[weapon]} disparos, puntería {Percent(s.HitsBy.GetValueOrDefault(weapon), s.ShotsBy[weapon])}, {s.KillsBy.GetValueOrDefault(weapon)} bajas");
+        return text.ToString();
+    }
+
+    /// <summary>Guarda lo de quien se va antes de acabar.</summary>
+    public void Left(Player player)
+    {
+        if (_players.ContainsKey(player)) _left.Add(Line(player).Replace($"  {player.DisplayName}:", $"  {player.DisplayName} (se fue):"));
+    }
+
     public string Report(int tick, IEnumerable<Player> ranking, IReadOnlyDictionary<string, float> settings)
     {
-        static string N(double v, string format = "0.0") => v.ToString(format, CultureInfo.InvariantCulture);
-        static string Median(IEnumerable<double> values, string format = "0.0")
-        {
-            var sorted = values.OrderBy(v => v).ToList();
-            return sorted.Count == 0 ? "-" : N(sorted[sorted.Count / 2], format);
-        }
-        static string Percent(int part, int total) => total == 0 ? "-" : $"{100 * part / total} %";
-
         // Rematar a quien ya venía herido de otra pelea no dice cuánto dura un duelo.
         var fresh = _deaths.Where(d => !d.AlreadyHurt).ToList();
 
@@ -102,14 +122,8 @@ public class MatchLog
         text.AppendLine($"  Víctimas que llegaron a disparar tras el primer impacto: {Percent(fresh.Count(d => d.Answered), fresh.Count)}");
         text.AppendLine();
         text.AppendLine("JUGADORES");
-        foreach (Player p in ranking)
-        {
-            Stats s = Of(p);
-            text.AppendLine($"  {p.DisplayName}: {p.Kills} bajas, {p.Deaths} muertes, puntería {Percent(s.Hits, s.Shots)} ({s.Hits}/{s.Shots}), " +
-                $"vida media {(s.Lifetimes.Count == 0 ? "-" : N(s.Lifetimes.Average()))} s, primer combate a los {Median(s.FirstFight)} s de aparecer");
-            foreach (string weapon in s.ShotsBy.Keys.OrderBy(k => k))
-                text.AppendLine($"    {weapon}: {s.ShotsBy[weapon]} disparos, puntería {Percent(s.HitsBy.GetValueOrDefault(weapon), s.ShotsBy[weapon])}, {s.KillsBy.GetValueOrDefault(weapon)} bajas");
-        }
+        foreach (Player p in ranking) text.Append(Line(p));
+        foreach (string line in _left) text.Append(line);
         text.AppendLine();
         text.AppendLine("MUERTES");
         foreach (var d in _deaths)

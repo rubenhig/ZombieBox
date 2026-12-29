@@ -4,13 +4,15 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>
-/// Jugador automático para probar (--bot). Patrulla, reacciona con retraso, apunta con error,
-/// dispara a ráfagas y se cubre para recargar. Solo sabe lo que ve.
+/// Jugador automático, para rellenar la sala (--bots) o para probar (--bot). Patrulla, reacciona con
+/// retraso, apunta con error, dispara a ráfagas y se cubre para recargar. Solo sabe lo que ve en su
+/// pantalla y lo que oye.
 /// Con --bot-peaceful no dispara y va hacia los enemigos.
 /// </summary>
 public class BotControls : IControlSource
 {
     private const int ReactionTicks = 24, RememberTicks = 240;
+    private static readonly Vector2 HalfScreen = new(960, 540);
     private const float FarDistance = 520, NearDistance = 220, AimErrorDegrees = 8;
 
     private readonly Random _rng = new();
@@ -26,18 +28,51 @@ public class BotControls : IControlSource
     /// <summary>Lo activan las pruebas para pedir un cambio de arma.</summary>
     public bool SwitchWeapon { get; set; }
 
-    public BotControls(bool peaceful) => _peaceful = peaceful;
+    /// <param name="plansItems">Usa los objetos cuando le convienen; si no, cada pocos segundos, para probarlos.</param>
+    public BotControls(bool peaceful, bool plansItems = false) => (_peaceful, _plansItems) = (peaceful, plansItems);
+
+    private readonly bool _plansItems;
+    private int _heardTick = -10000, _itemsAt;
+
+    /// <summary>Un ruido de alguien a quien no ve: si no tiene nada mejor, va a mirar.</summary>
+    public void Hear(Vector2 at)
+    {
+        if (_seenSince >= 0 || _tick - _heardTick < 30) return;
+        (_lastSeen, _lastSeenTick, _heardTick) = (at, _tick, _tick);
+        _path.Clear();
+    }
+
+    /// <summary>Barricada para recargar o curarse de un mal duelo, y en la preparación; señuelo si hay alguien cerca sin localizar.</summary>
+    private void PlanItems(Player player, SessionSystem session, ref ControlState state)
+    {
+        if (_tick < _itemsAt) return;
+        Item item = Item.None;
+        Vector2 toRival = _lastSeen - player.Position;
+        bool preparing = session?.Mode.CanShoot(session.Netcode.Tick) == false;
+        if (_seenSince >= 0 && toRival.Length() > NearDistance && (player.Weapons.Reloading || player.Health < 60)) (item, state.Aim) = (Item.Barricade, toRival);
+        else if (preparing && _rng.Next(500) == 0) item = Item.Barricade;
+        else if (!preparing && _seenSince < 0 && _tick - _heardTick < RememberTicks && _rng.Next(90) == 0)
+            (item, state.Aim) = (Item.Decoy, Vector2.FromAngle((float)(_rng.NextDouble() * Math.Tau)));
+        if (player.Stock(item) == 0) return;
+        (state.Holding, state.Use, state.Fire) = (item, true, false);
+        _itemsAt = _tick + 90;
+    }
 
     public ControlState Read(Player player)
     {
         ControlState state = Decide(player);
         if (LaunchOptions.BotPush) return state;
-        // Prueba los objetos cada pocos segundos.
-        Item next = _tick / 240 % 3 == 1 ? Item.Decoy : Item.Barricade;
-        if (player.Stock(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
-        if (_peaceful) return state;
-        // Lo primero es no quedarse fuera de la caja.
         var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
+        if (_plansItems) PlanItems(player, session, ref state);
+        else
+        {
+            Item next = _tick / 240 % 3 == 1 ? Item.Decoy : Item.Barricade;
+            if (player.Stock(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
+        }
+        if (_peaceful) return state;
+        // Con un ruido cerca se acerca sin hacerlo él.
+        if (_seenSince < 0 && _tick - _heardTick < RememberTicks && _lastSeen.DistanceTo(player.Position) < 500) state.Move *= Footsteps.WalkShare;
+        // Lo primero es no quedarse fuera de la caja.
         bool outside = session?.Mode?.SafeArea(session.Netcode.Tick) is { } area && !area.Grow(-120).HasPoint(player.Position)
             && player.Position.DistanceTo(session.GameState.BoxCenter) > 60 && area != session.Level.Bounds;
         if (outside != _goingInside) _path.Clear();
@@ -161,6 +196,6 @@ public class BotControls : IControlSource
         return player.GetTree().GetNodesInGroup("enemies").Concat(player.GetTree().GetNodesInGroup("players")).OfType<CharacterBody2D>()
             .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive))
             .OrderBy(b => b is Enemy ? 0 : 1).ThenBy(b => b.Position.DistanceSquaredTo(player.Position))
-            .FirstOrDefault(b => b.Position.DistanceTo(player.Position) < 1100 && InSight(b.Position));
+            .FirstOrDefault(b => (b.Position - player.Position).Abs() is var d && d.X < HalfScreen.X && d.Y < HalfScreen.Y && InSight(b.Position));
     }
 }

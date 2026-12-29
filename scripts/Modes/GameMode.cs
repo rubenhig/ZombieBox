@@ -20,8 +20,9 @@ public abstract class GameMode
 
     protected SessionSystem Session { get; private set; }
 
-    public abstract string Title { get; }
-    public abstract string LevelPath { get; }
+    /// <summary>Las reglas en una frase.</summary>
+    public abstract string Summary { get; }
+    public virtual string DefaultMap => MapInfo.Warehouse;
     public abstract bool CanHit(int shooter, Player victim);
     public abstract void Begin();
     public abstract bool IsOver { get; }
@@ -60,8 +61,15 @@ public abstract class GameMode
         var rivals = Session.Players.Where(p => p != player && p.IsAlive).Select(p => p.Position).ToList();
         return Session.Level.PlayerSpawns
             .OrderByDescending(s => rivals.Count == 0 ? 0 : rivals.Min(r => r.DistanceSquaredTo(s)))
-            .ThenBy(_ => GD.Randi()).First();
+            .ThenBy(_ => GD.Randi()).Select(s => Beside(s, rivals)).First();
     }
+
+    /// <summary>Si hay más jugadores que puntos, al lado y no encima de quien ya está.</summary>
+    private static Vector2 Beside(Vector2 spawn, System.Collections.Generic.List<Vector2> taken) =>
+        Enumerable.Range(0, 9).Select(i => i == 0 ? spawn : spawn + Vector2.FromAngle(i * Mathf.Tau / 8) * 64)
+            .First(s => taken.All(t => t.DistanceTo(s) > 60));
+
+    public static string TitleOf(string id) => id switch { Zombies => "Zombies", LastStanding => "Último en pie", _ => "Deathmatch" };
 
     public static GameMode Create(string id, SessionSystem session)
     {

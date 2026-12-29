@@ -31,10 +31,18 @@ public partial class SessionSystem : Node
     public Player Viewed => LocalPlayer is not { IsAlive: false } me ? LocalPlayer : _playersContainer.GetNodeOrNull<Player>(Netcode.ViewedId.ToString()) ?? me;
 
     private readonly Dictionary<long, string> _names = new();
+    /// <summary>Servidor: bots que ocupan los sitios libres. Sus números son negativos; los de una conexión, no.</summary>
+    private readonly Dictionary<long, string> _bots = new();
+    private static readonly string[] BotNames = { "Ada", "Bruno", "Carla", "Dani", "Elsa", "Fito", "Gala", "Hugo" };
     private bool _greeted, _wasReloading;
 
-    /// <summary>Puntos para ganar, según el servidor.</summary>
-    public int ScoreLimit { get; private set; }
+    public int ScoreLimit => _gameState.ScoreLimit;
+    public MatchSetup Setup { get; private set; }
+    /// <summary>Servidor: ticks hasta que acaba el sorteo o la pantalla de resultados.</summary>
+    private int _countdown;
+    private bool UsesRaffle => !IsOffline && LaunchOptions.Mode == null;
+    private readonly System.Random _random = new();
+    private RaffleScreen _raffle;
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
     public MatchLog Log { get; } = new();
@@ -57,6 +65,9 @@ public partial class SessionSystem : Node
         _hud = GetNode<HUD>("UI/HUD");
         _hud.Bind(this);
         _lobbyScreen = GetNode<LobbyScreen>("UI/LobbyScreen");
+        _raffle = new RaffleScreen { Name = "RaffleScreen" };
+        _raffle.Bind(this);
+        GetNode("UI").AddChild(_raffle);
         _gameState = GetNode<GameStateManager>("Managers/GameStateManager");
         _playersContainer = GetNode("World/Entities/Players");
         _projectiles = GetNode<ProjectileSystem>("World/Projectiles");
@@ -113,11 +124,11 @@ public partial class SessionSystem : Node
         WaveSystem.WaveChanged += _hud.OnWaveChanged;
         _hud.RestartRequested += RequestRestart;
         _gameState.StateChanged += OnGameStateChanged;
-        _gameState.ModeChanged += LoadMode;
+        _gameState.SetupChanged += LoadSetup;
         _gameState.RoundStarted += OnRoundStarted;
 
-        if (NetworkUtils.IsServer()) _gameState.ModeId = LaunchOptions.Mode ?? (IsOffline ? GameMode.Zombies : GameMode.Deathmatch);
-        else if (_gameState.ModeId != "") LoadMode(_gameState.ModeId);
+        if (NetworkUtils.IsServer()) _gameState.Setup = FirstSetup().ToString();
+        else if (_gameState.Setup != "") LoadSetup(_gameState.Setup);
 
         _gameState.Initialize(GetNode("World"));
         OnGameStateChanged((long)_gameState.CurrentState);
@@ -139,17 +150,27 @@ public partial class SessionSystem : Node
         Multiplayer.PeerDisconnected -= OnPeerDisconnected;
     }
 
-    /// <summary>Carga reglas y mapa. En los clientes, cuando el servidor dice a qué se juega.</summary>
-    private void LoadMode(string id)
+    private MatchSetup FirstSetup()
     {
-        Mode = GameMode.Create(id, this);
+        // Con sorteo, algo hay que tener cargado mientras se espera en la sala.
+        if (UsesRaffle) return Raffle.Pick(_minPlayers, default, _random, LaunchOptions.Map);
+        string mode = LaunchOptions.Mode ?? GameMode.Zombies;
+        return new MatchSetup(mode, LaunchOptions.Map ?? GameMode.Create(mode, this).DefaultMap);
+    }
+
+    /// <summary>Carga reglas y mapa. En los clientes, cuando el servidor dice a qué se juega.</summary>
+    private void LoadSetup(string setup)
+    {
+        Setup = MatchSetup.Parse(setup);
+        Mode = GameMode.Create(Setup.Mode, this);
         _projectiles.CanHit = LaunchOptions.Sandbox ? (_, _) => true : Mode.CanHit;
         Level?.QueueFree();
-        Level = GD.Load<PackedScene>(Mode.LevelPath).Instantiate<Level>();
+        Level = GD.Load<PackedScene>(MapInfo.Get(Setup.Map).Path).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
         Netcode.Visibility = _projectiles.Visibility = _fog.Map = _effects.Visibility = Decoys.Visibility = Level.Visibility;
         Barricades.Configure(Level);
-        ScoreLimit = Mode.ScoreLimit;
+        Decoys.Clear();
+        if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
         if (!_greeted && !NetworkUtils.IsServer())
@@ -158,7 +179,7 @@ public partial class SessionSystem : Node
             RpcId(1, nameof(ServerSetName), MyName);
             Tuning.AskForValues();
         }
-        GD.Print($"SessionSystem: Mode {id}");
+        GD.Print($"SessionSystem: Setup {Setup}");
     }
 
     // --- Conexiones (servidor) ---
@@ -174,15 +195,11 @@ public partial class SessionSystem : Node
         if (name == "") name = "Jugador";
         // Dos iguales no se distinguirían en el marcador.
         string unique = name;
-        for (int i = 2; _names.ContainsValue(unique); i++) unique = $"{name} {i}";
+        for (int i = 2; _names.ContainsValue(unique) || _bots.ContainsValue(unique); i++) unique = $"{name} {i}";
         _names[id] = unique;
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } player) player.DisplayName = unique;
-        RpcId(id, nameof(ClientRules), Mode.ScoreLimit);
         UpdateLobby();
     }
-
-    [Rpc(MultiplayerApi.RpcMode.Authority)]
-    private void ClientRules(int scoreLimit) => ScoreLimit = scoreLimit;
 
     [Rpc(MultiplayerApi.RpcMode.Authority)]
     private void ClientLobby(string[] names, int needed) => _lobbyScreen.ShowPlayers(names, needed);
@@ -202,8 +219,9 @@ public partial class SessionSystem : Node
         if (id == 1) _names[id] = MyName == "" ? "Jugador" : MyName;
         if (_gameState.CurrentState == global::GameState.Playing)
         {
-            SpawnPlayer(id);
-            if (!Mode.JoinsAlive) _playersContainer.GetNode<Player>(id.ToString()).Health = 0;
+            // Si espera a la siguiente ronda, el bot le cede el sitio entonces.
+            if (Mode.JoinsAlive) FillWithBots();
+            JoinMatch(id);
         }
         else if (_gameState.CurrentState == global::GameState.WaitingToStart) StartIfEnoughPlayers();
     }
@@ -214,11 +232,19 @@ public partial class SessionSystem : Node
 
         _projectiles.ForgetPlayer((int)id);
         _names.Remove(id);
-        _playersContainer.GetNodeOrNull(id.ToString())?.QueueFree();
+        if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } gone)
+        {
+            Log.Left(gone);
+            gone.QueueFree();
+        }
         GD.Print($"SessionSystem: Peer {id} left. Alive: {AlivePlayers}");
 
         if (_connectedPeerIds.Count == 0) ReturnToLobby();
-        else if (_gameState.CurrentState == global::GameState.Playing) EndIfOver();
+        else if (_gameState.CurrentState == global::GameState.Playing)
+        {
+            FillWithBots();
+            EndIfOver();
+        }
         else UpdateLobby();
     }
 
@@ -226,8 +252,69 @@ public partial class SessionSystem : Node
 
     private void StartIfEnoughPlayers()
     {
-        if (IsOffline || _connectedPeerIds.Count >= _minPlayers) StartMatch();
+        if (EnoughPlayers) Next();
         else UpdateLobby();
+    }
+
+    /// <summary>Personas y los bots que completan la sala.</summary>
+    private int Participants => Mathf.Max(_connectedPeerIds.Count, Mode is ZombiesMode ? 0 : LaunchOptions.Bots);
+    private bool EnoughPlayers => IsOffline || _connectedPeerIds.Count > 0 && Participants >= _minPlayers;
+
+    /// <summary>Entra con la partida empezada.</summary>
+    private void JoinMatch(long id)
+    {
+        SpawnPlayer(id);
+        if (!Mode.JoinsAlive) _playersContainer.GetNode<Player>(id.ToString()).Health = 0;
+    }
+
+    /// <summary>Pone o quita bots para que haya los justos. Se van antes los que ya han caído y los que van peor.</summary>
+    private void FillWithBots()
+    {
+        int wanted = Participants - _connectedPeerIds.Count;
+        while (_bots.Count > wanted)
+        {
+            long id = _bots.Keys.OrderBy(b => FindPlayer(b) is { IsAlive: true } ? 1 : 0).ThenBy(b => FindPlayer(b) is { } p ? Mode.Score(p) : 0).First();
+            _bots.Remove(id);
+            Netcode.RemoveBot((int)id);
+            _projectiles.ForgetPlayer((int)id);
+            if (FindPlayer(id) is not { } leaving) continue;
+            Log.Left(leaving);
+            // El nombre queda libre ya, por si vuelve en este mismo tick.
+            _playersContainer.RemoveChild(leaving);
+            leaving.QueueFree();
+        }
+        while (_bots.Count < wanted)
+        {
+            int i = Enumerable.Range(0, BotNames.Length).First(n => !_bots.ContainsKey(-n - 1));
+            _bots[-i - 1] = $"Bot {BotNames[i]}";
+            JoinMatch(-i - 1);
+        }
+    }
+
+    private Player FindPlayer(long id) => _playersContainer.GetNodeOrNull<Player>(id.ToString());
+
+    /// <summary>Siguiente partida con quienes están: sorteo, si lo hay, y a jugar.</summary>
+    private void Next()
+    {
+        _gameState.NextIn = -1;
+        if (!EnoughPlayers) ReturnToLobby();
+        else if (!UsesRaffle) StartMatch();
+        else
+        {
+            _gameState.Setup = Raffle.Pick(Participants, Setup, _random, LaunchOptions.Map).ToString();
+            _countdown = Mathf.RoundToInt(RaffleScreen.Seconds * Engine.PhysicsTicksPerSecond);
+            _gameState.SetState(global::GameState.Drawing);
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_countdown <= 0) return;
+        _countdown--;
+        bool results = _gameState.CurrentState == global::GameState.GameOver;
+        if (results) _gameState.NextIn = Mathf.CeilToInt(_countdown / (float)Engine.PhysicsTicksPerSecond);
+        // Al acabar el paso de física: el mundo no se activa hasta entonces y nadie podría moverse.
+        if (_countdown == 0) Callable.From(results ? Next : EnoughPlayers ? StartMatch : ReturnToLobby).CallDeferred();
     }
 
     private void StartMatch()
@@ -239,7 +326,8 @@ public partial class SessionSystem : Node
         Log.Start(Netcode.Tick);
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
-        foreach (long id in _connectedPeerIds) SpawnPlayer(id);
+        FillWithBots();
+        foreach (long id in _connectedPeerIds.Concat(_bots.Keys)) SpawnPlayer(id);
 
         GD.Print($"SessionSystem: Match started with {_connectedPeerIds.Count} player(s)");
         Mode.Begin();
@@ -252,6 +340,7 @@ public partial class SessionSystem : Node
         _projectiles.Clear();
         Barricades.Clear();
         Decoys.Clear();
+        FillWithBots();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         List<Player> players = Players.ToList();
         foreach (Player player in players) player.Health = 0;
@@ -275,16 +364,21 @@ public partial class SessionSystem : Node
         if (_gameState.CurrentState != global::GameState.Playing || !Mode.IsOver) return;
 
         GD.Print("SessionSystem: Match over. " + string.Join(", ", Ranking.Select(p => $"{p.Name}: {Mode.Score(p)} ({p.Kills}/{p.Deaths})")));
-        if (LaunchOptions.MatchLog) MatchLog.Write(Log.Report(Netcode.Tick, Ranking, Tuning.Snapshot()));
+        if (LaunchOptions.MatchLog) MatchLog.Write($"{GameMode.TitleOf(Setup.Mode)} en {MapInfo.Get(Setup.Map).Title}\n" + Log.Report(Netcode.Tick, Ranking, Tuning.Snapshot()));
         Mode.End();
+        if (UsesRaffle) _countdown = LaunchOptions.ResultsSeconds * Engine.PhysicsTicksPerSecond;
         _gameState.SetState(global::GameState.GameOver);
     }
 
     private void ReturnToLobby()
     {
+        _countdown = 0;
+        _gameState.NextIn = -1;
         Mode.End();
         SpawnSystem.ClearEnemies();
         _projectiles.Clear();
+        foreach (long id in _bots.Keys) Netcode.RemoveBot((int)id);
+        _bots.Clear();
         foreach (Player player in Players) player.QueueFree();
         _gameState.SetState(global::GameState.WaitingToStart);
     }
@@ -297,8 +391,8 @@ public partial class SessionSystem : Node
     {
         if (!NetworkUtils.IsServer() || _gameState.CurrentState != global::GameState.GameOver) return;
 
-        if (IsOffline || _connectedPeerIds.Count >= _minPlayers) StartMatch();
-        else ReturnToLobby();
+        _countdown = 0;
+        Next();
     }
 
     /// <summary>Crea al jugador con un personaje que nadie más tenga.</summary>
@@ -313,7 +407,13 @@ public partial class SessionSystem : Node
     private void SpawnPlayer(long id)
     {
         Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? AddPlayer(id);
-        if (_names.TryGetValue(id, out string name)) player.DisplayName = name;
+        if (_names.TryGetValue(id, out string name) || _bots.TryGetValue(id, out name)) player.DisplayName = name;
+        if (_bots.ContainsKey(id) && player.Input.Controls is not BotControls)
+        {
+            var controls = new BotControls(peaceful: false, plansItems: true);
+            player.Input.Controls = controls;
+            Netcode.AddBot((int)id, controls);
+        }
         Log.Born(player, Netcode.Tick);
         player.ResetForMatch(Mode.SpawnPosition(player));
         (player.Barricades, player.Decoys) = (Mode.Barricades, Mode.Decoys);
@@ -338,7 +438,9 @@ public partial class SessionSystem : Node
         _lobbyScreen.Visible = state == global::GameState.WaitingToStart;
         _hud.OnStateChanged(state);
         if (state == global::GameState.Playing) _effects.Clear();
-        if (state != global::GameState.WaitingToStart) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
+        if (state is global::GameState.Playing or global::GameState.GameOver) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
+        if (state == global::GameState.Drawing) _raffle.Start();
+        else _raffle.Visible = false;
         if (state == global::GameState.Playing && !NetworkUtils.IsServer()) Netcode.ResetForMatch();
         UpdateLobby();
     }
@@ -374,7 +476,7 @@ public partial class SessionSystem : Node
 
         player.Controller.CanShoot = tick => Mode?.CanShoot(tick) ?? true;
         _effects.Watch(player);
-        player.Visuals.Stepped += () => Sound.PlayAt("step", player.Position);
+        player.Visuals.Stepped += () => { if (!Footsteps.AreQuiet(player.Velocity.Length())) Sound.PlayAt("step", player.Position); };
         int last = player.Health;
         player.HealthChanged += health =>
         {
@@ -391,7 +493,7 @@ public partial class SessionSystem : Node
         _wasReloading = reloading;
 
         if (Viewed is { } viewed && viewed != _cameraOwner && viewed.IsInsideTree()) SetUpCamera(viewed);
-        if (IsInstanceValid(_camera)) _camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
+        if (IsInstanceValid(_camera) && Level?.Bounds is { } bounds) FitCamera(bounds);
     }
 
     private (Rect2 Rect, bool Fits)? _preview;
@@ -419,13 +521,18 @@ public partial class SessionSystem : Node
         _cameraOwner = player;
         if (IsInstanceValid(_camera)) _camera.Free();
         if (Level.Bounds is not { } bounds) return;
-        _camera = new Camera2D
-        {
-            Name = "Camera",
-            LimitLeft = (int)bounds.Position.X, LimitTop = (int)bounds.Position.Y,
-            LimitRight = (int)bounds.End.X, LimitBottom = (int)bounds.End.Y,
-        };
+        _camera = new Camera2D { Name = "Camera" };
+        FitCamera(bounds);
         player.AddChild(_camera);
         _camera.MakeCurrent();
+    }
+
+    /// <summary>No enseña más allá del mapa y, si cabe entero, lo deja centrado.</summary>
+    private void FitCamera(Rect2 bounds)
+    {
+        _camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
+        Vector2 spare = (GetViewport().GetVisibleRect().Size / _camera.Zoom - bounds.Size).Max(Vector2.Zero) / 2;
+        (_camera.LimitLeft, _camera.LimitTop) = ((int)(bounds.Position.X - spare.X), (int)(bounds.Position.Y - spare.Y));
+        (_camera.LimitRight, _camera.LimitBottom) = ((int)(bounds.End.X + spare.X), (int)(bounds.End.Y + spare.Y));
     }
 }

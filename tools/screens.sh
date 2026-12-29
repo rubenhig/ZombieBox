@@ -8,7 +8,7 @@ out="${1:-$(mktemp -d)}"; port="${PORT:-7795}"
 mkdir -p "$out"
 [ -n "${NO_BUILD:-}" ] || dotnet build --nologo -v quiet
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
-"$GODOT" --headless --path . -- --server --port "$port" --min-players 4 --match-seconds 25 >/dev/null 2>&1 &
+"$GODOT" --headless --path . -- --server --mode deathmatch --port "$port" --min-players 4 --match-seconds 25 >/dev/null 2>&1 &
 sleep 1.5
 "$GODOT" --audio-driver Dummy --path . --windowed --resolution 1280x720 -- --probe screens --bot --port "$port" --playtest-dir "$out" >"$out/log.txt" 2>&1 &
 game=$!

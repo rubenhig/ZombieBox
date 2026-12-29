@@ -36,6 +36,13 @@ public partial class IntegrationProbe : Node
                 case "ls-late": await RoundsClient(late: true); break;
                 case "ls-leaves": await RoundsClient(leaves: true); break;
                 case "ls-1": case "ls-2": case "ls-3": case "ls-4": case "ls-5": case "ls-6": case "ls-7": case "ls-8": await RoundsClient(); break;
+                case "screens-raffle": await RaffleScreens(); break;
+                case "bots-server": await BotsServer(); break;
+                case "bots-1": await BotsClient(asks: false); break;
+                case "bots-2": await BotsClient(asks: true); break;
+                case "raffle-server": await RaffleServer(); break;
+                case "raffle-1": case "raffle-2": await RaffleClient(); break;
+                case "raffle-late": await RaffleClient(late: true); break;
                 case "dm-full": await FullServer(); break;
                 case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
@@ -210,6 +217,90 @@ public partial class IntegrationProbe : Node
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
+    }
+
+    private const int RaffleMatches = 3;
+
+    /// <summary>Varias partidas seguidas sin que nadie toque nada: cada una, sorteada.</summary>
+    private async Task RaffleServer()
+    {
+        string last = "";
+        for (int i = 0; i < RaffleMatches; i++)
+        {
+            await Until("se sortea", () => Session != null && State == GameState.Drawing);
+            Check("no repite la combinación anterior", Session.Setup.ToString() != last);
+            last = Session.Setup.ToString();
+            Check("el mapa tiene buen tamaño", Raffle.Options(new[] { 2, LaunchOptions.Bots, Session.Players.Count() }.Max()).Contains(Session.Setup));
+            await Until("se juega", () => State == GameState.Playing);
+            await Until("acaba", () => State == GameState.GameOver, 90);
+        }
+        await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    private async Task RaffleClient(bool late = false)
+    {
+        var played = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < RaffleMatches; i++)
+        {
+            if (late && i == 0) { await Until("entro con la partida empezada", () => Me != null && State == GameState.Playing); }
+            else
+            {
+                await Until("veo el sorteo", () => Session != null && State == GameState.Drawing && Session.GetNode<RaffleScreen>("UI/RaffleScreen").Visible, 60);
+                await Until("juego", () => State == GameState.Playing && Me != null && Me.IsAlive);
+            }
+            Check("tengo el modo y el mapa del servidor", Session.Mode is LastStandingMode == (Session.Setup.Mode == GameMode.LastStanding)
+                && Session.Level.SceneFilePath == MapInfo.Get(Session.Setup.Map).Path);
+            played.Add(Session.Setup.ToString());
+            await Until("acaba", () => State == GameState.GameOver, 90);
+            Check("sé cuándo empieza la siguiente", Session.ScoreLimit > 0);
+        }
+        GD.Print("PARTIDAS " + string.Join(" ", played));
+        GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
+    }
+
+    /// <summary>Una persona juega contra bots del servidor, entra otra, un bot le cede el sitio y vuelve al irse.</summary>
+    private async Task BotsServer()
+    {
+        int Bots() => Session.Players.Count(p => p.PeerId < 0);
+        await Until("una persona y tres bots", () => Session != null && State == GameState.Playing && Session.Players.Count() == 4 && Bots() == 3);
+        int shots = 0;
+        Session.Netcode.ShotFired += player => { if (player.PeerId < 0) shots++; };
+        await Until("entra otra y se va un bot", () => Session.Players.Count() == 4 && Bots() == 2, 60);
+        await Until("se va y vuelve el bot", () => Session.Players.Count() == 4 && Bots() == 3, 90);
+        // Bajas no se exigen: con rondas tan cortas, la caja suele matar antes de que acabe un duelo.
+        Check("los bots disparan", shots > 0);
+        GD.Print($"PROBE bots-server: barricadas {Session.Barricades.Placed}, señuelos {Session.Decoys.Thrown}");
+        GD.Print($"RESULT server {Session.Netcode.Stats}");
+        await Until("se van todos, también los bots", () => State == GameState.WaitingToStart && !Session.Players.Any(), 90);
+    }
+
+    private async Task BotsClient(bool asks)
+    {
+        await Until("juego", () => Me != null && Me.IsAlive && State == GameState.Playing, 60);
+        Check("los bots tienen nombre", Session.Players.Any(p => p.PeerId < 0 && p.DisplayName.StartsWith("Bot ")));
+        await Seconds(asks ? 8 : 40);
+        GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
+    }
+
+    /// <summary>El sorteo y los mapas pequeños.</summary>
+    private async Task RaffleScreens()
+    {
+        for (int i = 1; i <= 2; i++)
+        {
+            await Until("veo el sorteo", () => Session != null && State == GameState.Drawing, 90);
+            await Seconds(1);
+            await Shot($"sorteo-{i}-girando");
+            await Seconds(3.5);
+            await Shot($"sorteo-{i}");
+            await Until("juego", () => State == GameState.Playing && Me != null && Me.IsAlive);
+            await Seconds(2);
+            await Shot($"sorteo-{i}-{Session.Setup.Mode}-{Session.Setup.Map}");
+            await Until("acaba", () => State == GameState.GameOver, 90);
+            await Seconds(0.5);
+            await Shot($"sorteo-{i}-resultados");
+        }
     }
 
     private Menu Menu => GetNode("/root/Master").GetChildren().OfType<Menu>().FirstOrDefault(m => m.IsNodeReady() && !m.IsQueuedForDeletion());
