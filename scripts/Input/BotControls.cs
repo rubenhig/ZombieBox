@@ -45,6 +45,12 @@ public class BotControls : IControlSource
         SwitchWeapon = false;
 
         CharacterBody2D target = FindTarget(player);
+        if (LaunchOptions.BotPush && target != null)
+        {
+            // Empuja con un vaivén lateral, como quien intenta pasar.
+            Vector2 toward = (target.Position - player.Position).Normalized();
+            return new ControlState { Aim = toward, Move = (toward + toward.Orthogonal() * 0.6f * Mathf.Sin(_tick / 40f)).LimitLength(1) };
+        }
         if (target == null)
         {
             _seenSince = -1;

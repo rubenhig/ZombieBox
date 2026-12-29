@@ -1,10 +1,21 @@
 using Godot;
+using System;
+using System.Collections.Generic;
 using ZombieBox.Netcode;
 
 /// <summary>Aplica el comando de un tick al personaje.</summary>
 public partial class PlayerController : Node
 {
+    /// <summary>Separación máxima por tick: algo más de lo que se anda, para que nadie atraviese a nadie.</summary>
+    private const float MaxPushPerTick = 8;
+
     private Player _player;
+
+    /// <summary>
+    /// Dónde estaban los rivales en el tick que este jugador veía. Chocar con eso, y no con su
+    /// posición actual, da el mismo resultado en el servidor y en la predicción.
+    /// </summary>
+    public Func<int, IEnumerable<Vector2>> RivalsAt { get; set; } = _ => Array.Empty<Vector2>();
 
     public override void _Ready() => _player = GetParent<Player>();
 
@@ -17,6 +28,16 @@ public partial class PlayerController : Node
         _player.Rotation = command.Aim;
         _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed;
         _player.MoveAndSlide();
+
+        const float contact = 2 * ProjectileSystem.PlayerRadius;
+        foreach (Vector2 rival in RivalsAt(command.ViewTick))
+        {
+            Vector2 away = _player.Position - rival;
+            float distance = away.Length();
+            if (distance >= contact) continue;
+            Vector2 direction = distance > 0.01f ? away / distance : Vector2.Right;
+            _player.MoveAndCollide(direction * Mathf.Min(contact - distance, MaxPushPerTick)); // sin entrar en paredes
+        }
     }
 
     /// <summary>Tick completo: moverse y usar el arma. Devuelve true si dispara.</summary>

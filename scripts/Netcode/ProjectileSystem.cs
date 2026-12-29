@@ -82,6 +82,15 @@ namespace ZombieBox.Netcode
                 Get(_enemyHistory, e.NetId).Record(tick, e.Position, 0);
         }
 
+        /// <summary>Servidor: dónde estaban los demás en un tick reciente.</summary>
+        public IEnumerable<Vector2> RivalsAt(int peer, int viewTick, int now)
+        {
+            int tick = Math.Clamp(viewTick, now - _maxRewind, now - 1);
+            foreach (Player p in _players.GetChildren().OfType<Player>())
+                if (p.PeerId != peer && p.IsAlive && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
+                    yield return position;
+        }
+
         public void ForgetPlayer(int id) => _playerHistory.Remove(id);
 
         private static RemoteHistory Get(Dictionary<int, RemoteHistory> all, int id)

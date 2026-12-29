@@ -41,6 +41,9 @@ tools/netcode-bench.sh
 # Save a picture of every screen, and the audio (~30 s)
 tools/screens.sh [folder]
 
+# Same, with two bots shoving each other (add --bot-push through EXTRA)
+EXTRA="--bot-push" tools/netcode-bench.sh
+
 # Full match with 8 clients on a bad network (~5 min; first argument: seconds)
 tools/match8.sh 60
 
