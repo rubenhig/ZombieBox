@@ -8,6 +8,9 @@ public partial class WaveSystem : Node
     public float TimeBetweenWaves = 5.0f;
 
     [Export]
+    public float TimeBeforeFirstWave = 2.0f;
+
+    [Export]
     public int InitialZombiesPerWave = 3;
 
     [Signal]
@@ -50,18 +53,14 @@ public partial class WaveSystem : Node
     /// </summary>
     public void RefreshWaveDisplay()
     {
-        GD.Print($"WaveSystem: RefreshWaveDisplay() called - CurrentWave={_currentWave}");
         EmitSignal(SignalName.WaveChanged, _currentWave);
-        GD.Print($"WaveSystem: Emitted WaveChanged({_currentWave})");
     }
 
     public void StartWaves()
     {
-        GD.Print("WaveSystem: Waiting 2 seconds before first wave...");
-        // Use a timer node instead of CreateTimer to ensure it respects pause state? 
-        // CreateTimer respects SceneTree.Paused if configured, but here we want to control it manually.
-        // Let's just trigger the timer we already have or create a one-shot.
-        GetTree().CreateTimer(2.0f).Timeout += StartWaveLogic;
+        _currentWave = 0; // StartNextWave la pone en 1
+        _zombiesAlive = 0;
+        _waveTimer.Start(TimeBeforeFirstWave);
     }
 
     private void StartWaveLogic()
@@ -122,14 +121,8 @@ public partial class WaveSystem : Node
     private void WaveCompleted()
     {
         GD.Print($"Wave {_currentWave} Completed! Resting for {TimeBetweenWaves} seconds...");
-        _waveTimer.Start();
+        _waveTimer.Start(TimeBetweenWaves);
     }
 
-    public void StopWaves()
-    {
-        _waveTimer.Stop();
-        // Disconnect logic could go here if we wanted to be super clean, 
-        // but since enemies are destroyed on Game Over usually, it's fine.
-        GD.Print("WaveSystem: Waves stopped.");
-    }
+    public void StopWaves() => _waveTimer.Stop();
 }

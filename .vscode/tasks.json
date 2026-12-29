@@ -17,7 +17,7 @@
 		{
 			"label": "docker-server-up",
 			"type": "shell",
-			"command": "docker-compose -f docker/docker-compose.yml up -d",
+			"command": "docker-compose -f docker/docker-compose.yml up -d --build",
 			"isBackground": false,
 			"problemMatcher": []
 		},

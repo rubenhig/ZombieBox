@@ -1,29 +1,25 @@
-# Dockerfile para servidor Godot headless
-FROM ubuntu:22.04
+# Servidor dedicado de ZombieBox. Se construye desde la raíz del repo:
+#   docker build -f docker/Dockerfile -t zombiebox-server .
+FROM mcr.microsoft.com/dotnet/sdk:8.0
 
-# Instalar dependencias y .NET 8.0
-RUN apt-get update && apt-get install -y \
-    wget \
-    unzip \
-    ca-certificates \
-    libgl1 \
-    libglu1-mesa \
-    dotnet-sdk-8.0 \
+ARG GODOT_VERSION=4.5.1
+ARG TARGETARCH=amd64
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip wget libfontconfig1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Descargar Godot Mono 4.3 stable desde GitHub
-ENV GODOT_VERSION="4.3"
-RUN wget -O godot.zip https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_mono_linux_x86_64.zip \
-    && unzip godot.zip -d /usr/local/bin/ \
-    && rm godot.zip \
-    && find /usr/local/bin/Godot_v4.3-stable_mono_linux_x86_64 -name "Godot_*" -type f -executable -exec chmod +x {} \; \
-    && ln -s /usr/local/bin/Godot_v4.3-stable_mono_linux_x86_64 /usr/local/bin/godot
+RUN case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=arm64 ;; *) echo "Arquitectura no soportada: $TARGETARCH"; exit 1 ;; esac \
+    && name="Godot_v${GODOT_VERSION}-stable_mono_linux" \
+    && wget -q -O /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/${name}_${arch}.zip" \
+    && unzip -q /tmp/godot.zip -d /opt && rm /tmp/godot.zip \
+    && ln -s "/opt/${name}_${arch}/${name}.${arch}" /usr/local/bin/godot
 
-# Crear directorio de trabajo
 WORKDIR /app
+COPY . .
+RUN dotnet build --nologo -v quiet && godot --headless --path . --import
 
-# Exponer puerto del servidor
-EXPOSE 7777
-
-# Ejecutar el binario de Godot
-CMD ["/usr/local/bin/godot/Godot_v4.3-stable_mono_linux.x86_64", "--headless", "--path", "/app", "--", "--server", "--port", "7777"]
+EXPOSE 7777/udp
+ENTRYPOINT ["godot", "--headless", "--path", "/app", "--"]
+CMD ["--server", "--port", "7777"]

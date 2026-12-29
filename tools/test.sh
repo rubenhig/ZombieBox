@@ -4,13 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-GODOT="${GODOT:-$(command -v godot || true)}"
-if [ -z "$GODOT" ]; then
-  for app in /Applications/Godot_mono.app "$HOME/Downloads/Godot_mono.app"; do
-    [ -x "$app/Contents/MacOS/Godot" ] && GODOT="$app/Contents/MacOS/Godot" && break
-  done
-fi
-[ -n "$GODOT" ] || { echo "No se encuentra Godot. Define GODOT=/ruta/a/godot"; exit 1; }
+source tools/godot-path.sh
 
 dotnet build --nologo -v quiet
 [ -d .godot/imported ] || "$GODOT" --headless --path . --import

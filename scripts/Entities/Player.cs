@@ -8,6 +8,10 @@ public partial class Player : CharacterBody2D, IDamageable
     [Export]
     public float Speed { get; set; } = 300.0f;
 
+    [Export] public float PistolFireRate { get; set; } = 4.0f;
+    [Export] public float MachineGunFireRate { get; set; } = 5.0f;
+    private ulong _nextFireMsec;
+
     // Velocity wrapper for MultiplayerSynchronizer (built-in Velocity is not [Export])
     [Export]
     public Vector2 SyncedVelocity
@@ -37,7 +41,8 @@ public partial class Player : CharacterBody2D, IDamageable
     public delegate void DiedSignalEventHandler();
 
     // State properties - synchronized via MultiplayerSynchronizer
-    private int _health = 3;
+    public const int MaxHealth = 3;
+    private int _health = MaxHealth;
     [Export]
     public int Health
     {
@@ -56,6 +61,8 @@ public partial class Player : CharacterBody2D, IDamageable
             }
         }
     }
+
+    public bool IsAlive => _health > 0;
 
     private WeaponType _currentWeapon = WeaponType.Pistol;
     [Export]
@@ -274,13 +281,9 @@ public partial class Player : CharacterBody2D, IDamageable
     /// </summary>
     public void RefreshUI()
     {
-        GD.Print($"Player {Name}: RefreshUI() called - Health={Health}, Kills={Kills}, Weapon={CurrentWeapon}");
         EmitSignal(SignalName.HealthChanged, Health);
-        GD.Print($"Player {Name}: Emitted HealthChanged({Health})");
         EmitSignal(SignalName.EnemyKilled, Kills);
-        GD.Print($"Player {Name}: Emitted EnemyKilled({Kills})");
         EmitSignal(SignalName.WeaponSwitched, (int)CurrentWeapon);
-        GD.Print($"Player {Name}: Emitted WeaponSwitched({(int)CurrentWeapon})");
     }
 
     // --- Client Input Commands (RPC to Server) ---
@@ -300,8 +303,19 @@ public partial class Player : CharacterBody2D, IDamageable
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
     private void RequestFire()
     {
-        if (!NetworkUtils.IsServer()) return;
-        DoFire();
+        if (CanAcceptRequest()) DoFire();
+    }
+
+    /// <summary>
+    /// Un cliente solo puede actuar sobre su propio personaje, vivo y con la partida en marcha.
+    /// </summary>
+    private bool CanAcceptRequest()
+    {
+        if (!NetworkUtils.IsServer()) return false;
+        // Name es el id del dueño. 0 es una llamada que no viene de la red.
+        int sender = Multiplayer.GetRemoteSenderId();
+        if (sender != 0 && sender.ToString() != Name) return false;
+        return IsAlive && CanProcess();
     }
 
     /// <summary>
@@ -316,21 +330,36 @@ public partial class Player : CharacterBody2D, IDamageable
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
     private void RequestSwitchWeapon()
     {
-        if (!NetworkUtils.IsServer()) return;
-        SwitchWeapon();
+        if (CanAcceptRequest()) SwitchWeapon();
     }
 
     // --- Server-side Actions ---
 
     /// <summary>
-    /// Fires a weapon. Called by PlayerController (MachineGun) or RPC (Pistol).
-    /// Server-only. Emits signal for external systems (SpawnSystem) to handle.
+    /// Dispara si está vivo y ha pasado el tiempo de recarga del último disparo. Solo servidor.
+    /// La recarga la fija el arma que disparó, así que cambiar de arma no se la salta.
     /// </summary>
-    public void DoFire()
+    public bool DoFire()
     {
-        // Emit signal for external systems to handle
-        // SpawnSystem will listen and create the appropriate projectile
+        ulong now = Time.GetTicksMsec();
+        if (!IsAlive || now < _nextFireMsec) return false;
+
+        float shotsPerSecond = CurrentWeapon == WeaponType.Pistol ? PistolFireRate : MachineGunFireRate;
+        _nextFireMsec = now + (ulong)(1000f / shotsPerSecond);
         EmitSignal(SignalName.WeaponFired, GlobalPosition, _input.AimDirection, Name);
+        return true;
+    }
+
+    /// <summary>Deja al jugador como al empezar una partida. Solo servidor.</summary>
+    public void ResetForMatch(Vector2 position)
+    {
+        Position = position;
+        Velocity = Vector2.Zero;
+        Health = MaxHealth;
+        Kills = 0;
+        CurrentWeapon = WeaponType.Pistol;
+        _nextFireMsec = 0;
+        Show();
     }
 
     /// <summary>
@@ -339,8 +368,6 @@ public partial class Player : CharacterBody2D, IDamageable
     public void SwitchWeapon()
     {
         CurrentWeapon = CurrentWeapon == WeaponType.Pistol ? WeaponType.MachineGun : WeaponType.Pistol;
-        GD.Print($"{Name} switched to {CurrentWeapon}");
-        EmitSignal(SignalName.WeaponSwitched, (int)CurrentWeapon);
     }
 
     /// <summary>

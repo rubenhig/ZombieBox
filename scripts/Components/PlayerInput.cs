@@ -1,109 +1,54 @@
 using Godot;
-using System;
 
 /// <summary>
-/// PlayerInput Component - Captures input from the local player.
-/// Only runs on the client that owns this player.
-/// Synchronized via MultiplayerSynchronizer to the server.
+/// Lee los controles del jugador local y los deja listos para enviarse al servidor.
+/// Solo se ejecuta en el dueño del personaje.
 /// </summary>
 public partial class PlayerInput : Node, ITickSystemUser
 {
-    // Synchronized properties - exported for MultiplayerSynchronizer
-    [Export]
-    public Vector2 MoveVector { get; set; } = Vector2.Zero;
+    // Sincronizado por InputSynchronizer
+    [Export] public Vector2 MoveVector { get; set; } = Vector2.Zero;
+    [Export] public Vector2 AimDirection { get; set; } = Vector2.Right;
+    [Export] public bool IsShooting { get; set; } = false;
+    [Export] public uint InputTick { get; set; } = 0;
 
-    [Export]
-    public Vector2 AimDirection { get; set; } = Vector2.Right;
-
-    [Export]
-    public bool IsShooting { get; set; } = false;
-
-    // Tick stamp: which tick this input was captured on
-    [Export]
-    public uint InputTick { get; set; } = 0;
-
-    // Edge-detected actions (not synchronized, handled via RPC)
-    [Export]
-    public bool ShootJustPressed { get; set; } = false;
-
-    [Export]
-    public bool SwitchWeaponJustPressed { get; set; } = false;
+    /// <summary>De dónde salen los controles: teclado y ratón, un bot o, más adelante, un mando.</summary>
+    public IControlSource Controls { get; set; }
 
     private Player _player;
     private TickManager _tickManager;
 
-    /// <summary>
-    /// Initialize with dependency injection (preferred).
-    /// Activates physics processing once TickManager is available.
-    /// </summary>
+    /// <summary>Puede llamarse antes o después de _Ready.</summary>
     public void Initialize(TickManager tickManager)
     {
         _tickManager = tickManager;
-        SetPhysicsProcess(true); // Enable processing now that we have TickManager
-        GD.Print($"PlayerInput: TickManager injected, physics processing enabled");
+        SetPhysicsProcess(true);
     }
 
     public override void _Ready()
     {
         _player = GetParent<Player>();
-
-        // Disable physics processing until TickManager is injected
-        SetPhysicsProcess(false);
-
-        // Safety check: warn if injection doesn't happen within reasonable time
-        GetTree().CreateTimer(1.0).Timeout += () =>
-        {
-            if (_tickManager == null)
-            {
-                GD.PrintErr($"PlayerInput: FATAL - TickManager never injected for player {_player.Name}!");
-            }
-        };
+        Controls ??= LaunchOptions.Bot ? new BotControls(LaunchOptions.BotPeaceful) : new KeyboardMouseControls();
+        SetPhysicsProcess(_tickManager != null);
     }
 
     public override void _PhysicsProcess(double delta)
     {
-        // Only read input if this node belongs to the local player
-        if (IsMultiplayerAuthority())
-        {
-            ReadInput();
-        }
+        if (IsMultiplayerAuthority() && _player.IsAlive) ReadInput();
     }
 
     private void ReadInput()
     {
-        // Stamp input with current client tick
         InputTick = _tickManager.GetClientTick();
 
-        // Read continuous input
-        MoveVector = Input.GetVector("move_left", "move_right", "move_up", "move_down");
+        ControlState state = Controls.Read(_player);
+        bool shootJustPressed = state.Fire && !IsShooting;
 
-        // Update aim direction when moving
-        if (MoveVector != Vector2.Zero)
-        {
-            AimDirection = MoveVector;
-        }
+        MoveVector = state.Move;
+        if (state.Aim != Vector2.Zero) AimDirection = state.Aim;
+        IsShooting = state.Fire;
 
-        IsShooting = Input.IsActionPressed("shoot");
-
-        // Edge-detected actions - these trigger RPCs to server
-        if (Input.IsActionJustPressed("shoot"))
-        {
-            ShootJustPressed = true;
-            _player.TryShoot();
-        }
-        else
-        {
-            ShootJustPressed = false;
-        }
-
-        if (Input.IsActionJustPressed("switch_weapon"))
-        {
-            SwitchWeaponJustPressed = true;
-            _player.TrySwitchWeapon();
-        }
-        else
-        {
-            SwitchWeaponJustPressed = false;
-        }
+        if (shootJustPressed) _player.TryShoot();
+        if (state.SwitchWeapon) _player.TrySwitchWeapon();
     }
 }

@@ -9,10 +9,6 @@ public partial class PlayerController : Node
 {
     private Player _player;
     private PlayerInput _input;
-    private Timer _shootTimer;
-
-    [Export]
-    public float MachineGunFireRate { get; set; } = 5.0f;
 
     public override void _Ready()
     {
@@ -25,12 +21,6 @@ public partial class PlayerController : Node
 
         _player = GetParent<Player>();
         _input = _player.GetNode<PlayerInput>("PlayerInput");
-
-        // Setup machine gun fire rate timer
-        _shootTimer = new Timer();
-        AddChild(_shootTimer);
-        _shootTimer.WaitTime = 1.0f / MachineGunFireRate;
-        _shootTimer.OneShot = true;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -62,11 +52,7 @@ public partial class PlayerController : Node
         // Pistol: Single-shot handled via RPC in Player.cs
         if (_player.CurrentWeapon == WeaponType.MachineGun)
         {
-            if (_input.IsShooting && _shootTimer.IsStopped())
-            {
-                _player.DoFire();
-                _shootTimer.Start();
-            }
+            if (_input.IsShooting) _player.DoFire(); // DoFire aplica la cadencia
         }
     }
 }
