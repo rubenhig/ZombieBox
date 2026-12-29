@@ -12,8 +12,7 @@ public class DeathmatchMode : GameMode
     private readonly Dictionary<Player, int> _respawnAt = new();
     private int _elapsed;
 
-    public override string Title => "Deathmatch";
-    public override string LevelPath => "res://scenes/modes/Warehouse.tscn";
+    public override string Summary => $"Todos contra todos: gana quien llegue a {Session.ScoreLimit} bajas";
     public override bool CanHit(int shooter, Player victim) => true;
     public override int ScoreLimit { get; } = LaunchOptions.KillLimit ?? 15;
     public override int SecondsLeft => Mathf.CeilToInt((_matchTicks - _elapsed) / (float)TicksPerSecond);

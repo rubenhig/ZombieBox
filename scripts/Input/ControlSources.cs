@@ -43,7 +43,7 @@ public class KeyboardMouseControls : IControlSource
         if (use) (_holding, _untilReleased) = (Item.None, true);
         return new ControlState
         {
-            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down"),
+            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down") * (Input.IsActionPressed("walk") ? Footsteps.WalkShare : 1),
             Aim = toCursor.LengthSquared() > 1f ? toCursor.Normalized() : Vector2.Zero,
             Fire = click && holding == Item.None && !_untilReleased,
             Holding = holding,

@@ -22,8 +22,7 @@ public class LastStandingMode : GameMode
     /// <summary>Ticks desde que se puede disparar. Negativo durante la preparación.</summary>
     private int FightTick(int tick) => tick - State.RoundStart - Mathf.RoundToInt(RoundTicks * PrepShare);
 
-    public override string Title => "Último en pie";
-    public override string LevelPath => "res://scenes/modes/Warehouse.tscn";
+    public override string Summary => $"Una vida, la caja se encoge: gana quien quede en pie en {Session.ScoreLimit} rondas";
     public override bool CanHit(int shooter, Player victim) => true;
     public override bool CanShoot(int tick) => FightTick(tick) >= 0;
     public override bool AllowsDamage => !State.RoundOver && CanShoot(Session.Netcode.Tick);

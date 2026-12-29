@@ -22,6 +22,7 @@ public partial class HUD : CanvasLayer
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
     private ColorRect _hurt;
+    private Button _next;
     private int _lastHealth;
     private string _killer;
     private double _deadFor;
@@ -83,7 +84,7 @@ public partial class HUD : CanvasLayer
         VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
         _resultsTitle = Ui.Label(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
         _resultsTable = Table(results);
-        Ui.Button(results, "Revancha", () => EmitSignal(SignalName.RestartRequested), primary: true);
+        _next = Ui.Button(results, "Revancha", () => EmitSignal(SignalName.RestartRequested), primary: true);
         Ui.Button(results, "Salir al menú", Leave);
     }
 
@@ -108,7 +109,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     public void OnStateChanged(GameState state)
     {
-        _root.Visible = state != GameState.WaitingToStart;
+        _root.Visible = state is GameState.Playing or GameState.GameOver;
         _results.Visible = state == GameState.GameOver;
         _pause.Visible = false;
         if (state == GameState.Playing)
@@ -176,6 +177,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         if (_results.Visible)
         {
             Fill(_resultsTable, mode, ranking, me);
+            int nextIn = _session.GameState.NextIn;
+            _next.Text = nextIn >= 0 ? $"Siguiente partida ({nextIn})" : "Revancha";
             bool tie = ranking.Count > 1 && mode.Score(ranking[0]) == mode.Score(ranking[1]) && ranking[0].Deaths == ranking[1].Deaths;
             _resultsTitle.Text = !versus ? $"Habéis llegado a la oleada {_wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
         }

@@ -101,6 +101,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Click izquierdo | Disparar (mantener en automáticas) | Todos |
 | Q | Cambiar arma | Todos |
 | R | Recargar | Todos |
+| Shift | Caminar despacio, sin que se oigan los pasos | Todos |
 | 1 y clic | Colocar barricada (clic derecho cancela) | Último en pie |
 | 2 y clic | Lanzar señuelo (clic derecho cancela) | Último en pie |
 | E cerca de un aliado caído | Revivir | Zombies |
@@ -147,7 +148,7 @@ De 5.1 a 5.3, el Deathmatch mínimo, el primer modo que se construyó. Si no div
 
 ### 5.2 Mapa
 
-Uno solo, pequeño, con paredes que corten la visión, esquinas, una zona central abierta y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir.
+Los hay de dos tamaños: Almacén para 3-8, y Patio (abierto en el centro) y Pasillos (líneas largas y puertas) para 2-4. Todos con paredes que corten la visión, esquinas, una zona central abierta y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir.
 
 ### 5.3 Fuera de esta versión
 

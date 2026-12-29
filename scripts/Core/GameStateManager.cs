@@ -4,6 +4,8 @@ using System;
 public enum GameState
 {
     WaitingToStart,
+    /// <summary>Sorteando a qué se juega.</summary>
+    Drawing,
     Playing,
     Paused, // Singleplayer only
     GameOver
@@ -32,22 +34,28 @@ public partial class GameStateManager : Node
         }
     }
 
-    [Signal] public delegate void ModeChangedEventHandler(string modeId);
+    [Signal] public delegate void SetupChangedEventHandler(string setup);
     [Signal] public delegate void SecondsChangedEventHandler(int seconds);
 
-    /// <summary>Modo de juego que ha elegido el servidor. Vacío hasta que se sabe.</summary>
-    private string _modeId = "";
+    /// <summary>Modo y mapa que ha elegido el servidor (ver MatchSetup). Vacío hasta que se sabe.</summary>
+    private string _setup = "";
     [Export]
-    public string ModeId
+    public string Setup
     {
-        get => _modeId;
+        get => _setup;
         set
         {
-            if (_modeId == value) return;
-            _modeId = value;
-            EmitSignal(SignalName.ModeChanged, value);
+            if (_setup == value) return;
+            _setup = value;
+            EmitSignal(SignalName.SetupChanged, value);
         }
     }
+
+    /// <summary>Puntos para ganar, o 0 si no se gana así.</summary>
+    [Export] public int ScoreLimit { get; set; }
+
+    /// <summary>En los resultados, segundos hasta el siguiente sorteo, o -1 si hay que pedirlo.</summary>
+    [Export] public int NextIn { get; set; } = -1;
 
     /// <summary>Tiempo restante, o -1 si el modo no tiene límite.</summary>
     private int _secondsLeft = -1;
@@ -131,6 +139,7 @@ public partial class GameStateManager : Node
         switch (state)
         {
             case GameState.WaitingToStart:
+            case GameState.Drawing:
                 // World exists but logic is frozen until start
                 _worldNode.ProcessMode = ProcessModeEnum.Disabled;
                 break;
