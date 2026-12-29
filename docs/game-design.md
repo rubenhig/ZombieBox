@@ -110,8 +110,9 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Modo | Jugadores | Qué es | Orden |
 |------|-----------|--------|-------|
 | **Deathmatch** | 2-8 | Todos contra todos | 1º, en versión mínima |
-| **Zombies** (Endless) | 2-4 | Cooperativo por oleadas | 2º |
-| **Team Deathmatch** | Hasta 4 contra 4 | Deathmatch por equipos | 3º |
+| **Zombies** (Endless) | 2-4 | Cooperativo por oleadas | 3º |
+| **Último en pie** | 2-8 | Rondas a una vida con barricadas y señuelos | 2º |
+| **Team Deathmatch** | Hasta 4 contra 4 | Deathmatch por equipos | 4º |
 | **Híbridos** | Por definir | Infección, Traidor | Futuro |
 
 **Por qué Deathmatch primero**: necesita poco contenido y pone a prueba lo más difícil, que disparar a otro jugador se sienta bien con latencia. Zombies se construye después sobre una base ya probada.
@@ -120,9 +121,13 @@ Cada modo define: condición de victoria, respawn, cómo se consiguen las armas,
 
 ---
 
-## 5. Deathmatch Mínimo
+## 5. Multijugador
 
-El primer modo que se construye. Si no divierte con esto, añadir contenido no lo arreglará.
+Jugador contra jugador, **sin zombis**: los zombis tienen su propio modo. Se gana usando mejor el terreno, el ruido y el engaño.
+
+**Regla para todo lo que se añada**: se aprende en un minuto. La profundidad sale de cuándo y dónde se usan las cosas, no de lo difícil que sea hacerlas.
+
+De 5.1 a 5.3, el Deathmatch mínimo, el primer modo que se construyó. Si no divierte con esto, añadir contenido no lo arreglará.
 
 ### 5.1 Reglas
 
@@ -144,6 +149,35 @@ Uno solo, pequeño, con paredes que corten la visión, esquinas, una zona centra
 ### 5.3 Fuera de esta versión
 
 Más armas, armas repartidas por el mapa, equipos, progresión y matchmaking.
+
+### 5.4 Último en pie
+
+*Una vida, la caja se encoge, gana el último en pie.*
+
+| | |
+|---|---|
+| **Jugadores** | 2-8, todos contra todos |
+| **Preparación** | 8 segundos para moverse y colocar objetos, sin disparos ni daño |
+| **Ronda** | Una vida. La caja empieza a cerrarse a los 40 segundos y termina a los 100 |
+| **Fuera de la caja** | Se pierde vida poco a poco |
+| **Victoria** | Un punto por ronda para el último en pie. Gana quien llegue a 5 |
+| **Empate** | Si caen a la vez, nadie puntúa |
+| **Al caer** | Sigues la ronda con la vista de alguien vivo |
+
+### 5.5 Objetos
+
+Todos se usan igual: una tecla enseña dónde quedará y un clic lo coloca. Se reponen en cada ronda.
+
+| Objeto | Por ronda | Qué hace |
+|---|---|---|
+| **Barricada** | 2 | Tapa la vista y las balas. Se rompe a tiros (150 de vida, unos 5 de pistola). Montarla hace ruido. No puede cerrar un paso del todo |
+| **Señuelo** | 1 | Se lanza, y unos segundos suena como pasos y disparos |
+
+Los valores son de partida y se ajustan jugando.
+
+### 5.6 De la sala a la partida
+
+La meta es un solo botón: eliges con zombis o sin zombis, la sala se rellena, **se sortea el modo y luego el mapa**, y al acabar vuelve a girar con el mismo grupo. Cambia en cada partida, no en cada ronda, porque la estrategia necesita que conozcas el mapa. Rellenar con bots va antes que con desconocidos, que exige cuentas y mucha gente conectada.
 
 ---
 
@@ -433,46 +467,6 @@ Los hitos y su orden están en [roadmap.md](./roadmap.md). Las tareas, en las [i
 
 ---
 
-## Banco de Ideas (No priorizadas)
+## Banco de Ideas
 
-Ideas exploradas durante el diseño que no entran en el alcance actual pero se guardan para futuras fases.
-
-### Eventos de oleada adicionales
-
-- **Vínculo de Sangre**: une la vida de dos jugadores durante 30s. Si uno recibe daño, el otro también
-- **Cámara del Pánico**: habitación con suministros, la puerta se cierra, solo caben 1-2
-- **Puertas Trampa**: puertas que se cierran temporalmente al cruzarlas
-- **Bounty Inverso**: un jugador coronado da buff a todos pero todos los zombies le persiguen
-- **Pacto del Diablo**: altar que da arma OP a uno pero quita vida a otro
-- **Estampida Dirigida**: lanza a todos los zombies en una dirección
-- **Enemigo Espejo**: enemigo que copia tus movimientos en espejo
-- **Terreno Reactivo**: partes del mapa se destruyen con explosiones
-
-### Mecánicas permanentes adicionales
-
-- **Cadena de Recarga**: recargas más rápido cerca de un aliado
-- **Magnetismo de Loot**: power-ups caminan hacia el jugador más cercano
-- **Arma de Hielo**: congela enemigos y compañeros
-- **Propulsor**: empuja a todo (zombies y amigos)
-- **Vínculo de Energía**: dos jugadores unidos por un rayo que mata zombies al contacto
-- **Torreta Humana**: un jugador se sube a hombros de otro, el de arriba dispara, el de abajo mueve
-
-### Mecánicas entre oleadas
-
-- **Votación de Suministros**: cae una mejora, se vota quién se la queda
-- **Tienda de un Solo Cliente**: tienda con puntos de equipo compartidos
-- **Elecciones roguelite**: elegir entre 2-3 mejoras al terminar oleada
-
-### Ideas de muerte alternativas
-
-- **Cámara de Muerte**: al morir, controlas un fantasma que marca enemigos para los vivos (o los trollea)
-- **Respawn por oleada**: mueres pero vuelves en la siguiente oleada
-
-### Otros
-
-- **Combo Multiplicador Compartido**: hay que turnarse los kills para mantener el combo
-- **Granadas de Efecto Amigo**: ciegan a todos en el área
-- **Radio de Comunicación**: solo oyes el voice chat de compañeros cercanos en el mapa
-- **El Tótem**: objeto que regenera vida a todos si lo defiendes
-- **Pack-a-Punch**: máquina para mejorar armas existentes (mayor daño, efectos especiales) a cambio de un coste alto de puntos
-- **Barreras/Ventanas reparables**: puntos de spawn de zombies que los jugadores pueden reparar temporalmente por puntos extra
+Las ideas sin comprometer están en [ideas.md](./ideas.md).
