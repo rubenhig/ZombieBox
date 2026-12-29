@@ -15,10 +15,13 @@ public static class LaunchOptions
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>
     public static bool BotPush => Has("--bot-push");
     public static bool BotPeaceful => Has("--bot-peaceful");
-    /// <summary>Modo del servidor: deathmatch (por defecto) o zombies.</summary>
+    /// <summary>Modo del servidor: deathmatch (por defecto), last-standing o zombies.</summary>
     public static string Mode => Value("--mode");
     // Para partidas de prueba más cortas.
     public static int? KillLimit => Whole("--kill-limit");
+    /// <summary>Último en pie: rondas para ganar y segundos que tarda la caja en cerrarse.</summary>
+    public static int? Rounds => Whole("--rounds");
+    public static int? RoundSeconds => Whole("--round-seconds");
     public static int? MatchSeconds => Whole("--match-seconds");
     public static int? MinPlayers => Whole("--min-players");
     public static int? MaxPlayers => Whole("--max-players");

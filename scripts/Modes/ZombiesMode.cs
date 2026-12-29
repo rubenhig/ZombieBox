@@ -3,6 +3,7 @@ using Godot;
 /// <summary>Cooperativo por oleadas. Por ahora es el prototipo: acaba cuando no queda nadie vivo.</summary>
 public class ZombiesMode : GameMode
 {
+    public override string Title => "Zombies";
     public override string LevelPath => "res://scenes/modes/Arena01.tscn";
     public override bool CanHit(int shooter, Player victim) => false;
     public override bool IsOver => Session.AlivePlayers == 0;

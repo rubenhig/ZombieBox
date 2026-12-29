@@ -63,6 +63,29 @@ public partial class GameStateManager : Node
         }
     }
 
+    // --- Ronda, en los modos que las tienen ---
+
+    [Signal] public delegate void RoundStartedEventHandler();
+
+    /// <summary>Tick en que empezó la ronda, o -1.</summary>
+    private int _roundStart = -1;
+    [Export]
+    public int RoundStart
+    {
+        get => _roundStart;
+        set
+        {
+            if (_roundStart == value) return;
+            _roundStart = value;
+            EmitSignal(SignalName.RoundStarted);
+        }
+    }
+    [Export] public int RoundSeconds { get; set; }
+    /// <summary>Punto hacia el que se cierra la caja.</summary>
+    [Export] public Vector2 BoxCenter { get; set; }
+    [Export] public bool RoundOver { get; set; }
+    [Export] public string RoundWinner { get; set; } = "";
+
     private Node _worldNode;
 
     // Called by SessionSystem to inject dependencies

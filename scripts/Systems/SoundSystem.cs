@@ -22,7 +22,7 @@ public partial class SoundSystem : Node2D
     // En un servidor dedicado no hay nadie escuchando.
     private bool Silent => GetNode<NetworkSystem>("/root/NetworkSystem").IsDedicatedServer;
 
-    public Func<Player> LocalPlayer { get; set; } = () => null;
+    public Func<Player> Viewed { get; set; } = () => null;
 
     /// <summary>Cuántas veces ha sonado cada cosa, para las pruebas.</summary>
     public Dictionary<string, int> Played { get; } = new();
@@ -52,7 +52,7 @@ public partial class SoundSystem : Node2D
     // La cámara no siempre está centrada en el personaje, y se oye desde él.
     public override void _Process(double delta)
     {
-        if (LocalPlayer() is { } me) _ears.GlobalPosition = me.GlobalPosition;
+        if (Viewed() is { } me) _ears.GlobalPosition = me.GlobalPosition;
     }
 
     public void PlayAt(string sound, Vector2 position, bool hidden = false)

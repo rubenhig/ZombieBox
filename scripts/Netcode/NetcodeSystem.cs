@@ -43,6 +43,10 @@ namespace ZombieBox.Netcode
         /// <summary>Servidor: un tick de partida simulado, antes de enviarlo.</summary>
         public event Action ServerTicked;
         public event Action<Player> ShotFired;
+        /// <summary>Servidor: con los ojos de quién mira un muerto.</summary>
+        public Func<Player, Player> Spectated { get; set; } = dead => dead;
+        /// <summary>Cliente: a quién nos hace seguir el servidor. Vivos, a nosotros mismos.</summary>
+        public int ViewedId { get; private set; }
         /// <summary>Cliente: algo que se oye pero no se ve. El arma, o null si son pasos.</summary>
         public event Action<Vector2, WeaponData> NoiseHeard;
 
@@ -114,6 +118,9 @@ namespace ZombieBox.Netcode
             Stats.BytesOut = _link.BytesSent - _bytesOutStart;
         }
 
+        /// <summary>Servidor: el personaje cuya vista recibe esta conexión.</summary>
+        private Player Viewer(int peer) => FindPlayer(peer) is not { } player ? null : player.IsAlive ? player : Spectated(player);
+
         private Player FindPlayer(int id) => _players.GetNodeOrNull<Player>(id.ToString());
 
         // ---------------------------------------------------------------- Servidor
@@ -163,7 +170,7 @@ namespace ZombieBox.Netcode
         {
             foreach (int peer in _queues.Keys)
             {
-                if (FindPlayer(peer) is not { } viewer) continue;
+                if (Viewer(peer) is not { } viewer) continue;
                 _projectiles.Reveal(peer, viewer.Position, (shooter, tick, position, angle, weapon, age) =>
                     Send(peer, Message.Shot, w =>
                     {
@@ -191,7 +198,7 @@ namespace ZombieBox.Netcode
                 _walked[player.PeerId] = walked % PlayerVisuals.StepLength;
                 if (walked < PlayerVisuals.StepLength) continue;
                 foreach (int peer in _queues.Keys)
-                    if (peer != player.PeerId && FindPlayer(peer) is { } viewer &&
+                    if (Viewer(peer) is { } viewer && viewer != player &&
                         viewer.Position.DistanceTo(player.Position) < SoundSystem.StepRange && !CanSee(viewer.Position, player.Position))
                         SendNoise(peer, player.Position, StepNoiseCell, StepNoise);
             }
@@ -257,8 +264,8 @@ namespace ZombieBox.Netcode
                 w.Write((byte)Message.Players);
                 w.Write(Tick);
                 w.Write((short)Math.Clamp(queue.NewestTick - Tick, short.MinValue, short.MaxValue));
-                // Muerto se sigue mirando desde donde se cayó.
-                Player viewer = FindPlayer(peer);
+                Player viewer = Viewer(peer);
+                w.Write(viewer?.PeerId ?? 0);
                 var seen = players.Where(p => p == viewer || viewer != null && CanSee(viewer.Position, p.Position)).ToList();
                 w.Write((byte)seen.Count);
                 foreach (Player p in seen)
@@ -339,6 +346,7 @@ namespace ZombieBox.Netcode
             if (tick <= _latestSnapshot) return; // desordenado: ya hay uno más nuevo
             _latestSnapshot = tick;
             _margin = r.ReadInt16();
+            ViewedId = r.ReadInt32();
             Stats.Snapshots++;
 
             var received = new Dictionary<int, Vector2>();
@@ -375,8 +383,8 @@ namespace ZombieBox.Netcode
                 History(_remotePlayers, player.PeerId).RecordHidden(tick);
                 if (player.IsAlive) Stats.HiddenRivals++;
             }
-            if (received.TryGetValue(me, out Vector2 mine))
-                Stats.Leaks += received.Count(r => r.Key != me && !CanSee(mine, r.Value));
+            if (received.TryGetValue(ViewedId, out Vector2 mine))
+                Stats.Leaks += received.Count(r => r.Key != ViewedId && !CanSee(mine, r.Value));
         }
 
         private void Reconcile(Player me, int tick, Vector2 position)
@@ -457,6 +465,7 @@ namespace ZombieBox.Netcode
             else if (Math.Abs(target - _renderTick) > 1 && Engine.GetPhysicsFrames() % ClockAdjustInterval == 0) _renderTick += 1 + Math.Sign(target - _renderTick);
             else _renderTick++;
 
+            Player view = me is { IsAlive: false } ? FindPlayer(ViewedId) ?? me : me;
             var alive = new HashSet<int>();
             foreach (Player player in _players.GetChildren().OfType<Player>())
             {
@@ -467,7 +476,7 @@ namespace ZombieBox.Netcode
                 bool found = Place(player, History(_remotePlayers, id), _renderTick, countStats: player.IsAlive);
                 // Sin datos suyos en este tick está muerto o no se le ve.
                 // El servidor lo envía un poco antes de que asome; el momento justo se decide aquí.
-                player.Visible = found && player.IsAlive && (me == null || Visibility.CanSee(me.Position, player.Position, 0, ProjectileSystem.PlayerRadius));
+                player.Visible = found && player.IsAlive && (view == null || Visibility.CanSee(view.Position, player.Position, 0, ProjectileSystem.PlayerRadius));
                 // Quien está oculto se queda donde se le vio por última vez: que no se choque con él.
                 player.Solid = found && player.IsAlive;
                 if (player.Visible && !wasVisible) player.ResetPhysicsInterpolation();

@@ -12,11 +12,12 @@ public class DeathmatchMode : GameMode
     private readonly Dictionary<Player, int> _respawnAt = new();
     private int _elapsed;
 
+    public override string Title => "Deathmatch";
     public override string LevelPath => "res://scenes/modes/Warehouse.tscn";
     public override bool CanHit(int shooter, Player victim) => true;
-    public override int KillLimit { get; } = LaunchOptions.KillLimit ?? 15;
+    public override int ScoreLimit { get; } = LaunchOptions.KillLimit ?? 15;
     public override int SecondsLeft => Mathf.CeilToInt((_matchTicks - _elapsed) / (float)TicksPerSecond);
-    public override bool IsOver => _elapsed >= _matchTicks || Session.Players.Any(p => p.Kills >= KillLimit);
+    public override bool IsOver => _elapsed >= _matchTicks || Session.Players.Any(p => p.Kills >= ScoreLimit);
 
     public override void Begin()
     {
@@ -46,12 +47,5 @@ public class DeathmatchMode : GameMode
         _respawnAt[victim] = _elapsed + Mathf.RoundToInt(GameSettings.Current.RespawnSeconds * TicksPerSecond);
     }
 
-    /// <summary>El punto cuyo rival más cercano está más lejos.</summary>
-    public override Vector2 SpawnPosition(Player player)
-    {
-        var rivals = Session.Players.Where(p => p != player && p.IsAlive).Select(p => p.Position).ToList();
-        return Session.Level.PlayerSpawns
-            .OrderByDescending(s => rivals.Count == 0 ? 0 : rivals.Min(r => r.DistanceSquaredTo(s)))
-            .ThenBy(_ => GD.Randi()).First();
-    }
+    public override Vector2 SpawnPosition(Player player) => FarthestSpawn(player);
 }

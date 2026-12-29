@@ -44,6 +44,9 @@ tools/screens.sh [folder]
 # Same, with two bots shoving each other (add --bot-push through EXTRA)
 EXTRA="--bot-push" tools/netcode-bench.sh
 
+# Last-standing match with 8 clients
+tools/rounds8.sh
+
 # Full match with 8 clients on a bad network (~5 min; first argument: seconds)
 tools/match8.sh 60
 

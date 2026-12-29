@@ -19,6 +19,9 @@ public partial class PlayerController : Node
 
     public override void _Ready() => _player = GetParent<Player>();
 
+    /// <summary>Si las reglas dejan disparar en ese tick. Igual en el servidor y en su dueño.</summary>
+    public Func<int, bool> CanShoot { get; set; } = _ => true;
+
     /// <summary>
     /// Movimiento y giro. Lo usan igual el servidor y la predicción del cliente:
     /// cualquier diferencia entre ambos sería una corrección visible.
@@ -45,6 +48,7 @@ public partial class PlayerController : Node
     {
         if (!_player.IsAlive) return false;
         Move(command);
+        command.Fire &= CanShoot(command.Tick);
         bool fired = _player.Weapons.Apply(command);
         _player.TickInvulnerability(fired);
         return fired;

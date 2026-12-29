@@ -25,6 +25,8 @@ public partial class EffectsSystem : Node2D
 
     public Func<IEnumerable<Player>> Players { get; set; } = Enumerable.Empty<Player>;
     public Func<Player> LocalPlayer { get; set; } = () => null;
+    /// <summary>A quién sigue la cámara: uno mismo, salvo al caer.</summary>
+    public Func<Player> Viewed { get; set; } = () => null;
     public VisibilityMap Visibility { get; set; } = new(Array.Empty<Rect2>());
 
     public override void _Ready()
@@ -74,7 +76,7 @@ public partial class EffectsSystem : Node2D
 
     private void Add(Kind kind, Vector2 position, float angle, float life)
     {
-        if (LocalPlayer() is { } me && !Visibility.CanSee(me.Position, position, 0, 4)) return;
+        if (Viewed() is { } eyes && !Visibility.CanSee(eyes.Position, position, 0, 4)) return;
         _effects.Add(new Effect(kind, position, angle, _now, life, GD.Randi()));
     }
 
@@ -86,7 +88,7 @@ public partial class EffectsSystem : Node2D
         _effects.RemoveAll(e => _now - e.Born > e.Life);
         _corpses.RemoveAll(c => _now - c.Born > CorpseSeconds);
         _shake = Mathf.MoveToward(_shake, 0, (float)delta * 35);
-        if (LocalPlayer()?.GetNodeOrNull<Camera2D>("Camera") is { } camera)
+        if (Viewed()?.GetNodeOrNull<Camera2D>("Camera") is { } camera)
             camera.Offset = new Vector2(GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 2 * _shake;
         QueueRedraw();
         _ground.QueueRedraw();
