@@ -9,10 +9,11 @@ El detalle y el estado viven en las [issues](https://github.com/rubenhig/ZombieB
 | M2 · Base funcional cerrada | Partida básica sin fallos conocidos | M1 |
 | M3 · Netcode I | Predicción e interpolación medidas con latencia | M2 |
 | M4 · Deathmatch mínimo | Un modo PvP divertido y justo, probado con amigos | M2, M3 |
-| M5 · Zombies: primera versión | Economía, puerta y revivir, probados con amigos | M4 |
-| M6 · Más contenido | Zombies completo, Team Deathmatch y mando | M5 |
-| M7 · Backend y servidores | Login, matchmaking y servidores bajo demanda | M1, M5 |
-| M8 · Profundidad y pulido | Metaprogresión, arte y audio | M6, M7 |
+| M5 · Multijugador táctico | Último en pie con barricadas y señuelos, mapas y sorteo de modo | M4 jugable |
+| M6 · Zombies: primera versión | Economía, puerta y revivir, probados con amigos | M5 |
+| M7 · Más contenido | Zombies completo, Team Deathmatch y mando | M6 |
+| M8 · Backend y servidores | Login, matchmaking y servidores bajo demanda | M1, M5 |
+| M9 · Profundidad y pulido | Metaprogresión, arte y audio | M7, M8 |
 
 ## Definición del MVP
 
@@ -38,12 +39,12 @@ El MVP es el final de **M4**: un grupo de 2 a 8 amigos descarga el juego, entra 
 
 ## Decisiones tomadas
 
-- **Varios modos sobre una base común.** Primero Deathmatch, después Zombies.
+- **Varios modos sobre una base común.** Primero Deathmatch, después el multijugador táctico y luego Zombies.
 - **Netcode diseñado para PvP** desde el principio, con hasta 8 jugadores.
 - **PC con juego cruzado** entre Windows, macOS y Linux. Móvil se evalúa después del Deathmatch.
 - **Godot y C#, confirmado.** La [prueba de netcode](https://github.com/rubenhig/ZombieBox/issues/48) confirmó entre el 98 y el 100 % de los impactos con 50, 100 y 150 ms, sin correcciones apreciables, y el 29 de diciembre de 2026 se probó jugando con 100 ms con buen resultado. No se valora Unity.
 
-De M5 en adelante el alcance es provisional.
+De M6 en adelante el alcance es provisional.
 
 ## Forma de trabajar
 

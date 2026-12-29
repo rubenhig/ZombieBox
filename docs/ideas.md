@@ -12,7 +12,7 @@ Piezas que sirven para los dos modos.
 |---|---|
 | **Barricada**: tapa la vista y las balas, y se rompe a tiros. Una tecla enseña la silueta delante de ti, clic y se monta; se alinea sola | Núcleo |
 | **Señuelo**: imita pasos o disparos en otro sitio | Núcleo |
-| **Zombis atraídos por el ruido** | Núcleo (en PvP, por confirmar) |
+| **Zombis atraídos por el ruido** | Solo en el modo Zombies |
 | **Caminar en silencio**: más lento, pero no se te oye | Segunda tanda |
 | **Alarma**: suena si alguien pasa cerca | Segunda tanda |
 | **Bidón explosivo**: cobertura hasta que alguien le dispara | Segunda tanda |
@@ -36,7 +36,7 @@ Si hay varios objetos: barra de 3 huecos (teclas 1, 2 y 3) y el mismo gesto para
 
 Propuesta de descartar: trampilla que solo cruza su dueño (frustra) y objeto extra para quien va perdiendo (puede parecer injusto).
 
-**Por decidir**: si hay zombis en medio del PvP o es limpio, jugador contra jugador; y cómo se gana una ronda.
+**Decidido**: el multijugador no lleva zombis y la ronda la gana el último en pie ([GDD, sección 5](./game-design.md)). Las jaulas y el cebo quedan para un posible modo mixto.
 
 ## 3. Zombies
 
