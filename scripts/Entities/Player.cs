@@ -47,9 +47,12 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Qué personaje es (ver CharacterSkins). Lo reparte el servidor.</summary>
     [Export] public int Skin { get; set; }
 
-    private int _kills, _deaths;
+    private int _kills, _deaths, _wins;
     [Export] public int Kills { get => _kills; set { _kills = value; EmitSignal(SignalName.ScoreChanged); } }
     [Export] public int Deaths { get => _deaths; set { _deaths = value; EmitSignal(SignalName.ScoreChanged); } }
+
+    /// <summary>Rondas ganadas, en los modos que las tienen.</summary>
+    [Export] public int Wins { get => _wins; set { _wins = value; EmitSignal(SignalName.ScoreChanged); } }
 
     public bool IsAlive => _health > 0;
 
@@ -80,6 +83,7 @@ public partial class Player : CharacterBody2D, IDamageable
     {
         Kills = 0;
         Deaths = 0;
+        Wins = 0;
         Weapons.Reset();
         Respawn(position, 0);
     }

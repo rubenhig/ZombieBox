@@ -15,7 +15,7 @@ public partial class HUD : CanvasLayer
 
     private SessionSystem _session;
     private Control _root, _death, _scoreboard, _pause, _results;
-    private Label _time, _standing, _healthNumber, _weapon, _ammo, _deathText, _deathHint, _resultsTitle;
+    private Label _time, _notice, _standing, _healthNumber, _weapon, _ammo, _deathText, _deathHint, _resultsTitle;
     private ProgressBar _health, _reload;
     private VBoxContainer _killFeed;
     private GridContainer _scoreboardTable, _resultsTable;
@@ -37,6 +37,8 @@ public partial class HUD : CanvasLayer
         _crosshair = Ui.Full(_root, new Crosshair());
 
         _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
+
+        _notice = Ui.Label((VBoxContainer)_time.GetParent(), "", 28, null, HorizontalAlignment.Center).Outlined();
 
         VBoxContainer topRight = Corner(Control.LayoutPreset.TopRight);
         _standing = Ui.Label(topRight, "", 26, null, HorizontalAlignment.Right).Outlined();
@@ -122,13 +124,18 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         if (_session?.Mode == null || _session.LocalPlayer is not { } me) return;
         List<Player> ranking = _session.Ranking.ToList();
         bool playing = _session.GameState.CurrentState == GameState.Playing;
-        bool deathmatch = _session.Mode is DeathmatchMode;
+        GameMode mode = _session.Mode;
+        bool versus = mode is not ZombiesMode;
+        int tick = _session.Netcode.Tick;
 
         int seconds = _session.GameState.SecondsLeft;
         _time.Text = seconds >= 0 ? $"{seconds / 60}:{seconds % 60:00}" : $"Oleada {_wave}";
-        _time.Modulate = seconds is >= 0 and <= 30 ? Ui.Danger : Colors.White;
-        _standing.Text = deathmatch
-            ? $"{ranking.IndexOf(me) + 1}.º de {ranking.Count}   {me.Kills}{(_session.KillLimit > 0 ? $" / {_session.KillLimit}" : "")} bajas"
+        _time.Modulate = seconds is >= 0 and <= 30 && mode.CanShoot(tick) ? Ui.Danger : Colors.White;
+        Notice notice = playing ? mode.Notice(tick, me) : default;
+        _notice.Text = notice.Text ?? "";
+        _notice.Modulate = notice.Urgent ? Ui.Danger : Colors.White;
+        _standing.Text = versus
+            ? $"{ranking.IndexOf(me) + 1}.º de {ranking.Count}   {mode.Score(me)}{(_session.ScoreLimit > 0 ? $" / {_session.ScoreLimit}" : "")} {mode.ScoreName}"
             : $"{me.Kills} bajas";
 
         // La mirilla sustituye al cursor, salvo encima de botones o paneles.
@@ -157,15 +164,17 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         if (me.IsAlive) _killer = null;
         _scoreboard.Visible = playing && Input.IsPhysicalKeyPressed(Key.Tab);
         _death.Visible = playing && !me.IsAlive && !_scoreboard.Visible;
+        // Si se sigue a otro, el aviso deja verlo enseguida.
+        _deathText.Modulate = _session.Viewed != me && _deadFor > 2 ? Colors.Transparent : Colors.White;
         _deathText.Text = string.IsNullOrEmpty(_killer) ? "Has muerto" : $"Te ha matado {_killer}";
-        _deathHint.Text = deathmatch ? $"Vuelves en {Mathf.CeilToInt(Mathf.Max(0, GameSettings.Current.RespawnSeconds - _deadFor))}" : "";
+        _deathHint.Text = _session.Viewed != me ? $"Sigues a {_session.Viewed.DisplayName}" : mode is DeathmatchMode ? $"Vuelves en {Mathf.CeilToInt(Mathf.Max(0, GameSettings.Current.RespawnSeconds - _deadFor))}" : "";
 
-        if (_scoreboard.Visible) Fill(_scoreboardTable, ranking, me);
+        if (_scoreboard.Visible) Fill(_scoreboardTable, mode, ranking, me);
         if (_results.Visible)
         {
-            Fill(_resultsTable, ranking, me);
-            bool tie = ranking.Count > 1 && ranking[0].Kills == ranking[1].Kills && ranking[0].Deaths == ranking[1].Deaths;
-            _resultsTitle.Text = !deathmatch ? $"Habéis llegado a la oleada {_wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
+            Fill(_resultsTable, mode, ranking, me);
+            bool tie = ranking.Count > 1 && mode.Score(ranking[0]) == mode.Score(ranking[1]) && ranking[0].Deaths == ranking[1].Deaths;
+            _resultsTitle.Text = !versus ? $"Habéis llegado a la oleada {_wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
         }
     }
 
@@ -175,10 +184,10 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             _pause.Visible = !_pause.Visible;
     }
 
-    private static void Fill(GridContainer table, List<Player> ranking, Player me)
+    private static void Fill(GridContainer table, GameMode mode, List<Player> ranking, Player me)
     {
-        string[] cells = new[] { "", "Jugador", "Bajas", "Muertes" }
-            .Concat(ranking.SelectMany((p, i) => new[] { $"{i + 1}", p.DisplayName, $"{p.Kills}", $"{p.Deaths}" })).ToArray();
+        string[] cells = new[] { "", "Jugador", mode.Columns[0].Title, mode.Columns[1].Title }
+            .Concat(ranking.SelectMany((p, i) => new[] { $"{i + 1}", p.DisplayName, $"{mode.Columns[0].Value(p)}", $"{mode.Columns[1].Value(p)}" })).ToArray();
         while (table.GetChildCount() > cells.Length)
         {
             Node last = table.GetChild(-1);

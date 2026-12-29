@@ -31,6 +31,11 @@ public partial class IntegrationProbe : Node
                 case "dm-asks": await DeathmatchClient(asksRematch: true); break;
                 case "dm-1": case "dm-2": case "dm-3": case "dm-4": case "dm-5": case "dm-6": case "dm-7":
                     await DeathmatchClient(asksRematch: false); break;
+                case "screens-rounds": await RoundScreens(); break;
+                case "ls-server": await RoundsServer(); break;
+                case "ls-late": await RoundsClient(late: true); break;
+                case "ls-leaves": await RoundsClient(leaves: true); break;
+                case "ls-1": case "ls-2": case "ls-3": case "ls-4": case "ls-5": case "ls-6": case "ls-7": case "ls-8": await RoundsClient(); break;
                 case "dm-full": await FullServer(); break;
                 case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
@@ -118,7 +123,7 @@ public partial class IntegrationProbe : Node
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         Check("conozco el modo", Session.Mode is DeathmatchMode);
-        await Until("el HUD está visible", () => Session.GetNode<HUD>("UI/HUD").IsNodeReady() && Session.KillLimit > 0);
+        await Until("el HUD está visible", () => Session.GetNode<HUD>("UI/HUD").IsNodeReady() && Session.ScoreLimit > 0);
         Check("cada jugador tiene su personaje", Session.Players.Select(p => p.Skin).Distinct().Count() == Session.Players.Count());
         Check("el HUD no tapa el ratón", !Session.GetNode<HUD>("UI/HUD").MouseBlockers().Any());
         await Until("el servidor me deja ajustar", () => Session.Tuning.Enabled);
@@ -143,6 +148,63 @@ public partial class IntegrationProbe : Node
         }
         await Until("empieza la revancha a cero", () => State == GameState.Playing && Me.IsAlive && Me.Kills == 0);
         await Seconds(1);
+    }
+
+    private async Task RoundsServer()
+    {
+        GameStateManager round = null;
+        await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+        round = Session.GameState;
+        bool quiet = true;
+        await Until("acaba la preparación", () =>
+        {
+            if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
+            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Player.MaxHealth);
+            return false;
+        });
+        Check("nadie ha disparado ni recibido daño antes", quiet);
+        // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
+        double limit = round.RoundSeconds + 15;
+        int played = 0;
+        while (State == GameState.Playing)
+        {
+            await Until("acaba la ronda a tiempo", () => round.RoundOver || State != GameState.Playing, limit);
+            played++;
+            if (State != GameState.Playing) break;
+            Check("queda uno o ninguno", Session.AlivePlayers <= 1);
+            Check("puntúa quien queda vivo", round.RoundWinner == (Session.Players.FirstOrDefault(p => p.IsAlive)?.DisplayName ?? ""));
+            await Until("empieza otra con todos vivos", () => !round.RoundOver && Session.Players.All(p => p.IsAlive && p.Health == Player.MaxHealth) || State != GameState.Playing);
+        }
+        GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
+        Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
+        await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    private async Task RoundsClient(bool late = false, bool leaves = false)
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Session.Netcode.ViewedId != 0);
+        Check("conozco el modo", Session.Mode is LastStandingMode);
+        if (late)
+        {
+            Check("entro sin jugar la ronda empezada", !Me.IsAlive);
+            await Until("la sigo con la vista de otro", () => Session.Viewed != Me && Session.Viewed.IsAlive);
+        }
+        await Until("juego una ronda", () => Me.IsAlive && Session.Mode.CanShoot(Session.Netcode.Tick), LaunchOptions.RoundSeconds.Value * 2);
+        if (leaves) { await Seconds(2); return; }
+
+        bool watched = false, closed = false;
+        await Until("acaba la partida", () =>
+        {
+            if (Session.Viewed is { } v && v != Me && v.Visible) watched = true;
+            closed |= Session.Mode.SafeArea(Session.Netcode.Tick) is { } area && area != Session.Level.Bounds;
+            return State == GameState.GameOver;
+        }, 240);
+        await Seconds(1);
+        Check("he visto cerrarse la caja", closed);
+        GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
+        GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
+        GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
     }
 
     private Menu Menu => GetNode("/root/Master").GetChildren().OfType<Menu>().FirstOrDefault(m => m.IsNodeReady() && !m.IsQueuedForDeletion());
@@ -186,6 +248,25 @@ public partial class IntegrationProbe : Node
         await Shot("resultados");
         await Seconds(1);
         recorder.GetRecording().SaveToWav(System.IO.Path.Combine(LaunchOptions.PlaytestDir, "audio.wav"));
+    }
+
+    /// <summary>Lo que se ve en una partida por rondas.</summary>
+    private async Task RoundScreens()
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Session.Mode is LastStandingMode, 60);
+        int Tick() => Session.Netcode.Tick;
+        await Seconds(1);
+        await Shot("ronda-preparacion");
+        await Until("la caja se está cerrando", () => Session.Mode.SafeArea(Tick()) is { } a && a.Size.X < Session.Level.Bounds.Value.Size.X * 0.7f, 120);
+        await Shot("ronda-caja");
+        await Until("caigo y sigo a otro", () => !Me.IsAlive && Session.Viewed != Me || State != GameState.Playing, 120);
+        await Seconds(0.5);
+        await Shot("ronda-siguiendo");
+        await Until("acaba una ronda", () => Session.GameState.RoundOver || State != GameState.Playing, 120);
+        await Shot("ronda-fin");
+        await Until("acaba la partida", () => State == GameState.GameOver, 240);
+        await Seconds(0.5);
+        await Shot("ronda-resultados");
     }
 
     private static void Press(Key key, bool pressed) =>

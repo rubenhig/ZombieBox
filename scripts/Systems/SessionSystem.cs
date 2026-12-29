@@ -25,11 +25,14 @@ public partial class SessionSystem : Node
     public SoundSystem Sound { get; private set; }
     public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
 
+    /// <summary>A quién seguimos: a nosotros mismos o, al caer, a quien diga el servidor.</summary>
+    public Player Viewed => LocalPlayer is not { IsAlive: false } me ? LocalPlayer : _playersContainer.GetNodeOrNull<Player>(Netcode.ViewedId.ToString()) ?? me;
+
     private readonly Dictionary<long, string> _names = new();
     private bool _greeted, _wasReloading;
 
-    /// <summary>Bajas para ganar, según el servidor.</summary>
-    public int KillLimit { get; private set; }
+    /// <summary>Puntos para ganar, según el servidor.</summary>
+    public int ScoreLimit { get; private set; }
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
     public MatchLog Log { get; } = new();
@@ -45,7 +48,7 @@ public partial class SessionSystem : Node
     public IEnumerable<Player> Players =>
         _playersContainer.GetChildren().OfType<Player>().Where(p => !p.IsQueuedForDeletion());
     public int AlivePlayers => Players.Count(p => p.IsAlive);
-    public IEnumerable<Player> Ranking => Players.OrderByDescending(p => p.Kills).ThenBy(p => p.Deaths).ThenBy(p => p.PeerId);
+    public IEnumerable<Player> Ranking => Players.OrderByDescending(p => Mode.Score(p)).ThenBy(p => p.Deaths).ThenBy(p => p.PeerId);
 
     public override void _Ready()
     {
@@ -57,11 +60,12 @@ public partial class SessionSystem : Node
         _projectiles = GetNode<ProjectileSystem>("World/Projectiles");
         Netcode = GetNode<NetcodeSystem>("Managers/NetcodeSystem");
         Node enemies = GetNode("World/Entities/Enemies");
-        _fog = new FogOverlay { Name = "Fog", LocalPlayer = () => LocalPlayer };
+        _fog = new FogOverlay { Name = "Fog", Viewed = () => Viewed };
         GetNode("World").AddChild(_fog);
-        _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Players = () => Players };
+        GetNode("World").AddChild(new BoxOverlay { Name = "Box", Session = this });
+        _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Viewed = () => Viewed, Players = () => Players };
         GetNode("World").AddChild(_effects);
-        Sound = new SoundSystem { Name = "Sound", LocalPlayer = () => LocalPlayer };
+        Sound = new SoundSystem { Name = "Sound", Viewed = () => Viewed };
         AddChild(Sound);
         _projectiles.ShotShown += (id, angle, weapon, seen) =>
         {
@@ -78,13 +82,14 @@ public partial class SessionSystem : Node
             _hud.ShowHit();
             Sound.Play("hit_marker");
         };
-        _projectiles.Viewpoint = () => LocalPlayer?.Position;
+        _projectiles.Viewpoint = () => Viewed?.Position;
 
         SpawnSystem.Configure(_playersContainer, enemies);
         _projectiles.Configure(_playersContainer, enemies);
         _projectiles.Hit += OnBulletHit;
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
         Netcode.ServerTicked += OnServerTick;
+        Netcode.Spectated = dead => Mode.Spectated(dead);
         Netcode.NoiseHeard += (position, weapon) => Sound.PlayAt(weapon?.Sound ?? "step", position, hidden: true);
         Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
         Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
@@ -95,6 +100,7 @@ public partial class SessionSystem : Node
         _hud.RestartRequested += RequestRestart;
         _gameState.StateChanged += OnGameStateChanged;
         _gameState.ModeChanged += LoadMode;
+        _gameState.RoundStarted += OnRoundStarted;
 
         if (NetworkUtils.IsServer()) _gameState.ModeId = LaunchOptions.Mode ?? (IsOffline ? GameMode.Zombies : GameMode.Deathmatch);
         else if (_gameState.ModeId != "") LoadMode(_gameState.ModeId);
@@ -128,8 +134,8 @@ public partial class SessionSystem : Node
         Level = GD.Load<PackedScene>(Mode.LevelPath).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
         Netcode.Visibility = _projectiles.Visibility = _fog.Map = _effects.Visibility = Level.Visibility;
-        KillLimit = Mode.KillLimit;
-        foreach (Player player in Players) SetUpCamera(player);
+        ScoreLimit = Mode.ScoreLimit;
+        _cameraOwner = null; // los límites son los del mapa
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
         if (!_greeted && !NetworkUtils.IsServer())
         {
@@ -156,12 +162,12 @@ public partial class SessionSystem : Node
         for (int i = 2; _names.ContainsValue(unique); i++) unique = $"{name} {i}";
         _names[id] = unique;
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } player) player.DisplayName = unique;
-        RpcId(id, nameof(ClientRules), Mode.KillLimit);
+        RpcId(id, nameof(ClientRules), Mode.ScoreLimit);
         UpdateLobby();
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority)]
-    private void ClientRules(int killLimit) => KillLimit = killLimit;
+    private void ClientRules(int scoreLimit) => ScoreLimit = scoreLimit;
 
     [Rpc(MultiplayerApi.RpcMode.Authority)]
     private void ClientLobby(string[] names, int needed) => _lobbyScreen.ShowPlayers(names, needed);
@@ -179,7 +185,11 @@ public partial class SessionSystem : Node
 
         _connectedPeerIds.Add(id);
         if (id == 1) _names[id] = MyName == "" ? "Jugador" : MyName;
-        if (_gameState.CurrentState == global::GameState.Playing) SpawnPlayer(id);
+        if (_gameState.CurrentState == global::GameState.Playing)
+        {
+            SpawnPlayer(id);
+            if (!Mode.JoinsAlive) _playersContainer.GetNode<Player>(id.ToString()).Health = 0;
+        }
         else if (_gameState.CurrentState == global::GameState.WaitingToStart) StartIfEnoughPlayers();
     }
 
@@ -219,6 +229,20 @@ public partial class SessionSystem : Node
         _gameState.SetState(global::GameState.Playing);
     }
 
+    /// <summary>Todos vivos y repartidos, para empezar otra ronda.</summary>
+    public void RespawnAll()
+    {
+        _projectiles.Clear();
+        // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
+        List<Player> players = Players.ToList();
+        foreach (Player player in players) player.Health = 0;
+        foreach (Player player in players)
+        {
+            Log.Born(player, Netcode.Tick);
+            player.Respawn(Mode.SpawnPosition(player), 0);
+        }
+    }
+
     private void OnServerTick()
     {
         Mode.Tick();
@@ -230,7 +254,7 @@ public partial class SessionSystem : Node
     {
         if (_gameState.CurrentState != global::GameState.Playing || !Mode.IsOver) return;
 
-        GD.Print("SessionSystem: Match over. " + string.Join(", ", Ranking.Select(p => $"{p.Name}: {p.Kills}/{p.Deaths}")));
+        GD.Print("SessionSystem: Match over. " + string.Join(", ", Ranking.Select(p => $"{p.Name}: {Mode.Score(p)} ({p.Kills}/{p.Deaths})")));
         if (LaunchOptions.MatchLog) MatchLog.Write(Log.Report(Netcode.Tick, Ranking, Tuning.Snapshot()));
         Mode.End();
         _gameState.SetState(global::GameState.GameOver);
@@ -276,6 +300,7 @@ public partial class SessionSystem : Node
 
     private void OnBulletHit(ProjectileSystem.HitEvent hit)
     {
+        if (!Mode.AllowsDamage) return;
         Node2D target = hit.Target;
         var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
         bool wasAlive = target is Enemy && !target.IsQueuedForDeletion();
@@ -295,6 +320,13 @@ public partial class SessionSystem : Node
         if (state != global::GameState.WaitingToStart) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
         if (state == global::GameState.Playing && !NetworkUtils.IsServer()) Netcode.ResetForMatch();
         UpdateLobby();
+    }
+
+    private void OnRoundStarted()
+    {
+        _effects.Clear();
+        if (_gameState.CurrentState == global::GameState.Playing) Sound.Play("match_start");
+        if (!NetworkUtils.IsServer()) Netcode.ResetForMatch();
     }
 
     /// <summary>Servidor: cuenta a quien está en la sala quién más hay.</summary>
@@ -319,6 +351,7 @@ public partial class SessionSystem : Node
                     RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId);
             };
 
+        player.Controller.CanShoot = tick => Mode?.CanShoot(tick) ?? true;
         _effects.Watch(player);
         player.Visuals.Stepped += () => Sound.PlayAt("step", player.Position);
         int last = player.Health;
@@ -327,8 +360,6 @@ public partial class SessionSystem : Node
             if (player == LocalPlayer && health != last) Sound.Play(health <= 0 ? "death" : health < last ? "hurt" : "respawn");
             last = health;
         };
-        // El nodo aún está entrando en el árbol.
-        Callable.From(() => { if (IsInstanceValid(player)) SetUpCamera(player); }).CallDeferred();
     }
 
     public override void _Process(double delta)
@@ -338,22 +369,27 @@ public partial class SessionSystem : Node
         if (reloading && !_wasReloading) Sound.Play("reload");
         _wasReloading = reloading;
 
-        if (LocalPlayer?.GetNodeOrNull<Camera2D>("Camera") is { } camera) camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
+        if (Viewed is { } viewed && viewed != _cameraOwner && viewed.IsInsideTree()) SetUpCamera(viewed);
+        if (IsInstanceValid(_camera)) _camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
     }
 
-    /// <summary>La cámara sigue al jugador local, si el mapa no cabe en una pantalla.</summary>
+    private Player _cameraOwner;
+    private Camera2D _camera;
+
+    /// <summary>La cámara sigue a un personaje, si el mapa no cabe en una pantalla.</summary>
     private void SetUpCamera(Player player)
     {
-        if (player.PeerId != Multiplayer.GetUniqueId() || Level == null) return;
-        player.GetNodeOrNull("Camera")?.Free();
+        if (Level == null) return;
+        _cameraOwner = player;
+        if (IsInstanceValid(_camera)) _camera.Free();
         if (Level.Bounds is not { } bounds) return;
-        var camera = new Camera2D
+        _camera = new Camera2D
         {
             Name = "Camera",
             LimitLeft = (int)bounds.Position.X, LimitTop = (int)bounds.Position.Y,
             LimitRight = (int)bounds.End.X, LimitBottom = (int)bounds.End.Y,
         };
-        player.AddChild(camera);
-        camera.MakeCurrent();
+        player.AddChild(_camera);
+        _camera.MakeCurrent();
     }
 }

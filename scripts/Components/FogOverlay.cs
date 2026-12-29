@@ -13,7 +13,7 @@ public partial class FogOverlay : Node2D
     private const float Far = 6000;
 
     public VisibilityMap Map { get; set; }
-    public Func<Player> LocalPlayer { get; set; } = () => null;
+    public Func<Player> Viewed { get; set; } = () => null;
 
     public override void _Ready()
     {
@@ -27,7 +27,7 @@ public partial class FogOverlay : Node2D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (LocalPlayer() is not { } me) return;
+        if (Viewed() is not { } me) return;
         bool jumped = me.Position.DistanceTo(_current) > 100;
         _previous = jumped ? me.Position : _current;
         _current = me.Position;
@@ -37,7 +37,7 @@ public partial class FogOverlay : Node2D
 
     public override void _Draw()
     {
-        if (Map is not { HasWalls: true } || LocalPlayer() == null) return;
+        if (Map is not { HasWalls: true } || Viewed() == null) return;
 
         Vector2 origin = _previous.Lerp(_current, (float)Engine.GetPhysicsInterpolationFraction());
         List<Vector2> edge = Map.Polygon(origin);

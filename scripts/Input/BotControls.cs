@@ -29,6 +29,22 @@ public class BotControls : IControlSource
 
     public ControlState Read(Player player)
     {
+        ControlState state = Decide(player);
+        if (_peaceful || LaunchOptions.BotPush) return state;
+        // Lo primero es no quedarse fuera de la caja.
+        var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
+        bool outside = session?.Mode?.SafeArea(session.Netcode.Tick) is { } area && !area.Grow(-120).HasPoint(player.Position)
+            && player.Position.DistanceTo(session.GameState.BoxCenter) > 60 && area != session.Level.Bounds;
+        if (outside != _goingInside) _path.Clear();
+        _goingInside = outside;
+        if (outside) state.Move = Patrol(player, session.GameState.BoxCenter);
+        return state;
+    }
+
+    private bool _goingInside;
+
+    private ControlState Decide(Player player)
+    {
         _tick++;
         _stuck = player.Position.DistanceTo(_lastPosition) < 1 ? _stuck + 1 : 0;
         _lastPosition = player.Position;
@@ -88,7 +104,7 @@ public class BotControls : IControlSource
     }
 
     /// <summary>Va hacia donde vio a alguien por última vez o, si no, a un sitio cualquiera.</summary>
-    private Vector2 Patrol(Player player)
+    private Vector2 Patrol(Player player, Vector2? towards = null)
     {
         Level level = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession")?.Level;
         if (level?.Bounds is not { } bounds)
@@ -103,7 +119,7 @@ public class BotControls : IControlSource
         {
             bool chase = _tick - _lastSeenTick < RememberTicks;
             _lastSeenTick = -10000;
-            Vector2 goal = chase ? _lastSeen : bounds.Position + bounds.Size * new Vector2((float)_rng.NextDouble(), (float)_rng.NextDouble());
+            Vector2 goal = towards ?? (chase ? _lastSeen : bounds.Position + bounds.Size * new Vector2((float)_rng.NextDouble(), (float)_rng.NextDouble()));
             Vector2I to = Cell(goal);
             if (!_grid.IsPointSolid(to)) _path = _grid.GetPointPath(Cell(player.Position), to).ToList();
         }
