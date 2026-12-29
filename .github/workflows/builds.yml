@@ -1,0 +1,69 @@
+name: Builds
+
+# Genera las versiones de Windows y macOS y comprueba que arrancan y juegan en cada sistema.
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+  pull_request:
+    paths: [export_presets.cfg, project.godot, "*.csproj", .github/workflows/builds.yml, tools/try-build.sh]
+
+concurrency:
+  group: builds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export:
+    name: Exportar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: barichello/godot-ci:mono-4.5.1
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exportar
+        shell: bash
+        run: |
+          # La imagen guarda las plantillas en /root, y Actions cambia HOME.
+          mkdir -p ~/.local/share/godot
+          [ -e ~/.local/share/godot/export_templates ] || ln -s /root/.local/share/godot/export_templates ~/.local/share/godot/export_templates
+          mkdir -p build/windows build/macos
+          dotnet build --nologo -v quiet
+          godot --headless --path . --import
+          godot --headless --path . --export-release "Windows Desktop" build/windows/ZombieBox.exe
+          godot --headless --path . --export-release "macOS" build/macos/ZombieBox.zip
+          ls -la build/windows build/macos
+          test -s build/windows/ZombieBox.exe && test -s build/macos/ZombieBox.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: ZombieBox-windows, path: build/windows }
+      - uses: actions/upload-artifact@v4
+        with: { name: ZombieBox-macos, path: build/macos }
+
+  windows:
+    name: Jugar en Windows
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ZombieBox-windows, path: game }
+      - shell: bash
+        run: tools/try-build.sh game/ZombieBox.exe
+
+  macos:
+    name: Jugar en macOS
+    needs: export
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ZombieBox-macos, path: game }
+      - shell: bash
+        run: |
+          ditto -x -k game/ZombieBox.zip game
+          codesign --verify --deep game/ZombieBox.app
+          tools/try-build.sh game/ZombieBox.app/Contents/MacOS/ZombieBox

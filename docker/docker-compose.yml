@@ -7,3 +7,4 @@ services:
     container_name: zombiebox-server
     ports:
       - "7777:7777/udp"
+    restart: unless-stopped

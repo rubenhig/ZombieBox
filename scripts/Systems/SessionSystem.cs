@@ -177,12 +177,6 @@ public partial class SessionSystem : Node
     {
         if (!NetworkUtils.IsServer()) return;
 
-        if (_connectedPeerIds.Count >= NetworkSystem.MaxPlayers)
-        {
-            GetNode<NetworkSystem>("/root/NetworkSystem").Reject((int)id, "El servidor está lleno. Prueba dentro de un rato.");
-            return;
-        }
-
         _connectedPeerIds.Add(id);
         if (id == 1) _names[id] = MyName == "" ? "Jugador" : MyName;
         if (_gameState.CurrentState == global::GameState.Playing) SpawnPlayer(id);

@@ -4,12 +4,12 @@ using System.Collections.Generic;
 /// <summary>Los personajes disponibles. Hay uno por jugador, así que nunca se repiten en una partida.</summary>
 public static class CharacterSkins
 {
-    private const string Folder = "res://kenney_top-down-shooter/PNG";
+    private const string Folder = "res://assets/sprites/characters/skins";
     // Ordenados para que los primeros, que son los que más se ven, se parezcan lo menos posible.
     private static readonly string[] Skins =
     {
-        "Man Blue/manBlue", "Woman Green/womanGreen", "Hitman 1/hitman1", "Robot 1/robot1",
-        "Man Old/manOld", "Soldier 1/soldier1", "Survivor 1/survivor1", "Man Brown/manBrown",
+        "manBlue", "womanGreen", "hitman1", "robot1",
+        "manOld", "soldier1", "survivor1", "manBrown",
     };
     private static readonly Dictionary<(int, string), Texture2D> Loaded = new();
 

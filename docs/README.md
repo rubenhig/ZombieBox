@@ -10,6 +10,7 @@
 | [architecture.md](./architecture.md) | Modelo de red, sistemas, entidades y patrones |
 | [nakama-integration.md](./nakama-integration.md) | Diseño de la integración con el backend, se revisa en M7 |
 | [../CLAUDE.md](../CLAUDE.md) | Guía rápida de comandos y convenciones |
-| [../docker/README.md](../docker/README.md) | Servidor dedicado en Docker |
+| [playing.md](./playing.md) | Cómo instalar el juego y entrar a una partida |
+| [../docker/README.md](../docker/README.md) | Servidor dedicado: en Docker y por internet |
 
 El estado de las tareas vive en las issues de GitHub, no en estos documentos.

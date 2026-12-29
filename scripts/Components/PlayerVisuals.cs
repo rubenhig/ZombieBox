@@ -31,6 +31,9 @@ public partial class PlayerVisuals : Node
 
     public override void _Ready()
     {
+        // Un servidor dedicado no dibuja.
+        if (GetNode<NetworkSystem>("/root/NetworkSystem").IsDedicatedServer) SetProcess(false);
+
         _feet = new Node2D { Name = "Feet" };
         _feet.Draw += DrawFeet;
         VisualRoot.AddChild(_feet);

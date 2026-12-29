@@ -41,6 +41,9 @@ tools/netcode-bench.sh
 # Save a picture of every screen, and the audio (~30 s)
 tools/screens.sh [folder]
 
+# Full match with 8 clients on a bad network (~5 min; first argument: seconds)
+tools/match8.sh 60
+
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
 ```
@@ -128,6 +131,10 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 ## Input Actions
 
 `move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `toggle_debug` (F1). Tab shows the scoreboard, Esc the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
+
+## Versions
+
+`application/config/version` in `project.godot`. Client and server must match exactly, checked before joining (`NetworkSystem`). Bump it whenever a build is shared. `.github/workflows/builds.yml` exports Windows and macOS and plays a match on each.
 
 ## Current Status
 

@@ -4,7 +4,11 @@
     <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
-  <ItemGroup>
+  <!-- Las pruebas no van en las versiones que se publican. -->
+  <ItemGroup Condition=" '$(Configuration)' != 'ExportRelease' ">
     <PackageReference Include="gdUnit4.api" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition=" '$(Configuration)' == 'ExportRelease' ">
+    <Compile Remove="test/**;addons/**" />
   </ItemGroup>
 </Project>
