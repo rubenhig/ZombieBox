@@ -11,6 +11,7 @@ namespace ZombieBox.Netcode
     {
         private readonly T[] _buffer;
         private readonly uint[] _ticks; // Track which tick each slot represents
+        private readonly bool[] _used; // Tell an empty slot apart from tick 0
         private readonly int _capacity;
 
         public int Capacity => _capacity;
@@ -20,6 +21,7 @@ namespace ZombieBox.Netcode
             _capacity = capacity;
             _buffer = new T[capacity];
             _ticks = new uint[capacity];
+            _used = new bool[capacity];
         }
 
         /// <summary>
@@ -30,6 +32,7 @@ namespace ZombieBox.Netcode
             int index = (int)(tick % (uint)_capacity);
             _buffer[index] = item;
             _ticks[index] = tick;
+            _used[index] = true;
         }
 
         /// <summary>
@@ -53,7 +56,7 @@ namespace ZombieBox.Netcode
             int index = (int)(tick % (uint)_capacity);
 
             // Check if this slot contains the requested tick
-            if (_ticks[index] == tick)
+            if (_used[index] && _ticks[index] == tick)
             {
                 item = _buffer[index];
                 return true;
@@ -70,7 +73,7 @@ namespace ZombieBox.Netcode
         public bool Contains(uint tick)
         {
             int index = (int)(tick % (uint)_capacity);
-            return _ticks[index] == tick;
+            return _used[index] && _ticks[index] == tick;
         }
 
         /// <summary>
@@ -80,6 +83,7 @@ namespace ZombieBox.Netcode
         {
             System.Array.Clear(_buffer, 0, _capacity);
             System.Array.Clear(_ticks, 0, _capacity);
+            System.Array.Clear(_used, 0, _capacity);
         }
 
         public override string ToString()
