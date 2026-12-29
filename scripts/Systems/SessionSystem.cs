@@ -19,6 +19,8 @@ public partial class SessionSystem : Node
     private LobbyScreen _lobbyScreen;
     private GameStateManager _gameState;
     private ProjectileSystem _projectiles;
+    private FogOverlay _fog;
+    private Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
 
     public NetcodeSystem Netcode { get; private set; }
     public GameMode Mode { get; private set; }
@@ -42,6 +44,9 @@ public partial class SessionSystem : Node
         _projectiles = GetNode<ProjectileSystem>("World/Projectiles");
         Netcode = GetNode<NetcodeSystem>("Managers/NetcodeSystem");
         Node enemies = GetNode("World/Entities/Enemies");
+        _fog = new FogOverlay { Name = "Fog", LocalPlayer = () => LocalPlayer };
+        GetNode("World").AddChild(_fog);
+        _projectiles.Viewpoint = () => LocalPlayer?.Position;
 
         SpawnSystem.Configure(_playersContainer, enemies);
         _projectiles.Configure(_playersContainer, enemies);
@@ -87,6 +92,7 @@ public partial class SessionSystem : Node
         Level?.QueueFree();
         Level = GD.Load<PackedScene>(Mode.LevelPath).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
+        Netcode.Visibility = _projectiles.Visibility = _fog.Map = Level.Visibility;
         _hud.SetMode(id);
         foreach (Player player in Players) SetUpCamera(player);
         GD.Print($"SessionSystem: Mode {id}");
@@ -181,11 +187,12 @@ public partial class SessionSystem : Node
         player.ResetForMatch(Mode.SpawnPosition(player));
     }
 
-    private void OnBulletHit(int shooterId, int shotTick, ProjectileSystem.HitKind kind, Vector2 position, Node2D target, WeaponData weapon)
+    private void OnBulletHit(ProjectileSystem.HitEvent hit)
     {
-        var attacker = _playersContainer.GetNodeOrNull<Player>(shooterId.ToString());
+        Node2D target = hit.Target;
+        var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
         bool wasAlive = target is Enemy && !target.IsQueuedForDeletion();
-        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(weapon.Damage, attacker, position));
+        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(hit.Weapon.Damage, attacker, hit.Position));
         if (wasAlive && target.IsQueuedForDeletion() && attacker != null) Mode.EnemyKilled(attacker);
     }
 

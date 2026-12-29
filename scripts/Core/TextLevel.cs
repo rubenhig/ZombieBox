@@ -39,7 +39,14 @@ public partial class TextLevel : Level
         foreach (Rect2 r in WallRects())
             body.AddChild(new CollisionShape2D { Position = r.GetCenter(), Shape = new RectangleShape2D { Size = r.Size } });
         AddChild(body);
+
+        // Las paredes van sobre la niebla: siempre se ven.
+        var walls = new Node2D { Name = "WallsView", ZIndex = FogOverlay.Layer + 1 };
+        walls.Draw += () => DrawWalls(walls);
+        AddChild(walls);
     }
+
+    protected override IEnumerable<Rect2> Walls() => WallRects();
 
     private List<Vector2> FindSpawns()
     {
@@ -78,23 +85,27 @@ public partial class TextLevel : Level
     public override void _Draw()
     {
         string[] rows = Rows;
-        bool Wall(int x, int y) => y >= 0 && y < rows.Length && x >= 0 && x < rows[y].Length && rows[y][x] == '#';
         for (int y = 0; y < rows.Length; y++)
             for (int x = 0; x < rows[y].Length; x++)
-            {
-                var cell = new Rect2(x * Cell, y * Cell, Cell, Cell);
-                if (Wall(x, y)) DrawRect(cell, WallFill);
-                else if (Tiles != null) DrawTextureRectRegion(Tiles, cell, new Rect2(FloorTile * Cell, new Vector2(Cell, Cell)));
-            }
+                if (rows[y][x] != '#' && Tiles != null)
+                    DrawTextureRectRegion(Tiles, new Rect2(x * Cell, y * Cell, Cell, Cell), new Rect2(FloorTile * Cell, new Vector2(Cell, Cell)));
+        if (Engine.IsEditorHint()) DrawWalls(this);
+    }
+
+    private void DrawWalls(CanvasItem target)
+    {
+        string[] rows = Rows;
+        bool Wall(int x, int y) => y >= 0 && y < rows.Length && x >= 0 && x < rows[y].Length && rows[y][x] == '#';
+        foreach (Rect2 r in WallRects()) target.DrawRect(r, WallFill);
         for (int y = 0; y < rows.Length; y++)
             for (int x = 0; x < rows[y].Length; x++)
             {
                 if (!Wall(x, y)) continue;
                 const int e = 6;
-                if (!Wall(x, y - 1) && y > 0) DrawRect(new Rect2(x * Cell, y * Cell, Cell, e), WallEdge);
-                if (!Wall(x, y + 1) && y < rows.Length - 1) DrawRect(new Rect2(x * Cell, (y + 1) * Cell - e, Cell, e), WallEdge);
-                if (!Wall(x - 1, y) && x > 0) DrawRect(new Rect2(x * Cell, y * Cell, e, Cell), WallEdge);
-                if (!Wall(x + 1, y) && x < rows[y].Length - 1) DrawRect(new Rect2((x + 1) * Cell - e, y * Cell, e, Cell), WallEdge);
+                if (!Wall(x, y - 1) && y > 0) target.DrawRect(new Rect2(x * Cell, y * Cell, Cell, e), WallEdge);
+                if (!Wall(x, y + 1) && y < rows.Length - 1) target.DrawRect(new Rect2(x * Cell, (y + 1) * Cell - e, Cell, e), WallEdge);
+                if (!Wall(x - 1, y) && x > 0) target.DrawRect(new Rect2(x * Cell, y * Cell, e, Cell), WallEdge);
+                if (!Wall(x + 1, y) && x < rows[y].Length - 1) target.DrawRect(new Rect2((x + 1) * Cell - e, y * Cell, e, Cell), WallEdge);
             }
     }
 }

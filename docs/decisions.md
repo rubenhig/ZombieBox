@@ -58,6 +58,8 @@ El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más l
 
 **Sin apariciones bruscas**: el servidor da por visible a un rival un poco antes de que asome, con un margen de unos 150 ms de movimiento. El cliente decide el momento exacto de dibujarlo. Al reaparecer se vacía su historial de interpolación, para que no se deslice desde el último sitio donde se le vio.
 
+**Cómo está hecho**: `VisibilityMap` calcula las líneas de visión con las paredes del mapa. La usan el servidor para filtrar y el cliente para dibujar la sombra. Una bala ajena se envía cuando entra en tu vista, no cuando se dispara, porque su origen delataría al tirador. Los disparos lejanos se oirán, con posición aproximada, cuando haya sonido ([#58](https://github.com/rubenhig/ZombieBox/issues/58)).
+
 **Coste**: con 8 jugadores son 28 parejas, unas pocas líneas de visión por pareja y tick. Asumible.
 
 ---

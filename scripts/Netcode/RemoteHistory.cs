@@ -12,11 +12,21 @@ namespace ZombieBox.Netcode
         public const float TeleportDistance = 100f;
         private const int MaxGap = 15;
 
-        private struct State { public Vector2 Position; public float Rotation; }
+        private struct State { public Vector2 Position; public float Rotation; public bool Hidden; }
         private readonly CircularBuffer<State> _states = new(64);
 
         public void Record(int tick, Vector2 position, float rotation) =>
             _states.Add((uint)tick, new State { Position = position, Rotation = rotation });
+
+        /// <summary>
+        /// En ese tick el servidor no lo envió: no se le ve. Así, al reaparecer no se desliza
+        /// desde el último sitio donde se le vio.
+        /// </summary>
+        public void RecordHidden(int tick) => _states.Add((uint)tick, new State { Hidden = true });
+
+        /// <summary>True si no se le ve en ese tick o en los de alrededor: no es que falten datos.</summary>
+        public bool IsHidden(int tick) =>
+            Find(tick, -1, out State before, out _) && before.Hidden || Find(tick, 1, out State after, out _) && after.Hidden;
 
         public void Clear() => _states.Clear();
 
@@ -34,13 +44,13 @@ namespace ZombieBox.Netcode
             rotation = 0;
             if (tick < 0) return false;
 
-            if (!Find(tick, -1, out State before, out int back)) return false;
+            if (!Find(tick, -1, out State before, out int back) || before.Hidden) return false;
             if (back == 0)
             {
                 (position, rotation) = (before.Position, before.Rotation);
                 return true;
             }
-            if (!Find(tick, 1, out State after, out int ahead)) return false;
+            if (!Find(tick, 1, out State after, out int ahead) || after.Hidden) return false;
 
             if (before.Position.DistanceTo(after.Position) > TeleportDistance) before = after;
             float weight = back / (float)(back + ahead);

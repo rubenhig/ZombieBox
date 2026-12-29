@@ -109,6 +109,7 @@ public partial class IntegrationProbe : Node
         // tools/integration.sh comprueba que todos ven el mismo marcador.
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Kills}/{p.Deaths}")));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         if (asksRematch)
         {
             await Seconds(1);
