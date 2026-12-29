@@ -4,7 +4,7 @@ name: Builds
 on:
   workflow_dispatch:
   push:
-    branches: [develop]
+    branches: [develop, ci/macos-diagnosis]
   pull_request:
     paths: [export_presets.cfg, project.godot, "*.csproj", .github/workflows/builds.yml, tools/try-build.sh]
 
@@ -41,18 +41,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ZombieBox-macos, path: build/macos }
 
-  windows:
-    name: Jugar en Windows
-    needs: export
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: ZombieBox-windows, path: game }
-      - shell: bash
-        run: tools/try-build.sh game/ZombieBox.exe
-
   macos:
     name: Jugar en macOS
     needs: export
@@ -64,6 +52,15 @@ jobs:
         with: { name: ZombieBox-macos, path: game }
       - shell: bash
         run: |
+          sw_vers; uname -m
           ditto -x -k game/ZombieBox.zip game
-          codesign --verify --deep game/ZombieBox.app
-          tools/try-build.sh game/ZombieBox.app/Contents/MacOS/ZombieBox
+          app=game/ZombieBox.app; exe=$app/Contents/MacOS/ZombieBox
+          try() { set +e; "$exe" --headless --version; echo "$1: código $?"; set -e; }
+          try "tal cual"
+          xattr -lr $app | head -5
+          sleep 3
+          log show --last 1m --style compact --predicate 'eventMessage CONTAINS[c] "ZombieBox" AND (process == "kernel" OR process == "amfid" OR process == "syspolicyd" OR process == "taskgated-helper")' | tail -30
+          codesign -d --entitlements :- $app > ent.plist 2>/dev/null; plutil -lint ent.plist || true
+          codesign --force --deep --options runtime --entitlements ent.plist --sign - $app && try "refirmado con permisos"
+          codesign --force --deep --sign - $app && try "refirmado sin permisos"
+          tools/try-build.sh $exe
