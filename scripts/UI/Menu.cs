@@ -31,6 +31,7 @@ public partial class Menu : Control
 
         Ui.Button(column, "Jugar online", Join, primary: true);
         Ui.Button(column, "Un jugador (Zombies)", () => { Remember(); Network.StartSinglePlayer(); });
+        Ui.VolumeSlider(column);
         Ui.Button(column, "Salir", () => GetTree().Quit());
     }
 

@@ -109,6 +109,22 @@ public static class Ui
         return field;
     }
 
+    public static void VolumeSlider(Node parent)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 16);
+        parent.AddChild(row);
+        Label(row, "Volumen", 20, Muted);
+        var slider = new HSlider
+        {
+            MaxValue = 1, Step = 0.05, Value = PlayerSettings.Volume, FocusMode = Control.FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(0, 32), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        slider.ValueChanged += value => SoundSystem.SetVolume(PlayerSettings.Volume = (float)value);
+        slider.DragEnded += _ => PlayerSettings.Save();
+        row.AddChild(slider);
+    }
+
     public static void Clear(Node parent)
     {
         foreach (Node child in parent.GetChildren())

@@ -52,5 +52,6 @@ grep -h '^RANKING' "$logs"/dm-* | sort | uniq -c
 # El ajuste guardado y el resumen de la partida.
 grep -q '"respawn": *2' "$logs/playtest/tuning.json" || { echo 'no se guardó el ajuste'; failed=1; }
 grep -q 'respawn = 2' "$logs"/playtest/playtests/*.txt || { echo 'falta el resumen de la partida'; failed=1; }
+grep -h '^SONIDOS' "$logs"/dm-* || true
 grep -h '^RESULT' "$logs"/dm-* || true
 [ $failed = 0 ] && echo "INTEGRACIÓN: correcta" || { echo "INTEGRACIÓN: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -25 "$logs/$n"; done; exit 1; }

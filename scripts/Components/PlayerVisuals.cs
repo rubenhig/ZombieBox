@@ -11,7 +11,8 @@ public partial class PlayerVisuals : Node
     [Export] public Sprite2D Sprite { get; set; }
 
     /// <summary>Un paso cada estos píxeles: los pies van con el suelo a cualquier velocidad.</summary>
-    private const float StepLength = 46, FootSwing = 13, RecoilPixels = 7;
+    public const float StepLength = 46;
+    private const float FootSwing = 13, RecoilPixels = 7;
     /// <summary>Cuánto queda cada segundo de una corrección del servidor.</summary>
     private const float SmoothingPerSecond = 0.00001f;
 
@@ -19,6 +20,9 @@ public partial class PlayerVisuals : Node
     public bool RemoteReloading { get; set; }
     /// <summary>Si se le veía en el último frame. Al morir ya no está visible y hace falta saberlo.</summary>
     public bool WasShown { get; private set; }
+
+    /// <summary>Ha puesto un pie en el suelo.</summary>
+    public event System.Action Stepped;
 
     private Node2D _feet;
     private Vector2 _offset;
@@ -68,7 +72,9 @@ public partial class PlayerVisuals : Node
         VisualRoot.Modulate = tint;
 
         float speed = PlayerRef.Velocity.Length();
+        int steps = (int)(_walked / StepLength);
         _walked = speed > 5 ? _walked + speed * (float)delta : 0;
+        if (_walked > 0 && (int)(_walked / StepLength) != steps && PlayerRef.Visible) Stepped?.Invoke();
         Sprite.Rotation = Mathf.Sin(_walked / StepLength * Mathf.Pi) * 0.06f;
         _feet.QueueRedraw();
     }

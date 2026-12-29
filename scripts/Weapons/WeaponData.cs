@@ -17,6 +17,7 @@ public partial class WeaponData : Resource
     /// <summary>True: dispara mientras se mantiene pulsado. False: una vez por pulsación.</summary>
     [Export] public bool Automatic { get; set; } = false;
     [Export] public float RangeSeconds { get; set; } = 1.5f;
+    [Export] public string Sound { get; set; } = "pistol";
     [Export] public string Pose { get; set; } = "gun";
 
     public int CooldownTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / ShotsPerSecond);

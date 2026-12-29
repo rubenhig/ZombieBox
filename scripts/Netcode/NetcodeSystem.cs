@@ -25,7 +25,10 @@ namespace ZombieBox.Netcode
         private const int MinMargin = 2, MaxMargin = 5, JumpMargin = 8;
         private const int ClockAdjustInterval = 30;
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6 }
+        /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
+        private const float ShotNoiseCell = 256, StepNoiseCell = 96;
+        private const byte StepNoise = 255;
         private const byte InvulnerableFlag = 128, ReloadingFlag = 64;
 
         private Node _players, _enemies;
@@ -40,6 +43,8 @@ namespace ZombieBox.Netcode
         /// <summary>Servidor: un tick de partida simulado, antes de enviarlo.</summary>
         public event Action ServerTicked;
         public event Action<Player> ShotFired;
+        /// <summary>Cliente: algo que se oye pero no se ve. El arma, o null si son pasos.</summary>
+        public event Action<Vector2, WeaponData> NoiseHeard;
 
         /// <summary>Servidor: tick actual. Cliente: tick que está prediciendo, por delante del servidor.</summary>
         public int Tick { get; private set; }
@@ -49,6 +54,7 @@ namespace ZombieBox.Netcode
         // Servidor
         private readonly Dictionary<int, CommandQueue> _queues = new();
         private readonly List<PlayerCommand> _readBuffer = new();
+        private readonly Dictionary<int, float> _walked = new();
 
         // Cliente
         private readonly Predictor _predictor = new();
@@ -76,7 +82,11 @@ namespace ZombieBox.Netcode
             _link.Close();
         }
 
-        private void OnPeerDisconnected(long id) => _queues.Remove((int)id);
+        private void OnPeerDisconnected(long id)
+        {
+            _queues.Remove((int)id);
+            _walked.Remove((int)id);
+        }
 
         public void ResetStats()
         {
@@ -119,6 +129,7 @@ namespace ZombieBox.Netcode
                 }
                 _projectiles.RecordHistory(Tick);
                 RevealBullets();
+                SendStepNoises();
                 _projectiles.ServerStep(Tick);
                 ServerTicked?.Invoke();
             }
@@ -155,7 +166,37 @@ namespace ZombieBox.Netcode
                         w.Write((byte)Array.IndexOf(viewer.Weapons.Weapons, weapon));
                         w.Write((ushort)age);
                     }));
+                foreach (var (position, weapon) in _projectiles.UnseenShots(peer).ToList())
+                    if (position.DistanceTo(viewer.Position) < SoundSystem.ShotRange)
+                        SendNoise(peer, position, ShotNoiseCell, (byte)Array.IndexOf(viewer.Weapons.Weapons, weapon));
             }
+        }
+
+        /// <summary>Los pasos de quien no se ve se oyen, pero solo de cerca.</summary>
+        private void SendStepNoises()
+        {
+            foreach (Player player in _players.GetChildren().OfType<Player>())
+            {
+                if (!player.IsAlive || player.Velocity.Length() < 5) { _walked[player.PeerId] = 0; continue; }
+                float walked = _walked.GetValueOrDefault(player.PeerId) + player.Velocity.Length() / Engine.PhysicsTicksPerSecond;
+                _walked[player.PeerId] = walked % PlayerVisuals.StepLength;
+                if (walked < PlayerVisuals.StepLength) continue;
+                foreach (int peer in _queues.Keys)
+                    if (peer != player.PeerId && FindPlayer(peer) is { } viewer &&
+                        viewer.Position.DistanceTo(player.Position) < SoundSystem.StepRange && !CanSee(viewer.Position, player.Position))
+                        SendNoise(peer, player.Position, StepNoiseCell, StepNoise);
+            }
+        }
+
+        private void SendNoise(int peer, Vector2 position, float cell, byte what)
+        {
+            Vector2 approximate = ((position / cell).Floor() + Vector2.One / 2) * cell;
+            Send(peer, Message.Noise, w =>
+            {
+                w.Write((short)approximate.X);
+                w.Write((short)approximate.Y);
+                w.Write(what);
+            });
         }
 
         /// <summary>El impacto lo saben quienes ya veían la bala, y la víctima.</summary>
@@ -265,6 +306,11 @@ namespace ZombieBox.Netcode
                     case Message.Players: ReceivePlayers(reader, me); break;
                     case Message.Enemies: ReceiveEnemies(reader); break;
                     case Message.Shot: ReceiveShot(reader); break;
+                    case Message.Noise:
+                        var place = new Vector2(reader.ReadInt16(), reader.ReadInt16());
+                        byte what = reader.ReadByte();
+                        if (me != null) NoiseHeard?.Invoke(place, what == StepNoise ? null : me.Weapons.Weapons[what]);
+                        break;
                     case Message.Hit:
                         _projectiles.ConfirmHit(reader.ReadInt32(), reader.ReadInt32(), new Vector2(reader.ReadSingle(), reader.ReadSingle()), Multiplayer.GetUniqueId());
                         break;
@@ -403,6 +449,8 @@ namespace ZombieBox.Netcode
                 // Sin datos suyos en este tick está muerto o no se le ve.
                 // El servidor lo envía un poco antes de que asome; el momento justo se decide aquí.
                 player.Visible = found && player.IsAlive && (me == null || Visibility.CanSee(me.Position, player.Position, 0, ProjectileSystem.PlayerRadius));
+                // Quien está oculto se queda donde se le vio por última vez: que no se choque con él.
+                player.Solid = found && player.IsAlive;
                 if (player.Visible && !wasVisible) player.ResetPhysicsInterpolation();
             }
             Forget(_remotePlayers, alive);

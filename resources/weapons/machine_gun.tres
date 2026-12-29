@@ -14,3 +14,4 @@ MagazineSize = 24
 ReloadSeconds = 1.9
 Automatic = true
 Pose = "machine"
+Sound = "machine_gun"
