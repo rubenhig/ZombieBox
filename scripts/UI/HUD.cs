@@ -72,6 +72,7 @@ public partial class HUD : CanvasLayer
         _pause = Overlay();
         VBoxContainer pause = Ui.Dialog(_pause, new Color(0, 0, 0, 0.45f), 440);
         Ui.Label(pause, "La partida sigue en marcha", 24, Ui.Muted, HorizontalAlignment.Center);
+        Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
         Ui.Button(pause, "Salir al menú", Leave);
 

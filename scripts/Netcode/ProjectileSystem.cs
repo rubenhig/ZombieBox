@@ -31,8 +31,8 @@ namespace ZombieBox.Netcode
         public readonly record struct HitEvent(int Shooter, int ShotTick, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
-        /// <summary>Cliente: alguien dispara, con el ángulo. No se avisa de balas que ya venían volando.</summary>
-        public event Action<int, float> ShotShown;
+        /// <summary>Cliente: alguien dispara: quién, ángulo, arma y si se ha visto salir la bala. No se avisa de las que ya venían volando.</summary>
+        public event Action<int, float, WeaponData, bool> ShotShown;
         /// <summary>Una bala que se descubre más tarde que esto salió de alguien que no se veía.</summary>
         private const int FreshShotTicks = 8;
 
@@ -68,7 +68,7 @@ namespace ZombieBox.Netcode
                 From = position, Position = position, Direction = Vector2.FromAngle(angle),
             });
             if (own) _ownShots[tick] = (false, false);
-            if (age <= FreshShotTicks) ShotShown?.Invoke(shooter, angle);
+            if (age <= FreshShotTicks) ShotShown?.Invoke(shooter, angle, weapon, age == 0);
         }
 
         // ------------------------------------------------------------ Servidor
@@ -130,6 +130,10 @@ namespace ZombieBox.Netcode
                 send(b.Shooter, b.ShotTick, b.Position, b.Direction.Angle(), b.Weapon, b.Age);
             }
         }
+
+        /// <summary>Balas recién disparadas que este jugador no ve. Tras llamar a Reveal.</summary>
+        public IEnumerable<(Vector2 Position, WeaponData Weapon)> UnseenShots(int peer) =>
+            _bullets.Where(b => b.Age == 0 && !b.KnownBy.Contains(peer)).Select(b => (b.Position, b.Weapon));
 
         // ------------------------------------------------------------ Cliente
 

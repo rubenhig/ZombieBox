@@ -38,7 +38,7 @@ tools/test.sh
 # Measure netcode under simulated latency and loss (~40 s)
 tools/netcode-bench.sh
 
-# Save a picture of every screen (~30 s)
+# Save a picture of every screen, and the audio (~30 s)
 tools/screens.sh [folder]
 
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
@@ -80,6 +80,7 @@ tools/integration.sh
 | scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
+| scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 

@@ -36,7 +36,7 @@ public partial class Player : CharacterBody2D, IDamageable
             if (_health == value) return;
             _health = value;
             Visible = IsAlive;
-            CollisionLayer = IsAlive ? PlayerLayer : 0; // un muerto no estorba
+            Solid = IsAlive; // un muerto no estorba
             EmitSignal(SignalName.HealthChanged, _health);
         }
     }
@@ -52,6 +52,9 @@ public partial class Player : CharacterBody2D, IDamageable
     [Export] public int Deaths { get => _deaths; set { _deaths = value; EmitSignal(SignalName.ScoreChanged); } }
 
     public bool IsAlive => _health > 0;
+
+    /// <summary>Si los demás chocan con él.</summary>
+    public bool Solid { get => CollisionLayer != 0; set => CollisionLayer = value ? PlayerLayer : 0; }
 
     /// <summary>Recién reaparecido: no recibe daño hasta que pase el tiempo o dispare.</summary>
     public bool Invulnerable { get; set; }

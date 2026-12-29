@@ -21,10 +21,12 @@ public partial class SessionSystem : Node
     private ProjectileSystem _projectiles;
     private FogOverlay _fog;
     private EffectsSystem _effects;
+
+    public SoundSystem Sound { get; private set; }
     public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
 
     private readonly Dictionary<long, string> _names = new();
-    private bool _greeted;
+    private bool _greeted, _wasReloading;
 
     /// <summary>Bajas para ganar, según el servidor.</summary>
     public int KillLimit { get; private set; }
@@ -59,11 +61,22 @@ public partial class SessionSystem : Node
         GetNode("World").AddChild(_fog);
         _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Players = () => Players };
         GetNode("World").AddChild(_effects);
-        _projectiles.ShotShown += (id, angle) => { if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } p) _effects.Shot(p, angle); };
+        Sound = new SoundSystem { Name = "Sound", LocalPlayer = () => LocalPlayer };
+        AddChild(Sound);
+        _projectiles.ShotShown += (id, angle, weapon, seen) =>
+        {
+            if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is not { } p) return;
+            _effects.Shot(p, angle);
+            // Si no se vio salir, el servidor ya mandó el ruido por su cuenta.
+            if (seen) Sound.PlayAt(weapon.Sound, p.Position);
+        };
         _projectiles.ImpactShown += (position, direction, body, mine) =>
         {
             _effects.Impact(position, direction, body);
-            if (body && mine) _hud.ShowHit();
+            Sound.PlayAt(body ? "body_hit" : "wall_hit", position);
+            if (!body || !mine) return;
+            _hud.ShowHit();
+            Sound.Play("hit_marker");
         };
         _projectiles.Viewpoint = () => LocalPlayer?.Position;
 
@@ -72,6 +85,7 @@ public partial class SessionSystem : Node
         _projectiles.Hit += OnBulletHit;
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
         Netcode.ServerTicked += OnServerTick;
+        Netcode.NoiseHeard += (position, weapon) => Sound.PlayAt(weapon?.Sound ?? "step", position, hidden: true);
         Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
         Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
         AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
@@ -153,8 +167,11 @@ public partial class SessionSystem : Node
     private void ClientLobby(string[] names, int needed) => _lobbyScreen.ShowPlayers(names, needed);
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
-    private void ClientKill(string killer, string victim, string weapon, int victimId) =>
+    private void ClientKill(string killer, string victim, string weapon, int killerId, int victimId)
+    {
         _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId());
+        if (killerId == Multiplayer.GetUniqueId() && killerId != victimId) Sound.Play("kill");
+    }
 
     private void OnPeerConnected(long id)
     {
@@ -281,6 +298,7 @@ public partial class SessionSystem : Node
         _lobbyScreen.Visible = state == global::GameState.WaitingToStart;
         _hud.OnStateChanged(state);
         if (state == global::GameState.Playing) _effects.Clear();
+        if (state != global::GameState.WaitingToStart) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
         if (state == global::GameState.Playing && !NetworkUtils.IsServer()) Netcode.ResetForMatch();
         UpdateLobby();
     }
@@ -304,16 +322,28 @@ public partial class SessionSystem : Node
                 Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
                 Mode.PlayerDied(victim, damage);
                 foreach (long id in _names.Keys)
-                    RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", victim.PeerId);
+                    RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId);
             };
 
         _effects.Watch(player);
+        player.Visuals.Stepped += () => Sound.PlayAt("step", player.Position);
+        int last = player.Health;
+        player.HealthChanged += health =>
+        {
+            if (player == LocalPlayer && health != last) Sound.Play(health <= 0 ? "death" : health < last ? "hurt" : "respawn");
+            last = health;
+        };
         // El nodo aún está entrando en el árbol.
         Callable.From(() => { if (IsInstanceValid(player)) SetUpCamera(player); }).CallDeferred();
     }
 
     public override void _Process(double delta)
     {
+        // Recargar suena para uno mismo: el cargador lo lleva el dueño.
+        bool reloading = LocalPlayer?.Weapons.Reloading ?? false;
+        if (reloading && !_wasReloading) Sound.Play("reload");
+        _wasReloading = reloading;
+
         if (LocalPlayer?.GetNodeOrNull<Camera2D>("Camera") is { } camera) camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
     }
 

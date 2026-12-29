@@ -23,4 +23,5 @@ Para el MVP. El estilo definitivo se decide en M8. Para ver el resultado: `tools
 | Recurso | Origen | Licencia |
 |---|---|---|
 | Personajes y suelo | [Top-down Shooter, de Kenney](https://kenney.nl) (`kenney_top-down-shooter/`) | CC0 |
+| Sonidos | Generados con `tools/make_sounds.py` | Propios |
 | Efectos, mirilla e interfaz | Dibujados por código | Propios |

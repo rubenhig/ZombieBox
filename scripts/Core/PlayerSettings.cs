@@ -10,6 +10,8 @@ public static class PlayerSettings
     public static string Name { get; set; } = "";
     public static string Address { get; set; } = "127.0.0.1";
     public static int Port { get; set; } = 7777;
+    /// <summary>De 0 a 1.</summary>
+    public static float Volume { get; set; } = 0.7f;
 
     static PlayerSettings() => Load();
 
@@ -20,6 +22,7 @@ public static class PlayerSettings
         Name = file.GetValue(Section, "name", Name).AsString();
         Address = file.GetValue(Section, "address", Address).AsString();
         Port = file.GetValue(Section, "port", Port).AsInt32();
+        Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
     }
 
     public static void Save()
@@ -28,6 +31,7 @@ public static class PlayerSettings
         file.SetValue(Section, "name", Name);
         file.SetValue(Section, "address", Address);
         file.SetValue(Section, "port", Port);
+        file.SetValue("audio", "volume", Volume);
         file.Save(Path);
     }
 }

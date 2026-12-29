@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Genera los sonidos provisionales del juego en assets/sounds. Necesita numpy.
+
+Son propios, sin licencias de terceros. Para cambiar uno, se edita aquí y se vuelve a ejecutar.
+"""
+import os
+import wave
+
+import numpy as np
+
+RATE = 44100
+OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "sounds")
+rng = np.random.default_rng(7)
+
+
+def t(seconds):
+    return np.arange(int(RATE * seconds)) / RATE
+
+
+def noise(seconds, low=0, high=20000):
+    """Ruido entre dos frecuencias."""
+    n = int(RATE * seconds)
+    spectrum = np.fft.rfft(rng.standard_normal(n))
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    spectrum *= 1 / (1 + (f / high) ** 4) * (1 - 1 / (1 + (f / max(low, 1)) ** 4) if low else 1)
+    x = np.fft.irfft(spectrum, n)
+    return x / np.abs(x).max()
+
+
+def decay(seconds, speed):
+    return np.exp(-t(seconds) * speed)
+
+
+def tone(seconds, start, end=None):
+    """Tono que se desliza de una frecuencia a otra."""
+    end = end or start
+    x = t(seconds)
+    return np.sin(2 * np.pi * np.cumsum(start * (end / start) ** (x / seconds)) / RATE)
+
+
+def mix(seconds, *parts):
+    """Suma (retardo, volumen, sonido)."""
+    out = np.zeros(int(RATE * seconds))
+    for at, volume, sound in parts:
+        i = int(at * RATE)
+        sound = sound[: len(out) - i]
+        out[i:i + len(sound)] += volume * sound
+    return out
+
+
+def click(pitch=2500):
+    return noise(0.03, 800, pitch) * decay(0.03, 160)
+
+
+def shot(crack, body, tail, speed):
+    return np.tanh(2.2 * mix(0.45,
+        (0, 1.0, noise(0.08, 900, crack) * decay(0.08, 55)),
+        (0, 0.9, tone(0.16, body, body * 0.35) * decay(0.16, 24)),
+        (0, tail, noise(0.45, 90, 1500) * decay(0.45, speed))))
+
+
+def notes(*frequencies, each=0.12, length=0.35):
+    return mix(each * len(frequencies) + length, *[
+        (i * each, 0.6, (tone(length, f) + 0.3 * tone(length, 2 * f)) * decay(length, 9)) for i, f in enumerate(frequencies)])
+
+
+SOUNDS = {
+    "pistol": (0.95, shot(9000, 190, 0.55, 13)),
+    "machine_gun": (0.8, shot(6500, 150, 0.4, 20)),
+    "reload": (0.5, mix(0.5, (0, 0.8, click(3000)), (0.05, 0.5, click(1800)), (0.33, 1, click(4200)), (0.37, 0.7, click(2200)))),
+    "step": (0.35, mix(0.1, (0, 1, noise(0.1, 60, 420) * decay(0.1, 55)), (0.012, 0.25, noise(0.05, 900, 2600) * decay(0.05, 110)))),
+    "wall_hit": (0.5, mix(0.18, (0, 1, noise(0.12, 700, 5000) * decay(0.12, 60)), (0, 0.4, tone(0.15, 900, 350) * decay(0.15, 45)))),
+    "body_hit": (0.7, mix(0.2, (0, 1, noise(0.15, 80, 900) * decay(0.15, 35)), (0, 0.8, tone(0.12, 160, 70) * decay(0.12, 30)))),
+    "hit_marker": (0.45, tone(0.07, 1500, 1250) * decay(0.07, 55)),
+    "hurt": (0.8, mix(0.3, (0, 1, tone(0.25, 130, 55) * decay(0.25, 14)), (0, 0.5, noise(0.2, 100, 700) * decay(0.2, 22)))),
+    "death": (0.8, mix(0.8, (0, 0.9, tone(0.6, 220, 50) * decay(0.6, 6)), (0, 0.4, noise(0.5, 60, 600) * decay(0.5, 10)))),
+    "kill": (0.55, notes(660, 990, each=0.08, length=0.25)),
+    "respawn": (0.5, notes(330, 440, 550, each=0.07, length=0.25)),
+    "match_start": (0.6, notes(440, 440, 660, each=0.16)),
+    "match_end": (0.6, notes(660, 550, 440, 330, each=0.17, length=0.6)),
+}
+
+os.makedirs(OUT, exist_ok=True)
+for name, (peak, x) in SOUNDS.items():
+    fade = np.minimum(1, np.arange(len(x))[::-1] / (0.01 * RATE))  # sin chasquido al acabar
+    x = x * fade
+    x = x / np.abs(x).max() * peak
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes((x * 32767).astype("<i2").tobytes())
+    print(f"{name:12} {len(x) / RATE:.2f} s, pico {np.abs(x).max():.2f}")

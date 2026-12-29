@@ -131,6 +131,8 @@ public partial class IntegrationProbe : Node
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Kills}/{p.Deaths}")));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
+        GD.Print("SONIDOS " + string.Join(" ", Session.Sound.Played.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
+        Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start", "match_end" }.All(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(k => k is "pistol" or "machine_gun"));
         if (asksRematch)
         {
             await Seconds(1);
@@ -151,7 +153,7 @@ public partial class IntegrationProbe : Node
         await Until("me dicen que está lleno", () => Menu != null && Menu.Message.Contains("lleno"));
     }
 
-    /// <summary>Recorre las pantallas y guarda una imagen de cada una. Lo usa tools/screens.sh.</summary>
+    /// <summary>Recorre las pantallas y guarda una imagen de cada una y el audio. Lo usa tools/screens.sh.</summary>
     private async Task Screens()
     {
         await Until("veo el menú", () => Menu != null);
@@ -160,6 +162,9 @@ public partial class IntegrationProbe : Node
         await Until("estoy en la sala", () => Session != null);
         await Seconds(1);
         await Shot("sala");
+        var recorder = new AudioEffectRecord();
+        AudioServer.AddBusEffect(0, recorder);
+        recorder.SetRecordingActive(true);
         await Until("juego", () => Me != null && State == GameState.Playing, 60);
         await Seconds(3);
         await Shot("partida");
@@ -176,6 +181,8 @@ public partial class IntegrationProbe : Node
         if (State == GameState.Playing) await Shot("muerte");
         await Until("acaba", () => State == GameState.GameOver, 90);
         await Shot("resultados");
+        await Seconds(1);
+        recorder.GetRecording().SaveToWav(System.IO.Path.Combine(LaunchOptions.PlaytestDir, "audio.wav"));
     }
 
     private static void Press(Key key, bool pressed) =>
