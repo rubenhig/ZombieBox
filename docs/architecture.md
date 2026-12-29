@@ -62,7 +62,7 @@ Hasta M7 los clientes se conectan por IP. El plan del backend está en [nakama-i
 | Vida, marcador, tiempo y estado de partida | `MultiplayerSynchronizer` |
 | Alta y baja de entidades | `MultiplayerSpawner` |
 
-Hasta M3 todo viaja con `MultiplayerSynchronizer` y la predicción existe pero no está activa.
+Todo lo que ocurre cada tick pasa por `NetcodeSystem`: en el servidor aplica comandos y envía estado; en el cliente predice y coloca a los demás. Los disparos aún crean balas replicadas por Godot; cambian en M4.
 
 ### 3.1 Inputs
 
@@ -79,7 +79,7 @@ Hasta M3 todo viaja con `MultiplayerSynchronizer` y la predicción existe pero n
 
 ### 3.3 Reloj
 
-El cliente va **por delante** del servidor, lo justo para que sus inputs lleguen a tiempo. En cada snapshot el servidor le dice cuántos ticks de margen le sobran. El objetivo es entre 2 y 5: por debajo el cliente ejecuta un tick extra, por encima se salta uno, como mucho dos ajustes por segundo.
+El cliente va **por delante** del servidor, lo justo para que sus inputs lleguen a tiempo. En cada snapshot el servidor le dice cuántos ticks de margen le sobran. El objetivo es entre 2 y 5: por debajo el cliente ejecuta un tick extra, por encima se salta uno, como mucho dos ajustes por segundo. Si se aleja mucho, por ejemplo al conectar, salta de golpe.
 
 Los rivales se dibujan **4 ticks por detrás** del último snapshot, con un reloj propio que se corrige igual de despacio.
 
@@ -91,13 +91,17 @@ Los rivales se dibujan **4 ticks por detrás** del último snapshot, con un relo
 
 > **Los paquetes se guardan al llegar y se procesan dentro de `_PhysicsProcess`.** Fuera de él, `MoveAndSlide` usa el tiempo de render y la resimulación avanza de menos.
 
+**Medido** en el juego con `tools/netcode-bench.sh` (dos bots, 30 s, jitter de 5 ms y 2 % de pérdida): ninguna corrección y menos de un 0,1 % de huecos de interpolación con 50, 100 y 150 ms de ida y vuelta. El mapa aún no tiene paredes; se repetirá con el mapa de M4. `F1` muestra estas medidas en la partida.
+
+La mala red simulada (`--sim-rtt`, `--sim-jitter`, `--sim-loss`) afecta a inputs y snapshots, no a lo que replica Godot.
+
 ### 3.5 Ancho de banda
 
 Estimación, no medición: incluye unos 40 bytes por paquete de cabeceras (IP, UDP y ENet). Se medirá con 8 clientes en [#60](https://github.com/rubenhig/ZombieBox/issues/60).
 
 | Escenario | Contenido | Por cliente |
 |-----------|-----------|-------------|
-| Subida, cualquier modo | 8 inputs de 18 bytes, 60 Hz | ~90 kbps |
+| Subida, cualquier modo | 8 inputs de 8 bytes, 60 Hz | ~55 kbps |
 | Bajada, Deathmatch con 8, sin comprimir | 8 jugadores de 16 bytes, 60 Hz | ~85 kbps |
 | Bajada, Deathmatch con 8, comprimido | 7 rivales de 8 bytes, 60 Hz | ~55 kbps |
 | Bajada, Zombies con 4 y 100 enemigos | Enemigos de 7 bytes a 20 Hz, jugadores a 60 Hz | ~170 kbps |
@@ -132,19 +136,17 @@ Una entidad tiene estado, física y señales. No conoce a los sistemas ni la int
 
 | Componente de Player | Servidor | Cliente dueño | Otros clientes |
 |----------------------|:---:|:---:|:---:|
-| `PlayerInput`: lee los controles | | Sí | |
-| `PlayerController`: aplica inputs y dispara | Sí | | |
-| `ClientPredictor`: predice y reconcilia | | Sí | |
-| Interpolador de remotos (M3) | | | Sí |
+| `PlayerInput`: convierte los controles en comandos | | Sí | |
+| `PlayerController`: aplica el movimiento | Sí | Sí, al predecir | |
+| `PlayerController`: dispara y cambia de arma | Sí | | |
 | `PlayerVisuals`: sprites y animación | | Sí | Sí |
 
-En un jugador, un mismo proceso hace de servidor y de cliente dueño.
+Los demás jugadores y los enemigos los coloca `NetcodeSystem`. En un jugador, un mismo proceso hace de servidor y de cliente dueño.
 
 **Armas y daño** (M4, [D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
 
 ### Dependencias
 
 - Referencias a nodos hijos con `[Export]` asignado en el editor, no con rutas escritas en código.
-- Lo que viene de fuera, como el reloj, se inyecta con `Initialize()`. El servidor lo hace antes de `AddChild`; el cliente, cuando la entidad llega por replicación.
-- Por eso `Initialize()` puede ejecutarse **antes o después** de `_Ready()`, y el resultado debe ser el mismo.
+- Las entidades no buscan ni reciben sistemas: `NetcodeSystem` les pasa el comando de cada tick.
 - En `_EnterTree` solo se tocan propiedades propias. Los hijos, en `_Ready`.

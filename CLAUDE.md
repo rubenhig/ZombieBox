@@ -32,6 +32,9 @@ godot --path . -- --single-player
 # Unit tests (GdUnit4)
 tools/test.sh
 
+# Measure netcode under simulated latency and loss (~40 s)
+tools/netcode-bench.sh
+
 # Integration: real server, two clients and a single player, headless (~45 s)
 tools/integration.sh
 ```
@@ -58,14 +61,13 @@ tools/integration.sh
 | scripts/Core/Master.cs | Bootstrap: CLI parsing, scene switching |
 | scripts/Core/NetworkSystem.cs | Autoload singleton: connections |
 | scripts/Core/GameStateManager.cs | Game state (WaitingToStart/Playing/GameOver) |
-| scripts/Core/TickManager.cs | Simulation clock (60 ticks/s, lifecycle-controlled) |
 | scripts/Systems/SessionSystem.cs | Session orchestrator |
 | scripts/Systems/SpawnSystem.cs | Entity instantiation (server-authoritative) |
 | scripts/Entities/Player.cs | Player entity: health, state, signals |
-| scripts/Components/PlayerInput.cs | Input capture (client owner only) |
-| scripts/Components/PlayerController.cs | Physics application (server only) |
-| scripts/Netcode/ClientPredictor.cs | Client-side prediction |
-| scripts/Core/MovementUtils.cs | Shared movement physics |
+| scripts/Components/PlayerInput.cs | Turns controls into a per-tick command |
+| scripts/Components/PlayerController.cs | Applies a command: movement (server and prediction), firing (server only) |
+| scripts/Netcode/NetcodeSystem.cs | Tick clock, commands, snapshots, prediction and interpolation |
+| scripts/Input/ControlSources.cs | Keyboard/mouse and bot controls |
 
 ## Development Quick Reference
 
@@ -88,13 +90,11 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 
 ## Critical Patterns
 
-**Dependency Injection**: Server injects BEFORE AddChild; Client injects via ChildEnteredTree + CallDeferred. `Initialize()` may run before or after `_Ready()`; both must work. See architecture.md §5.
-
 **[Export] over GetNode strings**: Use `[Export] private PlayerInput _input;` instead of `GetNode<PlayerInput>("PlayerInput")`.
 
-**Interfaces over Reflection**: Use `if (node is ITickSystemUser user)` instead of `node.Call("Initialize", param)`.
-
 **_EnterTree vs _Ready**: Only set own properties in _EnterTree (e.g. SetMultiplayerAuthority). Access children in _Ready.
+
+**Per-tick logic**: goes through `NetcodeSystem` inside `_PhysicsProcess`. Movement code must be identical on server and client.
 
 **RPC CallLocal + server guard**: Always add `if (!NetworkUtils.IsServer()) return;` inside `[Rpc(CallLocal = true)]` methods.
 
@@ -117,7 +117,5 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 ## Current Status
 
 See **[docs/roadmap.md](docs/roadmap.md)** for milestones. Task status lives in GitHub issues.
-
-Client-side prediction code exists but is **not active yet** (`ClientPredictor` checks the wrong authority). Do not assume it works.
 
 Work autonomously towards the MVP following the workflow, merge rules and stop conditions in the roadmap.

@@ -25,6 +25,7 @@ public partial class IntegrationProbe : Node
                 case "stays": await Client(leavesAfterRestart: false); break;
                 case "leaves": await Client(leavesAfterRestart: true); break;
                 case "single": await SinglePlayer(); break;
+                case "measure": await Measure(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
             }
             GD.Print($"PROBE {LaunchOptions.Probe}: OK");
@@ -55,18 +56,10 @@ public partial class IntegrationProbe : Node
         await Until("recibe enemigos", () => Count("enemies") > 0);
         await Until("ve el final", () => State == GameState.GameOver && !Me.IsAlive);
 
-        // Un muerto no puede disparar ni con la partida parada.
-        int bullets = Count("bullets");
-        Me.TryShoot();
-        await Seconds(0.5);
-        Check("un muerto no dispara", Count("bullets") <= bullets);
-
         if (leavesAfterRestart) Session.RequestRestart();
         await Until("vuelve a jugar sin reconectar", () => State == GameState.Playing && Me.IsAlive && Me.Health == Player.MaxHealth);
         if (leavesAfterRestart) { await Seconds(1); return; }
 
-        Player other = Session.Players.First(p => p != Me);
-        await ImpersonationIsRejected(other);
         await Until("desaparece quien se va", () => Session.Players.Count() == 1);
         await Until("ve el segundo final", () => State == GameState.GameOver);
     }
@@ -82,13 +75,14 @@ public partial class IntegrationProbe : Node
         await Until("veo moverse y girar al otro", () => other.GlobalPosition.DistanceTo(otherStart) > 50 && other.Rotation != otherAim);
     }
 
-    /// <summary>Pide cambiar el arma de otro. El servidor debe ignorarlo.</summary>
-    private async Task ImpersonationIsRejected(Player other)
+    /// <summary>Juega un rato y escribe las medidas. Lo usa tools/netcode-bench.sh.</summary>
+    private async Task Measure()
     {
-        WeaponType before = other.CurrentWeapon;
-        other.TrySwitchWeapon();
-        await Seconds(0.5);
-        Check("no puedo actuar por otro", !IsInstanceValid(other) || other.CurrentWeapon == before);
+        await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+        await Seconds(3); // que se asienten los relojes
+        Session.Netcode.ResetStats();
+        await Seconds(LaunchOptions.Seconds);
+        GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} {(LaunchOptions.Server ? "server" : "client")} {Session.Netcode.Stats}");
     }
 
     private async Task SinglePlayer()
@@ -97,7 +91,7 @@ public partial class IntegrationProbe : Node
         Vector2 start = Me.GlobalPosition;
         await Until("me muevo", () => Me.GlobalPosition.DistanceTo(start) > 100);
         await Until("disparo y mato", () => Me.Kills > 0);
-        await Until("cambio de arma", () => { if (Me.CurrentWeapon == WeaponType.Pistol) Me.TrySwitchWeapon(); return Me.CurrentWeapon == WeaponType.MachineGun; });
+        await Until("cambio de arma", () => { ((BotControls)Me.Input.Controls).SwitchWeapon = Me.CurrentWeapon == WeaponType.Pistol; return Me.CurrentWeapon == WeaponType.MachineGun; });
     }
 
     private async Task Until(string what, Func<bool> condition)

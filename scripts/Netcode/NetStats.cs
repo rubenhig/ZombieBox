@@ -1,0 +1,28 @@
+using System;
+
+namespace ZombieBox.Netcode
+{
+    /// <summary>Medidas del netcode, para el panel de depuración (F1) y tools/netcode-bench.sh.</summary>
+    public class NetStats
+    {
+        public int Snapshots, Corrections, ClockAdjusts, ClockJumps, RemoteFrames, RemoteStarved, Margin, Lead;
+        public double ErrorSum, ErrorMax, RemoteStepMax, Seconds;
+        public long BytesIn, BytesOut;
+
+        public void AddCorrection(float error)
+        {
+            Corrections++;
+            ErrorSum += error;
+            ErrorMax = Math.Max(ErrorMax, error);
+        }
+
+        public double CorrectionPercent => 100.0 * Corrections / Math.Max(1, Snapshots);
+        public double ErrorAverage => ErrorSum / Math.Max(1, Corrections);
+        public double StarvedPercent => 100.0 * RemoteStarved / Math.Max(1, RemoteFrames);
+        public double KbpsIn => BytesIn * 8 / 1000.0 / Math.Max(0.001, Seconds);
+        public double KbpsOut => BytesOut * 8 / 1000.0 / Math.Max(0.001, Seconds);
+
+        public override string ToString() => FormattableString.Invariant(
+            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps");
+    }
+}

@@ -13,10 +13,20 @@ public static class LaunchOptions
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
     public static bool BotPeaceful => Has("--bot-peaceful");
+    /// <summary>Partida sin enemigos, para medir la red.</summary>
+    public static bool Sandbox => Has("--sandbox");
+    // Mala red simulada: latencia de ida y vuelta, variación (ms) y pérdida (0 a 1).
+    public static double SimRttMs { get; } = Number("--sim-rtt");
+    public static double SimJitterMs { get; } = Number("--sim-jitter");
+    public static double SimLoss { get; } = Number("--sim-loss");
+    public static double Seconds => Number("--seconds");
     /// <summary>Prueba de integración que debe ejecutar este proceso (ver tools/integration.sh).</summary>
     public static string Probe => Value("--probe");
 
     private static bool Has(string name) => Array.IndexOf(Args, name) >= 0;
+
+    private static double Number(string name) =>
+        double.TryParse(Value(name), System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : 0;
 
     private static string Value(string name)
     {

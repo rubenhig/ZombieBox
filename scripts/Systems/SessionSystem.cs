@@ -1,6 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 using System.Linq;
+using ZombieBox.Netcode;
 
 /// <summary>
 /// Ciclo de la partida: sala, partida, final y vuelta a empezar. Solo el servidor decide;
@@ -20,8 +21,8 @@ public partial class SessionSystem : Node
     private HUD _hud;
     private LobbyScreen _lobbyScreen;
     private GameStateManager _gameState;
-    private TickManager _tickManager;
 
+    public NetcodeSystem Netcode { get; private set; }
     private bool IsOffline => Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer;
 
     // Se cuenta en el momento, en lugar de llevar un contador que haya que mantener
@@ -35,10 +36,11 @@ public partial class SessionSystem : Node
         _hud = GetNode<HUD>("UI/HUD");
         _lobbyScreen = GetNode<LobbyScreen>("UI/LobbyScreen");
         _gameState = GetNode<GameStateManager>("Managers/GameStateManager");
-        _tickManager = GetNode<TickManager>("Managers/TickManager");
         _playersContainer = GetNode("World/Entities/Players");
 
         SpawnSystem.Configure(_playersContainer, GetNode("World/Entities/Enemies"), GetNode("World/Entities/Bullets"));
+        Netcode = GetNode<NetcodeSystem>("Managers/NetcodeSystem");
+        Netcode.Configure(_playersContainer, GetNode("World/Entities/Enemies"), _gameState);
         _playersContainer.ChildEnteredTree += OnPlayerNodeAdded;
 
         LevelScene ??= GD.Load<PackedScene>("res://scenes/modes/Arena01.tscn");
@@ -116,7 +118,7 @@ public partial class SessionSystem : Node
 
         GD.Print($"SessionSystem: Match started with {_connectedPeerIds.Count} player(s)");
         _gameState.SetState(GameState.Playing);
-        WaveSystem.StartWaves();
+        if (!LaunchOptions.Sandbox) WaveSystem.StartWaves();
     }
 
     private void EndIfNobodyAlive()
@@ -171,14 +173,9 @@ public partial class SessionSystem : Node
 
         if (NetworkUtils.IsServer())
         {
-            // SpawnSystem ya ha inyectado las dependencias.
             player.Died += EndIfNobodyAlive;
             player.WeaponFired += (position, direction, shooter) =>
                 SpawnSystem.OnPlayerWeaponFired(player, position, direction, shooter);
-        }
-        else
-        {
-            player.Initialize(_tickManager);
         }
 
         if (player.Name == Multiplayer.GetUniqueId().ToString()) _hud.RegisterPlayer(player);

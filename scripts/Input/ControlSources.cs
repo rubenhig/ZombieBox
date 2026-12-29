@@ -42,6 +42,8 @@ public class BotControls : IControlSource
     private readonly Random _rng = new();
     private readonly bool _peaceful;
     private Vector2 _direction = Vector2.Right;
+    /// <summary>Lo activan las pruebas para pedir un cambio de arma.</summary>
+    public bool SwitchWeapon { get; set; }
     private int _framesLeft;
     private int _frame;
 
@@ -66,6 +68,8 @@ public class BotControls : IControlSource
         if (_peaceful && target != null) _direction = (target.GlobalPosition - player.GlobalPosition).Normalized();
         Vector2 aim = target != null ? (target.GlobalPosition - player.GlobalPosition).Normalized() : _direction;
 
-        return new ControlState { Move = _direction, Aim = aim, Fire = !_peaceful && target != null && _frame % 20 < 10 };
+        bool switchNow = SwitchWeapon;
+        SwitchWeapon = false;
+        return new ControlState { Move = _direction, Aim = aim, Fire = !_peaceful && target != null && _frame % 20 < 10, SwitchWeapon = switchNow };
     }
 }

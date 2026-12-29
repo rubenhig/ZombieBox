@@ -14,7 +14,6 @@ public partial class PlayerVisuals : Node
 
     private Sprite2D _sprite;
     private Node2D _visualRoot;
-    private PlayerInput _input;
 
     // Juice parameters
     private float _walkBobFrequency = 15.0f;
@@ -37,7 +36,6 @@ public partial class PlayerVisuals : Node
 
         _visualRoot = PlayerRef.GetNode<Node2D>("VisualRoot");
         _sprite = _visualRoot.GetNode<Sprite2D>("Sprite2D");
-        _input = PlayerRef.GetNode<PlayerInput>("PlayerInput");
     }
 
     public override void _Process(double delta)
@@ -66,7 +64,7 @@ public partial class PlayerVisuals : Node
     private void AnimateMovement(double delta)
     {
         // Procedural animation: simple rotation bobbing when moving
-        if (_input.MoveVector.LengthSquared() > 0.1f)
+        if (PlayerRef.Velocity.LengthSquared() > 1f)
         {
             _timeAccumulator += (float)delta * _walkBobFrequency;
             float bob = Mathf.Sin(_timeAccumulator) * _walkBobAmplitude;
