@@ -27,12 +27,11 @@ namespace ZombieBox.Netcode
 
         /// <summary>
         /// Comando del tick indicado. Si no ha llegado, sigue moviéndose igual, pero sin
-        /// disparar ni cambiar de arma: <paramref name="received"/> vale false.
+        /// disparar.
         /// </summary>
-        public PlayerCommand Take(int tick, out bool received)
+        public PlayerCommand Take(int tick)
         {
-            received = _pending.Remove(tick, out PlayerCommand command);
-            if (received)
+            if (_pending.Remove(tick, out PlayerCommand command))
             {
                 _last = command;
                 Applied++;
@@ -41,7 +40,7 @@ namespace ZombieBox.Netcode
 
             if (NewestTick >= 0) Missing++;
             _last.Tick = tick;
-            _last.SwitchWeapon = false;
+            _last.Fire = false;
             return _last;
         }
     }

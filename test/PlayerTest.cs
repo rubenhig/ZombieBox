@@ -1,5 +1,5 @@
-using Godot;
 using GdUnit4;
+using Godot;
 using static GdUnit4.Assertions;
 
 namespace ZombieBox.Test
@@ -8,14 +8,22 @@ namespace ZombieBox.Test
     public class PlayerTest
     {
         [TestCase]
-        public void TestInitialHealth()
+        [RequireGodotRuntime]
+        public void DiesOnceAndRespawnsProtectedUntilFiring()
         {
-            // Verify that the player starts with the default health of 3
-            var playerScene = GD.Load<PackedScene>("res://scenes/entities/player/player.tscn");
-            var player = playerScene.Instantiate<Player>();
-            
-            AssertThat(player.Health).IsEqual(3);
-            
+            var player = PlayerRulesTest.Spawn();
+            int deaths = 0;
+            player.Died += (_, _) => deaths++;
+            var hit = new DamageInfo(60, null, Vector2.Zero);
+            for (int i = 0; i < 3; i++) player.TakeDamage(hit);
+            AssertThat(deaths).IsEqual(1);
+
+            player.Respawn(Vector2.Zero, 120);
+            player.TakeDamage(hit);
+            AssertThat(player.Health).IsEqual(Player.MaxHealth);
+            player.TickInvulnerability(fired: true);
+            player.TakeDamage(hit);
+            AssertThat(player.Health).IsEqual(40);
             player.Free();
         }
     }

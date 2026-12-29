@@ -13,6 +13,9 @@ public partial class Enemy : CharacterBody2D, IDamageable
     [Export]
     public int Health { get; private set; } = 1;
 
+    /// <summary>Un corazón de los tres que tiene un jugador.</summary>
+    private const int ContactDamage = 34;
+
     /// <summary>Identificador en red. Va en el nombre, que ya replica el spawner.</summary>
     public int NetId { get; private set; }
 
@@ -39,12 +42,13 @@ public partial class Enemy : CharacterBody2D, IDamageable
     /// Applies damage to the enemy. Server-only.
     /// Implements IDamageable interface.
     /// </summary>
-    public void TakeDamage(int amount)
+    public void TakeDamage(DamageInfo damage)
     {
         // Server authority check
         if (!NetworkUtils.IsServer()) return;
 
-        Health -= amount;
+        if (IsQueuedForDeletion()) return;
+        Health -= damage.Amount;
         if (Health <= 0)
         {
             Die();
@@ -137,7 +141,7 @@ public partial class Enemy : CharacterBody2D, IDamageable
 
         if (body is Player { IsAlive: true } target)
         {
-            target.TakeDamage(1);
+            target.TakeDamage(new DamageInfo(ContactDamage, null, GlobalPosition));
             Die(); // Zombie attacks once then dies
         }
     }

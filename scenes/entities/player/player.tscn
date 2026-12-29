@@ -6,18 +6,22 @@
 [ext_resource type="SceneReplicationConfig" path="res://scenes/entities/player/player_state_server_to_all.tres" id="4_sync_server"]
 [ext_resource type="Script" uid="uid://di2lj4eh0co42" path="res://scripts/Components/PlayerVisuals.cs" id="7_visuals"]
 [ext_resource type="Texture2D" uid="uid://dxmftuow25lfp" path="res://assets/sprites/characters/player/survivor1_gun.png" id="8_tex_pistol"]
-[ext_resource type="Texture2D" uid="uid://bjfd8wsffb2qd" path="res://assets/sprites/characters/player/survivor1_machine.png" id="9_tex_machine"]
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponHolder.cs" id="10_weapons"]
+[ext_resource type="Resource" path="res://resources/weapons/pistol.tres" id="11_pistol"]
+[ext_resource type="Resource" path="res://resources/weapons/machine_gun.tres" id="12_mg"]
 
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_zprhn"]
-radius = 38.0
-height = 96.0
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 20.0
 
-[node name="Player" type="CharacterBody2D" node_paths=PackedStringArray("Input", "Controller") groups=["players"]]
+[node name="Player" type="CharacterBody2D" node_paths=PackedStringArray("Input", "Controller", "Weapons", "Visuals") groups=["players"]]
 collision_layer = 2
-collision_mask = 1
+collision_mask = 3
+motion_mode = 1
 script = ExtResource("1_gx2j3")
 Input = NodePath("PlayerInput")
 Controller = NodePath("PlayerController")
+Weapons = NodePath("WeaponHolder")
+Visuals = NodePath("PlayerVisuals")
 
 [node name="ServerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = ExtResource("4_sync_server")
@@ -28,11 +32,15 @@ script = ExtResource("3_server_logic")
 [node name="PlayerInput" type="Node" parent="."]
 script = ExtResource("3_input")
 
-[node name="PlayerVisuals" type="Node" parent="."]
+[node name="WeaponHolder" type="Node" parent="."]
+script = ExtResource("10_weapons")
+Weapons = [ExtResource("11_pistol"), ExtResource("12_mg")]
+
+[node name="PlayerVisuals" type="Node" parent="." node_paths=PackedStringArray("PlayerRef", "VisualRoot", "Sprite")]
 script = ExtResource("7_visuals")
 PlayerRef = NodePath("..")
-TexturePistol = ExtResource("8_tex_pistol")
-TextureMachineGun = ExtResource("9_tex_machine")
+VisualRoot = NodePath("../VisualRoot")
+Sprite = NodePath("../VisualRoot/Sprite2D")
 
 [node name="VisualRoot" type="Node2D" parent="."]
 
@@ -40,4 +48,4 @@ TextureMachineGun = ExtResource("9_tex_machine")
 texture = ExtResource("8_tex_pistol")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-shape = SubResource("CapsuleShape2D_zprhn")
+shape = SubResource("CircleShape2D_body")

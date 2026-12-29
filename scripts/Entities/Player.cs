@@ -1,39 +1,32 @@
 using Godot;
-using System;
 
-public enum WeaponType { Pistol, MachineGun }
-
+/// <summary>
+/// Personaje de un jugador: vida, marcador y armas. No conoce la red ni las reglas del modo;
+/// avisa con señales y otros deciden.
+/// </summary>
 public partial class Player : CharacterBody2D, IDamageable
 {
-    [Export]
-    public float Speed { get; set; } = 300.0f;
+    private const uint PlayerLayer = 2;
+    public const int MaxHealth = 100;
 
-    [Export] public float PistolFireRate { get; set; } = 4.0f;
-    [Export] public float MachineGunFireRate { get; set; } = 5.0f;
-    private int _nextFireTick;
+    [Signal] public delegate void HealthChangedEventHandler(int newHealth);
+    [Signal] public delegate void ScoreChangedEventHandler();
 
-    // Signals for external systems (SessionSystem, HUD, SpawnSystem, etc.)
-    [Signal]
-    public delegate void HealthChangedEventHandler(int newHealth);
+    /// <summary>Muerte, con lo que la causó. Solo servidor.</summary>
+    public event System.Action<Player, DamageInfo> Died;
 
-    [Signal]
-    public delegate void EnemyKilledEventHandler(int newKills);
+    [Export] public float Speed { get; set; } = 300.0f;
+    [Export] public PlayerInput Input { get; private set; }
+    [Export] public PlayerController Controller { get; private set; }
+    [Export] public PlayerVisuals Visuals { get; private set; }
+    [Export] public WeaponHolder Weapons { get; private set; }
 
-    [Signal]
-    public delegate void WeaponSwitchedEventHandler(WeaponType newWeapon);
+    /// <summary>Id de conexión del dueño. Va en el nombre, que ya replica el spawner.</summary>
+    public int PeerId => _peerId ??= int.TryParse(Name, out int id) ? id : 0;
+    private int? _peerId;
 
-    [Signal]
-    public delegate void WeaponFiredEventHandler(Vector2 position, Vector2 direction, string shooterName);
+    // --- Estado replicado por ServerSynchronizer ---
 
-    // IDamageable Implementation
-    public event Action Died;
-
-    // Godot signal version of Died (for editor connections)
-    [Signal]
-    public delegate void DiedSignalEventHandler();
-
-    // State properties - synchronized via MultiplayerSynchronizer
-    public const int MaxHealth = 3;
     private int _health = MaxHealth;
     [Export]
     public int Health
@@ -41,150 +34,64 @@ public partial class Player : CharacterBody2D, IDamageable
         get => _health;
         set
         {
-            if (_health != value)
-            {
-                _health = value;
-                EmitSignal(SignalName.HealthChanged, _health);
-
-                if (_health <= 0)
-                {
-                    Die();
-                }
-            }
+            if (_health == value) return;
+            _health = value;
+            Visible = IsAlive;
+            CollisionLayer = IsAlive ? PlayerLayer : 0; // un muerto no estorba
+            EmitSignal(SignalName.HealthChanged, _health);
         }
     }
+
+    private int _kills, _deaths;
+    [Export] public int Kills { get => _kills; set { _kills = value; EmitSignal(SignalName.ScoreChanged); } }
+    [Export] public int Deaths { get => _deaths; set { _deaths = value; EmitSignal(SignalName.ScoreChanged); } }
 
     public bool IsAlive => _health > 0;
 
-    private WeaponType _currentWeapon = WeaponType.Pistol;
-    [Export]
-    public WeaponType CurrentWeapon
-    {
-        get => _currentWeapon;
-        set
-        {
-            if (_currentWeapon != value)
-            {
-                _currentWeapon = value;
-                EmitSignal(SignalName.WeaponSwitched, (int)_currentWeapon);
-            }
-        }
-    }
-
-    // Kill tracking (synchronized for UI)
-    private int _kills = 0;
-    [Export]
-    public int Kills
-    {
-        get => _kills;
-        set
-        {
-            if (_kills != value)
-            {
-                _kills = value;
-                EmitSignal(SignalName.EnemyKilled, _kills);
-            }
-        }
-    }
-
-    [Export] public PlayerInput Input { get; private set; }
-    [Export] public PlayerController Controller { get; private set; }
+    /// <summary>Recién reaparecido: no recibe daño hasta que pase el tiempo o dispare.</summary>
+    public bool Invulnerable { get; set; }
+    private int _invulnerableTicks;
 
     public override void _Ready()
     {
-        if (Input == null || Controller == null)
-            GD.PrintErr($"Player {Name}: faltan Input o Controller en player.tscn");
+        if (Input == null || Controller == null || Weapons == null)
+            GD.PrintErr($"Player {Name}: faltan componentes por asignar en player.tscn");
     }
 
-    /// <summary>
-    /// Re-emits all UI-related signals for components that connect after _Ready().
-    /// Called by SessionSystem after HUD connects.
-    /// </summary>
-    public void RefreshUI()
+    // --- Servidor ---
+
+    public void TakeDamage(DamageInfo damage)
     {
-        EmitSignal(SignalName.HealthChanged, Health);
-        EmitSignal(SignalName.EnemyKilled, Kills);
-        EmitSignal(SignalName.WeaponSwitched, (int)CurrentWeapon);
+        if (!IsAlive || Invulnerable) return;
+        Health = Mathf.Max(0, Health - damage.Amount);
+        if (!IsAlive) Died?.Invoke(this, damage);
     }
 
-    // --- Server-side Actions ---
-
-    /// <summary>
-    /// Dispara si ha pasado la recarga del último disparo. Solo servidor.
-    /// La recarga la fija el arma que disparó, así que cambiar de arma no se la salta.
-    /// </summary>
-    public bool TryFire(int tick, Vector2 direction)
-    {
-        if (!IsAlive || tick < _nextFireTick) return false;
-
-        float shotsPerSecond = CurrentWeapon == WeaponType.Pistol ? PistolFireRate : MachineGunFireRate;
-        _nextFireTick = tick + Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / shotsPerSecond);
-        EmitSignal(SignalName.WeaponFired, GlobalPosition, direction, Name);
-        return true;
-    }
-
-    /// <summary>Deja al jugador como al empezar una partida. Solo servidor.</summary>
+    /// <summary>Deja al jugador como al empezar una partida.</summary>
     public void ResetForMatch(Vector2 position)
+    {
+        Kills = 0;
+        Deaths = 0;
+        Weapons.Reset();
+        Respawn(position, 0);
+    }
+
+    public void Respawn(Vector2 position, int invulnerableTicks)
     {
         Position = position;
         Velocity = Vector2.Zero;
+        Weapons.ReleaseTrigger();
+        _invulnerableTicks = invulnerableTicks;
+        Invulnerable = invulnerableTicks > 0;
         Health = MaxHealth;
-        Kills = 0;
-        CurrentWeapon = WeaponType.Pistol;
-        Show();
     }
 
-    /// <summary>
-    /// Switches the current weapon. Server-only.
-    /// </summary>
-    public void SwitchWeapon()
+    /// <summary>Descuenta la protección. Disparar la quita.</summary>
+    public void TickInvulnerability(bool fired)
     {
-        CurrentWeapon = CurrentWeapon == WeaponType.Pistol ? WeaponType.MachineGun : WeaponType.Pistol;
-    }
-
-    /// <summary>
-    /// Applies damage to the player. Server-only.
-    /// Implements IDamageable interface.
-    /// </summary>
-    public void TakeDamage(int damage)
-    {
-        // Server authority check
-        if (!NetworkUtils.IsServer()) return;
-
-        if (Health <= 0) return;
-
-        Health -= damage;  // Setter emits HealthChanged signal automatically
-        GD.Print($"{Name} took damage. Health: {Health}");
-
-        // Die() is called by Health setter if health <= 0
-    }
-
-    // --- Event Handlers ---
-
-    /// <summary>
-    /// Called when a bullet owned by this player kills an enemy.
-    /// Server-only.
-    /// </summary>
-    public void OnEnemyKilledByBullet()
-    {
-        if (!NetworkUtils.IsServer()) return;
-
-        Kills++;  // Setter emits EnemyKilled signal automatically
-    }
-
-    /// <summary>
-    /// Handles player death. Server-only.
-    /// Emits Died signal for systems to listen to.
-    /// </summary>
-    private void Die()
-    {
-        GD.Print($"{Name} died!");
-
-        // Hide the player
-        Hide();
-
-        // Emit signals for systems to react
-        EmitSignal(SignalName.DiedSignal);
-        Died?.Invoke();
+        // En el cliente vale 0: allí la protección la dice el servidor.
+        if (_invulnerableTicks <= 0) return;
+        if (fired) _invulnerableTicks = 1;
+        if (--_invulnerableTicks == 0) Invulnerable = false;
     }
 }

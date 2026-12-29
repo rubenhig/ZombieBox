@@ -59,7 +59,7 @@ jobs:
       - run: docker build -f docker/Dockerfile -t zombiebox-server .
       - name: Partida contra el contenedor
         run: |
-          docker run -d --name server -p 7777:7777/udp zombiebox-server --server --port 7777 --probe server
+          docker run -d --name server -p 7777:7777/udp zombiebox-server --server --mode zombies --port 7777 --probe server
           sleep 3
           client() { docker run --rm --network host zombiebox-server --connect 127.0.0.1 --bot --bot-peaceful --probe "$1"; }
           client stays > stays.log 2>&1 & a=$!

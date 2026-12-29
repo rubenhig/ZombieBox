@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponData.cs" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/player/survivor1_gun.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Pistola"
+Damage = 34
+ShotsPerSecond = 4.0
+BulletSpeed = 900.0
+SpreadDegrees = 0.0
+Automatic = false
+PlayerSprite = ExtResource("2")

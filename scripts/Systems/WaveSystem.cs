@@ -58,6 +58,7 @@ public partial class WaveSystem : Node
 
     public void StartWaves()
     {
+        if (LaunchOptions.Sandbox) return;
         _currentWave = 0; // StartNextWave la pone en 1
         _zombiesAlive = 0;
         _waveTimer.Start(TimeBeforeFirstWave);

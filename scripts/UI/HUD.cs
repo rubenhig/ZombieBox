@@ -1,5 +1,5 @@
 using Godot;
-using System;
+using System.Linq;
 
 public partial class HUD : CanvasLayer
 {
@@ -10,6 +10,7 @@ public partial class HUD : CanvasLayer
     private Label _waveLabel;
     private Label _killsLabel;
     
+    private Label _resultsLabel;
     private Control _gameOverPanel;
     private Button _btnRestart;
     private Button _btnMenu;
@@ -21,6 +22,7 @@ public partial class HUD : CanvasLayer
         _killsLabel = GetNode<Label>("KillsLabel");
         
         _gameOverPanel = GetNode<Control>("GameOverPanel");
+        _resultsLabel = GetNode<Label>("GameOverPanel/CenterContainer/VBoxContainer/Label");
         _btnRestart = GetNode<Button>("GameOverPanel/CenterContainer/VBoxContainer/BtnRestart");
         _btnMenu = GetNode<Button>("GameOverPanel/CenterContainer/VBoxContainer/BtnMenu");
 
@@ -30,56 +32,31 @@ public partial class HUD : CanvasLayer
         // WaveSystem connection is handled by SessionSystem via dependency injection
     }
 
+    public void SetMode(string modeId)
+    {
+        _waveLabel.Text = modeId == GameMode.Zombies ? "Wave: 1" : "";
+    }
+
     public void RegisterPlayer(Player player)
     {
-
-        // Disconnect first to avoid duplicates if re-registering
-        player.HealthChanged -= OnPlayerHealthChanged;
-        player.EnemyKilled -= OnPlayerKilledEnemy;
-
-        player.HealthChanged += OnPlayerHealthChanged;
-        player.EnemyKilled += OnPlayerKilledEnemy;
-
-        // Refresh UI by asking player to re-emit all signals
-        player.RefreshUI();
+        player.HealthChanged += health => _healthLabel.Text = $"Health: {health}";
+        player.ScoreChanged += () => _killsLabel.Text = $"Kills: {player.Kills}  Deaths: {player.Deaths}";
+        _healthLabel.Text = $"Health: {player.Health}";
+        _killsLabel.Text = $"Kills: {player.Kills}  Deaths: {player.Deaths}";
     }
 
-    public void SetGameOverVisible(bool visible) => _gameOverPanel.Visible = visible;
-
-    private void OnPlayerHealthChanged(int newHealth)
+    public void SetGameOver(bool visible, SessionSystem session)
     {
-        if (IsInstanceValid(_healthLabel))
-        {
-            _healthLabel.Text = "Health: " + newHealth;
-        }
-        else
-        {
-            GD.PrintErr("HUD: _healthLabel is not valid!");
-        }
+        _gameOverPanel.Visible = visible;
+        if (visible) _resultsLabel.Text = "GAME OVER\n" + string.Join("\n", session.Ranking.Select((p, i) =>
+            $"{i + 1}. {(p.PeerId == Multiplayer.GetUniqueId() ? "Tú" : $"Jugador {p.PeerId % 1000}")}   {p.Kills} / {p.Deaths}"));
     }
 
-    public void OnWaveChanged(int newWave)
-    {
-        if (IsInstanceValid(_waveLabel))
-        {
-            _waveLabel.Text = "Wave: " + newWave;
-        }
-        else
-        {
-            GD.PrintErr("HUD: _waveLabel is not valid!");
-        }
-    }
+    public void OnWaveChanged(int wave) => _waveLabel.Text = $"Wave: {wave}";
 
-    private void OnPlayerKilledEnemy(int newKills)
+    public void OnSecondsChanged(int seconds)
     {
-        if (IsInstanceValid(_killsLabel))
-        {
-            _killsLabel.Text = "Kills: " + newKills;
-        }
-        else
-        {
-            GD.PrintErr("HUD: _killsLabel is not valid!");
-        }
+        if (seconds >= 0) _waveLabel.Text = $"{seconds / 60}:{seconds % 60:00}";
     }
 
     private void OnRestartPressed() => EmitSignal(SignalName.RestartRequested);

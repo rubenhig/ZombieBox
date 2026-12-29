@@ -1,0 +1,190 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ZombieBox.Netcode
+{
+    /// <summary>
+    /// Todas las balas. No son nodos: se simulan y se dibujan aquí. El servidor decide los
+    /// impactos comparando con la posición de los rivales que veía quien disparó. Los
+    /// clientes simulan las mismas balas solo para mostrarlas.
+    /// </summary>
+    public partial class ProjectileSystem : Node2D
+    {
+        public const int MaxRewindTicks = 21;
+        public const float PlayerRadius = 20, EnemyRadius = 22;
+        private const uint WorldLayer = 1;
+        private const int StatsSettleTicks = 150;
+
+        public enum HitKind : byte { Player, Enemy }
+
+        private struct Bullet
+        {
+            public int Shooter, ShotTick, Age, Rewind;
+            public WeaponData Weapon;
+            public Vector2 From, Position, Direction;
+        }
+
+        /// <summary>Servidor: una bala ha dado a alguien.</summary>
+        public event Action<int, int, HitKind, Vector2, Node2D, WeaponData> Hit;
+        /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
+        public event Action<Vector2, bool> ImpactShown;
+
+        /// <summary>Lo fija el modo de juego: si una bala de alguien puede dar a otro.</summary>
+        public Func<int, Player, bool> CanHit { get; set; } = (_, _) => true;
+
+        private readonly int _maxRewind = LaunchOptions.MaxRewind ?? MaxRewindTicks;
+        private readonly List<Bullet> _bullets = new();
+        private readonly Dictionary<int, RemoteHistory> _playerHistory = new(), _enemyHistory = new();
+        // Cliente: disparos propios por tick, si se vio el impacto y si el servidor lo confirmó.
+        private readonly Dictionary<int, (bool Seen, bool Confirmed)> _ownShots = new();
+        private Node _players, _enemies;
+
+        public void Configure(Node players, Node enemies) => (_players, _enemies) = (players, enemies);
+
+        public int Count => _bullets.Count;
+        public void Clear()
+        {
+            _bullets.Clear();
+            _playerHistory.Clear();
+            _enemyHistory.Clear();
+            QueueRedraw();
+        }
+
+        public void Fire(int shooter, int tick, Vector2 position, float angle, WeaponData weapon, int rewind, bool own = false)
+        {
+            _bullets.Add(new Bullet
+            {
+                Shooter = shooter, ShotTick = tick, Weapon = weapon, Rewind = Math.Clamp(rewind, 0, _maxRewind),
+                From = position, Position = position, Direction = Vector2.FromAngle(angle),
+            });
+            if (own) _ownShots[tick] = (false, false);
+        }
+
+        // ------------------------------------------------------------ Servidor
+
+        /// <summary>Guarda dónde está cada uno al final del tick, para poder rebobinar.</summary>
+        public void RecordHistory(int tick)
+        {
+            foreach (Player p in _players.GetChildren().OfType<Player>())
+                if (p.IsAlive) Get(_playerHistory, p.PeerId).Record(tick, p.Position, 0);
+            foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
+                Get(_enemyHistory, e.NetId).Record(tick, e.Position, 0);
+        }
+
+        public void ForgetPlayer(int id) => _playerHistory.Remove(id);
+
+        private static RemoteHistory Get(Dictionary<int, RemoteHistory> all, int id)
+        {
+            if (!all.TryGetValue(id, out var history)) all[id] = history = new RemoteHistory();
+            return history;
+        }
+
+        public void ServerStep(int tick)
+        {
+            Advance(bullet =>
+            {
+                Node2D best = null;
+                float bestDistance = float.MaxValue;
+                void Consider(Node2D body, RemoteHistory history, int rewind, float radius)
+                {
+                    if (!history.SampleExact(tick - rewind, out Vector2 position)) return;
+                    if (!Touches(bullet, position, radius, out float distance) || distance >= bestDistance) return;
+                    (best, bestDistance) = (body, distance);
+                }
+
+                foreach (Player p in _players.GetChildren().OfType<Player>())
+                    if (p.IsAlive && !p.IsQueuedForDeletion() && p.PeerId != bullet.Shooter && CanHit(bullet.Shooter, p))
+                        Consider(p, Get(_playerHistory, p.PeerId), bullet.Rewind, PlayerRadius);
+                foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
+                    if (!e.IsQueuedForDeletion())
+                        // Los enemigos se dibujan más atrás que los jugadores.
+                        Consider(e, Get(_enemyHistory, e.NetId), bullet.Rewind == 0 ? 0 : bullet.Rewind + NetcodeSystem.EnemyExtraDelay, EnemyRadius);
+
+                if (best == null) return false;
+                Hit?.Invoke(bullet.Shooter, bullet.ShotTick, best is Player ? HitKind.Player : HitKind.Enemy, bullet.Position, best, bullet.Weapon);
+                return true;
+            });
+        }
+
+        // ------------------------------------------------------------ Cliente
+
+        /// <summary>
+        /// Las balas propias desaparecen al tocar a un rival en pantalla. Las ajenas, cuando
+        /// el servidor dice que han dado: no se adivina si una bala te alcanza.
+        /// </summary>
+        public void ClientStep(int me)
+        {
+            Advance(bullet =>
+            {
+                if (bullet.Shooter != me) return false;
+                bool hit =
+                    _players.GetChildren().OfType<Player>().Any(p => p.PeerId != me && p.Visible && CanHit(me, p) && Touches(bullet, p.Position, PlayerRadius, out _)) ||
+                    _enemies.GetChildren().OfType<Enemy>().Any(e => Touches(bullet, e.Position, EnemyRadius, out _));
+                if (!hit) return false;
+                if (_ownShots.TryGetValue(bullet.ShotTick, out var shot)) _ownShots[bullet.ShotTick] = (true, shot.Confirmed);
+                ImpactShown?.Invoke(bullet.Position, true);
+                return true;
+            });
+        }
+
+        public void ConfirmHit(int shooter, int shotTick, Vector2 position, int me)
+        {
+            if (shooter == me && _ownShots.TryGetValue(shotTick, out var shot)) _ownShots[shotTick] = (shot.Seen, true);
+            int removed = _bullets.RemoveAll(b => b.Shooter == shooter && b.ShotTick == shotTick);
+            if (shooter != me || removed > 0) ImpactShown?.Invoke(position, true);
+        }
+
+        public void ResetStats() => _ownShots.Clear();
+
+        /// <summary>Impactos vistos, cuántos confirmó el servidor y cuántos dio sin verse en pantalla.</summary>
+        public (int Shots, int Seen, int Confirmed, int Unseen) HitStats(int currentTick)
+        {
+            var old = _ownShots.Where(s => s.Key < currentTick - StatsSettleTicks).Select(s => s.Value).ToList();
+            return (old.Count, old.Count(s => s.Seen), old.Count(s => s.Seen && s.Confirmed), old.Count(s => !s.Seen && s.Confirmed));
+        }
+
+        // ------------------------------------------------------------ Común
+
+        private void Advance(Func<Bullet, bool> hitsSomeone)
+        {
+            var space = GetWorld2D().DirectSpaceState;
+            for (int i = _bullets.Count - 1; i >= 0; i--)
+            {
+                Bullet b = _bullets[i];
+                b.From = b.Position;
+                b.Position += b.Direction * b.Weapon.BulletSpeed / Engine.PhysicsTicksPerSecond;
+                b.Age++;
+
+                var wall = space.IntersectRay(PhysicsRayQueryParameters2D.Create(b.From, b.Position, WorldLayer));
+                if (wall.Count > 0) b.Position = (Vector2)wall["position"]; // nadie recibe una bala a través de la pared
+
+                if (hitsSomeone(b) || b.Age >= b.Weapon.LifetimeTicks) _bullets.RemoveAt(i);
+                else if (wall.Count > 0)
+                {
+                    _bullets.RemoveAt(i);
+                    ImpactShown?.Invoke(b.Position, false);
+                }
+                else _bullets[i] = b;
+            }
+            QueueRedraw();
+        }
+
+        private static bool Touches(Bullet b, Vector2 target, float radius, out float distance)
+        {
+            distance = b.From.DistanceTo(target);
+            return Geometry2D.GetClosestPointToSegment(target, b.From, b.Position).DistanceTo(target) <= radius;
+        }
+
+        public override void _Draw()
+        {
+            foreach (Bullet b in _bullets)
+            {
+                Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);
+                DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f), 7);
+                DrawLine(tail, b.Position, new Color(1f, 0.9f, 0.35f), 4);
+            }
+        }
+    }
+}

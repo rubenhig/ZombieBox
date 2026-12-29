@@ -5,7 +5,6 @@ using ZombieBox.Netcode;
 public partial class PlayerController : Node
 {
     private Player _player;
-    private bool _wasFiring;
 
     public override void _Ready() => _player = GetParent<Player>();
 
@@ -20,20 +19,13 @@ public partial class PlayerController : Node
         _player.MoveAndSlide();
     }
 
-    /// <summary>Tick completo de un jugador. Solo servidor.</summary>
-    /// <param name="received">False si el comando no llegó: se mueve, pero no actúa.</param>
-    public void Simulate(PlayerCommand command, bool received)
+    /// <summary>Tick completo: moverse y usar el arma. Devuelve true si dispara.</summary>
+    public bool Simulate(PlayerCommand command)
     {
-        if (!_player.IsAlive) return;
-
+        if (!_player.IsAlive) return false;
         Move(command);
-        if (!received) return;
-
-        if (command.SwitchWeapon) _player.SwitchWeapon();
-
-        // La pistola dispara una vez por pulsación; la metralleta, mientras se mantiene.
-        bool triggered = _player.CurrentWeapon == WeaponType.MachineGun ? command.Fire : command.Fire && !_wasFiring;
-        _wasFiring = command.Fire;
-        if (triggered) _player.TryFire(command.Tick, Vector2.FromAngle(command.Aim));
+        bool fired = _player.Weapons.Apply(command);
+        _player.TickInvulnerability(fired);
+        return fired;
     }
 }

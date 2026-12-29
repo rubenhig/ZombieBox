@@ -22,7 +22,10 @@ namespace ZombieBox.Netcode
         public double KbpsIn => BytesIn * 8 / 1000.0 / Math.Max(0.001, Seconds);
         public double KbpsOut => BytesOut * 8 / 1000.0 / Math.Max(0.001, Seconds);
 
+        public int RewindSum, RewindMax, ServerShots;
+        public int Shots, SeenHits, ConfirmedHits, UnseenHits;
+
         public override string ToString() => FormattableString.Invariant(
-            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps");
+            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} shots={Shots} seenHits={SeenHits} confirmed={ConfirmedHits} ({100.0 * ConfirmedHits / Math.Max(1, SeenHits):F1}%) unseenHits={UnseenHits} viewDelayAvg={RewindSum / (double)Math.Max(1, ServerShots):F1}t viewDelayMax={RewindMax}t in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps");
     }
 }

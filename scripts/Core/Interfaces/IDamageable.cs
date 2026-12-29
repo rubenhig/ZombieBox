@@ -2,7 +2,6 @@ using System;
 
 public interface IDamageable
 {
-    int Health { get; }
-    void TakeDamage(int amount);
-    event Action Died;
+    /// <summary>Aplica un daño ya validado por el modo de juego. Solo servidor.</summary>
+    void TakeDamage(DamageInfo damage);
 }

@@ -1,0 +1,100 @@
+using Godot;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>
+/// Mapa escrito como texto en el inspector: # pared, S aparición, cualquier otra cosa suelo.
+/// Se ve también en el editor.
+/// </summary>
+[Tool]
+public partial class TextLevel : Level
+{
+    public const int Cell = 64;
+    private static readonly Color WallFill = new(0.23f, 0.25f, 0.29f), WallEdge = new(0.62f, 0.74f, 0.76f);
+
+    private string _layout = "";
+    [Export(PropertyHint.MultilineText)]
+    public string Layout
+    {
+        get => _layout;
+        set { _layout = value; QueueRedraw(); }
+    }
+    [Export] public Texture2D Tiles { get; set; }
+    [Export] public Vector2I FloorTile { get; set; } = new(14, 3);
+
+    private string[] Rows => _layout.Split('\n').Select(r => r.TrimEnd()).Where(r => r.Length > 0).ToArray();
+
+    public override IReadOnlyList<Vector2> PlayerSpawns => _spawns ??= FindSpawns();
+    private List<Vector2> _spawns;
+
+    public override Rect2? Bounds
+    {
+        get { string[] rows = Rows; return new Rect2(0, 0, rows.Max(r => r.Length) * Cell, rows.Length * Cell); }
+    }
+
+    public override void _Ready()
+    {
+        if (Engine.IsEditorHint()) return;
+        var body = new StaticBody2D { Name = "Walls", CollisionLayer = 1, CollisionMask = 0 };
+        foreach (Rect2 r in WallRects())
+            body.AddChild(new CollisionShape2D { Position = r.GetCenter(), Shape = new RectangleShape2D { Size = r.Size } });
+        AddChild(body);
+    }
+
+    private List<Vector2> FindSpawns()
+    {
+        var result = new List<Vector2>();
+        string[] rows = Rows;
+        for (int y = 0; y < rows.Length; y++)
+            for (int x = 0; x < rows[y].Length; x++)
+                if (rows[y][x] == 'S') result.Add(new Vector2(x + 0.5f, y + 0.5f) * Cell);
+        return result;
+    }
+
+    /// <summary>
+    /// Paredes unidas en rectángulos grandes. Con una caja por celda, los personajes se
+    /// engancharían en las juntas.
+    /// </summary>
+    public List<Rect2> WallRects()
+    {
+        string[] rows = Rows;
+        var used = new HashSet<Vector2I>();
+        var result = new List<Rect2>();
+        bool Free(int x, int y) => y < rows.Length && x < rows[y].Length && rows[y][x] == '#' && !used.Contains(new Vector2I(x, y));
+
+        for (int y = 0; y < rows.Length; y++)
+            for (int x = 0; x < rows[y].Length; x++)
+            {
+                if (!Free(x, y)) continue;
+                int w = 1, h = 1;
+                while (Free(x + w, y)) w++;
+                while (Enumerable.Range(x, w).All(i => Free(i, y + h))) h++;
+                for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) used.Add(new Vector2I(x + i, y + j));
+                result.Add(new Rect2(x * Cell, y * Cell, w * Cell, h * Cell));
+            }
+        return result;
+    }
+
+    public override void _Draw()
+    {
+        string[] rows = Rows;
+        bool Wall(int x, int y) => y >= 0 && y < rows.Length && x >= 0 && x < rows[y].Length && rows[y][x] == '#';
+        for (int y = 0; y < rows.Length; y++)
+            for (int x = 0; x < rows[y].Length; x++)
+            {
+                var cell = new Rect2(x * Cell, y * Cell, Cell, Cell);
+                if (Wall(x, y)) DrawRect(cell, WallFill);
+                else if (Tiles != null) DrawTextureRectRegion(Tiles, cell, new Rect2(FloorTile * Cell, new Vector2(Cell, Cell)));
+            }
+        for (int y = 0; y < rows.Length; y++)
+            for (int x = 0; x < rows[y].Length; x++)
+            {
+                if (!Wall(x, y)) continue;
+                const int e = 6;
+                if (!Wall(x, y - 1) && y > 0) DrawRect(new Rect2(x * Cell, y * Cell, Cell, e), WallEdge);
+                if (!Wall(x, y + 1) && y < rows.Length - 1) DrawRect(new Rect2(x * Cell, (y + 1) * Cell - e, Cell, e), WallEdge);
+                if (!Wall(x - 1, y) && x > 0) DrawRect(new Rect2(x * Cell, y * Cell, e, Cell), WallEdge);
+                if (!Wall(x + 1, y) && x < rows[y].Length - 1) DrawRect(new Rect2((x + 1) * Cell - e, y * Cell, e, Cell), WallEdge);
+            }
+    }
+}
