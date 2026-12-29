@@ -26,8 +26,8 @@ public partial class PlayerInput : Node
             ViewTick = viewTick,
             Move = state.Move,
             Aim = _lastAim,
-            Fire = state.Fire,
-            SwitchWeapon = state.SwitchWeapon,
+            Fire = _player.Weapons.WantsToFire(tick, state.Fire, state.SwitchWeapon),
+            Weapon = _player.Weapons.Index,
         }.Quantized();
     }
 }

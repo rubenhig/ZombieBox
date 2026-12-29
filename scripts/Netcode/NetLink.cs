@@ -55,6 +55,12 @@ namespace ZombieBox.Netcode
             _outbox.Add(new Pending { Due = due, To = to, Data = data, Reliable = reliable });
         }
 
+        /// <summary>Godot tarda en avisar de que alguien se va; enviarle algo mientras tanto da error.</summary>
+        private bool IsConnected(int peer) =>
+            Array.IndexOf(_multiplayer.GetPeers(), peer) >= 0
+            && _multiplayer.MultiplayerPeer is ENetMultiplayerPeer enet
+            && enet.GetPeer(peer) is { } p && p.GetState() == ENetPacketPeer.PeerState.Connected;
+
         /// <summary>Entrega lo que toca. Se llama una vez por tick, al final.</summary>
         public void Flush(double delta)
         {
@@ -63,7 +69,7 @@ namespace ZombieBox.Netcode
                 Pending p = _outbox[i];
                 if (p.Due > _clock) { i++; continue; }
                 _outbox.RemoveAt(i);
-                if (Array.IndexOf(_multiplayer.GetPeers(), p.To) < 0) continue;
+                if (!IsConnected(p.To)) continue;
                 _multiplayer.SendBytes(p.Data, p.To,
                     p.Reliable ? MultiplayerPeer.TransferModeEnum.Reliable : MultiplayerPeer.TransferModeEnum.Unreliable, 0);
             }

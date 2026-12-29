@@ -1,6 +1,5 @@
 using GdUnit4;
 using Godot;
-using System.Collections.Generic;
 using ZombieBox.Netcode;
 using static GdUnit4.Assertions;
 
@@ -10,49 +9,64 @@ namespace ZombieBox.Test
     [TestSuite]
     public class PlayerRulesTest
     {
-        private static (Player, List<int>) SpawnShooter()
+        public static Player Spawn()
         {
             var player = GD.Load<PackedScene>("res://scenes/entities/player/player.tscn").Instantiate<Player>();
             ((SceneTree)Engine.GetMainLoop()).Root.AddChild(player);
-            var shots = new List<int>();
-            player.WeaponFired += (_, _, _) => shots.Add(1);
-            return (player, shots);
+            return player;
         }
 
-        private static void Hold(Player player, int fromTick, int ticks, bool click = false)
+        /// <summary>Lo que hacen los controles y el arma juntos, como en el juego.</summary>
+        private static bool Step(Player player, int tick, bool trigger, bool switchWeapon = false)
         {
-            for (int t = fromTick; t < fromTick + ticks; t++)
-                player.Controller.Simulate(new PlayerCommand { Tick = t, Fire = !click || t % 2 == 0 }, true);
+            bool fire = player.Weapons.WantsToFire(tick, trigger, switchWeapon);
+            return player.Controller.Simulate(new PlayerCommand { Tick = tick, Fire = fire, Weapon = player.Weapons.Index });
         }
 
         [TestCase]
         [RequireGodotRuntime]
-        public void FireRateIsEnforcedForEveryWeapon()
+        public void WeaponsFireAtTheirRate()
         {
-            var (player, shots) = SpawnShooter();
-            Hold(player, 0, 60, click: true); // pulsando 30 veces en un segundo
-            int pistol = shots.Count;
-            shots.Clear();
-            player.CurrentWeapon = WeaponType.MachineGun;
-            Hold(player, 100, 60);
-            int machineGun = shots.Count;
+            Player player = Spawn();
+            int clicking = 0, holding = 0, machineGun = 0;
+            for (int t = 0; t < 60; t++) if (Step(player, t, trigger: t % 2 == 0)) clicking++;
+            for (int t = 200; t < 260; t++) if (Step(player, t, trigger: t > 200)) holding++;
+            Step(player, 300, false, switchWeapon: true);
+            for (int t = 301; t < 361; t++) if (Step(player, t, trigger: true)) machineGun++;
             player.Free();
-            AssertThat(pistol).IsEqual(4);
-            AssertThat(machineGun).IsEqual(5);
+            AssertThat(clicking).IsEqual(4);
+            AssertThat(holding).IsEqual(1); // semiautomática: una por pulsación
+            AssertThat(machineGun).IsEqual(9);
+        }
+
+        [TestCase]
+        [RequireGodotRuntime]
+        public void ServerRejectsShotsFasterThanTheWeapon()
+        {
+            Player player = Spawn();
+            int accepted = 0;
+            // Un cliente tramposo pide disparar en cada tick y cambia de arma sin parar.
+            for (int t = 0; t < 60; t++)
+                if (player.Controller.Simulate(new PlayerCommand { Tick = t, Fire = true, Weapon = t % 2 })) accepted++;
+            bool unknownWeapon = player.Controller.Simulate(new PlayerCommand { Tick = 200, Weapon = 99 });
+            int index = player.Weapons.Index;
+            player.Free();
+            AssertThat(accepted <= 9).IsTrue();
+            AssertThat(unknownWeapon).IsFalse();
+            AssertThat(index < 2).IsTrue();
         }
 
         [TestCase]
         [RequireGodotRuntime]
         public void DeadPlayersDoNotMoveOrShoot()
         {
-            var (player, shots) = SpawnShooter();
+            Player player = Spawn();
             player.Health = 0;
-            Vector2 before = player.Position;
-            player.Controller.Simulate(new PlayerCommand { Tick = 10, Move = Vector2.Right, Fire = true }, true);
-            Vector2 after = player.Position;
+            bool fired = player.Controller.Simulate(new PlayerCommand { Tick = 10, Move = Vector2.Right, Fire = true });
+            Vector2 position = player.Position;
             player.Free();
-            AssertThat(shots.Count).IsEqual(0);
-            AssertThat(before == after).IsTrue();
+            AssertThat(fired).IsFalse();
+            AssertThat(position == Vector2.Zero).IsTrue();
         }
     }
 }

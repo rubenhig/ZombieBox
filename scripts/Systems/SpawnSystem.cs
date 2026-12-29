@@ -13,13 +13,9 @@ public partial class SpawnSystem : Node
     [Export]
     public PackedScene EnemyScene { get; set; }
 
-    [Export]
-    public PackedScene BulletScene { get; set; }
-
     private int _nextEnemyId = 1;
     private Node _playersContainer;
     private Node _enemiesContainer;
-    private Node _bulletsContainer;
 
     public override void _Ready()
     {
@@ -29,19 +25,15 @@ public partial class SpawnSystem : Node
 
         if (EnemyScene == null)
             EnemyScene = GD.Load<PackedScene>("res://scenes/entities/enemy/enemy.tscn");
-
-        if (BulletScene == null)
-            BulletScene = GD.Load<PackedScene>("res://scenes/entities/bullet/bullet.tscn");
     }
 
     /// <summary>
     /// Configure the spawn containers. Called by SessionSystem after scene setup.
     /// </summary>
-    public void Configure(Node playersContainer, Node enemiesContainer, Node bulletsContainer)
+    public void Configure(Node playersContainer, Node enemiesContainer)
     {
         _playersContainer = playersContainer;
         _enemiesContainer = enemiesContainer;
-        _bulletsContainer = bulletsContainer;
     }
 
     /// <summary>
@@ -49,7 +41,7 @@ public partial class SpawnSystem : Node
     /// Server-only.
     /// </summary>
     /// <returns>The spawned Player instance, or null if spawn failed.</returns>
-    public Player SpawnPlayer(long peerId, Vector2 position)
+    public Player SpawnPlayer(long peerId)
     {
         if (!NetworkUtils.IsServer()) return null;
 
@@ -69,7 +61,6 @@ public partial class SpawnSystem : Node
 
         Player player = PlayerScene.Instantiate<Player>();
         player.Name = peerId.ToString();
-        player.Position = position;
 
         _playersContainer.AddChild(player, true);
         return player;
@@ -101,62 +92,10 @@ public partial class SpawnSystem : Node
         return enemy;
     }
 
-    /// <summary>
-    /// Spawns a bullet at the given position with the specified direction.
-    /// Server-only.
-    /// </summary>
-    /// <param name="position">World position to spawn the bullet.</param>
-    /// <param name="direction">Direction the bullet will travel.</param>
-    /// <param name="ownerName">Name of the player who fired (for naming/tracking).</param>
-    /// <returns>The spawned Bullet instance, or null if spawn failed.</returns>
-    public Bullet SpawnBullet(Vector2 position, Vector2 direction, string ownerName)
-    {
-        if (!NetworkUtils.IsServer()) return null;
-
-        if (_bulletsContainer == null)
-        {
-            GD.PrintErr("SpawnSystem: Bullets container not configured!");
-            return null;
-        }
-
-        Bullet bullet = BulletScene.Instantiate<Bullet>();
-        bullet.Name = "Bullet_" + ownerName + "_" + Time.GetTicksMsec();
-        bullet.Position = position;
-        bullet.SetDirection(direction);
-
-        _bulletsContainer.AddChild(bullet, true);
-
-        return bullet;
-    }
-
-    /// <summary>Elimina enemigos y balas para empezar otra partida. Solo servidor.</summary>
-    public void ClearEnemiesAndBullets()
+    /// <summary>Elimina enemigos para empezar otra partida. Solo servidor.</summary>
+    public void ClearEnemies()
     {
         if (!NetworkUtils.IsServer()) return;
         foreach (Node node in _enemiesContainer.GetChildren()) node.QueueFree();
-        foreach (Node node in _bulletsContainer.GetChildren()) node.QueueFree();
-    }
-
-    /// <summary>
-    /// Handles Player.WeaponFired signal.
-    /// Spawns a bullet and connects kill tracking to the player.
-    /// Called by SessionSystem when a player fires their weapon.
-    /// </summary>
-    /// <param name="player">The player who fired the weapon.</param>
-    /// <param name="position">Position where the bullet spawns.</param>
-    /// <param name="direction">Direction the bullet travels.</param>
-    /// <param name="shooterName">Name of the shooter (for bullet naming).</param>
-    public void OnPlayerWeaponFired(Player player, Vector2 position, Vector2 direction, string shooterName)
-    {
-        if (!NetworkUtils.IsServer()) return;
-
-        // Spawn the bullet
-        Bullet bullet = SpawnBullet(position, direction, shooterName);
-
-        // Connect kill tracking
-        if (bullet != null && player != null)
-        {
-            bullet.EnemyKilled += player.OnEnemyKilledByBullet;
-        }
     }
 }

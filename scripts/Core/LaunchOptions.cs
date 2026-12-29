@@ -13,12 +13,20 @@ public static class LaunchOptions
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
     public static bool BotPeaceful => Has("--bot-peaceful");
-    /// <summary>Partida sin enemigos, para medir la red.</summary>
+    /// <summary>Modo del servidor: deathmatch (por defecto) o zombies.</summary>
+    public static string Mode => Value("--mode");
+    // Para partidas de prueba más cortas.
+    public static int? KillLimit => Whole("--kill-limit");
+    public static int? MatchSeconds => Whole("--match-seconds");
+    public static int? MinPlayers => Whole("--min-players");
+    /// <summary>Partida sin enemigos ni daño, para medir la red.</summary>
     public static bool Sandbox => Has("--sandbox");
     // Mala red simulada: latencia de ida y vuelta, variación (ms) y pérdida (0 a 1).
     public static double SimRttMs { get; } = Number("--sim-rtt");
     public static double SimJitterMs { get; } = Number("--sim-jitter");
     public static double SimLoss { get; } = Number("--sim-loss");
+    /// <summary>Límite de rebobinado en ticks, para comparar valores.</summary>
+    public static int? MaxRewind => Whole("--max-rewind");
     public static double Seconds => Number("--seconds");
     /// <summary>Prueba de integración que debe ejecutar este proceso (ver tools/integration.sh).</summary>
     public static string Probe => Value("--probe");
@@ -27,6 +35,8 @@ public static class LaunchOptions
 
     private static double Number(string name) =>
         double.TryParse(Value(name), System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : 0;
+
+    private static int? Whole(string name) => int.TryParse(Value(name), out int v) ? v : null;
 
     private static string Value(string name)
     {

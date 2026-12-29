@@ -10,7 +10,7 @@ namespace ZombieBox.Test
     [TestSuite]
     public class NetcodeTest
     {
-        private static PlayerCommand Right(int tick) => new() { Tick = tick, Move = Vector2.Right, Fire = true, SwitchWeapon = true };
+        private static PlayerCommand Right(int tick) => new() { Tick = tick, Move = Vector2.Right, Fire = true, Weapon = 1 };
         // Movimiento de mentira: 5 px por tick, con una pared en x = 100.
         private static Vector2 Move(Vector2 from, PlayerCommand c) => new(Mathf.Min(100, from.X + c.Move.X * 5), from.Y);
 
@@ -71,24 +71,23 @@ namespace ZombieBox.Test
         {
             var queue = new CommandQueue();
             foreach (int tick in new[] { 12, 11, 12, 11 }) queue.Add(Right(tick), serverTick: 10);
-            AssertThat(queue.Take(11, out bool first).Tick).IsEqual(11);
-            AssertThat(queue.Take(12, out bool second).Tick).IsEqual(12);
-            AssertThat(first && second).IsTrue();
+            AssertThat(queue.Take(11).Tick).IsEqual(11);
+            AssertThat(queue.Take(12).Tick).IsEqual(12);
             queue.Add(Right(12), serverTick: 12); // llega tarde otra copia
-            queue.Take(13, out bool third);
-            AssertThat(third).IsFalse();
+            queue.Take(13);
+            AssertThat(queue.Applied).IsEqual(2);
+            AssertThat(queue.Missing).IsEqual(1);
         }
 
         [TestCase]
-        public void MissingCommandKeepsMovingButDoesNotAct()
+        public void MissingCommandKeepsMovingButDoesNotFire()
         {
             var queue = new CommandQueue();
             queue.Add(Right(11), 10);
-            queue.Take(11, out _);
-            PlayerCommand repeated = queue.Take(12, out bool received);
-            AssertThat(received).IsFalse();
+            queue.Take(11);
+            PlayerCommand repeated = queue.Take(12);
             AssertThat(repeated.Move == Vector2.Right).IsTrue();
-            AssertThat(repeated.SwitchWeapon).IsFalse();
+            AssertThat(repeated.Fire).IsFalse();
         }
 
         [TestCase]

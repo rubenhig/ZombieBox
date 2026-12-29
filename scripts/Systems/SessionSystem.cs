@@ -4,25 +4,26 @@ using System.Linq;
 using ZombieBox.Netcode;
 
 /// <summary>
-/// Ciclo de la partida: sala, partida, final y vuelta a empezar. Solo el servidor decide;
-/// los clientes conectan su interfaz a lo que les llega replicado.
+/// Ciclo de la partida: sala, partida, resultados y revancha. Solo el servidor decide. No
+/// sabe a qué se juega: eso es cosa de GameMode.
 /// </summary>
 public partial class SessionSystem : Node
 {
-    [Export] public PackedScene LevelScene { get; set; }
     [Export] public WaveSystem WaveSystem { get; set; }
     [Export] public SpawnSystem SpawnSystem { get; set; }
 
-    private const int MinPlayersToStart = 2; // TODO: configurable por argumentos
-    private static readonly Vector2 PlayerSpawnCenter = new(960, 540);
-
+    private readonly int _minPlayers = LaunchOptions.MinPlayers ?? 2;
     private readonly HashSet<long> _connectedPeerIds = new();
     private Node _playersContainer;
     private HUD _hud;
     private LobbyScreen _lobbyScreen;
     private GameStateManager _gameState;
+    private ProjectileSystem _projectiles;
 
     public NetcodeSystem Netcode { get; private set; }
+    public GameMode Mode { get; private set; }
+    public Level Level { get; private set; }
+    public GameStateManager GameState => _gameState;
     private bool IsOffline => Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer;
 
     // Se cuenta en el momento, en lugar de llevar un contador que haya que mantener
@@ -30,6 +31,7 @@ public partial class SessionSystem : Node
     public IEnumerable<Player> Players =>
         _playersContainer.GetChildren().OfType<Player>().Where(p => !p.IsQueuedForDeletion());
     public int AlivePlayers => Players.Count(p => p.IsAlive);
+    public IEnumerable<Player> Ranking => Players.OrderByDescending(p => p.Kills).ThenBy(p => p.Deaths).ThenBy(p => p.PeerId);
 
     public override void _Ready()
     {
@@ -37,21 +39,26 @@ public partial class SessionSystem : Node
         _lobbyScreen = GetNode<LobbyScreen>("UI/LobbyScreen");
         _gameState = GetNode<GameStateManager>("Managers/GameStateManager");
         _playersContainer = GetNode("World/Entities/Players");
-
-        SpawnSystem.Configure(_playersContainer, GetNode("World/Entities/Enemies"), GetNode("World/Entities/Bullets"));
+        _projectiles = GetNode<ProjectileSystem>("World/Projectiles");
         Netcode = GetNode<NetcodeSystem>("Managers/NetcodeSystem");
-        Netcode.Configure(_playersContainer, GetNode("World/Entities/Enemies"), _gameState);
+        Node enemies = GetNode("World/Entities/Enemies");
+
+        SpawnSystem.Configure(_playersContainer, enemies);
+        _projectiles.Configure(_playersContainer, enemies);
+        _projectiles.Hit += OnBulletHit;
+        Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
+        Netcode.ServerTicked += OnServerTick;
+
         _playersContainer.ChildEnteredTree += OnPlayerNodeAdded;
-
-        LevelScene ??= GD.Load<PackedScene>("res://scenes/modes/Arena01.tscn");
-        var level = LevelScene.Instantiate<Level>();
-        GetNode("World/Level").AddChild(level);
-
-        WaveSystem.Configure(level.SpawnPoints, SpawnSystem);
         WaveSystem.WaveChanged += _hud.OnWaveChanged;
         _hud.RestartRequested += RequestRestart;
-
         _gameState.StateChanged += OnGameStateChanged;
+        _gameState.ModeChanged += LoadMode;
+        _gameState.SecondsChanged += _hud.OnSecondsChanged;
+
+        if (NetworkUtils.IsServer()) _gameState.ModeId = LaunchOptions.Mode ?? (IsOffline ? GameMode.Zombies : GameMode.Deathmatch);
+        else if (_gameState.ModeId != "") LoadMode(_gameState.ModeId);
+
         _gameState.Initialize(GetNode("World"));
         OnGameStateChanged((long)_gameState.CurrentState);
 
@@ -72,6 +79,19 @@ public partial class SessionSystem : Node
         Multiplayer.PeerDisconnected -= OnPeerDisconnected;
     }
 
+    /// <summary>Carga reglas y mapa. En los clientes, cuando el servidor dice a qué se juega.</summary>
+    private void LoadMode(string id)
+    {
+        Mode = GameMode.Create(id, this);
+        _projectiles.CanHit = LaunchOptions.Sandbox ? (_, _) => true : Mode.CanHit;
+        Level?.QueueFree();
+        Level = GD.Load<PackedScene>(Mode.LevelPath).Instantiate<Level>();
+        GetNode("World/Level").AddChild(Level);
+        _hud.SetMode(id);
+        foreach (Player player in Players) SetUpCamera(player);
+        GD.Print($"SessionSystem: Mode {id}");
+    }
+
     // --- Conexiones (servidor) ---
 
     private void OnPeerConnected(long id)
@@ -79,8 +99,8 @@ public partial class SessionSystem : Node
         if (!NetworkUtils.IsServer()) return;
 
         _connectedPeerIds.Add(id);
-        if (_gameState.CurrentState == GameState.Playing) SpawnPlayer(id);
-        else if (_gameState.CurrentState == GameState.WaitingToStart) StartIfEnoughPlayers();
+        if (_gameState.CurrentState == global::GameState.Playing) SpawnPlayer(id);
+        else if (_gameState.CurrentState == global::GameState.WaitingToStart) StartIfEnoughPlayers();
     }
 
     private void OnPeerDisconnected(long id)
@@ -88,11 +108,12 @@ public partial class SessionSystem : Node
         if (!NetworkUtils.IsServer()) return;
 
         _connectedPeerIds.Remove(id);
+        _projectiles.ForgetPlayer((int)id);
         _playersContainer.GetNodeOrNull(id.ToString())?.QueueFree();
         GD.Print($"SessionSystem: Peer {id} left. Alive: {AlivePlayers}");
 
         if (_connectedPeerIds.Count == 0) ReturnToLobby();
-        else if (_gameState.CurrentState == GameState.Playing) EndIfNobodyAlive();
+        else if (_gameState.CurrentState == global::GameState.Playing) EndIfOver();
         else UpdateLobby();
     }
 
@@ -100,42 +121,46 @@ public partial class SessionSystem : Node
 
     private void StartIfEnoughPlayers()
     {
-        if (IsOffline || _connectedPeerIds.Count >= MinPlayersToStart) StartMatch();
+        if (IsOffline || _connectedPeerIds.Count >= _minPlayers) StartMatch();
         else UpdateLobby();
     }
 
     private void StartMatch()
     {
-        SpawnSystem.ClearEnemiesAndBullets();
-        int index = 0;
-        foreach (long id in _connectedPeerIds)
-        {
-            Vector2 position = SpawnPosition(index++);
-            var player = _playersContainer.GetNodeOrNull<Player>(id.ToString());
-            if (player != null) player.ResetForMatch(position);
-            else SpawnSystem.SpawnPlayer(id, position);
-        }
+        SpawnSystem.ClearEnemies();
+        _projectiles.Clear();
+        // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
+        foreach (Player player in Players) player.Health = 0;
+        foreach (long id in _connectedPeerIds) SpawnPlayer(id);
 
         GD.Print($"SessionSystem: Match started with {_connectedPeerIds.Count} player(s)");
-        _gameState.SetState(GameState.Playing);
-        if (!LaunchOptions.Sandbox) WaveSystem.StartWaves();
+        Mode.Begin();
+        _gameState.SetState(global::GameState.Playing);
     }
 
-    private void EndIfNobodyAlive()
+    private void OnServerTick()
     {
-        if (_gameState.CurrentState != GameState.Playing || AlivePlayers > 0) return;
+        Mode.Tick();
+        _gameState.SecondsLeft = Mode.SecondsLeft;
+        EndIfOver();
+    }
 
-        GD.Print("SessionSystem: Nobody alive, match over");
-        WaveSystem.StopWaves();
-        _gameState.SetState(GameState.GameOver);
+    private void EndIfOver()
+    {
+        if (_gameState.CurrentState != global::GameState.Playing || !Mode.IsOver) return;
+
+        GD.Print("SessionSystem: Match over. " + string.Join(", ", Ranking.Select(p => $"{p.Name}: {p.Kills}/{p.Deaths}")));
+        Mode.End();
+        _gameState.SetState(global::GameState.GameOver);
     }
 
     private void ReturnToLobby()
     {
-        WaveSystem.StopWaves();
-        SpawnSystem.ClearEnemiesAndBullets();
+        Mode.End();
+        SpawnSystem.ClearEnemies();
+        _projectiles.Clear();
         foreach (Player player in Players) player.QueueFree();
-        _gameState.SetState(GameState.WaitingToStart);
+        _gameState.SetState(global::GameState.WaitingToStart);
     }
 
     /// <summary>Lo pide cualquier jugador desde la pantalla final.</summary>
@@ -144,40 +169,64 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
     private void ServerRestart()
     {
-        if (!NetworkUtils.IsServer() || _gameState.CurrentState != GameState.GameOver) return;
+        if (!NetworkUtils.IsServer() || _gameState.CurrentState != global::GameState.GameOver) return;
 
-        if (IsOffline || _connectedPeerIds.Count >= MinPlayersToStart) StartMatch();
+        if (IsOffline || _connectedPeerIds.Count >= _minPlayers) StartMatch();
         else ReturnToLobby();
     }
 
-    private void SpawnPlayer(long id) => SpawnSystem.SpawnPlayer(id, SpawnPosition(_connectedPeerIds.Count - 1));
+    private void SpawnPlayer(long id)
+    {
+        Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? SpawnSystem.SpawnPlayer(id);
+        player.ResetForMatch(Mode.SpawnPosition(player));
+    }
 
-    private static Vector2 SpawnPosition(int index) =>
-        PlayerSpawnCenter + Vector2.FromAngle(index * Mathf.Tau / 8) * 150;
+    private void OnBulletHit(int shooterId, int shotTick, ProjectileSystem.HitKind kind, Vector2 position, Node2D target, WeaponData weapon)
+    {
+        var attacker = _playersContainer.GetNodeOrNull<Player>(shooterId.ToString());
+        bool wasAlive = target is Enemy && !target.IsQueuedForDeletion();
+        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(weapon.Damage, attacker, position));
+        if (wasAlive && target.IsQueuedForDeletion() && attacker != null) Mode.EnemyKilled(attacker);
+    }
 
     // --- Reacción a lo que ocurre (servidor y clientes) ---
 
     private void OnGameStateChanged(long stateIdx)
     {
         var state = (GameState)stateIdx;
-        _lobbyScreen.Visible = state == GameState.WaitingToStart;
-        _hud.SetGameOverVisible(state == GameState.GameOver);
+        _lobbyScreen.Visible = state == global::GameState.WaitingToStart;
+        _hud.SetGameOver(state == global::GameState.GameOver, this);
+        if (state == global::GameState.Playing && !NetworkUtils.IsServer()) Netcode.ResetForMatch();
         UpdateLobby();
     }
 
-    private void UpdateLobby() => _lobbyScreen.UpdateStatus(_connectedPeerIds.Count, MinPlayersToStart);
+    private void UpdateLobby() => _lobbyScreen.UpdateStatus(_connectedPeerIds.Count, _minPlayers);
 
     private void OnPlayerNodeAdded(Node node)
     {
         if (node is not Player player) return;
 
         if (NetworkUtils.IsServer())
-        {
-            player.Died += EndIfNobodyAlive;
-            player.WeaponFired += (position, direction, shooter) =>
-                SpawnSystem.OnPlayerWeaponFired(player, position, direction, shooter);
-        }
+            player.Died += (victim, damage) => Mode.PlayerDied(victim, damage);
 
-        if (player.Name == Multiplayer.GetUniqueId().ToString()) _hud.RegisterPlayer(player);
+        if (player.PeerId == Multiplayer.GetUniqueId()) _hud.RegisterPlayer(player);
+        // El nodo aún está entrando en el árbol.
+        Callable.From(() => { if (IsInstanceValid(player)) SetUpCamera(player); }).CallDeferred();
+    }
+
+    /// <summary>La cámara sigue al jugador local, si el mapa no cabe en una pantalla.</summary>
+    private void SetUpCamera(Player player)
+    {
+        if (player.PeerId != Multiplayer.GetUniqueId() || Level == null) return;
+        player.GetNodeOrNull("Camera")?.Free();
+        if (Level.Bounds is not { } bounds) return;
+        var camera = new Camera2D
+        {
+            Name = "Camera",
+            LimitLeft = (int)bounds.Position.X, LimitTop = (int)bounds.Position.Y,
+            LimitRight = (int)bounds.End.X, LimitBottom = (int)bounds.End.Y,
+        };
+        player.AddChild(camera);
+        camera.MakeCurrent();
     }
 }

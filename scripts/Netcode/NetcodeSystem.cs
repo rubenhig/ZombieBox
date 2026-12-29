@@ -18,19 +18,24 @@ namespace ZombieBox.Netcode
         public const int InterpolationDelay = 4;
         // Los enemigos se envían con menos frecuencia, así que necesitan más margen.
         private const int EnemySendInterval = 3;
-        private const int EnemyExtraDelay = 4;
+        public const int EnemyExtraDelay = 4;
         private const int EnemiesPerPacket = 150;
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
         // Margen con el que deben llegar los comandos al servidor.
         private const int MinMargin = 2, MaxMargin = 5, JumpMargin = 8;
         private const int ClockAdjustInterval = 30;
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5 }
+        private const byte InvulnerableFlag = 128;
 
         private Node _players, _enemies;
         private GameStateManager _gameState;
         private NetLink _link;
+        private ProjectileSystem _projectiles;
         private bool _isServer;
+
+        /// <summary>Servidor: un tick de partida simulado, antes de enviarlo.</summary>
+        public event Action ServerTicked;
 
         /// <summary>Servidor: tick actual. Cliente: tick que está prediciendo, por delante del servidor.</summary>
         public int Tick { get; private set; }
@@ -47,9 +52,10 @@ namespace ZombieBox.Netcode
         private int _latestSnapshot = -1, _renderTick = -1, _margin, _framesSinceAdjust;
         private long _bytesInStart, _bytesOutStart;
 
-        public void Configure(Node players, Node enemies, GameStateManager gameState)
+        public void Configure(Node players, Node enemies, GameStateManager gameState, ProjectileSystem projectiles)
         {
-            (_players, _enemies, _gameState) = (players, enemies, gameState);
+            (_players, _enemies, _gameState, _projectiles) = (players, enemies, gameState, projectiles);
+            _projectiles.Hit += SendHit;
         }
 
         public override void _Ready()
@@ -71,6 +77,7 @@ namespace ZombieBox.Netcode
         public void ResetStats()
         {
             Stats = new NetStats();
+            _projectiles.ResetStats();
             (_bytesInStart, _bytesOutStart) = (_link.BytesReceived, _link.BytesSent);
         }
 
@@ -98,17 +105,60 @@ namespace ZombieBox.Netcode
             {
                 foreach (Player player in _players.GetChildren().OfType<Player>())
                 {
-                    if (!int.TryParse(player.Name, out int id) || player.IsQueuedForDeletion()) continue;
+                    int id = player.PeerId;
+                    if (player.IsQueuedForDeletion()) continue;
                     PlayerCommand command;
-                    bool received = true;
                     if (id == Multiplayer.GetUniqueId()) command = player.Input.Read(Tick, Tick);
-                    else if (_queues.TryGetValue(id, out CommandQueue queue)) command = queue.Take(Tick, out received);
+                    else if (_queues.TryGetValue(id, out CommandQueue queue)) command = queue.Take(Tick);
                     else continue;
-                    player.Controller.Simulate(command, received);
+                    if (player.Controller.Simulate(command)) FireOnServer(player, command);
                 }
+                _projectiles.RecordHistory(Tick);
+                _projectiles.ServerStep(Tick);
+                ServerTicked?.Invoke();
             }
 
             if (_queues.Count > 0) SendSnapshots();
+        }
+
+        private void FireOnServer(Player player, PlayerCommand command)
+        {
+            WeaponData weapon = player.Weapons.Current;
+            float angle = player.Weapons.SpreadAngle(command, player.PeerId);
+            int viewDelay = Tick - command.ViewTick;
+            Stats.ServerShots++;
+            Stats.RewindSum += viewDelay;
+            Stats.RewindMax = Math.Max(Stats.RewindMax, viewDelay);
+            _projectiles.Fire(player.PeerId, Tick, player.Position, angle, weapon, rewind: viewDelay);
+
+            Broadcast(Message.Shot, w =>
+            {
+                w.Write(player.PeerId);
+                w.Write(Tick);
+                w.Write(player.Position.X);
+                w.Write(player.Position.Y);
+                w.Write(angle);
+                w.Write((byte)player.Weapons.Index);
+            }, except: player.PeerId); // quien dispara ya la ha dibujado
+        }
+
+        private void SendHit(int shooter, int shotTick, ProjectileSystem.HitKind kind, Vector2 position, Node2D target, WeaponData weapon) =>
+            Broadcast(Message.Hit, w =>
+            {
+                w.Write(shooter);
+                w.Write(shotTick);
+                w.Write(position.X);
+                w.Write(position.Y);
+            });
+
+        private void Broadcast(Message message, Action<BinaryWriter> write, int except = 0)
+        {
+            using var stream = new MemoryStream();
+            using var w = new BinaryWriter(stream);
+            w.Write((byte)message);
+            write(w);
+            foreach (int peer in _queues.Keys)
+                if (peer != except) _link.Send(peer, stream.ToArray(), reliable: true);
         }
 
         private void ReceiveCommands(int from, byte[] data)
@@ -124,7 +174,8 @@ namespace ZombieBox.Netcode
 
         private void SendSnapshots()
         {
-            var players = _players.GetChildren().OfType<Player>().Where(p => !p.IsQueuedForDeletion()).ToList();
+            // Los muertos no se envían: quien no aparece en el snapshot no se dibuja.
+            var players = _players.GetChildren().OfType<Player>().Where(p => p.IsAlive && !p.IsQueuedForDeletion()).ToList();
             List<byte[]> enemies = Tick % EnemySendInterval == 0 ? WriteEnemies() : null;
 
             foreach (var (peer, queue) in _queues)
@@ -137,10 +188,11 @@ namespace ZombieBox.Netcode
                 w.Write((byte)players.Count);
                 foreach (Player p in players)
                 {
-                    w.Write(int.Parse(p.Name));
+                    w.Write(p.PeerId);
                     w.Write(p.Position.X);
                     w.Write(p.Position.Y);
                     w.Write(p.Rotation);
+                    w.Write((byte)(p.Weapons.Index | (p.Invulnerable ? InvulnerableFlag : 0)));
                 }
                 _link.Send(peer, stream.ToArray(), reliable: false);
                 if (enemies != null) foreach (byte[] packet in enemies) _link.Send(peer, packet, reliable: false);
@@ -183,11 +235,17 @@ namespace ZombieBox.Netcode
                 {
                     case Message.Players: ReceivePlayers(reader, me); break;
                     case Message.Enemies: ReceiveEnemies(reader); break;
+                    case Message.Shot: ReceiveShot(reader); break;
+                    case Message.Hit:
+                        _projectiles.ConfirmHit(reader.ReadInt32(), reader.ReadInt32(), new Vector2(reader.ReadSingle(), reader.ReadSingle()), Multiplayer.GetUniqueId());
+                        break;
                 }
             }
 
             PlaceRemotes();
             for (int steps = ClockSteps(); steps > 0; steps--) Step(me);
+            if (Playing) _projectiles.ClientStep(Multiplayer.GetUniqueId());
+            (Stats.Shots, Stats.SeenHits, Stats.ConfirmedHits, Stats.UnseenHits) = _projectiles.HitStats(Tick);
         }
 
         private void ReceivePlayers(BinaryReader r, Player me)
@@ -204,17 +262,24 @@ namespace ZombieBox.Netcode
                 int id = r.ReadInt32();
                 var position = new Vector2(r.ReadSingle(), r.ReadSingle());
                 float rotation = r.ReadSingle();
+                byte state = r.ReadByte();
+                int weapon = state & ~InvulnerableFlag;
+                Player player = FindPlayer(id);
+                if (player != null && (state & InvulnerableFlag) != 0 != player.Invulnerable) player.Invulnerable = !player.Invulnerable;
                 if (id == Multiplayer.GetUniqueId())
                 {
-                    if (me != null) Reconcile(me, tick, position);
+                    if (me != null) Reconcile(me, tick, position); // su arma la elige él: no se corrige
+                    continue;
                 }
-                else History(_remotePlayers, id).Record(tick, position, rotation);
+                player?.Weapons.Select(weapon);
+                History(_remotePlayers, id).Record(tick, position, rotation);
             }
         }
 
         private void Reconcile(Player me, int tick, Vector2 position)
         {
             float rotation = me.Rotation;
+            Vector2 before = me.Position;
             float error = _predictor.Reconcile(tick, position, Tick, (from, command) =>
             {
                 me.Position = from;
@@ -226,7 +291,28 @@ namespace ZombieBox.Netcode
             me.Position = corrected;
             me.Rotation = rotation;
             if (error > RemoteHistory.TeleportDistance) me.ResetPhysicsInterpolation(); // reaparición
-            else Stats.AddCorrection(error);
+            else
+            {
+                Stats.AddCorrection(error);
+                me.Visuals.AbsorbCorrection(corrected - before);
+            }
+        }
+
+        private void ReceiveShot(BinaryReader r)
+        {
+            int shooter = r.ReadInt32(), tick = r.ReadInt32();
+            var position = new Vector2(r.ReadSingle(), r.ReadSingle());
+            float angle = r.ReadSingle();
+            int weapon = r.ReadByte();
+            if (FindPlayer(shooter) is { } player)
+                _projectiles.Fire(shooter, tick, position, angle, player.Weapons.Weapons[weapon], rewind: 0);
+        }
+
+        /// <summary>Cliente: olvida lo de la partida anterior.</summary>
+        public void ResetForMatch()
+        {
+            _projectiles.Clear();
+            FindPlayer(Multiplayer.GetUniqueId())?.Weapons.Reset();
         }
 
         private void ReceiveEnemies(BinaryReader r)
@@ -254,15 +340,20 @@ namespace ZombieBox.Netcode
             // Avanza un tick por frame y corrige poco a poco, para que no se note.
             int target = _latestSnapshot - InterpolationDelay;
             if (_renderTick < 0 || Math.Abs(target - _renderTick) > 20) _renderTick = target;
-            else if (Engine.GetPhysicsFrames() % ClockAdjustInterval == 0) _renderTick += 1 + Math.Sign(target - _renderTick);
+            // Un tick de diferencia es variación normal de la red: seguirla movería a los rivales
+            // bajo las balas ya disparadas.
+            else if (Math.Abs(target - _renderTick) > 1 && Engine.GetPhysicsFrames() % ClockAdjustInterval == 0) _renderTick += 1 + Math.Sign(target - _renderTick);
             else _renderTick++;
 
             var alive = new HashSet<int>();
             foreach (Player player in _players.GetChildren().OfType<Player>())
             {
-                if (!int.TryParse(player.Name, out int id) || id == Multiplayer.GetUniqueId()) continue;
+                int id = player.PeerId;
+                if (id == Multiplayer.GetUniqueId()) continue;
                 alive.Add(id);
-                Place(player, History(_remotePlayers, id), _renderTick, countStats: true);
+                bool found = Place(player, History(_remotePlayers, id), _renderTick, countStats: player.IsAlive);
+                // Sin datos suyos en este tick está muerto o no se le ve.
+                player.Visible = found && player.IsAlive;
             }
             Forget(_remotePlayers, alive);
 
@@ -275,7 +366,7 @@ namespace ZombieBox.Netcode
             Forget(_remoteEnemies, alive);
         }
 
-        private void Place(CharacterBody2D body, RemoteHistory history, int tick, bool countStats)
+        private bool Place(CharacterBody2D body, RemoteHistory history, int tick, bool countStats)
         {
             bool found = history.Sample(tick, out Vector2 position, out float rotation);
             if (countStats)
@@ -283,7 +374,7 @@ namespace ZombieBox.Netcode
                 Stats.RemoteFrames++;
                 if (!found) Stats.RemoteStarved++;
             }
-            if (!found) return; // sin datos: se queda donde estaba
+            if (!found) return false; // sin datos: se queda donde estaba
 
             Vector2 step = position - body.Position;
             body.Position = position;
@@ -298,6 +389,7 @@ namespace ZombieBox.Netcode
                 if (countStats) Stats.RemoteStepMax = Math.Max(Stats.RemoteStepMax, step.Length());
                 body.Velocity = step * Engine.PhysicsTicksPerSecond; // solo para animar
             }
+            return true;
         }
 
         private static void Forget(Dictionary<int, RemoteHistory> all, HashSet<int> alive)
@@ -336,14 +428,15 @@ namespace ZombieBox.Netcode
         private void Step(Player me)
         {
             Tick++;
-            var command = new PlayerCommand { Tick = Tick, ViewTick = _renderTick };
+            var command = new PlayerCommand { Tick = Tick, ViewTick = _renderTick, Weapon = me?.Weapons.Index ?? 0 };
             Vector2 position = default;
             if (me != null)
             {
                 if (Playing && me.IsAlive)
                 {
                     command = me.Input.Read(Tick, _renderTick);
-                    me.Controller.Move(command);
+                    if (me.Controller.Simulate(command))
+                        _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId), me.Weapons.Current, rewind: 0, own: true);
                 }
                 position = me.Position;
             }

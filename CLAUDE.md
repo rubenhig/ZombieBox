@@ -7,7 +7,7 @@ For documentation index, see **[docs/README.md](docs/README.md)**.
 
 ## Project Overview
 
-**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). The current code only has a zombie wave prototype.
+**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). Deathmatch is playable; Zombies is still the wave prototype.
 
 **Tech Stack:** Godot 4.x Mono, C# / .NET 8.0+, ENet (UDP), GdUnit4 for testing.
 
@@ -20,7 +20,7 @@ dotnet build
 # Run as client (GUI)
 godot --path .
 
-# Run as dedicated server (headless)
+# Run as dedicated server (headless). Deathmatch by default; --mode zombies for waves
 godot --headless --path . -- --server --port 7777
 
 # Run client connecting directly (add --bot to let it play by itself)
@@ -35,7 +35,7 @@ tools/test.sh
 # Measure netcode under simulated latency and loss (~40 s)
 tools/netcode-bench.sh
 
-# Integration: real server, two clients and a single player, headless (~45 s)
+# Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
 ```
 
@@ -67,6 +67,9 @@ tools/integration.sh
 | scripts/Components/PlayerInput.cs | Turns controls into a per-tick command |
 | scripts/Components/PlayerController.cs | Applies a command: movement (server and prediction), firing (server only) |
 | scripts/Netcode/NetcodeSystem.cs | Tick clock, commands, snapshots, prediction and interpolation |
+| scripts/Netcode/ProjectileSystem.cs | All bullets: simulation, lag compensation and drawing |
+| scripts/Modes/ | Rules of each game mode |
+| scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ControlSources.cs | Keyboard/mouse and bot controls |
 
 ## Development Quick Reference

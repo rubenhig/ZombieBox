@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prueba el juego real sin interfaz: servidor con dos clientes y, a la vez, un jugador.
+# Prueba el juego real sin interfaz. A la vez: zombies con dos clientes, un jugador y
+# un Deathmatch con cuatro bots y mala red.
 # Uso: tools/integration.sh   (GODOT=/ruta/a/godot para elegir binario; NO_BUILD=1 si ya está compilado)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,19 +22,27 @@ run() { # nombre, argumentos
   pids+=($!); names+=("$name")
 }
 
-run server --server --port "$port"
+bad_net=(--sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
+run server --server --mode zombies --port "$port"
+run dm-server --server --port "$((port + 1))" --min-players 4 --kill-limit 4 --match-seconds 60 "${bad_net[@]}"
 run single --single-player --bot
 sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 run leaves --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
+for c in dm-asks dm-1 dm-2 dm-3; do run "$c" --connect 127.0.0.1 --port "$((port + 1))" --bot "${bad_net[@]}"; done
 
 failed=0
 for i in "${!pids[@]}"; do
   wait "${pids[$i]}" || failed=1
   name="${names[$i]}"
-  grep '^PROBE' "$logs/$name" || true
+  grep -E '^PROBE.*(OK|FAIL)' "$logs/$name" || true
   grep -q "^PROBE $name: OK" "$logs/$name" || failed=1
   # Un error de Godot o una excepción también es un fallo.
-  if grep -nE '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' "$logs/$name"; then failed=1; fi
+  # Salvo este: Godot intenta replicar a un cliente que acaba de irse. No tiene efecto.
+  if grep -nE '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' "$logs/$name" | grep -v 'Unable to send packet on channel 0, max channels: 0'; then failed=1; fi
 done
-[ $failed = 0 ] && echo "INTEGRACIÓN: correcta" || { echo "INTEGRACIÓN: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -40 "$logs/$n"; done; exit 1; }
+# Todos los clientes del Deathmatch deben ver el mismo marcador.
+grep -h '^RANKING' "$logs"/dm-* | sort | uniq -c
+[ "$(grep -h '^RANKING' "$logs"/dm-* | sort -u | wc -l)" -eq 1 ] || { echo 'marcadores distintos'; failed=1; }
+grep -h '^RESULT' "$logs"/dm-* || true
+[ $failed = 0 ] && echo "INTEGRACIÓN: correcta" || { echo "INTEGRACIÓN: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -25 "$logs/$n"; done; exit 1; }

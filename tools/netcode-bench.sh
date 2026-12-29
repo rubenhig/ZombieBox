@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mide el netcode del juego real con mala red: servidor y dos bots, con 50, 100 y 150 ms a la vez.
+# Mide el netcode del juego real con mala red: servidor y tres bots, con 50, 100 y 150 ms a la vez.
 # Uso: tools/netcode-bench.sh [segundos]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,18 +9,25 @@ seconds="${1:-30}"
 
 pids=(); logs="$(mktemp -d)"
 trap 'for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; rm -rf "$logs"' EXIT
-port=7820
-for rtt in 50 100 150; do
+port="${PORT:-7820}"
+# Con tres bots por servidor hay impactos de sobra en medio minuto. Mapa abierto para que se vean.
+for rtt in ${RTTS:-50 100 150}; do
   port=$((port + 1))
-  common=(--port "$port" --sandbox --probe measure --sim-rtt "$rtt" --sim-jitter 5 --sim-loss 0.02)
-  "$GODOT" --headless --path . -- --server "${common[@]}" --seconds "$((seconds + 1))" >"$logs/$rtt-s" 2>&1 & pids+=($!)
+  common=(--port "$port" --sandbox --probe measure --sim-rtt "$rtt" --sim-jitter 5 --sim-loss 0.02 --mode zombies ${EXTRA:-})
+  "$GODOT" --headless --path . -- --server --min-players 3 "${common[@]}" --seconds "$((seconds + 1))" >"$logs/$rtt-s" 2>&1 & pids+=($!)
   sleep 1
-  for n in 1 2; do
-    "$GODOT" --headless --path . -- --connect 127.0.0.1 --bot --bot-peaceful "${common[@]}" --seconds "$seconds" >"$logs/$rtt-c$n" 2>&1 & pids+=($!)
+  for n in 1 2 3; do
+    "$GODOT" --headless --path . -- --connect 127.0.0.1 --bot "${common[@]}" --seconds "$seconds" >"$logs/$rtt-c$n" 2>&1 & pids+=($!)
   done
 done
 failed=0
 for p in "${pids[@]}"; do wait "$p" || failed=1; done
 grep -h '^RESULT' "$logs"/* | sort -t= -k2 -n
-if grep -hE '^(ERROR|SCRIPT ERROR)|Exception|FAIL' "$logs"/*; then failed=1; fi
+echo "Impactos vistos por quien dispara que confirma el servidor:"
+for rtt in ${RTTS:-50 100 150}; do
+  cat "$logs/$rtt"-c* | sed -nE 's/^RESULT.* seenHits=([0-9]+) confirmed=([0-9]+).*/\1 \2/p' \
+    | awk -v rtt="$rtt" '{a+=$1; b+=$2} END {printf "  %s ms: %d de %d (%.1f%%)\n", rtt, b, a, a ? 100*b/a : 0}'
+done
+# El error excluido es de Godot al replicar a un cliente que acaba de irse. No tiene efecto.
+if grep -hE '^(ERROR|SCRIPT ERROR)|Exception|FAIL' "$logs"/* | grep -v 'Unable to send packet on channel 0, max channels: 0'; then failed=1; fi
 exit $failed

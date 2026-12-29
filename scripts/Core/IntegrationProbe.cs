@@ -24,6 +24,10 @@ public partial class IntegrationProbe : Node
                 case "server": await Server(); break;
                 case "stays": await Client(leavesAfterRestart: false); break;
                 case "leaves": await Client(leavesAfterRestart: true); break;
+                case "dm-server": await DeathmatchServer(); break;
+                case "dm-asks": await DeathmatchClient(asksRematch: true); break;
+                case "dm-1": case "dm-2": case "dm-3": case "dm-4": case "dm-5": case "dm-6": case "dm-7":
+                    await DeathmatchClient(asksRematch: false); break;
                 case "single": await SinglePlayer(); break;
                 case "measure": await Measure(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -85,18 +89,47 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} {(LaunchOptions.Server ? "server" : "client")} {Session.Netcode.Stats}");
     }
 
+    private async Task DeathmatchServer()
+    {
+        await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+        await Until("alguien muere", () => Session.Players.Any(p => p.Deaths > 0));
+        await Until("alguien reaparece con toda la vida", () => Session.Players.Any(p => p.Deaths > 0 && p.IsAlive), 5);
+        await Until("acaba al llegar al límite o al tiempo", () => State == GameState.GameOver, 90);
+        Check("cada muerte es la baja de otro", Session.Players.Sum(p => p.Kills) == Session.Players.Sum(p => p.Deaths));
+        await Until("empieza la revancha a cero", () => State == GameState.Playing && Session.Players.All(p => p.IsAlive && p.Kills == 0 && p.Deaths == 0));
+        await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    private async Task DeathmatchClient(bool asksRematch)
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
+        Check("conozco el modo", Session.Mode is DeathmatchMode);
+        await Until("acaba la partida", () => State == GameState.GameOver, 120);
+        await Seconds(1);
+        // tools/integration.sh comprueba que todos ven el mismo marcador.
+        GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Kills}/{p.Deaths}")));
+        GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        if (asksRematch)
+        {
+            await Seconds(1);
+            Session.RequestRestart();
+        }
+        await Until("empieza la revancha a cero", () => State == GameState.Playing && Me.IsAlive && Me.Kills == 0);
+        await Seconds(1);
+    }
+
     private async Task SinglePlayer()
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         Vector2 start = Me.GlobalPosition;
         await Until("me muevo", () => Me.GlobalPosition.DistanceTo(start) > 100);
         await Until("disparo y mato", () => Me.Kills > 0);
-        await Until("cambio de arma", () => { ((BotControls)Me.Input.Controls).SwitchWeapon = Me.CurrentWeapon == WeaponType.Pistol; return Me.CurrentWeapon == WeaponType.MachineGun; });
+        await Until("cambio de arma", () => { ((BotControls)Me.Input.Controls).SwitchWeapon = Me.Weapons.Index == 0; return Me.Weapons.Index == 1; });
     }
 
-    private async Task Until(string what, Func<bool> condition)
+    private async Task Until(string what, Func<bool> condition, double timeout = StepTimeout)
     {
-        double deadline = Time.GetTicksMsec() / 1000.0 + StepTimeout;
+        double deadline = Time.GetTicksMsec() / 1000.0 + timeout;
         while (!condition())
         {
             if (Time.GetTicksMsec() / 1000.0 > deadline) throw new Exception($"no se cumple: {what}");

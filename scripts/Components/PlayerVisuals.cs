@@ -1,80 +1,45 @@
 using Godot;
-using System;
 
+/// <summary>Aspecto del personaje. Nunca cambia su posición ni sus colisiones.</summary>
 public partial class PlayerVisuals : Node
 {
-    [Export]
-    public Player PlayerRef { get; set; }
+    [Export] public Player PlayerRef { get; set; }
+    [Export] public Node2D VisualRoot { get; set; }
+    [Export] public Sprite2D Sprite { get; set; }
 
-    [Export]
-    public Texture2D TexturePistol { get; set; }
-    
-    [Export]
-    public Texture2D TextureMachineGun { get; set; }
+    private const float WalkBobFrequency = 15.0f, WalkBobAmplitude = 0.1f;
+    /// <summary>Cuánto queda cada segundo de una corrección del servidor.</summary>
+    private const float SmoothingPerSecond = 0.00001f;
 
-    private Sprite2D _sprite;
-    private Node2D _visualRoot;
+    private float _bobTime;
+    private Vector2 _offset;
 
-    // Juice parameters
-    private float _walkBobFrequency = 15.0f;
-    private float _walkBobAmplitude = 0.1f; // Rotation angle in radians
-    private float _timeAccumulator = 0.0f;
+    /// <summary>
+    /// Reparte una corrección en unos frames: el personaje ya está en su sitio, pero el
+    /// dibujo llega poco a poco.
+    /// </summary>
+    public void AbsorbCorrection(Vector2 jump) => _offset = (_offset - jump).LimitLength(40);
 
-    public override void _Ready()
+    public override void _PhysicsProcess(double delta)
     {
-        if (PlayerRef == null)
-        {
-            // Fallback: Try to find parent
-            PlayerRef = GetParentOrNull<Player>();
-
-            if (PlayerRef == null)
-            {
-                GD.PrintErr("PlayerVisuals: PlayerRef is not assigned and parent is not Player!");
-                return;
-            }
-        }
-
-        _visualRoot = PlayerRef.GetNode<Node2D>("VisualRoot");
-        _sprite = _visualRoot.GetNode<Sprite2D>("Sprite2D");
+        _offset *= Mathf.Pow(SmoothingPerSecond, (float)delta);
+        VisualRoot.Position = _offset.Rotated(-PlayerRef.Rotation);
     }
 
     public override void _Process(double delta)
     {
-        if (PlayerRef == null) return;
-        UpdateSpriteTexture();
-        AnimateMovement(delta);
-    }
+        Sprite.Texture = PlayerRef.Weapons.Current.PlayerSprite;
+        Sprite.Modulate = PlayerRef.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0 ? new Color(1, 1, 1, 0.35f) : Colors.White;
 
-    private void UpdateSpriteTexture()
-    {
-        // Simple state machine for textures based on current weapon
-        switch (PlayerRef.CurrentWeapon)
-        {
-            case WeaponType.Pistol:
-                if (_sprite.Texture != TexturePistol) 
-                    _sprite.Texture = TexturePistol;
-                break;
-            case WeaponType.MachineGun:
-                if (_sprite.Texture != TextureMachineGun) 
-                    _sprite.Texture = TextureMachineGun;
-                break;
-        }
-    }
-
-    private void AnimateMovement(double delta)
-    {
-        // Procedural animation: simple rotation bobbing when moving
         if (PlayerRef.Velocity.LengthSquared() > 1f)
         {
-            _timeAccumulator += (float)delta * _walkBobFrequency;
-            float bob = Mathf.Sin(_timeAccumulator) * _walkBobAmplitude;
-            _sprite.Rotation = bob;
+            _bobTime += (float)delta * WalkBobFrequency;
+            Sprite.Rotation = Mathf.Sin(_bobTime) * WalkBobAmplitude;
         }
         else
         {
-            // Reset rotation smoothly when stopped
-            _sprite.Rotation = Mathf.Lerp(_sprite.Rotation, 0, (float)delta * 10.0f);
-            _timeAccumulator = 0; // Optional: reset phase
+            Sprite.Rotation = Mathf.Lerp(Sprite.Rotation, 0, (float)delta * 10.0f);
+            _bobTime = 0;
         }
     }
 }

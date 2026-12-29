@@ -20,6 +20,14 @@ namespace ZombieBox.Netcode
 
         public void Clear() => _states.Clear();
 
+        /// <summary>Posición en ese tick justo, sin interpolar. Para el servidor, que los tiene todos.</summary>
+        public bool SampleExact(int tick, out Vector2 position)
+        {
+            bool found = _states.TryGet((uint)System.Math.Max(0, tick), out State state);
+            position = state.Position;
+            return found;
+        }
+
         public bool Sample(int tick, out Vector2 position, out float rotation)
         {
             position = default;

@@ -18,9 +18,15 @@ Qué se ha decidido, por qué y qué haría cambiarlo. Si otro documento contrad
 | Servidor | Valida vida, cadencia y arma. Simula la bala real y decide los impactos |
 | Resto de clientes | Reciben el disparo (origen, dirección, tick) y simulan la bala en local, sin recibir su posición cada tick |
 
-**Compensación**: el disparo indica el tick en que se hizo y el tick de los rivales que se veía en pantalla. La diferencia es el retraso de visión del tirador. El servidor comprueba la bala contra las posiciones de los rivales con ese retraso, constante durante todo el vuelo y limitado a **18 ticks (300 ms)**. Las paredes no se rebobinan, porque no se mueven.
+**Compensación**: el disparo indica el tick en que se hizo y el tick de los rivales que se veía en pantalla. La diferencia es el retraso de visión del tirador. El servidor comprueba la bala contra las posiciones de los rivales con ese retraso, constante durante todo el vuelo y limitado a **21 ticks (350 ms)**. Las paredes no se rebobinan, porque no se mueven.
 
-**Por qué 18 ticks y constante**: medido en la prueba de netcode ([#48](https://github.com/rubenhig/ZombieBox/issues/48)) con dos bots, jitter de 5 a 15 ms y pérdida del 2 al 5 %. La columna indica cuántos impactos vistos por el tirador confirma el servidor.
+**El cliente dice en qué tick dispara y con qué arma; el servidor solo comprueba la cadencia.** Si cada lado dedujera el disparo del gatillo, perder un paquete los desfasaría mientras se mantuviera pulsado: al medirlo en el juego, los impactos confirmados bajaron hasta el 34 %.
+
+**Resultado en el juego** (`tools/netcode-bench.sh`, tres bots por latencia, jitter de 5 ms, 2 % de pérdida, mapa abierto): 909 impactos vistos y 909 confirmados con 50, 100 y 150 ms. En una partida real se confirman menos, porque a veces el rival ya ha muerto por otra bala.
+
+**Por qué 21 y no 18**: en el juego, el retraso de visión con 150 ms es de 19 a 20 ticks. Con 18 se confirmaba el 95 %. A quien juega con 100 ms o menos no le cambia nada.
+
+**Por qué constante**: medido en la prueba de netcode ([#48](https://github.com/rubenhig/ZombieBox/issues/48)) con dos bots, jitter de 5 a 15 ms y pérdida del 2 al 5 %. La columna indica cuántos impactos vistos por el tirador confirma el servidor.
 
 | Variante | Latencia (ida y vuelta) | Confirmados |
 |----------|-------------------------|-------------|
@@ -65,7 +71,7 @@ El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más l
 | Inputs | Mensaje no fiable cada tick, con los últimos inputs repetidos para tolerar pérdidas |
 | Posición, velocidad y apuntado | Snapshot no fiable por jugador, filtrado por lo que puede ver |
 | Disparos, daño y muertes | Mensaje fiable |
-| Vida propia, marcador, tiempo y estado de partida | Sincronización de Godot |
+| Vida, marcador, tiempo y estado de partida | Sincronización de Godot |
 
 **Por qué**: la sincronización automática no garantiza un input por tick, que es lo que necesita la predicción, ni permite un snapshot distinto por jugador con su último input confirmado.
 
@@ -81,7 +87,7 @@ El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más l
 
 - **SessionSystem** gestiona conexiones, carga del mapa y ciclo sala → partida → resultados → revancha. No sabe a qué se juega.
 - **GameMode** (clase base) define las reglas: inicio, respawn, puntuación, quién puede dañar a quién y cuándo termina. `DeathmatchMode` y `ZombiesMode` la implementan.
-- El servidor elige modo con `--mode deathmatch`. `WaveSystem` pasa a pertenecer a `ZombiesMode`.
+- El servidor elige modo con `--mode`; por defecto, Deathmatch. `WaveSystem` pasa a pertenecer a `ZombiesMode`.
 
 **Armas**: cada arma es un recurso `WeaponData` con sus valores. Un único componente `WeaponHolder` dispara cualquiera. Solo se escribe código para un arma cuando se comporta de forma realmente distinta. Sustituye a la idea de una clase `IWeapon` por arma.
 

@@ -31,7 +31,9 @@ Hasta M7 los clientes se conectan por IP. El plan del backend está en [nakama-i
 | Capa | Carpeta | Qué contiene |
 |------|---------|--------------|
 | Arranque | `scripts/Core/Master.cs` | Argumentos y cambio de escena |
-| Sistemas | `scripts/Systems/` | Orquestan: sesión, aparición, oleadas y, en M4, modos |
+| Sistemas | `scripts/Systems/` | Orquestan: sesión, aparición, oleadas |
+| Modos | `scripts/Modes/` | Reglas de Deathmatch y Zombies |
+| Armas | `scripts/Weapons/` | Datos, cadencia y daño. Valores en `resources/weapons/` |
 | Entidades | `scripts/Entities/` | Objetos del mundo con estado: Player, Enemy, Bullet |
 | Componentes | `scripts/Components/` | Piezas de una entidad: input, control, visuales |
 | Netcode | `scripts/Netcode/` | Predicción, interpolación, historiales y mensajes |
@@ -62,11 +64,11 @@ Hasta M7 los clientes se conectan por IP. El plan del backend está en [nakama-i
 | Vida, marcador, tiempo y estado de partida | `MultiplayerSynchronizer` |
 | Alta y baja de entidades | `MultiplayerSpawner` |
 
-Todo lo que ocurre cada tick pasa por `NetcodeSystem`: en el servidor aplica comandos y envía estado; en el cliente predice y coloca a los demás. Los disparos aún crean balas replicadas por Godot; cambian en M4.
+Todo lo que ocurre cada tick pasa por `NetcodeSystem`: en el servidor aplica comandos y envía estado; en el cliente predice y coloca a los demás. Las balas no son nodos: las simula `ProjectileSystem`.
 
 ### 3.1 Inputs
 
-- Cada input lleva su **tick**, movimiento, apuntado, disparo y el **tick de los rivales que se veían** en pantalla.
+- Cada input lleva su **tick**, movimiento, apuntado, arma, si dispara en ese tick y el **tick de los rivales que se veían** en pantalla.
 - Cada paquete repite los **8 últimos**. Hay que perder 8 seguidos para que falte uno.
 - El servidor los guarda por tick y aplica **exactamente uno por tick**. Los que llegan tarde o demasiado adelantados se descartan.
 - **Si falta uno**, repite el último movimiento pero no dispara. Si el cliente había hecho otra cosa, la reconciliación lo corrige.
@@ -87,11 +89,11 @@ Los rivales se dibujan **4 ticks por detrás** del último snapshot, con un relo
 
 - **Predicción**: el cliente aplica su input al momento y guarda el resultado por tick. Al llegar el snapshot compara ese mismo tick; si difiere en más de 0,5 px, coloca la posición del servidor y vuelve a simular los inputs posteriores.
 - **Interpolación**: los rivales se colocan entre dos estados conocidos.
-- **Compensación** (M4): el servidor comprueba la bala contra la posición que veía el tirador, con un límite de 18 ticks.
+- **Compensación**: el servidor comprueba la bala contra la posición que veía el tirador, con un límite de 21 ticks ([D1](./decisions.md)).
 
 > **Los paquetes se guardan al llegar y se procesan dentro de `_PhysicsProcess`.** Fuera de él, `MoveAndSlide` usa el tiempo de render y la resimulación avanza de menos.
 
-**Medido** en el juego con `tools/netcode-bench.sh` (dos bots, 30 s, jitter de 5 ms y 2 % de pérdida): ninguna corrección y menos de un 0,1 % de huecos de interpolación con 50, 100 y 150 ms de ida y vuelta. El mapa aún no tiene paredes; se repetirá con el mapa de M4. `F1` muestra estas medidas en la partida.
+**Medido** en el juego con `tools/netcode-bench.sh` (tres bots, 35 s, jitter de 5 ms y 2 % de pérdida): ninguna corrección ni hueco de interpolación con 50, 100 y 150 ms de ida y vuelta. En partidas de Deathmatch con paredes y cuatro bots, a 100 ms, hay como mucho una corrección de 5 px por jugador. `F1` muestra estas medidas en la partida.
 
 La mala red simulada (`--sim-rtt`, `--sim-jitter`, `--sim-loss`) afecta a inputs y snapshots, no a lo que replica Godot.
 
@@ -126,7 +128,9 @@ Sala --> Partida --> Resultados --> (revancha) --> Partida
 - Quien entra con la partida empezada aparece al momento. Quien se va deja de contar.
 - Si se van todos, el servidor vuelve a la sala.
 
-**Modos** (M4, [D4](./decisions.md)): `SessionSystem` gestiona conexiones y ciclo sin saber a qué se juega. Una clase base `GameMode` define inicio, respawn, puntuación, daño permitido y final. `DeathmatchMode` y `ZombiesMode` la implementan, y `WaveSystem` pertenece a Zombies.
+**Modos** ([D4](./decisions.md)): `SessionSystem` gestiona conexiones y ciclo sin saber a qué se juega. Una clase base `GameMode` define mapa, inicio, respawn, puntuación, daño permitido y final. `DeathmatchMode` y `ZombiesMode` la implementan, y solo Zombies usa `WaveSystem`.
+
+**Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 
 ---
 
@@ -143,7 +147,7 @@ Una entidad tiene estado, física y señales. No conoce a los sistemas ni la int
 
 Los demás jugadores y los enemigos los coloca `NetcodeSystem`. En un jugador, un mismo proceso hace de servidor y de cliente dueño.
 
-**Armas y daño** (M4, [D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
+**Armas y daño** ([D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
 
 ### Dependencias
 

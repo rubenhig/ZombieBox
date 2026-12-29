@@ -32,6 +32,37 @@ public partial class GameStateManager : Node
         }
     }
 
+    [Signal] public delegate void ModeChangedEventHandler(string modeId);
+    [Signal] public delegate void SecondsChangedEventHandler(int seconds);
+
+    /// <summary>Modo de juego que ha elegido el servidor. Vacío hasta que se sabe.</summary>
+    private string _modeId = "";
+    [Export]
+    public string ModeId
+    {
+        get => _modeId;
+        set
+        {
+            if (_modeId == value) return;
+            _modeId = value;
+            EmitSignal(SignalName.ModeChanged, value);
+        }
+    }
+
+    /// <summary>Tiempo restante, o -1 si el modo no tiene límite.</summary>
+    private int _secondsLeft = -1;
+    [Export]
+    public int SecondsLeft
+    {
+        get => _secondsLeft;
+        set
+        {
+            if (_secondsLeft == value) return;
+            _secondsLeft = value;
+            EmitSignal(SignalName.SecondsChanged, value);
+        }
+    }
+
     private Node _worldNode;
 
     // Called by SessionSystem to inject dependencies
