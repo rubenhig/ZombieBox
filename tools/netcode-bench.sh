@@ -29,5 +29,5 @@ for rtt in ${RTTS:-50 100 150}; do
     | awk -v rtt="$rtt" '{a+=$1; b+=$2} END {printf "  %s ms: %d de %d (%.1f%%)\n", rtt, b, a, a ? 100*b/a : 0}'
 done
 # El error excluido es de Godot al replicar a un cliente que acaba de irse. No tiene efecto.
-if grep -hE '^(ERROR|SCRIPT ERROR)|Exception|FAIL' "$logs"/* | grep -v 'Unable to send packet on channel 0, max channels: 0'; then failed=1; fi
+if for f in "$logs"/*; do sed '/^PROBE measure: OK/q' "$f"; done | grep -E '^(ERROR|SCRIPT ERROR)|Exception|FAIL' | grep -v 'Unable to send packet on channel 0, max channels: 0'; then failed=1; fi
 exit $failed

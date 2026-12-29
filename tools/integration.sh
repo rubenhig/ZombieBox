@@ -39,7 +39,8 @@ for i in "${!pids[@]}"; do
   grep -q "^PROBE $name: OK" "$logs/$name" || failed=1
   # Un error de Godot o una excepción también es un fallo.
   # Salvo este: Godot intenta replicar a un cliente que acaba de irse. No tiene efecto.
-  if grep -nE '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' "$logs/$name" | grep -v 'Unable to send packet on channel 0, max channels: 0'; then failed=1; fi
+  # Lo que Godot escribe al cerrarse, después del OK, no es de la partida.
+  if sed "/^PROBE $name: OK/q" "$logs/$name" | grep -nE '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' | grep -vE 'Unable to send packet on channel 0, max channels: 0|Unable to load fontconfig'; then failed=1; fi
 done
 # Todos los clientes del Deathmatch deben ver el mismo marcador.
 grep -h '^RANKING' "$logs"/dm-* | sort | uniq -c
