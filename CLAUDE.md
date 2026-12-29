@@ -82,7 +82,7 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 
 ## Critical Patterns
 
-**Dependency Injection**: Server injects BEFORE AddChild; Client injects via ChildEnteredTree + CallDeferred. See architecture.md §5.7.
+**Dependency Injection**: Server injects BEFORE AddChild; Client injects via ChildEnteredTree + CallDeferred. `Initialize()` may run before or after `_Ready()`; both must work. See architecture.md §5.
 
 **[Export] over GetNode strings**: Use `[Export] private PlayerInput _input;` instead of `GetNode<PlayerInput>("PlayerInput")`.
 
