@@ -1,8 +1,8 @@
 # ZombieBox - Game Design Document
 
-> **Versión**: 3.0
-> **Última actualización**: Febrero 2026
-> **Estado**: Documento vivo
+> **Versión**: 4.0
+> **Última actualización**: Diciembre 2026
+> **Estado**: Documento vivo. El orden de trabajo está en [roadmap.md](./roadmap.md)
 
 ---
 
@@ -10,23 +10,30 @@
 
 ### Elevator Pitch
 
-**ZombieBox** es un shooter arcade multijugador online (2-4 jugadores) donde lo importante no es matar zombies, sino lo que pasa entre los jugadores mientras lo hacen. Economía individual, fuego amigo, eventos impredecibles y mecánicas sociales convierten cada partida en una historia que contar después.
+**ZombieBox** es un shooter top-down online para jugar con amigos en partidas cortas, con varios modos sobre la misma base: un CoD top-down e indie. Te mueves, apuntas y disparas igual en todos; lo que cambia son las reglas. Unas veces os cazáis entre vosotros y otras sobrevivís juntos a los zombies, aunque cada uno mire por lo suyo.
 
-### ¿Qué lo hace único?
+### Pilares
 
-En la mayoría de shooters cooperativos, los jugadores están siempre del mismo lado. En ZombieBox, las mecánicas crean conflicto social de forma natural: los puntos son individuales y cada compra es una renuncia, el lanzacohetes puede matar a tu compañero, y en la oleada 12 te puede caer una infección que te obliga a perseguir a tus amigos. Los zombies son la excusa; las relaciones entre jugadores son el juego.
+1. **Disparar se siente justo.** El online va fino también con latencia. Sin esto, lo demás no importa.
+2. **Rápido de manos, tenso de cabeza.** El control es inmediato, pero no ves lo que hay detrás de las paredes, y asomarse es una decisión.
+3. **La historia la ponen los jugadores.** Revanchas, traiciones y sacrificios que se cuentan después.
+4. **Todos con las mismas herramientas.** Gana quien juega mejor, no quien lleva más horas ni quien paga.
 
 ### Inspiración
 
-El juego nace de dos fuentes principales. De **Boxhead**: oleadas de zombies, armas, vista top-down, simplicidad — el loop core y la accesibilidad. Del **modo Zombies de Call of Duty** (Kino der Toten): economía de puntos por kills, armas en wall buys, mystery box, perks en máquinas, mapa que se desbloquea con puertas comprables — la estructura económica y de progresión dentro de la partida. Lo que ZombieBox añade sobre ambos es un multijugador online con mecánicas diseñadas para generar momentos sociales memorables, inspiradas en la dinámica de juegos como Left 4 Dead (tensión cooperativa), Among Us (traición y risas) y Fall Guys (caos compartido).
+**Call of Duty** por la idea de varios modos sobre un mismo núcleo y por la economía de su modo Zombies. **Boxhead** por la vista top-down, las oleadas y la simplicidad. **Left 4 Dead**, **Among Us** y **Fall Guys** por los momentos sociales.
 
 ### Público objetivo
 
-Grupos de amigos que buscan sesiones rápidas (15-30 minutos) con mecánicas fáciles de entender pero partidas impredecibles. No requiere compromiso de tiempo largo ni curva de aprendizaje pronunciada. La diversión viene de jugar con otros, no de dominar sistemas complejos.
+Grupos de amigos que buscan partidas rápidas, fáciles de entender e impredecibles. Jugar con desconocidos llega después, con el matchmaking.
 
 ### Plataforma
 
-PC (Windows/Linux). Input: teclado + ratón.
+- **PC con juego cruzado** entre Windows, macOS y Linux.
+- **Teclado y ratón**, con soporte de mando después.
+- **Móvil** se evalúa cuando el Deathmatch funcione, empezando por Zombies: en PvP el ratón tiene demasiada ventaja sobre la pantalla táctil.
+
+Para no cerrar esa puerta, los controles van separados de la lógica del personaje, la interfaz debe poder escalarse y el consumo de red debe ser moderado.
 
 ---
 
@@ -44,9 +51,119 @@ Semi-cartoon con humor negro ligero. Violencia estilizada (no gore realista). El
 
 ---
 
-## 3. Mecánicas de Juego
+## 3. Base Común
 
-### 3.1 Core Loop
+Todo lo de esta sección funciona igual en todos los modos.
+
+### 3.1 Movimiento
+
+8 direcciones con WASD. Rápido, sin inercia ni retrasos. Moverse es la forma de esquivar: no hay dash ni voltereta. Los jugadores **colisionan entre sí** y no pueden atravesarse.
+
+### 3.2 Apuntado y disparo
+
+El personaje mira hacia el cursor, sin ayuda de apuntado. Se dispara con el click izquierdo, con una cadencia propia de cada arma. Las balas son proyectiles visibles que se pueden esquivar.
+
+> *Por confirmar en [#9](https://github.com/rubenhig/ZombieBox/issues/9): si todas las armas usan proyectiles y cómo se compensa la latencia.*
+
+### 3.3 Visión y niebla de guerra
+
+La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no queda tapado por una pared**. La zona sin visibilidad se oscurece, de modo que se distingue de un vistazo qué controlas y qué no:
+
+- El terreno oscurecido se reconoce.
+- Los enemigos que hay en él no se muestran.
+- La visión es de 360 grados, no un cono.
+
+> *Por decidir en [#47](https://github.com/rubenhig/ZombieBox/issues/47): visión compartida en equipo, si se aplica igual en Zombies, pistas de sonido y qué deja de enviar el servidor para evitar trampas.*
+
+### 3.4 Armas
+
+Cada arma cambia cómo disparas sin cambiar cómo te mueves ni apuntas.
+
+| Arma | Disparo | Particularidad |
+|------|---------|----------------|
+| **Pistola** | Semi-automático, un proyectil | Arma base. Fiable, munición infinita |
+| **Metralleta** | Automático, ráfaga rápida | Mucho volumen de fuego, menos daño por bala |
+| **Escopeta** | Semi-automático, cono de proyectiles | Devastadora de cerca, inútil de lejos |
+| **Lanzacohetes** | Semi-automático, proyectil con explosión de área | Daño masivo pero **puede matar a compañeros** en los modos con fuego amigo |
+
+Cómo se consiguen las armas depende del modo.
+
+### 3.5 Daño, equipos y fuego amigo
+
+Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Deathmatch, todos a todos; en Zombies, solo las armas de área dañan a compañeros.
+
+### 3.6 Controles
+
+| Input | Acción | Modos |
+|-------|--------|-------|
+| WASD | Moverse | Todos |
+| Ratón | Apuntar | Todos |
+| Click izquierdo | Disparar (mantener en automáticas) | Todos |
+| Q | Cambiar arma | Todos |
+| E cerca de un aliado caído | Revivir | Zombies |
+| F | Comprar arma o perk, abrir puerta | Zombies |
+
+---
+
+## 4. Modos de Juego
+
+| Modo | Jugadores | Qué es | Orden |
+|------|-----------|--------|-------|
+| **Deathmatch** | 2-8 | Todos contra todos | 1º, en versión mínima |
+| **Zombies** (Endless) | 2-4 | Cooperativo por oleadas | 2º |
+| **Team Deathmatch** | Hasta 4 contra 4 | Deathmatch por equipos | 3º |
+| **Híbridos** | Por definir | Infección, Traidor | Futuro |
+
+**Por qué Deathmatch primero**: necesita poco contenido y pone a prueba lo más difícil, que disparar a otro jugador se sienta bien con latencia. Zombies se construye después sobre una base ya probada.
+
+Cada modo define: condición de victoria, respawn, cómo se consiguen las armas, quién puede dañar a quién, puntuación y elementos propios del mapa.
+
+---
+
+## 5. Deathmatch Mínimo
+
+El primer modo que se construye. Si no divierte con esto, añadir contenido no lo arreglará.
+
+### 5.1 Reglas
+
+| | |
+|---|---|
+| **Jugadores** | 2-8, todos contra todos |
+| **Victoria** | Más bajas al acabar el tiempo, o primero en llegar al límite |
+| **Armas** | Pistola y metralleta, ambas desde el inicio |
+| **Muerte** | Reapareces lejos de los enemigos, con una breve invulnerabilidad que se pierde al disparar |
+| **Marcador** | Bajas y muertes, visible durante la partida |
+| **Final** | Resultados y revancha sin salir del servidor |
+
+**Valores de partida**, para ajustar jugando: 3 de vida, 5 minutos o 15 bajas, 3 segundos para reaparecer y 2 de invulnerabilidad.
+
+### 5.2 Mapa
+
+Uno solo, pequeño, con paredes que corten la visión, esquinas, una zona central abierta y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir.
+
+### 5.3 Fuera de esta versión
+
+Más armas, armas repartidas por el mapa, equipos, progresión y matchmaking.
+
+---
+
+## 6. Zombies
+
+### 6.1 Reglas del modo
+
+2-4 jugadores cooperan para sobrevivir oleadas infinitas. No hay victoria: el objetivo es llegar lo más lejos posible.
+
+| | |
+|---|---|
+| **Jugadores** | 2-4 (cooperativo) |
+| **Duración** | Hasta que todos mueran |
+| **Oleadas** | Infinitas, dificultad progresiva |
+| **Objetivo** | Sobrevivir el mayor número de oleadas |
+| **Derrota** | Todos los jugadores muertos (heridos sin revivir cuentan) |
+| **Eventos** | Se activan aleatoriamente o en oleadas predefinidas |
+| **Economía** | Puntos individuales por kills, wall buys, mystery box, perks, puertas |
+
+### 6.2 Core Loop
 
 ```
 Empieza oleada
@@ -62,17 +179,7 @@ Empieza oleada
 
 Lo que el jugador hace segundo a segundo es simple: moverse y disparar. Lo que hace que cada segundo sea distinto es el contexto: quién tiene qué arma, quién ha gastado sus puntos en qué, qué zona del mapa está abierta, qué evento ha caído, y qué están haciendo los demás jugadores.
 
-### 3.2 Mecánicas Base
-
-**Movimiento**: 8 direcciones con WASD. Rápido, sin inercia, sin delays. El movimiento es la evasión (no hay dash ni roll).
-
-**Apuntado**: libre con ratón. El personaje rota hacia el cursor. Precisión directa, sin auto-aim.
-
-**Disparo**: click izquierdo. Proyectiles físicos con trayectoria (no hitscan). Cooldown varía por arma.
-
-**Cambio de arma**: Q. Las armas se ciclan entre las que tengas. Empiezas con la pistola, recoges el resto.
-
-### 3.3 Economía de Puntos
+### 6.3 Economía de Puntos
 
 Matar zombies da puntos. Los puntos son individuales — cada jugador tiene los suyos. Los puntos son la moneda para todo: comprar armas, abrir puertas, comprar perks. No se comparten automáticamente.
 
@@ -80,18 +187,9 @@ Esto es el motor de tensión social del juego. Cada punto que gastas es un punto
 
 > *Pendiente de definir en implementación: puntos por tipo de enemigo, precios de armas/puertas/perks, curva económica por oleada.*
 
-### 3.4 Armas
+### 6.4 Cómo se consiguen las armas
 
-Cada arma cambia cómo disparas sin cambiar cómo te mueves ni apuntas.
-
-| Arma | Disparo | Particularidad |
-|------|---------|----------------|
-| **Pistola** | Semi-automático, un proyectil | Arma base. Fiable, munición infinita |
-| **Metralleta** | Automático, ráfaga rápida | Mucho volumen de fuego, menos daño por bala |
-| **Escopeta** | Semi-automático, cono de proyectiles | Devastadora de cerca, inútil de lejos |
-| **Lanzacohetes** | Semi-automático, proyectil con explosión de área | Daño masivo pero **puede matar a compañeros** (fuego amigo) |
-
-Las armas se obtienen de dos formas:
+Se empieza con la pistola. Las armas se obtienen de dos formas:
 
 **Wall Buys**: ubicaciones fijas en las paredes del mapa. Cada una vende un arma concreta a un precio conocido. Siempre están ahí, siempre cuestan lo mismo. Son la opción segura y predecible.
 
@@ -99,7 +197,7 @@ Las armas se obtienen de dos formas:
 
 Cualquier jugador puede comprar la misma arma de una wall buy — no es exclusiva. El conflicto social no viene de "te la quito" sino de "¿gasto mis puntos en esto o en otra cosa?".
 
-### 3.5 Perks
+### 6.5 Perks
 
 Máquinas repartidas por el mapa que venden mejoras permanentes (duran toda la partida, se pierden al morir). Cada perk tiene una ubicación fija, lo que obliga a moverse a zonas concretas del mapa para comprarlo — exponiéndote.
 
@@ -107,7 +205,7 @@ Máquinas repartidas por el mapa que venden mejoras permanentes (duran toda la p
 
 > *Pendiente de definir en implementación: catálogo de perks concretos (tipo Juggernog/Speed Cola), precios, ubicaciones, límite de perks activos simultáneos.*
 
-### 3.6 Puertas y Progresión del Mapa
+### 6.6 Puertas y Progresión del Mapa
 
 El mapa empieza parcialmente cerrado. Los jugadores comienzan en una zona inicial pequeña. Las puertas bloquean el acceso a nuevas zonas que contienen wall buys, perk machines, la Mystery Box y más espacio para maniobrar.
 
@@ -115,7 +213,7 @@ Abrir una puerta cuesta puntos del jugador que la compra, pero el beneficio es p
 
 > *Pendiente de definir en implementación: layout del mapa, número de puertas, precios por puerta, qué contiene cada zona.*
 
-### 3.7 Mecánicas Sociales Permanentes
+### 6.7 Mecánicas Sociales Permanentes
 
 Estas mecánicas están siempre activas. Son las que definen la identidad del juego desde el primer minuto.
 
@@ -127,7 +225,7 @@ Estas mecánicas están siempre activas. Son las que definen la identidad del ju
 
 **Héroe Caído + Revive con Sacrificio**: cuando un jugador llega a 0 HP, no muere inmediatamente. Cae al suelo en estado herido. Los compañeros pueden acercarse y revivirlo, pero revivir cuesta: le das un corazón de tu propia vida. Si tienes 3 HP, tu amigo revive con 1 y tú te quedas con 2. Si solo te queda 1 de vida, revivirlo te mata a ti. Esto genera los momentos más intensos del juego: el heroísmo real de sacrificarte, o la traición de dejarlo morir porque "no me podía arriesgar".
 
-### 3.8 Eventos de Oleada
+### 6.8 Eventos de Oleada
 
 Además de traer más y mejores enemigos, ciertas oleadas traen un evento que cambia la dinámica social de golpe. Los eventos son aleatorios o están asignados a oleadas concretas. Hacen que cada partida sea distinta.
 
@@ -155,28 +253,15 @@ El mapa se queda a oscuras. Solo se ve un pequeño radio alrededor de cada jugad
 
 El momento: el portador se asusta, sale corriendo, y deja a los demás a ciegas gritando "¡Jaime, vuelve con la luz que no veo nada!".
 
-### 3.9 Entre Oleadas
+### 6.9 Entre Oleadas
 
-Pausa de 3-5 segundos. Los jugadores pueden reposicionarse, comprar en wall buys y perk machines, y prepararse para la siguiente oleada. No hay mecánica activa entre oleadas en el MVP. En el futuro se contempla añadir votación de suministros o elección de mejoras.
+Pausa de 3-5 segundos. Los jugadores pueden reposicionarse, comprar en wall buys y perk machines, y prepararse para la siguiente oleada. De momento no hay mecánica activa entre oleadas. En el futuro se contempla añadir votación de suministros o elección de mejoras.
 
-### 3.10 Controles
-
-| Input | Acción |
-|-------|--------|
-| WASD | Moverse (8 direcciones) |
-| Ratón | Apuntar (rotación del personaje) |
-| Click izquierdo | Disparar (mantener para automáticas) |
-| Q | Cambiar arma |
-| E (cerca de aliado herido) | Revivir compañero |
-| F / Click en objeto | Interactuar (comprar arma, abrir puerta, comprar perk) |
-
----
-
-## 4. Enemigos
+### 6.10 Enemigos
 
 Los enemigos son experimentos fallidos liberados en la caja. Cada tipo tiene un comportamiento distinto. La dificultad escala por combinación de tipos, no por inflar stats. Cada enemigo da puntos al morir.
 
-### Catálogo
+#### Catálogo
 
 | Enemigo | Cómo se comporta | Cuánto aguanta | Lo peligroso que es |
 |---------|-------------------|----------------|---------------------|
@@ -188,7 +273,7 @@ Los enemigos son experimentos fallidos liberados en la caja. Cada tipo tiene un 
 
 > *Pendiente de definir en implementación: puntos que otorga cada tipo de enemigo, cantidad de enemigos por oleada, fórmula de escalado.*
 
-### Curva de aparición
+#### Curva de aparición
 
 Las oleadas tempranas solo tienen zombies básicos. Cada cierto número de oleadas, un tipo nuevo entra en la rotación. A partir de la oleada 30+, todos los tipos aparecen mezclados y la dificultad viene del volumen y las combinaciones.
 
@@ -203,41 +288,13 @@ Las oleadas tempranas solo tienen zombies básicos. Cada cierto número de olead
 
 ---
 
-## 5. Modos de Juego
+## 7. Otros Modos
 
-Todos los modos comparten las mecánicas de la sección 3 (movimiento, disparo, armas, daño). Cada modo define sus propias reglas de sesión.
+### 7.1 Team Deathmatch
 
-### 5.1 Endless (PvE Cooperativo) — PRIORIDAD 1
+Dos equipos de hasta 4, con las reglas del Deathmatch y puntuación por equipo. El fuego amigo está por decidir.
 
-El modo principal. 2-4 jugadores cooperan para sobrevivir oleadas infinitas. No hay victoria: el objetivo es llegar lo más lejos posible.
-
-| | |
-|---|---|
-| **Jugadores** | 2-4 (cooperativo) |
-| **Duración** | Hasta que todos mueran |
-| **Oleadas** | Infinitas, dificultad progresiva |
-| **Objetivo** | Sobrevivir el mayor número de oleadas |
-| **Derrota** | Todos los jugadores muertos (heridos sin revivir cuentan) |
-| **Eventos** | Se activan aleatoriamente o en oleadas predefinidas |
-| **Economía** | Puntos individuales por kills, wall buys, mystery box, perks, puertas |
-
-### 5.2 Deathmatch (PvP) — PRIORIDAD 2
-
-Todos contra todos. Mismas mecánicas de combate, sin enemigos IA.
-
-| | |
-|---|---|
-| **Jugadores** | 2-4 (competitivo) |
-| **Duración** | Por tiempo (5 min) o por kills |
-| **Respawn** | Sí (con invulnerabilidad breve) |
-| **Armas** | Solo por pick-up en mapa |
-| **Victoria** | Más kills al terminar |
-
-### 5.3 Team Deathmatch — PRIORIDAD 3
-
-Variante de Deathmatch en equipos (2v2). Mismas mecánicas, puntuación por equipo.
-
-### 5.4 Modos Híbridos — FUTURO
+### 7.2 Modos híbridos
 
 Ideas exploradas, no comprometidas para implementación cercana:
 
@@ -249,15 +306,15 @@ Estos modos requieren que la infraestructura de red soporte cambio de equipo en 
 
 ---
 
-## 6. Progresión y Recompensas
+## 8. Progresión y Recompensas
 
-### 6.1 Dentro de la partida
+### 8.1 Dentro de la partida (Zombies)
 
 El jugador empieza con la pistola y 3 HP. A lo largo de la partida progresa mediante la economía de puntos: compra armas mejores en wall buys o prueba suerte en la Mystery Box, desbloquea zonas del mapa abriendo puertas, y adquiere perks que mejoran sus capacidades. Las armas compradas no se pierden: se acumulan y se ciclan con Q. Esta progresión económica crea una curva de poder que compensa la dificultad creciente de las oleadas.
 
 Los eventos de oleada también funcionan como progresión: el jugador quiere llegar a oleadas altas porque sabe que ahí pasan cosas nuevas que no ha visto.
 
-### 6.2 Entre partidas
+### 8.2 Entre partidas
 
 La meta-progresión existe para dar razones de volver, no para dar ventaja.
 
@@ -273,7 +330,7 @@ La meta-progresión existe para dar razones de volver, no para dar ventaja.
 
 ---
 
-## 7. Estilo Visual y Arte
+## 9. Estilo Visual y Arte
 
 ### Estilo actual
 
@@ -300,9 +357,9 @@ Boxhead (simplicidad, legibilidad), Call of Duty Zombies (estructura de mapa con
 
 ---
 
-## 8. Áreas Pendientes de Diseño Detallado
+## 10. Áreas Pendientes de Diseño Detallado
 
-Las siguientes áreas tienen su dirección definida pero requieren diseño específico durante la implementación de la Fase 3.
+Las siguientes áreas tienen su dirección definida pero requieren diseño específico en la revisión de diseño o al implementarlas.
 
 ### Sistema de Números / Balance
 
@@ -322,11 +379,11 @@ El mapa sigue el modelo de zonas desbloqueables por puertas. Los principios de d
 
 ---
 
-## 9. Contenido y Alcance (MVP)
+## 11. Alcance de Zombies completo
 
-Lo mínimo para que el juego sea jugable y divertido. Todo lo demás es posterior.
+Contenido previsto para Zombies una vez validados el Deathmatch mínimo y una primera versión corta de Zombies. El recorte definitivo se decide en la revisión de diseño ([#7](https://github.com/rubenhig/ZombieBox/issues/7)).
 
-### MVP incluye
+### Incluye
 
 - Modo Endless funcional (2-4 jugadores online)
 - Movimiento, apuntado y disparo
@@ -344,17 +401,17 @@ Lo mínimo para que el juego sea jugable y divertido. Todo lo demás es posterio
 - Pausa entre oleadas (reposicionamiento y compras)
 - 1 mapa con zonas desbloqueables
 
-### MVP NO incluye
+### No incluye
 
-- Modos PvP (Deathmatch, Team DM, Híbridos)
+- Modos híbridos
 - Meta-progresión (logros, cosméticos, leaderboards)
-- Matchmaking automático (conexión por IP en MVP)
+- Matchmaking automático (conexión por IP de momento)
 - Mecánicas activas entre oleadas
 - Vista isométrica
 - Audio/música definitivos (placeholders aceptables)
 - Más de un mapa
 
-### Lista de assets estimada (MVP)
+### Lista de assets estimada
 
 | Tipo | Cantidad | Notas |
 |------|----------|-------|
@@ -368,53 +425,15 @@ Lo mínimo para que el juego sea jugable y divertido. Todo lo demás es posterio
 
 ---
 
-## 10. Plan de Producción
+## 12. Plan de Producción
 
-### Hitos
-
-```
-[Fase 1] Prototipo base                    ✅ Hecho
-         Servidor dedicado + clientes conectados
-         Movimiento, disparo, oleadas básicas
-
-[Fase 2] Netcode avanzado                  🔄 En progreso
-         Client-side prediction
-         Entity interpolation
-         Lag compensation
-
-[Fase 3] MVP jugable
-         Sistema de puntos y economía
-         Wall buys, Mystery Box, Perk machines
-         Mapa con puertas desbloqueables
-         Mecánicas sociales (body blocking, fuego amigo)
-         Héroe Caído + Revive
-         5 tipos de enemigos
-         4 armas completas
-         Eventos de oleada (4 eventos)
-         Curva de dificultad por oleadas
-
-[Fase 4] Backend e infraestructura
-         Autenticación, matchmaking (Nakama)
-         Orquestación de servidores
-         Leaderboards y estadísticas
-
-[Fase 5] Modos adicionales
-         Deathmatch, Team Deathmatch
-         Modos híbridos (Infección, Traidor)
-
-[Fase 6] Profundidad y polish
-         Meta-progresión (logros, cosméticos)
-         Más mapas
-         Evaluación de migración visual (isométrica)
-         Audio y música definitivos
-         Balanceo
-```
+Los hitos y su orden están en [roadmap.md](./roadmap.md). Las tareas, en las [issues](https://github.com/rubenhig/ZombieBox/issues).
 
 ---
 
 ## Banco de Ideas (No priorizadas)
 
-Ideas exploradas durante el diseño que no entran en el MVP pero se guardan para futuras fases.
+Ideas exploradas durante el diseño que no entran en el alcance actual pero se guardan para futuras fases.
 
 ### Eventos de oleada adicionales
 

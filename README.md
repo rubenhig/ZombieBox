@@ -3,9 +3,9 @@
 [![Godot Engine](https://img.shields.io/badge/Godot-4.x-blue.svg)](https://godotengine.org)
 [![C#](https://img.shields.io/badge/C%23-Mono-green.svg)](https://www.mono-project.com/)
 
-ZombieBox is a cooperative top-down shooter with online multiplayer support, built with Godot Engine and C#.
+ZombieBox is an online top-down shooter with several game modes on a shared base, built with Godot Engine and C#.
 
-Survive endless waves of enemies with up to 4 players on a dedicated server architecture.
+The first planned mode is Deathmatch, followed by co-op Zombies. The current build is a zombie wave prototype running on dedicated servers.
 
 ## Getting Started
 
