@@ -4,7 +4,7 @@ using Godot;
 public static class PlayerSettings
 {
     // Las pruebas no deben pisar los ajustes de quien juega en este ordenador.
-    private static string Path => LaunchOptions.Probe == null ? "user://settings.cfg" : $"user://settings-{LaunchOptions.Probe}.cfg";
+    private static string Path => LaunchOptions.Probe == null ? "user://settings.cfg" : $"user://settings-{LaunchOptions.Probe}-{LaunchOptions.Port}.cfg";
     private const string Section = "online";
 
     public static string Name { get; set; } = "";

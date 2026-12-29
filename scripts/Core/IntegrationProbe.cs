@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 public partial class IntegrationProbe : Node
 {
     private const double StepTimeout = 30;
+    /// <summary>Morir ante los zombis puede llevar dos oleadas.</summary>
+    private const double ZombiesEndTimeout = 90;
     private SessionSystem Session => GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
     private GameState State => Session.GetNode<GameStateManager>("Managers/GameStateManager").CurrentState;
     private Player Me => Session?.Players.FirstOrDefault(p => p.Name == Multiplayer.GetUniqueId().ToString());
@@ -49,10 +51,10 @@ public partial class IntegrationProbe : Node
     {
         await Until("empieza con dos jugadores", () => Session != null && State == GameState.Playing && Session.Players.Count() == 2);
         await Until("aparecen enemigos", () => Count("enemies") > 0);
-        await Until("acaba al morir todos", () => State == GameState.GameOver && Session.AlivePlayers == 0);
+        await Until("acaba al morir todos", () => State == GameState.GameOver && Session.AlivePlayers == 0, ZombiesEndTimeout);
         await Until("se reinicia con los dos vivos", () => State == GameState.Playing && Session.AlivePlayers == 2);
         await Until("descuenta al que se va", () => Session.Players.Count() == 1 && Session.AlivePlayers == 1);
-        await Until("acaba al morir el que queda", () => State == GameState.GameOver);
+        await Until("acaba al morir el que queda", () => State == GameState.GameOver, ZombiesEndTimeout);
         await Until("vuelve a la sala al quedarse vacío", () => State == GameState.WaitingToStart && Session.Players.Count() == 0 && Count("enemies") == 0);
     }
 
@@ -61,14 +63,19 @@ public partial class IntegrationProbe : Node
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         await MovesAndSeesOther();
         await Until("recibe enemigos", () => Count("enemies") > 0);
-        await Until("ve el final", () => State == GameState.GameOver && !Me.IsAlive);
+        await Until("ve el final", () => State == GameState.GameOver && !Me.IsAlive, ZombiesEndTimeout);
 
-        if (leavesAfterRestart) Session.RequestRestart();
+        if (leavesAfterRestart)
+        {
+            // Si se pide al instante, el otro cliente puede no llegar a ver el final.
+            await Seconds(2);
+            Session.RequestRestart();
+        }
         await Until("vuelve a jugar sin reconectar", () => State == GameState.Playing && Me.IsAlive && Me.Health == Player.MaxHealth);
         if (leavesAfterRestart) { await Seconds(1); return; }
 
         await Until("desaparece quien se va", () => Session.Players.Count() == 1);
-        await Until("ve el segundo final", () => State == GameState.GameOver);
+        await Until("ve el segundo final", () => State == GameState.GameOver, ZombiesEndTimeout);
     }
 
     private async Task MovesAndSeesOther()
