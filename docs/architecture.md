@@ -11,10 +11,10 @@ Shooter top-down online en Godot 4.5 y C#, con varios modos sobre una base comú
 ```
 Clientes (Godot)  <-- ENet/UDP -->  Servidor dedicado (Godot headless)
         \                                   /
-         \------ HTTPS --> Backend <-------/      M7, repositorio aparte
+         \------ HTTPS --> Backend <-------/      M8, repositorio aparte
 ```
 
-Hasta M7 los clientes se conectan por IP. El plan del backend está en [nakama-integration.md](./nakama-integration.md).
+Hasta M8 los clientes se conectan por IP. El plan del backend está en [nakama-integration.md](./nakama-integration.md).
 
 ### Principios
 

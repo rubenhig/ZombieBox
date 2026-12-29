@@ -1,6 +1,6 @@
 # Guía visual provisional
 
-Para el MVP. El estilo definitivo se decide en M8. Para ver el resultado: `tools/screens.sh`.
+Para el MVP. El estilo definitivo se decide en M9. Para ver el resultado: `tools/screens.sh`.
 
 **Orden de lectura**: primero los personajes y las balas, luego las paredes, y al final el suelo.
 
