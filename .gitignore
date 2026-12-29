@@ -27,3 +27,6 @@ server_status.txt
 # Ajustes y resúmenes de pruebas locales
 tuning.json
 playtests/
+
+# Versiones exportadas
+build/

@@ -70,4 +70,6 @@ jobs:
           [ "$(docker wait server)" = 0 ] || ok=1
           grep PROBE stays.log leaves.log || true
           docker logs server 2>&1 | grep PROBE || true
+          # El servidor no debe dar errores mientras se juega.
+          if docker logs server 2>&1 | sed '/^PROBE server: OK/q' | grep -E '^(ERROR|SCRIPT ERROR)|Exception' | grep -v 'max channels: 0'; then ok=1; fi
           [ $ok = 0 ] || { cat stays.log leaves.log; docker logs server; exit 1; }

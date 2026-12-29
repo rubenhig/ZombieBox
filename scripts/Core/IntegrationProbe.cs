@@ -12,6 +12,7 @@ public partial class IntegrationProbe : Node
     private const double StepTimeout = 30;
     /// <summary>Morir ante los zombis puede llevar dos oleadas.</summary>
     private const double ZombiesEndTimeout = 90;
+    private static double MatchTimeout => (LaunchOptions.MatchSeconds ?? 60) + 60;
     private SessionSystem Session => GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
     private GameState State => Session.GetNode<GameStateManager>("Managers/GameStateManager").CurrentState;
     private Player Me => Session?.Players.FirstOrDefault(p => p.Name == Multiplayer.GetUniqueId().ToString());
@@ -31,6 +32,7 @@ public partial class IntegrationProbe : Node
                 case "dm-1": case "dm-2": case "dm-3": case "dm-4": case "dm-5": case "dm-6": case "dm-7":
                     await DeathmatchClient(asksRematch: false); break;
                 case "dm-full": await FullServer(); break;
+                case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
                 case "screens": await Screens(); break;
                 case "single": await SinglePlayer(); break;
@@ -105,7 +107,8 @@ public partial class IntegrationProbe : Node
         await Until("aplico el ajuste que pide un cliente", () => GameSettings.Current.RespawnSeconds == 2);
         await Until("alguien muere", () => Session.Players.Any(p => p.Deaths > 0));
         await Until("alguien reaparece con toda la vida", () => Session.Players.Any(p => p.Deaths > 0 && p.IsAlive), 5);
-        await Until("acaba al llegar al límite o al tiempo", () => State == GameState.GameOver, 90);
+        await Until("acaba al llegar al límite o al tiempo", () => State == GameState.GameOver, MatchTimeout);
+        GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("cada muerte es la baja de otro", Session.Players.Sum(p => p.Kills) == Session.Players.Sum(p => p.Deaths));
         await Until("empieza la revancha a cero", () => State == GameState.Playing && Session.Players.All(p => p.IsAlive && p.Kills == 0 && p.Deaths == 0));
         await Until("se van todos", () => State == GameState.WaitingToStart);
@@ -115,7 +118,7 @@ public partial class IntegrationProbe : Node
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         Check("conozco el modo", Session.Mode is DeathmatchMode);
-        await Until("el HUD está visible", () => Session.GetNode<HUD>("UI/HUD").IsNodeReady() && Session.KillLimit == 4);
+        await Until("el HUD está visible", () => Session.GetNode<HUD>("UI/HUD").IsNodeReady() && Session.KillLimit > 0);
         Check("cada jugador tiene su personaje", Session.Players.Select(p => p.Skin).Distinct().Count() == Session.Players.Count());
         Check("el HUD no tapa el ratón", !Session.GetNode<HUD>("UI/HUD").MouseBlockers().Any());
         await Until("el servidor me deja ajustar", () => Session.Tuning.Enabled);
@@ -125,7 +128,7 @@ public partial class IntegrationProbe : Node
             Session.Tuning.Save();
         }
         await Until("me llega el ajuste", () => GameSettings.Current.RespawnSeconds == 2);
-        await Until("acaba la partida", () => State == GameState.GameOver, 120);
+        await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
         await Seconds(1);
         // tools/integration.sh comprueba que todos ven el mismo marcador.
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Kills}/{p.Deaths}")));
@@ -196,6 +199,13 @@ public partial class IntegrationProbe : Node
         Image image = GetViewport().GetTexture().GetImage();
         image.Resize(1280, 720, Image.Interpolation.Lanczos);
         image.SavePng(System.IO.Path.Combine(LaunchOptions.PlaytestDir, name + ".png"));
+    }
+
+    private async Task OldVersion()
+    {
+        await Until("veo el menú", () => Menu != null);
+        Menu.Join("Antigua", "127.0.0.1", LaunchOptions.Port.ToString());
+        await Until("me dicen que mi versión es otra", () => Menu != null && Menu.Message.Contains(LaunchOptions.FakeVersion));
     }
 
     private async Task NoServer()

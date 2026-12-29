@@ -39,6 +39,9 @@ public static class LaunchOptions
     /// <summary>Prueba de integración que debe ejecutar este proceso (ver tools/integration.sh).</summary>
     public static string Probe => Value("--probe");
 
+    /// <summary>Se hace pasar por otra versión, para probar que el servidor la rechaza.</summary>
+    public static string FakeVersion => Value("--fake-version");
+
     private static bool Has(string name) => Array.IndexOf(Args, name) >= 0;
 
     private static double Number(string name) =>

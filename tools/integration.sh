@@ -33,6 +33,7 @@ run leaves --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 for c in dm-asks dm-1 dm-2 dm-3; do run "$c" --connect 127.0.0.1 --port "$((port + 1))" --bot "${bad_net[@]}"; done
 
 run dm-full --port "$((port + 1))"
+run old-version --port "$((port + 1))" --fake-version 0.0.1
 run no-server --port "$((port + 2))"
 
 failed=0

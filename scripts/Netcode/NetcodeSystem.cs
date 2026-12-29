@@ -97,7 +97,15 @@ namespace ZombieBox.Netcode
 
         public override void _PhysicsProcess(double delta)
         {
-            if (_isServer) ServerTick();
+            if (_isServer)
+            {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                ServerTick();
+                double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                Stats.Ticks++;
+                Stats.TickMsSum += ms;
+                Stats.TickMsMax = Math.Max(Stats.TickMsMax, ms);
+            }
             else ClientTick();
             _link.Flush(delta);
 
