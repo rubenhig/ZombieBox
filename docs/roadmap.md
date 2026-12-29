@@ -14,6 +14,28 @@ El detalle y el estado viven en las [issues](https://github.com/rubenhig/ZombieB
 | M7 · Backend y servidores | Login, matchmaking y servidores bajo demanda | M1, M5 |
 | M8 · Profundidad y pulido | Metaprogresión, arte y audio | M6, M7 |
 
+## Definición del MVP
+
+El MVP es el final de **M4**: un grupo de 2 a 8 amigos descarga el juego, entra a un servidor por internet y juega partidas de Deathmatch que se sienten justas y dan ganas de repetir.
+
+**Incluye**
+
+- Menú, conexión por IP, nombre de jugador, sala de espera, partida, resultados y revancha.
+- Un mapa, pistola y metralleta, respawn, marcador y niebla de guerra.
+- Predicción, interpolación y compensación de lag.
+- Aspecto coherente, aunque provisional: personajes distinguibles, animaciones básicas, efectos y sonido.
+- Builds para Windows y macOS, y servidor dedicado en Docker.
+
+**No incluye**: Zombies (el prototipo actual se conserva, sin ampliarlo), backend, cuentas, matchmaking, equipos, mando, móvil ni arte definitivo.
+
+**Está terminado cuando**
+
+1. Una partida completa con 8 clientes automáticos acaba sin errores.
+2. Con 100 ms de latencia y 2 % de pérdida, el movimiento propio es inmediato y los disparos cumplen el margen fijado en la prueba de netcode.
+3. Los clientes no reciben la posición de rivales ocultos, si así se decide en #47.
+4. Las builds arrancan y se conectan a un servidor remoto.
+5. Se ha probado con amigos. Este punto no se puede automatizar.
+
 ## Decisiones tomadas
 
 - **Varios modos sobre una base común.** Primero Deathmatch, después Zombies.
@@ -25,7 +47,12 @@ De M5 en adelante el alcance es provisional.
 
 ## Forma de trabajar
 
-1. Se coge una issue de la columna **Lista**: no tiene bloqueos.
-2. Una rama y una PR a `develop` por issue, con `Closes #N`.
-3. Al cerrarla, las issues que quedan sin bloqueos pasan de **Backlog** a **Lista**.
-4. Las issues con etiqueta `decisión` terminan con la decisión escrita en el GDD o en la arquitectura.
+Claude avanza de forma autónoma, issue a issue, hasta completar el MVP.
+
+1. Se coge la siguiente issue de **Lista**. Si es demasiado grande o ambigua, se divide o se concreta antes de empezar.
+2. Una rama y una PR a `develop` por issue, con `Closes #N` y la prueba de que cada criterio se cumple.
+3. Se fusiona solo si la CI pasa y se ha comprobado ejecutando el juego, con servidor y clientes cuando afecte a la red.
+4. Las decisiones se toman según el GDD y se escriben en él o en la arquitectura, con el motivo.
+5. Los fallos que aparezcan por el camino se arreglan o se registran como issue.
+
+**Se consulta antes de**: gastar dinero o crear cuentas, cambiar de motor, cambiar la visión del GDD o el alcance del MVP, publicar una versión y borrar algo que no se pueda recuperar.
