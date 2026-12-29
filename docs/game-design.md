@@ -151,6 +151,8 @@ Más armas, armas repartidas por el mapa, equipos, progresión y matchmaking.
 
 ### 6.1 Reglas del modo
 
+> En este modo la vida se cuenta en **corazones**: 3 al empezar. Cada uno equivale a 34 puntos de la escala común de 100 ([D5](./decisions.md)).
+
 2-4 jugadores cooperan para sobrevivir oleadas infinitas. No hay victoria: el objetivo es llegar lo más lejos posible.
 
 | | |
