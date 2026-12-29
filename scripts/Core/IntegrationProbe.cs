@@ -230,7 +230,7 @@ public partial class IntegrationProbe : Node
             await Until("se sortea", () => Session != null && State == GameState.Drawing);
             Check("no repite la combinación anterior", Session.Setup.ToString() != last);
             last = Session.Setup.ToString();
-            Check("el mapa tiene buen tamaño", Raffle.Options(Session.Players.Any() ? Session.Players.Count() : 2).Contains(Session.Setup));
+            Check("el mapa tiene buen tamaño", Raffle.Options(System.Math.Max(2, LaunchOptions.Bots)).Contains(Session.Setup));
             await Until("se juega", () => State == GameState.Playing);
             await Until("acaba", () => State == GameState.GameOver, 90);
         }

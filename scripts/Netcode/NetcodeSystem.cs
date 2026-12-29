@@ -530,8 +530,13 @@ namespace ZombieBox.Netcode
             }
             // Con las barricadas de ese tick, que es con las que decidió el servidor.
             Barricades.SetTick(tick);
-            if (received.TryGetValue(ViewedId, out Vector2 mine))
-                Stats.Leaks += received.Count(r => r.Key != ViewedId && !CanSee(mine, r.Value));
+            // En el sorteo el mapa ya es otro y las posiciones que llegan son las de la partida anterior.
+            if (Playing && received.TryGetValue(ViewedId, out Vector2 mine))
+            {
+                int leaks = received.Count(r => r.Key != ViewedId && !CanSee(mine, r.Value));
+                if (leaks > 0) GD.Print($"FUGA tick={tick} ronda={_gameState.RoundStart} estado={_gameState.CurrentState} partida={_gameState.Setup} yo={mine} otros={string.Join(" ", received.Values)}");
+                Stats.Leaks += leaks;
+            }
             Barricades.SetTick(Tick);
         }
 
