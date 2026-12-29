@@ -1,5 +1,7 @@
 # ZombieBox Phase 2: Professional Netcode Implementation Plan
 
+> **Documento histórico, pendiente de revisar en M1.** Las fases 0 a 2 tienen código, pero la predicción no llega a activarse. La compensación de lag pasa al hito de PvP (M6). El orden vigente está en [roadmap.md](../roadmap.md).
+
 ## Executive Summary
 
 This plan implements the "Trinity of Multiplayer" (Client-Side Prediction, Entity Interpolation, Lag Compensation) in 5 incremental phases. Each phase is independently testable and committable, ensuring the codebase remains functional throughout implementation.
@@ -314,7 +316,7 @@ If critical bugs emerge:
 
 ## Post-Implementation
 
-1. Update `/docs/ARCHITECTURE.md` with Phase 2 components
+1. Update `/docs/architecture.md` with Phase 2 components
 2. Create `/docs/PHASE2_IMPLEMENTATION_NOTES.md` (lessons learned)
 3. Write `/docs/PHASE2_PERFORMANCE_REPORT.md` (test results)
 4. Update README.md with new testing procedures

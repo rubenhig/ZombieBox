@@ -65,7 +65,7 @@
 
 ## 2. Análisis de Necesidades
 
-### 2.1 Necesidades Identificadas (del ARCHITECTURE.md)
+### 2.1 Necesidades Identificadas (del architecture.md)
 
 Basado en la arquitectura actual de ZombieBox (Sección 0.3), se identifican las siguientes necesidades para la Fase 4:
 
