@@ -175,8 +175,9 @@ public partial class IntegrationProbe : Node
             Check("puntúa quien queda vivo", round.RoundWinner == (Session.Players.FirstOrDefault(p => p.IsAlive)?.DisplayName ?? ""));
             await Until("empieza otra con todos vivos", () => !round.RoundOver && Session.Players.All(p => p.IsAlive && p.Health == Player.MaxHealth) || State != GameState.Playing);
         }
-        GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}");
+        GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}; señuelos {Session.Decoys.Thrown}");
         Check("se han puesto barricadas", Session.Barricades.Placed > 0);
+        Check("se han lanzado señuelos", Session.Decoys.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
@@ -259,12 +260,18 @@ public partial class IntegrationProbe : Node
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Session.Mode is LastStandingMode, 60);
         int Tick() => Session.Netcode.Tick;
-        await Until("elijo dónde poner una barricada", () => Me.Input.Placing);
+        await Until("elijo dónde poner una barricada", () => Me.Input.Holding == Item.Barricade);
         await Seconds(0.3);
         await Shot("ronda-preparacion");
         await Until("la tengo montada", () => Session.Barricades.All.Any(b => b.IsUp(Tick())));
         await Seconds(0.3);
         await Shot("ronda-barricada");
+        await Until("voy a lanzar el señuelo", () => Me.Input.Holding == Item.Decoy || !Me.IsAlive);
+        await Seconds(0.3);
+        await Shot("ronda-senuelo-apuntar");
+        await Until("el señuelo suena", () => Session.Decoys.All.Any(d => Tick() > d.StartTick) || !Me.IsAlive);
+        await Seconds(0.3);
+        await Shot("ronda-senuelo");
         await Until("la caja se está cerrando", () => Session.Mode.SafeArea(Tick()) is { } a && a.Size.X < Session.Level.Bounds.Value.Size.X * 0.7f, 120);
         await Shot("ronda-caja");
         await Until("caigo y sigo a otro", () => !Me.IsAlive && Session.Viewed != Me || State != GameState.Playing, 120);

@@ -22,3 +22,6 @@ properties/5/replication_mode = 2
 properties/6/path = NodePath(".:Barricades")
 properties/6/spawn = true
 properties/6/replication_mode = 2
+properties/7/path = NodePath(".:Decoys")
+properties/7/spawn = true
+properties/7/replication_mode = 2

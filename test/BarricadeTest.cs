@@ -31,9 +31,9 @@ namespace ZombieBox.Test
             var wall = new Rect2(640 - 12, 256, 24, 128);
             AssertThat(BarricadeRules.Fits(wall, Bounds, Corridor(192), Nobody)).IsTrue();
             AssertThat(BarricadeRules.Fits(wall, Bounds, Corridor(128), Nobody)).IsFalse();
-            // Con otra enfrente ya no queda hueco.
-            Rect2[] withAnother = Corridor(192).Append(new Rect2(640 - 12, 320 + 64, 24, 64)).ToArray();
-            AssertThat(BarricadeRules.Fits(new Rect2(640 - 12, 256, 24, 128), Bounds, withAnother, Nobody)).IsFalse();
+            // Una segunda detrás, pegada a la otra pared, no deja sitio para pasar entre las dos.
+            Rect2[] withAnother = Corridor(192).Append(new Rect2(640 + 20, 256 + 64, 24, 128)).ToArray();
+            AssertThat(BarricadeRules.Fits(wall, Bounds, withAnother, Nobody)).IsFalse();
         }
 
         [TestCase]
@@ -42,13 +42,24 @@ namespace ZombieBox.Test
             // El servidor lo hace dentro de un tick de 16 ms.
             var bounds = new Rect2(0, 0, 2560, 1536);
             Rect2[] walls = Enumerable.Range(0, 30).Select(i => new Rect2(128 + i % 6 * 400, 128 + i / 6 * 256, 192, 64)).ToArray();
-            var rect = new Rect2(1088, 224, 24, 128);
-            BarricadeRules.Fits(rect, bounds, walls, Nobody);
+            var rect = new Rect2(1212, 224, 24, 128);
+            AssertThat(BarricadeRules.Fits(rect, bounds, walls, Nobody)).IsTrue();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 20; i++) BarricadeRules.Fits(rect, bounds, walls, Nobody);
             double each = watch.Elapsed.TotalMilliseconds / 20;
             GD.Print($"BarricadeRules.Fits: {each:F2} ms");
             AssertThat(each < 8).IsTrue();
+        }
+
+        [TestCase]
+        public void LeavesNoGapWhereAPlayerWouldGetStuck()
+        {
+            // A 32 px de la pared: se pega a ella o se aparta lo bastante para pasar.
+            var wall = new[] { new Rect2(0, 0, 64, 640) };
+            var rect = new Rect2(96, 300, 128, 24);
+            AssertThat(BarricadeRules.Fits(rect, Bounds, wall, Nobody)).IsFalse();
+            float gap = BarricadeRules.Slide(rect, Bounds, wall, Nobody).Position.X - 64;
+            AssertThat(gap == 0 || gap >= 44).IsTrue();
         }
 
         [TestCase]

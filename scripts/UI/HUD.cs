@@ -154,8 +154,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
 
         WeaponHolder weapons = me.Weapons;
-        _items.Text = mode.Barricades == 0 ? "" : me.Input.Placing ? "Clic para colocar · clic derecho cancela" : $"[1]  Barricadas: {me.Barricades}";
-        _items.Modulate = me.Barricades > 0 ? Colors.White : Ui.Muted;
+        _items.Text = mode.Barricades == 0 ? "" : me.Input.Holding != Item.None ? "Clic para colocar · clic derecho cancela" : $"[1] Barricadas: {me.Barricades}    [2] Señuelo: {me.Decoys}";
+        _items.Modulate = me.Barricades + me.Decoys > 0 ? Colors.White : Ui.Muted;
         _weapon.Text = weapons.Current.DisplayName;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";
         _ammo.Modulate = !weapons.Reloading && weapons.Ammo <= weapons.Current.MagazineSize / 4 ? Ui.Danger : Colors.White;

@@ -45,6 +45,9 @@ public class VisibilityMap
 
     public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
 
+    /// <summary>Cuánto se puede avanzar en esa dirección sin tocar una pared, como mucho lo que mide.</summary>
+    public float FreeDistance(Vector2 from, Vector2 delta) => delta.Length() * Math.Min(1, FirstHit(from, delta));
+
     /// <summary>
     /// ¿Puede alguien en "viewer" ver parte de un cuerpo en "target"? Prueba también a los
     /// lados de ambos, a la distancia indicada, porque asomarse es moverse de lado.

@@ -28,5 +28,4 @@ grep -h '^LastStandingMode' "$logs/ls-server" || true
 grep -h '^RESULT' "$logs"/* | grep -oE 'server|corrections=[^)]*\)|leaks=[0-9]+|tick(Avg|Max)=[^ ]+' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
 # Más del 2 % de los snapshots con corrección es una desincronización, no un choque.
 grep -h '^RESULT rtt' "$logs"/* | grep -oE 'corrections=[0-9]+ \([0-9.]+' | awk -F'(' '$2 > 2 { print "desincronización: " $0 ")"; bad = 1 } END { exit bad }' || failed=1
-echo "avisos tardíos: $(grep -h '^RESULT' "$logs"/* | grep -oE 'lateBarricades=[0-9]+' | paste -sd' ' -)"
 [ $failed = 0 ] && echo "8 CLIENTES POR RONDAS: correcto" || { echo "8 CLIENTES POR RONDAS: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -8 "$logs/$n"; done; exit 1; }

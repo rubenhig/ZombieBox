@@ -54,9 +54,17 @@ El retraso de visión es de unos 15 ticks con 100 ms y 18 con 150 ms. Con más l
 
 **Decisión** ([#84](https://github.com/rubenhig/ZombieBox/issues/84)): una barricada se anuncia al colocarla y es sólida 0,7 s después, en un tick que todos conocen. Al romperse aguanta en pie 0,25 s, por lo mismo.
 
-**Por qué**: el aviso llega antes de que cuente, así que el cliente predice el choque en el mismo tick que el servidor. Con 8 jugadores, 100 ms y 2 % de pérdida hay entre 0 y 1 correcciones por partida.
+**Por qué**: el aviso llega antes de que cuente, así que el cliente predice el choque en el mismo tick que el servidor. Con 8 jugadores, 100 ms y 2 % de pérdida hay entre 0 y 1 correcciones por partida y cliente.
+
+**Huecos**: queda pegada a lo que tenga al lado o deja al menos 44 px. En un hueco más estrecho que el jugador, este se encajaba y vibraba 2 px, a destiempo entre cliente y servidor: hasta 462 correcciones en una partida.
 
 **Quién lo sabe**: el servidor se lo dice a cada uno cuando la ve. Enviarlas todas delataría dónde está quien las pone. Los que no la ven, si están cerca, oyen un golpe con posición aproximada.
+
+### Señuelo
+
+**Decisión** ([#85](https://github.com/rubenhig/ZombieBox/issues/85)): lo simula el servidor. Quien no lo ve recibe los mismos mensajes de ruido, con las mismas distancias, que por un jugador oculto. Solo quien lo tiene a la vista recibe el objeto.
+
+**Por qué**: si el cliente supiera que un ruido es falso, bastaría con mirar la red para no caer nunca.
 
 ## D2. Visión de 360 grados, impuesta por el servidor
 

@@ -32,8 +32,9 @@ public class BotControls : IControlSource
     {
         ControlState state = Decide(player);
         if (LaunchOptions.BotPush) return state;
-        state.Placing = player.Barricades > 0 && _tick % 240 is >= 40 and < 100;
-        state.Place = player.Barricades > 0 && _tick % 240 == 100;
+        // Prueba los objetos cada pocos segundos.
+        Item next = _tick / 240 % 3 == 1 ? Item.Decoy : Item.Barricade;
+        if (player.Stock(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
         if (_peaceful) return state;
         // Lo primero es no quedarse fuera de la caja.
         var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
