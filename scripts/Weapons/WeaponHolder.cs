@@ -4,7 +4,7 @@ using System.Linq;
 using ZombieBox.Netcode;
 
 /// <summary>
-/// Armas de un jugador: cadencia, cargador y recarga. Se ejecuta igual en el servidor, que
+/// Armas de un jugador: cuáles lleva, cadencia, cargador y recarga. Se ejecuta igual en el servidor, que
 /// decide, y en el cliente dueño, que así muestra su disparo sin esperar.
 /// </summary>
 public partial class WeaponHolder : Node
@@ -14,6 +14,7 @@ public partial class WeaponHolder : Node
     /// <summary>Si se pierde el aviso de recarga, el servidor empieza algo después: no se castiga.</summary>
     private const int ReloadToleranceTicks = 6;
 
+    /// <summary>Todas las del juego. Las que lleva están en Carried.</summary>
     [Export] public WeaponData[] Weapons { get; set; } = Array.Empty<WeaponData>();
 
     public int Index { get; private set; }
@@ -24,6 +25,18 @@ public partial class WeaponHolder : Node
     private int[] _ammo = Array.Empty<int>();
     private int _readyTick, _triggerUntilTick = -1, _reloadEndTick = -1;
     private bool _wasFiring;
+
+    private Loadout _carried = Loadout.Default;
+    /// <summary>Las que lleva encima. Lo decide el servidor.</summary>
+    public Loadout Carried
+    {
+        get => _carried;
+        set
+        {
+            _carried = value;
+            if (!value.Has(Index)) Select(value.First);
+        }
+    }
 
     public override void _Ready() => Refill();
 
@@ -37,13 +50,13 @@ public partial class WeaponHolder : Node
 
     public void Reset()
     {
-        Index = 0;
+        Index = _carried.First;
         Refill();
     }
 
     public void Select(int index)
     {
-        index = Mathf.PosMod(index, Weapons.Length);
+        if (index < 0 || index >= Weapons.Length) return;
         if (index != Index) _reloadEndTick = -1; // cambiar de arma cancela la recarga
         Index = index;
     }
@@ -54,7 +67,7 @@ public partial class WeaponHolder : Node
     /// </summary>
     public bool WantsToFire(int tick, ControlState controls)
     {
-        if (controls.SwitchWeapon) Select(Index + 1);
+        if (controls.SwitchWeapon) Select(Carried.Other(Index));
         if (Reloading && tick >= _reloadEndTick) FinishReload();
         if (controls.Reload || Ammo == 0) StartReload(tick);
 
@@ -66,7 +79,7 @@ public partial class WeaponHolder : Node
     /// <summary>Aplica lo que pide el comando si el arma lo permite. Es lo que valida el servidor.</summary>
     public bool Apply(PlayerCommand command)
     {
-        if (command.Weapon < Weapons.Length) Select(command.Weapon);
+        if (Carried.Has(command.Weapon)) Select(command.Weapon);
 
         if (command.Reload) StartReload(command.Tick);
         int tolerance = command.Reload ? 0 : ReloadToleranceTicks;
@@ -100,15 +113,16 @@ public partial class WeaponHolder : Node
 
     /// <summary>
     /// Dirección con la dispersión del arma, mayor en movimiento. Sale del jugador y del tick,
-    /// no de un sorteo, para que cliente y servidor obtengan la misma sin enviársela.
+    /// no de un sorteo, para que cliente y servidor obtengan la misma sin enviársela. Si son varios
+    /// proyectiles, cada uno cae en su parte del abanico.
     /// </summary>
-    public float SpreadAngle(PlayerCommand command, int playerId)
+    public float SpreadAngle(PlayerCommand command, int playerId, int pellet = 0)
     {
         float spread = Current.SpreadDegrees + Current.MovingSpreadDegrees * command.Move.LimitLength(1).Length();
         if (spread == 0) return command.Aim;
-        uint h = (uint)command.Tick * 2654435761u ^ (uint)playerId * 2246822519u;
+        uint h = (uint)command.Tick * 2654435761u ^ (uint)playerId * 2246822519u ^ (uint)pellet * 3266489917u;
         h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;
-        float random = h / (float)uint.MaxValue * 2 - 1;
+        float random = (pellet + h / (float)uint.MaxValue) / Current.Pellets * 2 - 1;
         return command.Aim + Mathf.DegToRad(spread) * random;
     }
 }

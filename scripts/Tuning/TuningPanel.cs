@@ -19,7 +19,10 @@ public partial class TuningPanel : CanvasLayer
         foreach (string side in new[] { "left", "top", "right", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 16);
         panel.AddChild(margin);
         var list = new VBoxContainer();
-        margin.AddChild(list);
+        // Con todas las armas no cabe en la pantalla.
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(610, 860), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        margin.AddChild(scroll);
+        scroll.AddChild(list);
 
         foreach (var group in Tuning.Values.GroupBy(v => v.Group))
         {

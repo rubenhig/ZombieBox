@@ -5,6 +5,7 @@ public class ZombiesMode : GameMode
 {
     public override string Summary => "Aguantad juntos todas las oleadas que podáis";
     public override string DefaultMap => MapInfo.Arena;
+    public override Loadout? FixedLoadout => Loadout.Default;
     public override bool CanHit(int shooter, Player victim) => false;
     public override bool IsOver => Session.AlivePlayers == 0;
 

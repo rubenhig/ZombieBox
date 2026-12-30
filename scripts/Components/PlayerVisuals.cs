@@ -26,7 +26,8 @@ public partial class PlayerVisuals : Node
     /// <summary>Ha puesto un pie en el suelo.</summary>
     public event System.Action Stepped;
 
-    private Node2D _feet;
+    private Node2D _feet, _barrel;
+    private WeaponData _barrelOf;
     private Vector2 _offset;
     private float _walked, _recoil, _hurt;
     private int _lastHealth = Player.MaxHealth;
@@ -40,6 +41,9 @@ public partial class PlayerVisuals : Node
         _feet.Draw += DrawFeet;
         VisualRoot.AddChild(_feet);
         VisualRoot.MoveChild(_feet, 0);
+        _barrel = new Node2D { Name = "Barrel" };
+        _barrel.Draw += DrawBarrel;
+        Sprite.AddChild(_barrel);
         PlayerRef.HealthChanged += health =>
         {
             if (health < _lastHealth) _hurt = 1;
@@ -67,6 +71,13 @@ public partial class PlayerVisuals : Node
         WeaponHolder weapons = PlayerRef.Weapons;
         Sprite.Texture = CharacterSkins.Get(PlayerRef.Skin, weapons.Reloading || RemoteReloading ? "reload" : weapons.Current.Pose);
 
+        _barrel.Visible = !(weapons.Reloading || RemoteReloading);
+        if (_barrelOf != weapons.Current)
+        {
+            _barrelOf = weapons.Current;
+            _barrel.QueueRedraw();
+        }
+
         _recoil = Mathf.MoveToward(_recoil, 0, (float)delta * 10);
         _hurt = Mathf.MoveToward(_hurt, 0, (float)delta * 5);
         Sprite.Position = new Vector2(-_recoil * RecoilPixels, 0);
@@ -83,6 +94,11 @@ public partial class PlayerVisuals : Node
         if (_walked > 0 && (int)(_walked / StepLength) != steps && PlayerRef.Visible) Stepped?.Invoke();
         Sprite.Rotation = Mathf.Sin(_walked / StepLength * Mathf.Pi) * 0.06f;
         _feet.QueueRedraw();
+    }
+
+    private void DrawBarrel()
+    {
+        if (_barrelOf is { BarrelLength: > 0 } w) _barrel.DrawLine(new Vector2(18, 9), new Vector2(24 + w.BarrelLength, 9), w.BarrelColor, w.BarrelWidth);
     }
 
     private void DrawFeet()

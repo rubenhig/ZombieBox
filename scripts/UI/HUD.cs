@@ -22,7 +22,8 @@ public partial class HUD : CanvasLayer
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
     private ColorRect _hurt;
-    private Button _next;
+    private Button _next, _change;
+    public System.Action LoadoutChanged { get; set; } = () => { };
     private int _lastHealth;
     private string _killer;
     private double _deadFor;
@@ -78,6 +79,7 @@ public partial class HUD : CanvasLayer
         Ui.Label(pause, "La partida sigue en marcha", 24, Ui.Muted, HorizontalAlignment.Center);
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
+        _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
         Ui.Button(pause, "Salir al menú", Leave);
 
         _results = Overlay();
@@ -157,7 +159,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         WeaponHolder weapons = me.Weapons;
         _items.Text = mode.Barricades == 0 ? "" : me.Input.Holding != Item.None ? "Clic para colocar · clic derecho cancela" : $"[1] Barricadas: {me.Barricades}    [2] Señuelo: {me.Decoys}";
         _items.Modulate = me.Barricades + me.Decoys > 0 ? Colors.White : Ui.Muted;
-        _weapon.Text = weapons.Current.DisplayName;
+        _weapon.Text = weapons.Carried.Count == 2 ? $"[Q] {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
+        _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";
         _ammo.Modulate = !weapons.Reloading && weapons.Ammo <= weapons.Current.MagazineSize / 4 ? Ui.Danger : Colors.White;
         _reload.Value = weapons.ReloadProgress(_session.Netcode.Tick);

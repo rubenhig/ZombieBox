@@ -81,6 +81,8 @@ SOUNDS = {
     # Los nuevos, al final: el ruido sale de una misma serie y cambiaría los demás.
     "build": (0.7, mix(0.7, *[(at, 1, noise(0.12, 150, 1600) * decay(0.12, 40)) for at in (0, 0.2, 0.4)], *[(at, 0.7, tone(0.1, 260, 140) * decay(0.1, 35)) for at in (0, 0.2, 0.4)])),
     "break": (0.85, mix(0.7, (0, 1, noise(0.25, 200, 4000) * decay(0.25, 18)), (0.07, 0.7, noise(0.2, 300, 2500) * decay(0.2, 25)), (0.18, 0.6, noise(0.3, 150, 1800) * decay(0.3, 16)), (0, 0.6, tone(0.2, 180, 70) * decay(0.2, 18)))),
+    "shotgun": (0.98, np.tanh(1.6 * mix(0.6, (0, 1, noise(0.12, 300, 7000) * decay(0.12, 32)), (0, 1, tone(0.22, 120, 38) * decay(0.22, 15)), (0, 0.8, noise(0.6, 60, 1100) * decay(0.6, 9))))),
+    "rifle": (0.98, mix(0.8, (0, 1, shot(14000, 240, 0.7, 8)), (0.09, 0.35, noise(0.6, 200, 2200) * decay(0.6, 7)))),
 }
 
 os.makedirs(OUT, exist_ok=True)

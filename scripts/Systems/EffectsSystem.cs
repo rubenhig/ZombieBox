@@ -125,7 +125,7 @@ public partial class EffectsSystem : Node2D
             switch (e.Kind)
             {
                 case Kind.Muzzle:
-                    Vector2 forward = Vector2.FromAngle(e.Angle), side = forward.Orthogonal() * 9 * (1 - t);
+                    Vector2 forward = Vector2.FromAngle(e.Angle), side = forward.Orthogonal() * (1 + 8 * (1 - t)); // nunca plano: Godot no dibuja un polígono sin área
                     DrawColoredPolygon(new[] { e.Position + side, e.Position + forward * (30 - 14 * t), e.Position - side, e.Position - forward * 8 }, new Color(1, 0.85f, 0.4f, 0.95f * clarity));
                     DrawCircle(e.Position, 7 * (1 - t) + 1, new Color(Colors.White, clarity));
                     break;

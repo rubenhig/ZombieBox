@@ -48,6 +48,8 @@ public abstract class GameMode
     /// <summary>Objetos de cada uno al empezar la ronda. 0 si el modo no los usa.</summary>
     public virtual int Barricades => 0;
     public virtual int Decoys => 0;
+    /// <summary>Con qué se empieza si aquí no vale lo que cada uno haya elegido.</summary>
+    public virtual Loadout? FixedLoadout => null;
     public virtual Notice Notice(int tick, Player me) => default;
 
     /// <summary>Segundos que quedan, o -1 si el modo no tiene límite.</summary>

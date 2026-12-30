@@ -7,6 +7,9 @@ public partial class LobbyScreen : CanvasLayer
     private Label _status;
     private VBoxContainer _players;
 
+    /// <summary>Se ha elegido otro personaje u otras armas.</summary>
+    public System.Action Changed { get; set; } = () => { };
+
     public override void _Ready()
     {
         VBoxContainer column = Ui.Dialog(Ui.Root(this), Ui.Background, 560);
@@ -14,6 +17,7 @@ public partial class LobbyScreen : CanvasLayer
         _status = Ui.Label(column, $"Conectando a {GetNode<NetworkSystem>("/root/NetworkSystem").Address}…", 26, null, HorizontalAlignment.Center);
         _players = new VBoxContainer();
         column.AddChild(_players);
+        Ui.Button(column, "Personalizar", () => AddChild(new LoadoutScreen { Closed = Changed }));
         Ui.Button(column, "Cancelar", () => GetNode<NetworkSystem>("/root/NetworkSystem").Leave());
     }
 

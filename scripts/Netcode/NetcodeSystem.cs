@@ -184,13 +184,13 @@ namespace ZombieBox.Netcode
         private void FireOnServer(Player player, PlayerCommand command)
         {
             WeaponData weapon = player.Weapons.Current;
-            float angle = player.Weapons.SpreadAngle(command, player.PeerId);
             int viewDelay = Tick - command.ViewTick;
             ShotFired?.Invoke(player);
             Stats.ServerShots++;
             Stats.RewindSum += viewDelay;
             Stats.RewindMax = Math.Max(Stats.RewindMax, viewDelay);
-            _projectiles.Fire(player.PeerId, Tick, player.Position, angle, weapon, rewind: viewDelay);
+            for (int i = 0; i < weapon.Pellets; i++)
+                _projectiles.Fire(player.PeerId, Tick, player.Position, player.Weapons.SpreadAngle(command, player.PeerId, i), weapon, rewind: viewDelay, pellet: i);
         }
 
         /// <summary>Cuenta a cada jugador las balas que acaban de entrar en su vista.</summary>
@@ -199,7 +199,7 @@ namespace ZombieBox.Netcode
             foreach (int peer in Listeners)
             {
                 if (Viewer(peer) is not { } viewer) continue;
-                _projectiles.Reveal(peer, at => Sees(viewer.Position, viewer.Rotation, at, VisibilityMap.PeekMargin, 0), (shooter, tick, position, angle, weapon, age) =>
+                _projectiles.Reveal(peer, at => Sees(viewer.Position, viewer.Rotation, at, VisibilityMap.PeekMargin, 0), (shooter, tick, pellet, position, angle, weapon, age) =>
                     Send(peer, Message.Shot, w =>
                     {
                         w.Write(shooter);
@@ -207,7 +207,7 @@ namespace ZombieBox.Netcode
                         w.Write(position.X);
                         w.Write(position.Y);
                         w.Write(angle);
-                        w.Write((byte)Array.IndexOf(viewer.Weapons.Weapons, weapon));
+                        w.Write((byte)(Array.IndexOf(viewer.Weapons.Weapons, weapon) | pellet << 4));
                         w.Write((ushort)age);
                     }));
                 foreach (var (position, weapon) in _projectiles.UnseenShots(peer).ToList())
@@ -273,7 +273,7 @@ namespace ZombieBox.Netcode
                 {
                     if (Viewer(peer) is not { } viewer || viewer.Position.DistanceTo(position) >= (shot ? SoundSystem.ShotRange : SoundSystem.StepRange)) continue;
                     if (!decoy.KnownBy.Contains(peer) && CanSee(viewer, position)) continue;
-                    SendNoise(peer, position, shot ? ShotNoiseCell : StepNoiseCell, shot ? (byte)0 : StepNoise);
+                    SendNoise(peer, position, shot ? ShotNoiseCell : StepNoiseCell, shot ? (byte)decoy.Weapon : StepNoise);
                 }
         }
 
@@ -376,6 +376,7 @@ namespace ZombieBox.Netcode
                 {
                     w.Write(hit.Shooter);
                     w.Write(hit.ShotTick);
+                    w.Write((byte)hit.Pellet);
                     w.Write(hit.Position.X);
                     w.Write(hit.Position.Y);
                     w.Write(victim);
@@ -495,7 +496,7 @@ namespace ZombieBox.Netcode
                         if (start - DecoySystem.LandTicks >= _gameState.RoundStart) Decoys.Set(id, fallen, start);
                         break;
                     case Message.Hit:
-                        _projectiles.ConfirmHit(reader.ReadInt32(), reader.ReadInt32(), new Vector2(reader.ReadSingle(), reader.ReadSingle()), Multiplayer.GetUniqueId());
+                        _projectiles.ConfirmHit(reader.ReadInt32(), reader.ReadInt32(), reader.ReadByte(), new Vector2(reader.ReadSingle(), reader.ReadSingle()), Multiplayer.GetUniqueId());
                         if (reader.ReadBoolean()) Wounded?.Invoke(reader.ReadSingle());
                         break;
                 }
@@ -596,7 +597,7 @@ namespace ZombieBox.Netcode
             float angle = r.ReadSingle();
             int weapon = r.ReadByte(), age = r.ReadUInt16();
             if (FindPlayer(shooter) is { } player)
-                _projectiles.Fire(shooter, tick, position, angle, player.Weapons.Weapons[weapon], rewind: 0, age: age);
+                _projectiles.Fire(shooter, tick, position, angle, player.Weapons.Weapons[weapon & 15], rewind: 0, age: age, pellet: weapon >> 4);
         }
 
         /// <summary>Cliente: olvida lo de la partida anterior.</summary>
@@ -744,7 +745,8 @@ namespace ZombieBox.Netcode
                 {
                     command = me.Input.Read(Tick, _renderTick);
                     if (me.Controller.Simulate(command))
-                        _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId), me.Weapons.Current, rewind: 0, own: true);
+                        for (int i = 0; i < me.Weapons.Current.Pellets; i++)
+                            _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId, i), me.Weapons.Current, rewind: 0, own: true, pellet: i);
                 }
                 position = me.Position;
             }

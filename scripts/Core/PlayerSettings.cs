@@ -13,6 +13,10 @@ public static class PlayerSettings
     /// <summary>De 0 a 1.</summary>
     public static float Volume { get; set; } = 0.7f;
 
+    public static Loadout Loadout { get; set; } = Loadout.Default;
+    /// <summary>El personaje que prefiere. Si otro ya lo tiene, el servidor le da uno libre.</summary>
+    public static int Skin { get; set; }
+
     static PlayerSettings() => Load();
 
     public static void Load()
@@ -22,6 +26,9 @@ public static class PlayerSettings
         Name = file.GetValue(Section, "name", Name).AsString();
         Address = file.GetValue(Section, "address", Address).AsString();
         Port = file.GetValue(Section, "port", Port).AsInt32();
+        Loadout = Loadout.Unpack(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32());
+        if (!Loadout.IsValid(LoadoutScreen.Catalog)) Loadout = Loadout.Default;
+        Skin = Mathf.PosMod(file.GetValue("player", "skin", Skin).AsInt32(), CharacterSkins.Count);
         Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
     }
 
@@ -31,6 +38,8 @@ public static class PlayerSettings
         file.SetValue(Section, "name", Name);
         file.SetValue(Section, "address", Address);
         file.SetValue(Section, "port", Port);
+        file.SetValue("player", "loadout", Loadout.Pack());
+        file.SetValue("player", "skin", Skin);
         file.SetValue("audio", "volume", Volume);
         file.Save(Path);
     }

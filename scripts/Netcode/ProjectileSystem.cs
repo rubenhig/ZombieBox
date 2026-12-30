@@ -19,7 +19,7 @@ namespace ZombieBox.Netcode
 
         private struct Bullet
         {
-            public int Shooter, ShotTick, Age, Rewind;
+            public int Shooter, ShotTick, Pellet, Age, Rewind;
             public WeaponData Weapon;
             public Vector2 From, Position, Direction;
             /// <summary>Servidor: quién sabe ya que existe esta bala.</summary>
@@ -28,7 +28,7 @@ namespace ZombieBox.Netcode
 
         /// <summary>Servidor: una bala ha dado a alguien. SeenAt es dónde lo veía quien disparó.</summary>
         public event Action<HitEvent> Hit;
-        public readonly record struct HitEvent(int Shooter, int ShotTick, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy, Vector2 From, Vector2 SeenAt);
+        public readonly record struct HitEvent(int Shooter, int ShotTick, int Pellet, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy, Vector2 From, Vector2 SeenAt);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
         /// <summary>Servidor: una bala ha chocado con una pared o barricada.</summary>
@@ -45,7 +45,7 @@ namespace ZombieBox.Netcode
         private readonly List<Bullet> _bullets = new();
         private readonly Dictionary<int, RemoteHistory> _playerHistory = new(), _enemyHistory = new();
         // Cliente: disparos propios por tick, si se vio el impacto y si el servidor lo confirmó.
-        private readonly Dictionary<int, (bool Seen, bool Confirmed)> _ownShots = new();
+        private readonly Dictionary<(int Tick, int Pellet), (bool Seen, bool Confirmed)> _ownShots = new();
         private Node _players, _enemies;
 
         public void Configure(Node players, Node enemies) => (_players, _enemies) = (players, enemies);
@@ -62,15 +62,15 @@ namespace ZombieBox.Netcode
         /// <summary>Paredes del mapa, para no enseñar balas que no se ven.</summary>
         public VisibilityMap Visibility { get; set; } = new(Array.Empty<Rect2>());
 
-        public void Fire(int shooter, int tick, Vector2 position, float angle, WeaponData weapon, int rewind, bool own = false, int age = 0)
+        public void Fire(int shooter, int tick, Vector2 position, float angle, WeaponData weapon, int rewind, bool own = false, int age = 0, int pellet = 0)
         {
             _bullets.Add(new Bullet
             {
-                Shooter = shooter, ShotTick = tick, Age = age, KnownBy = new HashSet<int> { shooter }, Weapon = weapon, Rewind = Math.Clamp(rewind, 0, _maxRewind),
+                Shooter = shooter, ShotTick = tick, Pellet = pellet, Age = age, KnownBy = new HashSet<int> { shooter }, Weapon = weapon, Rewind = Math.Clamp(rewind, 0, _maxRewind),
                 From = position, Position = position, Direction = Vector2.FromAngle(angle),
             });
-            if (own) _ownShots[tick] = (false, false);
-            if (age <= FreshShotTicks) ShotShown?.Invoke(shooter, angle, weapon, age == 0);
+            if (own) _ownShots[(tick, pellet)] = (false, false);
+            if (age <= FreshShotTicks && pellet == 0) ShotShown?.Invoke(shooter, angle, weapon, age == 0);
         }
 
         // ------------------------------------------------------------ Servidor
@@ -124,7 +124,7 @@ namespace ZombieBox.Netcode
                         Consider(e, Get(_enemyHistory, e.NetId), bullet.Rewind == 0 ? 0 : bullet.Rewind + NetcodeSystem.EnemyExtraDelay, EnemyRadius);
 
                 if (best == null) return false;
-                Hit?.Invoke(new HitEvent(bullet.Shooter, bullet.ShotTick, bullet.Position, best, bullet.Weapon, bullet.KnownBy, bullet.From, seenAt));
+                Hit?.Invoke(new HitEvent(bullet.Shooter, bullet.ShotTick, bullet.Pellet, bullet.Position, best, bullet.Weapon, bullet.KnownBy, bullet.From, seenAt));
                 return true;
             });
         }
@@ -133,19 +133,19 @@ namespace ZombieBox.Netcode
         /// Avisa de cada bala a un jugador cuando la tiene a la vista, no antes: su origen
         /// delataría a quien dispara escondido.
         /// </summary>
-        public void Reveal(int peer, Func<Vector2, bool> sees, Action<int, int, Vector2, float, WeaponData, int> send)
+        public void Reveal(int peer, Func<Vector2, bool> sees, Action<int, int, int, Vector2, float, WeaponData, int> send)
         {
             foreach (Bullet b in _bullets)
             {
                 if (b.KnownBy.Contains(peer) || !sees(b.Position)) continue;
                 b.KnownBy.Add(peer);
-                send(b.Shooter, b.ShotTick, b.Position, b.Direction.Angle(), b.Weapon, b.Age);
+                send(b.Shooter, b.ShotTick, b.Pellet, b.Position, b.Direction.Angle(), b.Weapon, b.Age);
             }
         }
 
         /// <summary>Balas recién disparadas que este jugador no ve. Tras llamar a Reveal.</summary>
         public IEnumerable<(Vector2 Position, WeaponData Weapon)> UnseenShots(int peer) =>
-            _bullets.Where(b => b.Age == 0 && !b.KnownBy.Contains(peer)).Select(b => (b.Position, b.Weapon));
+            _bullets.Where(b => b.Age == 0 && b.Pellet == 0 && !b.KnownBy.Contains(peer)).Select(b => (b.Position, b.Weapon));
 
         // ------------------------------------------------------------ Cliente
 
@@ -167,17 +167,17 @@ namespace ZombieBox.Netcode
                     _players.GetChildren().OfType<Player>().Any(p => p.PeerId != me && p.Visible && CanHit(me, p) && Touches(bullet, p.Position, PlayerRadius, out _)) ||
                     _enemies.GetChildren().OfType<Enemy>().Any(e => Touches(bullet, e.Position, EnemyRadius, out _));
                 if (!hit) return false;
-                if (_ownShots.TryGetValue(bullet.ShotTick, out var shot)) _ownShots[bullet.ShotTick] = (true, shot.Confirmed);
+                if (_ownShots.TryGetValue((bullet.ShotTick, bullet.Pellet), out var shot)) _ownShots[(bullet.ShotTick, bullet.Pellet)] = (true, shot.Confirmed);
                 ImpactShown?.Invoke(bullet.Position, bullet.Direction, true, true);
                 return true;
             });
         }
 
-        public void ConfirmHit(int shooter, int shotTick, Vector2 position, int me)
+        public void ConfirmHit(int shooter, int shotTick, int pellet, Vector2 position, int me)
         {
-            if (shooter == me && _ownShots.TryGetValue(shotTick, out var shot)) _ownShots[shotTick] = (shot.Seen, true);
-            Vector2 direction = _bullets.Find(b => b.Shooter == shooter && b.ShotTick == shotTick).Direction;
-            int removed = _bullets.RemoveAll(b => b.Shooter == shooter && b.ShotTick == shotTick);
+            if (shooter == me && _ownShots.TryGetValue((shotTick, pellet), out var shot)) _ownShots[(shotTick, pellet)] = (shot.Seen, true);
+            Vector2 direction = _bullets.Find(b => b.Shooter == shooter && b.ShotTick == shotTick && b.Pellet == pellet).Direction;
+            int removed = _bullets.RemoveAll(b => b.Shooter == shooter && b.ShotTick == shotTick && b.Pellet == pellet);
             if (shooter != me || removed > 0) ImpactShown?.Invoke(position, direction, true, shooter == me);
         }
 
@@ -186,7 +186,7 @@ namespace ZombieBox.Netcode
         /// <summary>Impactos vistos, cuántos confirmó el servidor y cuántos dio sin verse en pantalla.</summary>
         public (int Shots, int Seen, int Confirmed, int Unseen) HitStats(int currentTick)
         {
-            var old = _ownShots.Where(s => s.Key < currentTick - StatsSettleTicks).Select(s => s.Value).ToList();
+            var old = _ownShots.Where(s => s.Key.Tick < currentTick - StatsSettleTicks).Select(s => s.Value).ToList();
             return (old.Count, old.Count(s => s.Seen), old.Count(s => s.Seen && s.Confirmed), old.Count(s => !s.Seen && s.Confirmed));
         }
 

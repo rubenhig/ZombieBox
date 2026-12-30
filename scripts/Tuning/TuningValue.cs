@@ -21,8 +21,9 @@ public record TuningValue(string Key, string Group, string Label, float Min, flo
             void Add(string key, string label, float min, float max, float step, Func<float> get, Action<float> set) =>
                 all.Add(new TuningValue($"weapon{i}.{key}", w.DisplayName, label, min, max, step, get, set));
             Add("damage", "Daño", 1, 100, 1, () => w.Damage, v => w.Damage = (int)v);
+            if (w.Pellets > 1) Add("pellets", "Proyectiles", 1, 16, 1, () => w.Pellets, v => w.Pellets = (int)v);
             Add("rate", "Disparos por segundo", 1, 15, 0.5f, () => w.ShotsPerSecond, v => w.ShotsPerSecond = v);
-            Add("bullet", "Velocidad de bala", 300, 2000, 50, () => w.BulletSpeed, v => w.BulletSpeed = v);
+            Add("bullet", "Velocidad de bala", 300, 2400, 50, () => w.BulletSpeed, v => w.BulletSpeed = v);
             Add("spread", "Dispersión quieto (°)", 0, 20, 0.5f, () => w.SpreadDegrees, v => w.SpreadDegrees = v);
             Add("moving", "Dispersión extra andando (°)", 0, 25, 0.5f, () => w.MovingSpreadDegrees, v => w.MovingSpreadDegrees = v);
             Add("magazine", "Balas por cargador", 1, 60, 1, () => w.MagazineSize, v => w.MagazineSize = (int)v);

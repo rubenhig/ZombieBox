@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Metralleta"
+Description = "Mucho plomo; mejor en ráfagas cortas"
 Damage = 13
 ShotsPerSecond = 9.0
 BulletSpeed = 800.0

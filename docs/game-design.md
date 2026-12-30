@@ -84,10 +84,11 @@ Cada arma cambia cómo disparas sin cambiar cómo te mueves ni apuntas.
 |------|---------|----------------|
 | **Pistola** | Semi-automático, un proyectil | Arma base. Fiable, munición infinita |
 | **Metralleta** | Automático, ráfaga rápida | Mucho volumen de fuego, menos daño por bala |
-| **Escopeta** | Semi-automático, cono de proyectiles | Devastadora de cerca, inútil de lejos |
+| **Escopeta** | Semi-automático, cono de 8 proyectiles | Devastadora de cerca, inútil de lejos |
+| **Rifle** | Semi-automático, lento y muy rápido de bala | Dos impactos bastan, pero solo es preciso si te paras |
 | **Lanzacohetes** | Semi-automático, proyectil con explosión de área | Daño masivo pero **puede matar a compañeros** en los modos con fuego amigo |
 
-Cómo se consiguen las armas depende del modo.
+**Solo se llevan dos encima.** Cómo se consiguen depende del modo: en el multijugador las elige cada uno en «Personalizar», junto con su personaje; en Zombies se compran. Se pueden cambiar durante la partida, pero valen desde la siguiente vida. El lanzacohetes queda para Zombies: en el multijugador premiaría disparar sin apuntar.
 
 ### 3.5 Daño, equipos y fuego amigo
 
@@ -140,7 +141,7 @@ De 5.1 a 5.3, el Deathmatch mínimo, el primer modo que se construyó. Si no div
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
 | **Victoria** | Más bajas al acabar el tiempo, o primero en llegar al límite |
-| **Armas** | Pistola y metralleta, ambas desde el inicio |
+| **Armas** | Las dos que elija cada uno entre pistola, metralleta, escopeta y rifle |
 | **Muerte** | Reapareces lejos de los enemigos, con una breve invulnerabilidad que se pierde al disparar |
 | **Marcador** | Bajas y muertes, visible durante la partida |
 | **Final** | Resultados y revancha sin salir del servidor |
@@ -153,7 +154,7 @@ Los hay de dos tamaños: Almacén para 3-8, y Patio (abierto en el centro) y Pas
 
 ### 5.3 Fuera de esta versión
 
-Más armas, armas repartidas por el mapa, equipos, progresión y matchmaking.
+Armas repartidas por el mapa, equipos, progresión y matchmaking.
 
 ### 5.4 Último en pie
 
