@@ -77,7 +77,7 @@ public partial class HUD : CanvasLayer
         _death = Ui.Full(_root, new CenterContainer());
         var deathColumn = new VBoxContainer();
         _death.AddChild(deathColumn);
-        _deathText = Ui.Label(deathColumn, "", 48, Ui.Danger, HorizontalAlignment.Center).Outlined();
+        _deathText = Ui.Title(deathColumn, "", 48, Ui.Danger, HorizontalAlignment.Center).Outlined();
         _deathHint = Ui.Label(deathColumn, "", 28, null, HorizontalAlignment.Center).Outlined();
 
         _scoreboard = Ui.Full(_root, new CenterContainer());
@@ -90,7 +90,8 @@ public partial class HUD : CanvasLayer
         // Desde aquí, pantallas con botones: estas sí capturan el ratón.
         _pause = Overlay();
         VBoxContainer pause = Ui.Dialog(_pause, new Color(0, 0, 0, 0.45f), 440);
-        Ui.Label(pause, "La partida sigue en marcha", 24, Ui.Muted, HorizontalAlignment.Center);
+        Ui.Title(pause, "Pausa", 40, Ui.Accent, HorizontalAlignment.Center);
+        Ui.Label(pause, "La partida sigue en marcha", 20, Ui.Muted, HorizontalAlignment.Center);
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
         _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas y los objetos cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
@@ -98,7 +99,7 @@ public partial class HUD : CanvasLayer
 
         _results = Overlay();
         VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
-        _resultsTitle = Ui.Label(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
+        _resultsTitle = Ui.Title(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
         _resultsTable = Table(results);
         _resultsEarned = Ui.Label(results, "", 22, Ui.Good, HorizontalAlignment.Center);
         _resultsEarned.AutowrapMode = TextServer.AutowrapMode.WordSmart;

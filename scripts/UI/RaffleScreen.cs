@@ -22,8 +22,8 @@ public partial class RaffleScreen : CanvasLayer
         Visible = false;
         VBoxContainer column = Ui.Dialog(Ui.Root(this), Ui.Background, 940);
         Ui.Label(column, "Siguiente partida", 26, Ui.Muted, HorizontalAlignment.Center);
-        _mode = Ui.Label(column, "", 60, null, HorizontalAlignment.Center);
-        _map = Ui.Label(column, "", 44, null, HorizontalAlignment.Center);
+        _mode = Ui.Title(column, "", 60, null, HorizontalAlignment.Center);
+        _map = Ui.Title(column, "", 44, null, HorizontalAlignment.Center);
         var center = new CenterContainer();
         column.AddChild(center);
         center.AddChild(_preview = new MapPreview { CustomMinimumSize = new Vector2(420, 260) });
@@ -49,8 +49,7 @@ public partial class RaffleScreen : CanvasLayer
         // Un espacio y no vacío, para que el panel no cambie de tamaño al parar.
         _summary.Text = _time >= ModeStopsAt ? _session.Mode.Summary : " ";
         _keys.Text = "WASD moverse · Shift sin ruido · R recargar · Q cambiar de arma" + (_time >= ModeStopsAt && _session.Mode.ItemRefills > 0 ? "\n1 y 2, y clic: colocar tus objetos" : "\n ");
-        _preview.Level = done ? _session.Level : null;
-        _preview.QueueRedraw();
+        _preview.Show(done ? setup.Map : null);
         foreach (double stop in new[] { ModeStopsAt, MapStopsAt })
             if (before < stop && _time >= stop) _session.Sound.Play("hit_marker");
     }
@@ -61,20 +60,5 @@ public partial class RaffleScreen : CanvasLayer
         // Cada vez más despacio: la raíz comprime los últimos cambios.
         label.Text = left <= 0 ? result : names[(int)(Mathf.Sqrt((float)left) * 14) % names.Length];
         label.Modulate = left <= 0 ? Ui.Accent : Ui.Muted;
-    }
-
-    /// <summary>El mapa en pequeño, para saber dónde se va a caer.</summary>
-    private partial class MapPreview : Control
-    {
-        public Level Level;
-
-        public override void _Draw()
-        {
-            if (Level?.Bounds is not { } bounds) return;
-            float scale = Mathf.Min(Size.X / bounds.Size.X, Size.Y / bounds.Size.Y);
-            Vector2 origin = (Size - bounds.Size * scale) / 2;
-            DrawRect(new Rect2(origin, bounds.Size * scale), new Color("a87b4f"));
-            foreach (Rect2 wall in Level.Visibility.Walls) DrawRect(new Rect2(origin + wall.Position * scale, wall.Size * scale), new Color("39404a"));
-        }
     }
 }

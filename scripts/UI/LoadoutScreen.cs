@@ -31,59 +31,67 @@ public partial class LoadoutScreen : Control
 
     public override void _Ready()
     {
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        Theme = Ui.Theme;
-        VBoxContainer column = Ui.Dialog(this, Ui.Background, 860);
-        Ui.Label(column, "Tu jugador", 44, Ui.Accent, HorizontalAlignment.Center);
+        VBoxContainer page = Ui.Overlay(this, "Tu jugador", "Listo", Close);
+        HBoxContainer columns = Ui.Row(page, 28);
+        columns.SizeFlagsVertical = SizeFlags.ExpandFill;
 
-        var who = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        who.AddThemeConstantOverride("separation", 28);
-        column.AddChild(who);
-        Ui.Button(who, "  ‹  ", () => Turn(-1));
-        _portrait = new TextureRect { CustomMinimumSize = new Vector2(150, 130), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize };
+        VBoxContainer who = Ui.Card(columns, "Aspecto", 520);
+        _portrait = new TextureRect { SizeFlagsVertical = SizeFlags.ExpandFill, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize };
         who.AddChild(_portrait);
-        Ui.Button(who, "  ›  ", () => Turn(1));
+        HBoxContainer turn = Ui.Row(who);
+        foreach (var (text, step) in new[] { ("‹", -1), ("›", 1) }) Ui.Button(turn, text, () => Turn(step)).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _trailButton = Ui.Button(who, "", () => Next(ref _trail, Trail.All.Length, i => Profile.Has(Trail.All[i].Unlock)));
+        _badgeButton = Ui.Button(who, "", () => Next(ref _badge, Achievement.All.Length + 1, i => i == 0 || Profile.Has(Achievement.All[i - 1].Id)));
+        Ui.Label(who, "Las balas y los títulos se desbloquean con logros.", 18, Ui.Muted, HorizontalAlignment.Center);
 
-        var looks = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        looks.AddThemeConstantOverride("separation", 12);
-        column.AddChild(looks);
-        _trailButton = Ui.Button(looks, "", () => Next(ref _trail, Trail.All.Length, i => Profile.Has(Trail.All[i].Unlock)));
-        _badgeButton = Ui.Button(looks, "", () => Next(ref _badge, Achievement.All.Length + 1, i => i == 0 || Profile.Has(Achievement.All[i - 1].Id)));
-        foreach (Button b in new[] { _trailButton, _badgeButton }) (b.CustomMinimumSize, b.TooltipText) = (new Vector2(400, 48), "Se desbloquean con logros");
-
-        Ui.Label(column, "Elige dos armas. En la partida se cambia de una a otra con Q.", 20, Ui.Muted, HorizontalAlignment.Center);
-        GridContainer grid = Grid(column);
-        _weapons = Catalog.Select((weapon, i) =>
-        {
-            if (!weapon.Selectable) return null;
-            return Choice(grid, weapon.DisplayName, weapon.Description, () => Pick(i));
-        }).ToArray();
-
-        Ui.Label(column, "Y dos objetos, para los modos que los usan. Se colocan con 1 y 2.", 20, Ui.Muted, HorizontalAlignment.Center);
-        grid = Grid(column);
+        VBoxContainer right = Ui.Column(columns, 20);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        VBoxContainer guns = Ui.Card(right, "Dos armas  ·  se cambia con Q");
+        ((Control)guns.GetParent()).SizeFlagsStretchRatio = 1.7f;
+        GridContainer grid = Grid(guns);
+        _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon.DisplayName, weapon.Description, () => Pick(i), weapon) : null).ToArray();
+        grid = Grid(Ui.Card(right, "Dos objetos  ·  se colocan con 1 y 2, en los modos que los usan"));
         _items = ItemInfo.All.Select(item => Choice(grid, ItemInfo.Title(item), ItemInfo.Description(item), () => Pick(item))).ToArray();
 
-        if (Note != "") Ui.Label(column, Note, 20, Ui.Muted, HorizontalAlignment.Center);
-        Ui.Button(column, "Listo", Close, primary: true);
+        if (Note != "") Ui.Label(page, Note, 20, Ui.Muted, HorizontalAlignment.Center);
         Refresh();
     }
 
     private static GridContainer Grid(Node parent)
     {
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 12);
-        grid.AddThemeConstantOverride("v_separation", 12);
+        var grid = new GridContainer { Columns = 2, SizeFlagsVertical = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 14);
+        grid.AddThemeConstantOverride("v_separation", 14);
         parent.AddChild(grid);
         return grid;
     }
 
-    private static Button Choice(Node parent, string title, string description, Action pressed)
+    private static Button Choice(Node parent, string title, string description, Action pressed, WeaponData weapon = null)
     {
-        Button button = Ui.Button(parent, $"{title}\n{description}", pressed);
-        button.CustomMinimumSize = new Vector2(400, 84);
-        button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        button.AddThemeFontSizeOverride("font_size", 18);
-        return button;
+        Button tile = Ui.Tile(parent, new Vector2(0, weapon == null ? 92 : 190), false, pressed);
+        (tile.SizeFlagsHorizontal, tile.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
+        var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
+        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 20);
+        VBoxContainer column = Ui.Column(margin, 4);
+        column.Alignment = BoxContainer.AlignmentMode.Center;
+        Ui.Title(column, title, 24);
+        Ui.Label(column, description, 18, Ui.Muted);
+        if (weapon == null) return tile;
+        Bar(column, "Daño", weapon.Damage * weapon.Pellets, 110);
+        Bar(column, "Cadencia", weapon.ShotsPerSecond, 9);
+        Bar(column, "Alcance", weapon.BulletSpeed * weapon.RangeSeconds, 2550);
+        Bar(column, "Cargador", weapon.MagazineSize, 24);
+        return tile;
+    }
+
+    private static void Bar(Node parent, string name, float value, float most)
+    {
+        HBoxContainer row = Ui.Row(parent, 12);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        Ui.Label(row, name, 16, Ui.Muted).CustomMinimumSize = new Vector2(86, 0);
+        var bar = new ProgressBar { MaxValue = most, Step = 0.01, Value = value, ShowPercentage = false, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 8), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        bar.AddThemeStyleboxOverride("fill", Ui.Box(Ui.Accent, 3, 0));
+        row.AddChild(bar);
     }
 
     /// <summary>El siguiente de los que ya tiene.</summary>
@@ -117,17 +125,14 @@ public partial class LoadoutScreen : Control
         _trailButton.Text = $"Balas: {Trail.All[_trail].Title}";
         _trailButton.AddThemeColorOverride("font_color", Trail.All[_trail].Color ?? Ui.Text);
         _badgeButton.Text = $"Título: {(_badge == 0 ? "ninguno" : Achievement.All[_badge - 1].Title)}";
-        _portrait.Texture = CharacterSkins.Get(_skin, Catalog[_picked.First].Pose);
+        _portrait.Texture = CharacterSkins.Portrait(_skin, Catalog[_picked.First].Pose);
         for (int i = 0; i < _weapons.Length; i++) Mark(_weapons[i], _picked.Has(i));
         for (int i = 0; i < _items.Length; i++) Mark(_items[i], _pockets.Has(ItemInfo.All[i]));
     }
 
     private static void Mark(Button button, bool chosen)
     {
-        StyleBoxFlat box = Ui.Box(new Color(chosen ? "3d4a5c" : "232b36"), 8, 10);
-        box.BorderColor = Ui.Accent;
-        box.SetBorderWidthAll(chosen ? 3 : 0);
-        foreach (string state in new[] { "normal", "hover", "pressed" }) button?.AddThemeStyleboxOverride(state, box);
+        if (button != null) Ui.Choose(button, chosen);
     }
 
     public void Close()

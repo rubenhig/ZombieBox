@@ -17,7 +17,10 @@ public partial class Master : Node
             if (network.StartDedicatedServer(LaunchOptions.Port)) LoadGame();
             else GetTree().Quit(1);
         }
-        else if (LaunchOptions.SinglePlayer) network.StartSinglePlayer();
+        else if (!PlayerSettings.Fullscreen) PlayerSettings.ApplyWindow();
+
+        if (LaunchOptions.Host != null || LaunchOptions.Server) return;
+        if (LaunchOptions.SinglePlayer) network.StartSinglePlayer();
         else if (LaunchOptions.Connect != null) network.StartClient(LaunchOptions.Connect, LaunchOptions.Port);
         else LoadMenu();
     }

@@ -1,6 +1,6 @@
 # Jugar a ZombieBox
 
-Necesitas la versión para tu sistema y la dirección del servidor. Os las pasa quien organiza la partida.
+Necesitas la versión para tu sistema. Os la pasa quien organiza la partida.
 
 ## Windows
 1. Descomprime el zip en una carpeta y abre `ZombieBox.exe`. No lo saques de su carpeta.
@@ -11,11 +11,9 @@ Necesitas la versión para tu sistema y la dirección del servidor. Os las pasa 
 2. La primera vez, macOS no lo dejará abrir porque no está firmado con una cuenta de Apple. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 
 ## Entrar
-1. La primera vez, pulsa **Crear una cuenta** y elige el nombre que verán los demás. Si os han pasado una dirección de servidor, escríbela abajo.
+1. La primera vez, pulsa **Crear una cuenta** y elige el nombre que verán los demás.
 2. Uno pulsa **Crear sala** y pasa el código de cinco letras. Los demás lo escriben y pulsan **Unirse**. También se puede invitar a los amigos desde la sala.
 3. Quien ha creado la sala elige modo, mapa y límites, y pulsa **Empezar**. Al acabar volvéis todos a la sala.
-
-Para entrar en un servidor suelto, sin sala, usa **Conexión directa** con su dirección y puerto (7777 si no te dicen otro).
 
 | Control | Acción |
 |---|---|
@@ -29,4 +27,4 @@ Para entrar en un servidor suelto, sin sala, usa **Conexión directa** con su di
 | Tab | Marcador |
 | Esc | Volumen y salir |
 
-Si dice que las versiones no coinciden, pide la última. Si el servidor no responde, revisa la dirección y pregunta si está encendido.
+Si dice que las versiones no coinciden, pide la última. Si el servidor no responde, pregunta a quien lo organiza si está encendido.

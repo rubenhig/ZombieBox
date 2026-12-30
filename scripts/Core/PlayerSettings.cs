@@ -8,10 +8,9 @@ public static class PlayerSettings
     private const string Section = "online";
 
     public static string Name { get; set; } = "";
-    public static string Address { get; set; } = "127.0.0.1";
-    public static int Port { get; set; } = 7777;
     /// <summary>De 0 a 1.</summary>
     public static float Volume { get; set; } = 0.7f;
+    public static bool Fullscreen { get; set; } = true;
 
     public static Loadout Loadout { get; set; } = Loadout.Default;
     /// <summary>Los dos objetos que lleva.</summary>
@@ -23,9 +22,8 @@ public static class PlayerSettings
     public static int Trail { get; set; }
     public static int Badge { get; set; }
 
-    /// <summary>Dónde están las cuentas y las salas.</summary>
-    public static string Backend { get; set; } = DefaultBackend;
-    public static string DefaultBackend => LaunchOptions.Backend ?? ProjectSettings.GetSetting("application/config/backend", "http://127.0.0.1:7350").AsString();
+    /// <summary>Dónde están las cuentas y las salas. No se elige en el juego: va con cada versión.</summary>
+    public static string Backend => LaunchOptions.Backend ?? ProjectSettings.GetSetting("application/config/backend", "http://127.0.0.1:7350").AsString();
 
     static PlayerSettings() => Load();
 
@@ -34,9 +32,6 @@ public static class PlayerSettings
         var file = new ConfigFile();
         if (file.Load(Path) != Error.Ok) return;
         Name = file.GetValue(Section, "name", Name).AsString();
-        Address = file.GetValue(Section, "address", Address).AsString();
-        Backend = LaunchOptions.Backend ?? file.GetValue(Section, "backend", Backend).AsString();
-        Port = file.GetValue(Section, "port", Port).AsInt32();
         Loadout = Loadout.Unpack(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32());
         if (!Loadout.IsValid(LoadoutScreen.Catalog)) Loadout = Loadout.Default;
         Items = Pockets.Unpack(file.GetValue("player", "items", Items.Pack()).AsInt32());
@@ -45,22 +40,31 @@ public static class PlayerSettings
         Trail = Mathf.Clamp(file.GetValue("player", "trail", 0).AsInt32(), 0, global::Trail.All.Length - 1);
         Badge = Mathf.Clamp(file.GetValue("player", "badge", 0).AsInt32(), 0, Achievement.All.Length);
         Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
+        Fullscreen = file.GetValue("video", "fullscreen", Fullscreen).AsBool();
     }
 
     public static void Save()
     {
         var file = new ConfigFile();
         file.SetValue(Section, "name", Name);
-        file.SetValue(Section, "address", Address);
-        file.SetValue(Section, "port", Port);
-        // Solo si se ha cambiado: así, si el oficial se muda, el juego lo sigue.
-        if (Backend != DefaultBackend) file.SetValue(Section, "backend", Backend);
         file.SetValue("player", "loadout", Loadout.Pack());
         file.SetValue("player", "items", Items.Pack());
         file.SetValue("player", "skin", Skin);
         file.SetValue("player", "trail", Trail);
         file.SetValue("player", "badge", Badge);
         file.SetValue("audio", "volume", Volume);
+        file.SetValue("video", "fullscreen", Fullscreen);
         file.Save(Path);
+    }
+
+    /// <summary>Pone la ventana como se ha elegido. Las pruebas eligen la suya al arrancar.</summary>
+    public static void ApplyWindow()
+    {
+        if (LaunchOptions.Probe != null || DisplayServer.GetName() == "headless") return;
+        DisplayServer.WindowSetMode(Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+        if (Fullscreen) return;
+        Vector2I size = DisplayServer.ScreenGetUsableRect().Size * 4 / 5;
+        DisplayServer.WindowSetSize(size);
+        DisplayServer.WindowSetPosition(DisplayServer.ScreenGetUsableRect().GetCenter() - size / 2);
     }
 }

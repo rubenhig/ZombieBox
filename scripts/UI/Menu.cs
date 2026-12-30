@@ -11,6 +11,7 @@ public partial class Menu : Control
     private enum Page { None, Waiting, Login, Home, Room, Offline }
 
     private Control _root, _content;
+    private Backdrop _backdrop;
     private Page _page;
     private Label _message;
     private PanelContainer _messageBox, _invitation;
@@ -26,7 +27,7 @@ public partial class Menu : Control
     public override void _Ready()
     {
         _root = Ui.Root(this);
-        Ui.Full(_root, new ColorRect { Color = Ui.Background });
+        AddChild(_backdrop = new Backdrop());
         BuildNotices();
         Say(Network.TakeLeaveReason());
 
@@ -64,14 +65,14 @@ public partial class Menu : Control
         _content?.QueueFree();
         _content = page switch
         {
-            Page.Room => new RoomPage { Say = Say, Try = Try },
-            Page.Home => new HomePage { Say = Say, Try = Try, SinglePlayer = SinglePlayer, Direct = Direct },
+            Page.Room => new RoomPage { Say = Say, Try = Try, Dressed = _backdrop.Dress },
+            Page.Home => new HomePage { Say = Say, Try = Try, SinglePlayer = SinglePlayer, Dressed = _backdrop.Dress },
             Page.Login => new LoginPage { Say = Say, Offline = () => { _offline = true; Refresh(); } },
-            Page.Offline => new OfflinePage { Say = Say, SinglePlayer = SinglePlayer, Direct = Direct, Back = () => { _offline = false; Refresh(); } },
+            Page.Offline => new OfflinePage { SinglePlayer = SinglePlayer, Back = () => { _offline = false; Refresh(); } },
             _ => new Control { MouseFilter = MouseFilterEnum.Ignore },
         };
         _root.AddChild(_content);
-        _root.MoveChild(_content, 1); // encima del fondo y debajo de los avisos
+        _root.MoveChild(_content, 0); // debajo de los avisos
     }
 
     /// <summary>Hace algo que puede fallar y enseña el motivo.</summary>
@@ -85,20 +86,7 @@ public partial class Menu : Control
         }
     }
 
-    // --- Sin salas ---
-
     private void SinglePlayer() => Network.StartSinglePlayer();
-    private void Direct() => AddChild(new DirectScreen { Connect = Join });
-
-    /// <summary>Entra en un servidor por su dirección, sin cuenta ni sala.</summary>
-    public void Join(string name, string address, string port)
-    {
-        if (address.Trim() == "") { Say("Escribe la dirección del servidor."); return; }
-        if (!int.TryParse(port.Trim(), out int number) || number is < 1 or > 65535) { Say("El puerto debe ser un número entre 1 y 65535."); return; }
-        (PlayerSettings.Name, PlayerSettings.Address, PlayerSettings.Port) = (name.Trim(), address.Trim(), number);
-        PlayerSettings.Save();
-        Network.StartClient(PlayerSettings.Address, number);
-    }
 
     // --- Avisos ---
 
@@ -109,7 +97,7 @@ public partial class Menu : Control
         top.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, 12);
         top.GrowHorizontal = GrowDirection.Both;
         _messageBox = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        _messageBox.AddThemeStyleboxOverride("panel", Ui.Box(new Color("3d4a5c"), 8, 10));
+        _messageBox.AddThemeStyleboxOverride("panel", Ui.Framed(Ui.Background, Ui.Accent, 14));
         top.AddChild(_messageBox);
         _message = Ui.Label(_messageBox, "", 22, null, HorizontalAlignment.Center);
 
