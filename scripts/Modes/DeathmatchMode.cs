@@ -16,7 +16,8 @@ public class DeathmatchMode : GameMode
     public override bool CanHit(int shooter, Player victim) => true;
     public override int ScoreLimit { get; } = LaunchOptions.KillLimit ?? 15;
     public override int SecondsLeft => Mathf.CeilToInt((_matchTicks - _elapsed) / (float)TicksPerSecond);
-    public override bool IsOver => _elapsed >= _matchTicks || Session.Players.Any(p => p.Kills >= ScoreLimit);
+    public override bool IsOver => _elapsed >= _matchTicks || LimitReached;
+    protected virtual bool LimitReached => Session.Players.Any(p => p.Kills >= ScoreLimit);
 
     public override void Begin()
     {

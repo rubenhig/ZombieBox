@@ -54,6 +54,9 @@ public partial class GameStateManager : Node
     /// <summary>Puntos para ganar, o 0 si no se gana así.</summary>
     [Export] public int ScoreLimit { get; set; }
 
+    /// <summary>Puntos de cada equipo, en los modos que los tienen.</summary>
+    [Export] public Vector2I TeamScores { get; set; }
+
     /// <summary>En los resultados, segundos hasta el siguiente sorteo, o -1 si hay que pedirlo.</summary>
     [Export] public int NextIn { get; set; } = -1;
 

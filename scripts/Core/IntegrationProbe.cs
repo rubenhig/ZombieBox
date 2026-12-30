@@ -31,11 +31,14 @@ public partial class IntegrationProbe : Node
                 case "dm-asks": await DeathmatchClient(asksRematch: true); break;
                 case "dm-1": case "dm-2": case "dm-3": case "dm-4": case "dm-5": case "dm-6": case "dm-7":
                     await DeathmatchClient(asksRematch: false); break;
+                case "tdm-server": await TeamServer(); break;
+                case "tdm-1": case "tdm-2": case "tdm-3": case "tdm-4": case "tdm-5": case "tdm-6": case "tdm-7": case "tdm-8": await TeamClient(); break;
                 case "screens-rounds": await RoundScreens(); break;
                 case "ls-server": await RoundsServer(); break;
                 case "ls-late": await RoundsClient(late: true); break;
                 case "ls-leaves": await RoundsClient(leaves: true); break;
                 case "ls-1": case "ls-2": case "ls-3": case "ls-4": case "ls-5": case "ls-6": case "ls-7": case "ls-8": await RoundsClient(); break;
+                case "screens-teams": await TeamScreens(); break;
                 case "screens-raffle": await RaffleScreens(); break;
                 case "bots-server": await BotsServer(); break;
                 case "bots-1": await BotsClient(asks: false); break;
@@ -155,6 +158,47 @@ public partial class IntegrationProbe : Node
         }
         await Until("empieza la revancha a cero", () => State == GameState.Playing && Me.IsAlive && Me.Kills == 0);
         await Seconds(1);
+    }
+
+    private async Task TeamServer()
+    {
+        await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+        int Size(int team) => Session.Players.Count(p => p.Team == team);
+        Check("dos equipos iguales", Size(1) == Size(2) && Size(1) + Size(2) == Session.Players.Count());
+        Player A(int team) => Session.Players.First(p => p.Team == team);
+        Player mate = Session.Players.First(p => p.IsMate(A(1)));
+        Check("solo se daña al rival", !Session.Mode.CanHit(A(1).PeerId, mate) && Session.Mode.CanHit(A(1).PeerId, A(2)));
+        await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
+        GD.Print($"RESULT server {Session.Netcode.Stats}");
+        Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
+        Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
+        await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    private async Task TeamClient()
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Me.Team != 0);
+        // El compañero se ve siempre, esté donde esté y mire a donde mire.
+        await Until("veo a mis compañeros", () => Session.Players.Where(p => p.IsMate(Me) && p.IsAlive).ToList() is { Count: > 0 } mates && mates.All(p => p.Visible && p.Visuals.Clarity == 1), 5);
+        await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
+        await Seconds(1);
+        GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
+        GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
+    }
+
+    /// <summary>Lo que se ve en una partida por equipos.</summary>
+    private async Task TeamScreens()
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Me.Team != 0);
+        await Seconds(1.5);
+        await Shot("equipos-inicio");
+        await Until("un compañero ve a un rival que yo no", () => Me.IsAlive && Session.Players.Any(p => p.Team != Me.Team && p.Visible && p.ZIndex > 0 && p.Visuals.Clarity > 0.8f
+            && Me.GetViewport().GetVisibleRect().Grow(-60).HasPoint(p.GetGlobalTransformWithCanvas().Origin)), 60);
+        await Shot("equipos-vista-compartida");
+        await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
+        await Seconds(0.5);
+        await Shot("equipos-resultados");
     }
 
     private async Task RoundsServer()

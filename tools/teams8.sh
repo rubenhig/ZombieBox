@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Partida por equipos con 8 clientes, 100 ms y 2 % de pérdida (~60 s). Falla si hay errores, si
+# alguien ve otro marcador o recibe lo que ni él ni sus compañeros ven.
+# Uso: tools/teams8.sh [segundos de partida, 45 por defecto]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source tools/godot-path.sh
+players="${PLAYERS:-8}"; seconds="${1:-45}"; port="${PORT:-7775}"
+[ -n "${NO_BUILD:-}" ] || dotnet build --nologo -v quiet
+logs="$(mktemp -d)"
+trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$logs"' EXIT
+args=(--port "$port" --match-seconds "$seconds" --sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
+names=(tdm-server $(seq -f 'tdm-%g' "$players")); pids=()
+run() { "$GODOT" --headless --path . -- --probe "$1" "${@:2}" "${args[@]}" >"$logs/$1" 2>&1 & pids+=($!); }
+run tdm-server --server --mode teams --map "${MAP:-warehouse}" --min-players "$players"
+sleep 2
+for c in "${names[@]:1}"; do run "$c" --connect 127.0.0.1 --bot; done
+failed=0
+for i in "${!pids[@]}"; do
+  n="${names[$i]}"
+  wait "${pids[$i]}" || failed=1
+  grep -E "^PROBE $n: (OK|FAIL)" "$logs/$n" || failed=1
+  if sed "/^PROBE $n: OK/q" "$logs/$n" | grep -E '^(ERROR|SCRIPT ERROR|FATAL|FUGA)|Unhandled|Exception' | grep -vE 'max channels: 0|fontconfig'; then failed=1; fi
+done
+grep -h '^RANKING' "$logs"/* | sort | uniq -c
+[ "$(grep -h '^RANKING' "$logs"/* | sort -u | wc -l)" -eq 1 ] || { echo "marcadores distintos"; failed=1; }
+grep -h '^RESULT' "$logs"/* | grep -oE '^RESULT server|corrections=[^)]*\)|leaks=[0-9]+|tick(Avg|Max)=\S+| (in|out)=[0-9]+kbps' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
+[ $failed = 0 ] && echo "8 CLIENTES POR EQUIPOS: correcto" || { echo "8 CLIENTES POR EQUIPOS: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -8 "$logs/$n"; done; exit 1; }

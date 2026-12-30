@@ -115,9 +115,9 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Modo | Jugadores | Qué es | Orden |
 |------|-----------|--------|-------|
 | **Deathmatch** | 2-8 | Todos contra todos | 1º, en versión mínima |
-| **Zombies** (Endless) | 2-4 | Cooperativo por oleadas | 3º |
+| **Zombies** (Endless) | 2-4 | Cooperativo por oleadas | 4º |
 | **Último en pie** | 2-8 | Rondas a una vida con barricadas y señuelos | 2º |
-| **Team Deathmatch** | Hasta 4 contra 4 | Deathmatch por equipos | 4º |
+| **Por equipos** | 2 contra 2 a 4 contra 4 | Deathmatch en dos equipos que comparten lo que ven | 3º |
 | **Híbridos** | Por definir | Infección, Traidor | Futuro |
 
 **Por qué Deathmatch primero**: necesita poco contenido y pone a prueba lo más difícil, que disparar a otro jugador se sienta bien con latencia. Zombies se construye después sobre una base ya probada.
@@ -333,9 +333,14 @@ Las oleadas tempranas solo tienen zombies básicos. Cada cierto número de olead
 
 ## 7. Otros Modos
 
-### 7.1 Team Deathmatch
+### 7.1 Por equipos
 
-Dos equipos de hasta 4, con las reglas del Deathmatch y puntuación por equipo. El fuego amigo está por decidir.
+Dos equipos iguales, de 2 a 4, con las reglas del Deathmatch. Gana el que llegue antes a 25 bajas o vaya por delante al acabar el tiempo. Entra en el sorteo cuando sois 4, 6 u 8.
+
+- **Se comparte lo que se ve.** Los compañeros se ven siempre. Un rival que solo ve un compañero aparece también en tu pantalla, dentro de tu zona oscura: avisar de dónde están es útil sin tener que hablar.
+- **Sin fuego amigo**, ni con balas ni con explosiones: jugando con desconocidos se usaría para molestar.
+- El reparto separa primero a las personas y rellena con bots. Quien entra tarde va al equipo con menos gente.
+- Los compañeros se distinguen por un aro y el nombre azul; los rivales, por el nombre rojo.
 
 ### 7.2 Modos híbridos
 

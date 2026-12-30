@@ -32,7 +32,7 @@ Hasta M8 los clientes se conectan por IP. El plan del backend está en [nakama-i
 |------|---------|--------------|
 | Arranque | `scripts/Core/Master.cs` | Argumentos y cambio de escena |
 | Sistemas | `scripts/Systems/` | Orquestan: sesión, aparición, oleadas |
-| Modos | `scripts/Modes/` | Reglas de Deathmatch, Último en pie y Zombies, y el sorteo |
+| Modos | `scripts/Modes/` | Reglas de Deathmatch, Por equipos, Último en pie y Zombies, y el sorteo |
 | Armas | `scripts/Weapons/` | Datos, cadencia y daño. Valores en `resources/weapons/` |
 | Entidades | `scripts/Entities/` | Objetos del mundo con estado: Player, Enemy, Bullet |
 | Componentes | `scripts/Components/` | Piezas de una entidad: input, control, visuales |

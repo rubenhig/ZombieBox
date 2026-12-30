@@ -20,8 +20,7 @@ Escribe tu nombre, la dirección y el puerto (7777 si no te dicen otro) y pulsa 
 | R | Recargar |
 | Q | Cambiar de arma |
 | Shift | Caminar sin hacer ruido |
-| 1 y clic | Colocar una barricada (en Último en pie) |
-| 2 y clic | Lanzar un señuelo (en Último en pie) |
+| 1 o 2, y clic | Colocar uno de tus dos objetos (en Último en pie) |
 | Tab | Marcador |
 | Esc | Volumen y salir |
 

@@ -49,6 +49,10 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Qué personaje es (ver CharacterSkins). Lo reparte el servidor.</summary>
     [Export] public int Skin { get; set; }
 
+    /// <summary>1 o 2, o 0 si cada uno va por su cuenta. Lo reparte el servidor.</summary>
+    [Export] public int Team { get; set; }
+    public bool IsMate(Player other) => Team != 0 && other != this && other.Team == Team;
+
     private int _kills, _deaths, _wins;
     [Export] public int Kills { get => _kills; set { _kills = value; EmitSignal(SignalName.ScoreChanged); } }
     [Export] public int Deaths { get => _deaths; set { _deaths = value; EmitSignal(SignalName.ScoreChanged); } }

@@ -94,7 +94,7 @@ El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150
 |----------|-----------|
 | ¿Por qué tan ancho? | Un cono estrecho haría el juego más lento y agobiante. Así solo se pierde la espalda, que es lo que permite flanquear |
 | ¿Y si te atacan por detrás? | Sus pasos se oyen, si no camina despacio, y un arco rojo alrededor del personaje indica de dónde viene cada disparo recibido |
-| ¿Visión de equipo? | Compartida, cuando existan equipos |
+| ¿Visión de equipo? | Compartida: el servidor envía a cada uno lo que ven él o sus compañeros vivos, y nada más |
 | ¿Y en Zombies? | Misma regla, con visión compartida entre compañeros |
 | ¿Las balas se ven en la sombra? | No. Aparecen al entrar en tu zona visible |
 | ¿Qué se oye? | Disparos siempre, con posición aproximada. Pasos solo de cerca |
@@ -142,7 +142,7 @@ El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150
 
 **Daño**: se aplica siempre a través de `DamageInfo` (cantidad, atacante, arma, posición). El modo decide si es válido según los equipos. Las bajas se cuentan al morir la víctima, no al impactar.
 
-**Equipos**: cada jugador tiene un identificador de equipo desde el principio. En Deathmatch, cada uno es el suyo.
+**Equipos**: `Player.Team` vale 1 o 2, o 0 en los modos en que cada uno va por su cuenta. Lo reparte el servidor al empezar.
 
 ---
 

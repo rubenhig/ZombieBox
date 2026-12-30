@@ -27,7 +27,8 @@ public partial class EffectsSystem : Node2D
     public Func<Player> LocalPlayer { get; set; } = () => null;
     /// <summary>A quién sigue la cámara: uno mismo, salvo al caer.</summary>
     public Func<Player> Viewed { get; set; } = () => null;
-    public VisibilityMap Visibility { get; set; } = new(Array.Empty<Rect2>());
+    /// <summary>Si las paredes dejan ver un punto, a uno mismo o a un compañero.</summary>
+    public Func<Vector2, bool> InSight { get; set; } = _ => true;
 
     /// <summary>Dónde se dibuja en este frame a quien mira.</summary>
     public Func<Vector2> Eyes { get; set; } = () => default;
@@ -91,7 +92,7 @@ public partial class EffectsSystem : Node2D
 
     private void Add(Kind kind, Vector2 position, float angle, float life)
     {
-        if (Viewed() is { } eyes && !Visibility.CanSee(eyes.Position, position, 0, 4)) return;
+        if (!InSight(position)) return;
         _effects.Add(new Effect(kind, position, angle, _now, life, GD.Randi()));
     }
 
@@ -111,6 +112,10 @@ public partial class EffectsSystem : Node2D
 
     private void DrawGround()
     {
+        // Un aro bajo los compañeros, para no confundirlos en mitad de un tiroteo.
+        if (Viewed() is { } me)
+            foreach (Player mate in Players().Where(p => p.IsAlive && p.Visible && me.IsMate(p)))
+                _ground.DrawArc(mate.GlobalPosition, 29, 0, Mathf.Tau, 32, Ui.Mate, 4, true);
         foreach (Corpse c in _corpses)
         {
             float age = (float)(_now - c.Born), alpha = Mathf.Min(1, (CorpseSeconds - age) / 2);
@@ -185,7 +190,7 @@ public partial class EffectsSystem : Node2D
             if (clarity <= 0) continue;
             Vector2 position = player.GlobalPosition + new Vector2(-100, -36);
             DrawStringOutline(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, 6, new Color(0, 0, 0, 0.8f * clarity));
-            DrawString(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, new Color(Ui.Text, clarity));
+            DrawString(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, new Color(me == null || player.Team == 0 ? Ui.Text : me.IsMate(player) ? Ui.Mate : Ui.Rival, clarity));
         }
     }
 }

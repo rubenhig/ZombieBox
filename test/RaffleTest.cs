@@ -33,10 +33,17 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void TeamsNeedTwoAgainstTwoAndEvenSides()
+        {
+            for (int players = 2; players <= 8; players++)
+                AssertThat(Raffle.Options(players).Any(o => o.Mode == GameMode.Teams)).IsEqual(players is 4 or 6 or 8);
+        }
+
+        [TestCase]
         public void AFixedMapOnlyRafflesTheMode()
         {
             var options = Raffle.Options(8, "patio");
-            AssertThat(options.Count).IsEqual(2);
+            AssertThat(options.Count).IsEqual(3);
             AssertThat(options.All(o => o.Map == "patio")).IsTrue();
         }
     }

@@ -61,7 +61,7 @@ public partial class SessionSystem : Node
     public IEnumerable<Player> Players =>
         _playersContainer.GetChildren().OfType<Player>().Where(p => !p.IsQueuedForDeletion());
     public int AlivePlayers => Players.Count(p => p.IsAlive);
-    public IEnumerable<Player> Ranking => Players.OrderByDescending(p => Mode.Score(p)).ThenBy(p => p.Deaths).ThenBy(p => p.PeerId);
+    public IEnumerable<Player> Ranking => Players.OrderByDescending(p => p.Team == 0 ? 0 : Mode.TeamScore(p.Team)).ThenBy(p => p.Team).ThenByDescending(p => Mode.Score(p)).ThenBy(p => p.Deaths).ThenBy(p => p.PeerId);
 
     public override void _Ready()
     {
@@ -124,8 +124,9 @@ public partial class SessionSystem : Node
             _hud.ShowHit();
             Sound.Play("hit_marker");
         };
-        _projectiles.Viewpoint = () => Viewed?.Position;
-        _projectiles.Clarity = _effects.Clarity = _fog.ClarityAt;
+        _projectiles.Clarity = at => ClarityAt(at, 0);
+        _effects.Clarity = at => ClarityAt(at, null);
+        _effects.InSight = at => Viewed == null || Level == null || Watching.Any(w => Level.Visibility.CanSee(w.Position, at, 0, 4));
         _effects.Eyes = () => _fog.Eyes;
         Netcode.Wounded += _effects.Wounded;
 
@@ -185,11 +186,12 @@ public partial class SessionSystem : Node
     {
         Setup = MatchSetup.Parse(setup);
         Mode = GameMode.Create(Setup.Mode, this);
+        Netcode.IsRival = Mode.CanHit;
         _projectiles.CanHit = LaunchOptions.Sandbox ? (_, _) => true : Mode.CanHit;
         Level?.QueueFree();
         Level = GD.Load<PackedScene>(MapInfo.Get(Setup.Map).Path).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
-        Netcode.Visibility = _projectiles.Visibility = _fog.Map = _effects.Visibility = Decoys.Visibility = Alarms.Visibility = Level.Visibility;
+        Netcode.Visibility = _fog.Map = Decoys.Visibility = Alarms.Visibility = Level.Visibility;
         Barricades.Configure(Level);
         Decoys.Clear();
         Alarms.Clear();
@@ -359,7 +361,7 @@ public partial class SessionSystem : Node
         }
     }
 
-    private Player FindPlayer(long id) => _playersContainer.GetNodeOrNull<Player>(id.ToString());
+    public Player FindPlayer(long id) => _playersContainer.GetNodeOrNull<Player>(id.ToString());
 
     /// <summary>Siguiente partida con quienes están: sorteo, si lo hay, y a jugar.</summary>
     private void Next()
@@ -396,7 +398,9 @@ public partial class SessionSystem : Node
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
         FillWithBots();
-        foreach (long id in _connectedPeerIds.Concat(_bots.Keys)) SpawnPlayer(id);
+        foreach (Player player in Players) player.Team = 0;
+        // Primero las personas y después los bots, cada grupo barajado: así quedan repartidos.
+        foreach (long id in _connectedPeerIds.OrderBy(_ => _random.Next()).Concat(_bots.Keys.OrderBy(_ => _random.Next())).ToList()) SpawnPlayer(id);
 
         GD.Print($"SessionSystem: Match started with {_connectedPeerIds.Count} player(s)");
         Mode.Begin();
@@ -480,6 +484,8 @@ public partial class SessionSystem : Node
     {
         Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? AddPlayer(id);
         if (_names.TryGetValue(id, out string name) || _bots.TryGetValue(id, out name)) player.DisplayName = name;
+        if (!Mode.HasTeams) player.Team = 0;
+        else if (player.Team == 0) player.Team = Players.Count(p => p.Team == 1) <= Players.Count(p => p.Team == 2) ? 1 : 2;
         if (_bots.ContainsKey(id) && player.Input.Controls is not BotControls)
         {
             var controls = new BotControls(peaceful: false, plansItems: true);
@@ -590,10 +596,35 @@ public partial class SessionSystem : Node
         if (reloading && !_wasReloading) Sound.Play("reload");
         _wasReloading = reloading;
 
-        foreach (Player p in Players) p.Visuals.Clarity = p == Viewed ? 1 : _fog.ClarityAt(p.Position);
+        foreach (Player p in Players)
+        {
+            bool mate = Viewed?.IsMate(p) == true;
+            p.Visuals.Clarity = p == Viewed || mate ? 1 : ClarityAt(p.Position, ProjectileSystem.PlayerRadius);
+            // A los compañeros, y a lo que solo ven ellos, no los tapa la niebla.
+            p.ZIndex = mate || p.Team != 0 && p != Viewed && !SeenByMe(p.Position, ProjectileSystem.PlayerRadius) ? FogOverlay.Layer + 1 : 0;
+        }
 
         if (Viewed is { } viewed && viewed != _cameraOwner && viewed.IsInsideTree()) SetUpCamera(viewed);
         if (IsInstanceValid(_camera) && Level?.Bounds is { } bounds) FitCamera(bounds);
+    }
+
+    /// <summary>Por los ojos de quién se ve: los de a quien se sigue y los de sus compañeros vivos.</summary>
+    private IEnumerable<Player> Watching => Players.Where(p => p.IsAlive && p.Visible && Viewed?.IsMate(p) == true).Prepend(Viewed);
+
+    private bool SeenByMe(Vector2 at, float margin) => Viewed == null || Level == null || Level.Visibility.CanSee(Viewed.Position, at, 0, margin) && _fog.ClarityAt(at) > 0;
+
+    /// <summary>Con qué claridad se ve un punto, por uno mismo o por un compañero.</summary>
+    /// <param name="margin">Lo que sobresale lo que hay en ese punto, o null para no contar las paredes.</param>
+    private float ClarityAt(Vector2 at, float? margin)
+    {
+        if (Viewed == null || Level == null) return 1; // aún cargando
+        float best = 0;
+        foreach (Player w in Watching)
+        {
+            float clarity = w == Viewed ? _fog.ClarityAt(at) : Gaze.Clarity(w.Position, w.Rotation, at);
+            if (clarity > best && (margin is not { } m || Level.Visibility.CanSee(w.Position, at, 0, m))) best = clarity;
+        }
+        return best;
     }
 
     private (Rect2 Rect, bool Fits)? _preview;

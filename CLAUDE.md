@@ -54,6 +54,9 @@ tools/match8.sh 60
 # 8 clients on Last Standing with 100 ms and 2 % loss (~90 s)
 tools/rounds8.sh
 
+# Team match with 8 clients on a bad network: also fails if anyone receives what their team cannot see (~60 s)
+tools/teams8.sh
+
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
 ```

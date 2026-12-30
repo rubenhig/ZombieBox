@@ -31,6 +31,7 @@ run dm-server --server --mode deathmatch --port "$((port + 1))" --min-players 4 
 run ls-server --server --mode last-standing --port "$((port + 3))" --min-players 3 --rounds 2 --round-seconds 20 "${bad_net[@]}"
 run raffle-server --server --port "$((port + 4))" --min-players 2 --rounds 1 --round-seconds 12 --match-seconds 10 --results-seconds 2 "${bad_net[@]}"
 run bots-server --server --mode last-standing --map patio --bots 4 --port "$((port + 5))" --rounds 9 --round-seconds 15 "${bad_net[@]}"
+run tdm-server --server --mode teams --port "$((port + 6))" --min-players 4 --kill-limit 6 --match-seconds 40 "${bad_net[@]}"
 run single --single-player --bot
 sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
@@ -40,6 +41,7 @@ for c in ls-1 ls-2 ls-leaves; do
   items=(); [ "$c" != ls-2 ] || items=(--items barrel,alarm)
   run "$c" --connect 127.0.0.1 --port "$((port + 3))" --bot --round-seconds 20 ${items[@]+"${items[@]}"} "${bad_net[@]}"
 done
+for c in tdm-1 tdm-2 tdm-3 tdm-4; do run "$c" --connect 127.0.0.1 --port "$((port + 6))" --bot "${bad_net[@]}"; done
 for c in raffle-1 raffle-2; do run "$c" --connect 127.0.0.1 --port "$((port + 4))" --bot "${bad_net[@]}"; done
 run bots-1 --connect 127.0.0.1 --port "$((port + 5))" --bot "${bad_net[@]}"
 
@@ -68,9 +70,10 @@ grep -h '^RANKING' "$logs"/dm-* | sort | uniq -c
 [ "$(grep -h '^RANKING' "$logs"/ls-* | sort -u | wc -l)" -eq 1 ] || { echo 'marcadores distintos en Último en pie'; failed=1; }
 grep -h '^PARTIDAS' "$logs"/raffle-* | sort | uniq -c || true
 [ "$(grep -h '^PARTIDAS' "$logs"/raffle-* | sort -u | wc -l)" -eq 1 ] || { echo 'no todos han jugado a lo mismo'; failed=1; }
+[ "$(grep -h '^RANKING' "$logs"/tdm-* | sort -u | wc -l)" -eq 1 ] || { echo 'marcadores distintos por equipos'; failed=1; }
 # El ajuste guardado y el resumen de la partida.
 grep -q '"respawn": *2' "$logs/playtest/tuning.json" || { echo 'no se guardó el ajuste'; failed=1; }
 grep -q 'respawn = 2' "$logs"/playtest/playtests/*.txt || { echo 'falta el resumen de la partida'; failed=1; }
 grep -h '^SONIDOS' "$logs"/dm-* || true
-grep -h '^RESULT' "$logs"/dm-* "$logs"/ls-* "$logs"/raffle-* "$logs"/bots-* || true
+grep -h '^RESULT' "$logs"/dm-* "$logs"/tdm-* "$logs"/ls-* "$logs"/raffle-* "$logs"/bots-* || true
 [ $failed = 0 ] && echo "INTEGRACIÓN: correcta" || { echo "INTEGRACIÓN: con fallos"; for n in "${names[@]}"; do echo "--- $n"; tail -25 "$logs/$n"; done; exit 1; }
