@@ -8,7 +8,7 @@ public partial class LoginPage : Control
     public Action Offline { get; set; }
 
     private LineEdit _name, _email, _password;
-    private Button _go, _enter, _create;
+    private Button _go, _enter, _create, _google;
     private Label _hint;
     private bool _creating, _busy;
     private Online Online => GetNode<Online>("/root/Online");
@@ -38,6 +38,9 @@ public partial class LoginPage : Control
         foreach (LineEdit f in new[] { _name, _email, _password }) f.TextSubmitted += _ => Go();
         _go = Ui.Button(column, "", Go, primary: true);
         _go.CustomMinimumSize = new Vector2(0, 68);
+        Ui.Label(column, "o", 20, Ui.Muted, HorizontalAlignment.Center);
+        _google = Ui.Button(column, "Entrar con Google", Google);
+        _google.CustomMinimumSize = new Vector2(0, 62);
         Ui.Spring(page);
         HBoxContainer bottom = Ui.Row(page, 16);
         Ui.Small(bottom, "Jugar sin conexión", () => Offline());
@@ -55,6 +58,21 @@ public partial class LoginPage : Control
         Ui.Choose(_enter, !creating);
         Ui.Choose(_create, creating);
     }
+
+    /// <summary>Con el navegador abierto se puede volver a pulsar, por si se ha cerrado sin querer.</summary>
+    private async void Google()
+    {
+        _google.Text = "Sigue en el navegador…  (pulsa para abrirlo otra vez)";
+        Say("");
+        int mine = ++_asked;
+        try { await Online.LoginWithGoogle(); }
+        catch (Exception e) { if (IsInstanceValid(this) && mine == _asked) Say(Online.Explain(e)); }
+        if (IsInstanceValid(this) && IsInstanceValid(_google) && mine == _asked) _google.Text = "Entrar con Google";
+    }
+
+    private int _asked;
+
+    public override void _ExitTree() => Online.StopWaiting();
 
     private async void Go()
     {

@@ -11,7 +11,7 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 
 | Pantalla | Qué muestra |
 |---|---|
-| **Entrar** | Correo y contraseña, o crear cuenta. La sesión se recuerda |
+| **Entrar** | Correo y contraseña, crear cuenta o Google, que abre el navegador y la primera vez pide un nombre. La sesión se recuerda |
 | **Sin conexión** | Zombies en solitario, personalizar, logros y ajustes |
 | **Inicio** | Crear sala, unirse con código, salas abiertas, tu personaje y tus números, y los amigos |
 | **Sala** | Jugadores, equipos, ajustes que cambia quien la lleva, chat y amigos a los que invitar |

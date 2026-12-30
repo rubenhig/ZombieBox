@@ -7,6 +7,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 /// <summary>Un amigo, o alguien que ha pedido serlo.</summary>
@@ -43,6 +44,8 @@ public partial class Online : Node
     public record Invitation(string Code, string From, string Mode);
 
     public bool LoggedIn => _session != null;
+    /// <summary>Ha entrado con Google por primera vez y le falta elegir nombre.</summary>
+    public bool Nameless { get; private set; }
     /// <summary>False mientras se recupera la conexión.</summary>
     public bool Connected => _socket is { IsConnected: true };
     public string UserId => _session?.UserId ?? "";
@@ -89,8 +92,38 @@ public partial class Online : Node
         await Enter(client, await client.AuthenticateEmailAsync(email.Trim(), password, name.Trim(), true));
     }
 
+    private CancellationTokenSource _browser;
+
+    /// <summary>Abre el navegador para entrar con Google. Si ya se estaba esperando, empieza de nuevo.</summary>
+    public async Task LoginWithGoogle()
+    {
+        StopWaiting();
+        CancellationTokenSource mine = _browser = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        try
+        {
+            BrowserLogin.Answer a = await BrowserLogin.Ask(ProjectSettings.GetSetting("application/config/google_client_id").AsString(), url => OS.ShellOpen(url), mine.Token);
+            Client client = NewClient();
+            var vars = new Dictionary<string, string> { ["verifier"] = a.Verifier, ["redirect"] = a.Redirect };
+            await Enter(client, await client.AuthenticateGoogleAsync(a.Code, null, true, vars));
+            DisplayServer.WindowMoveToForeground();
+        }
+        catch (OperationCanceledException) when (mine.IsCancellationRequested) { }
+        finally { if (_browser == mine) _browser = null; }
+    }
+
+    /// <summary>Deja de esperar al navegador.</summary>
+    public void StopWaiting() => _browser?.Cancel();
+
+    public async Task ChooseName(string name)
+    {
+        await _client.RpcAsync(_session, "account_name", JsonSerializer.Serialize(new { name = name.Trim() }, Json));
+        // El nombre va dentro de la sesión: hace falta una nueva.
+        await Enter(_client, await _client.SessionRefreshAsync(_session));
+    }
+
     public void Logout()
     {
+        Nameless = false;
         ISocket socket = _socket;
         (_session, _socket, Room, Invited, _go) = (null, null, null, null, null);
         Friends = new();
@@ -108,9 +141,16 @@ public partial class Online : Node
 
     private async Task Enter(Client client, ISession session)
     {
+        if (_client != client) client.ReceivedSessionUpdated += s => _pending.Enqueue(Save);
         (_client, _session) = (client, session);
-        _client.ReceivedSessionUpdated += s => _pending.Enqueue(Save);
         Save();
+        IApiAccount account = await _client.GetAccountAsync(_session);
+        Nameless = !string.IsNullOrEmpty(account.User.GoogleId) && !account.User.Metadata.Contains("\"named\"");
+        if (Nameless)
+        {
+            Changed();
+            return;
+        }
         await Connect();
         await LoadProfile();
         await LoadFriends();

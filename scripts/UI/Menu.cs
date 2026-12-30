@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 /// </summary>
 public partial class Menu : Control
 {
-    private enum Page { None, Waiting, Login, Home, Room, Offline }
+    private enum Page { None, Waiting, Login, Name, Home, Room, Offline }
 
     private Control _root, _content;
     private Backdrop _backdrop;
@@ -53,7 +53,7 @@ public partial class Menu : Control
 
     private void Refresh()
     {
-        Show(Online.Room != null ? Page.Room : Online.LoggedIn ? Page.Home : _offline ? Page.Offline : Page.Login);
+        Show(Online.Room != null ? Page.Room : Online.Nameless ? Page.Name : Online.LoggedIn ? Page.Home : _offline ? Page.Offline : Page.Login);
         _invitation.Visible = Online.Invited != null;
         if (Online.Invited is { } i) _invitationText.Text = $"{i.From} te invita a jugar a {GameMode.TitleOf(i.Mode)}";
     }
@@ -67,6 +67,7 @@ public partial class Menu : Control
         {
             Page.Room => new RoomPage { Say = Say, Try = Try, Dressed = _backdrop.Dress },
             Page.Home => new HomePage { Say = Say, Try = Try, SinglePlayer = SinglePlayer, Dressed = _backdrop.Dress },
+            Page.Name => new NamePage { Say = Say },
             Page.Login => new LoginPage { Say = Say, Offline = () => { _offline = true; Refresh(); } },
             Page.Offline => new OfflinePage { SinglePlayer = SinglePlayer, Back = () => { _offline = false; Refresh(); } },
             _ => new Control { MouseFilter = MouseFilterEnum.Ignore },
