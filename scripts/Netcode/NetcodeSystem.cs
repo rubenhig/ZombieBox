@@ -784,8 +784,9 @@ namespace ZombieBox.Netcode
         {
             // Al empezar la ronda todos cambian de sitio: donde estaban antes ya no cuenta.
             if (tick <= _gameState.RoundStart) yield break;
+            Player me = FindPlayer(Multiplayer.GetUniqueId());
             foreach (Player player in _players.GetChildren().OfType<Player>())
-                if (player.PeerId != Multiplayer.GetUniqueId() && player.IsAlive && _remotePlayers.TryGetValue(player.PeerId, out RemoteHistory history)
+                if (player != me && player.IsAlive && me?.IsMate(player) != true && _remotePlayers.TryGetValue(player.PeerId, out RemoteHistory history)
                     && history.Sample(tick, out Vector2 position, out _))
                     yield return position;
         }

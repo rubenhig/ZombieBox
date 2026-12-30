@@ -81,12 +81,13 @@ namespace ZombieBox.Netcode
                 Get(_enemyHistory, e.NetId).Record(tick, e.Position, 0);
         }
 
-        /// <summary>Servidor: dónde estaban los demás en un tick reciente.</summary>
+        /// <summary>Servidor: dónde estaban los demás en un tick reciente. Los compañeros se atraviesan: no taponan puertas.</summary>
         public IEnumerable<Vector2> RivalsAt(int peer, int viewTick, int now)
         {
+            Player me = _players.GetNodeOrNull<Player>(peer.ToString());
             int tick = Math.Clamp(viewTick, now - _maxRewind, now - 1);
             foreach (Player p in _players.GetChildren().OfType<Player>())
-                if (p.PeerId != peer && p.IsAlive && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
+                if (p.PeerId != peer && p.IsAlive && me?.IsMate(p) != true && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
                     yield return position;
         }
 

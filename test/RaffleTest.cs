@@ -28,8 +28,8 @@ namespace ZombieBox.Test
         [TestCase]
         public void SmallMapsForFewPlayersAndTheBigOneForMany()
         {
-            AssertThat(Raffle.Options(2).Any(o => o.Map == MapInfo.Warehouse)).IsFalse();
-            AssertThat(Raffle.Options(8).All(o => o.Map == MapInfo.Warehouse)).IsTrue();
+            AssertThat(Raffle.Options(2).All(o => MapInfo.Get(o.Map).MaxPlayers == 4)).IsTrue();
+            AssertThat(Raffle.Options(8).All(o => MapInfo.Get(o.Map).MaxPlayers == 8)).IsTrue();
         }
 
         [TestCase]
