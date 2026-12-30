@@ -23,7 +23,7 @@ namespace ZombieBox.Netcode
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
         /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Barricade = 7, Decoy = 8, Alarm = 9, Explosion = 10 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Barricade = 7, Decoy = 8, Alarm = 9, Explosion = 10, Replay = 11 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
         private const float ShotNoiseCell = 256, StepNoiseCell = 96;
         // Los números bajos son armas.
@@ -55,6 +55,10 @@ namespace ZombieBox.Netcode
         public BarricadeSystem Barricades { get; set; }
         public DecoySystem Decoys { get; set; }
         public AlarmSystem Alarms { get; set; }
+        private readonly ReplayRecorder _recorder = new();
+        /// <summary>Cliente: cómo te han eliminado.</summary>
+        public event Action<Replay> ReplayReceived;
+        public int ReplaysSent { get; private set; }
         /// <summary>Servidor: un bidón revienta en este tick.</summary>
         public event Action<Barricade> BarrelExploded;
         /// <summary>Cliente: una explosión a la vista y su radio.</summary>
@@ -203,6 +207,7 @@ namespace ZombieBox.Netcode
                     if (command.Use != Item.None && player.IsAlive && player.Pockets.Left(command.Use) > 0) UseItem(player, command.Use);
                 }
                 _projectiles.RecordHistory(Tick);
+                foreach (Player p in _players.GetChildren().OfType<Player>()) if (p.IsAlive) _recorder.Record(Tick, p.PeerId, p.Position, p.Rotation);
                 RevealBullets();
                 SendStepNoises();
                 SendDecoys();
@@ -225,7 +230,28 @@ namespace ZombieBox.Netcode
             Stats.RewindSum += viewDelay;
             Stats.RewindMax = Math.Max(Stats.RewindMax, viewDelay);
             for (int i = 0; i < weapon.Pellets; i++)
-                _projectiles.Fire(player.PeerId, Tick, player.Position, player.Weapons.SpreadAngle(command, player.PeerId, i), weapon, rewind: viewDelay, pellet: i);
+            {
+                float angle = player.Weapons.SpreadAngle(command, player.PeerId, i);
+                _projectiles.Fire(player.PeerId, Tick, player.Position, angle, weapon, rewind: viewDelay, pellet: i);
+                _recorder.RecordShot(Tick, player.PeerId, player.Position, angle, player.Weapons.Index, viewDelay);
+            }
+        }
+
+        /// <summary>
+        /// Servidor: enseña a quien ha caído cómo ha sido. Solo si ya no vuelve en esta ronda: a quien
+        /// reaparece le diría dónde buscar a su rival.
+        /// </summary>
+        public void SendReplay(Player victim, DamageInfo damage)
+        {
+            if (damage.Attacker is not { } killer || killer == victim || !_queues.ContainsKey(victim.PeerId)) return;
+            Replay replay = _recorder.Build(Tick, killer.PeerId, victim.PeerId);
+            int start = Tick - Replay.Ticks;
+            Rect2 near = new Rect2(killer.Position, Vector2.Zero).Expand(victim.Position).Grow(400);
+            foreach (Barricade b in Barricades.All.Where(b => b.GoneTick > start && near.Intersects(b.Rect)))
+                replay.Blocks.Add(new ReplayBlock(b.Rect, b.Kind == Item.Barrel, Math.Clamp(b.ReadyTick - start, 0, 255), Math.Clamp(b.GoneTick - start, 0, 255)));
+            if (damage.Weapon is { BlastRadius: > 0 } blast) (replay.BlastAt, replay.BlastRadius) = (damage.Position, blast.BlastRadius);
+            Send(victim.PeerId, Message.Replay, replay.Write);
+            ReplaysSent++;
         }
 
         /// <summary>Cuenta a cada jugador las balas que acaban de entrar en su vista.</summary>
@@ -602,6 +628,7 @@ namespace ZombieBox.Netcode
                         int start = reader.ReadInt32();
                         if (start - DecoySystem.LandTicks >= _gameState.RoundStart) Decoys.Set(id, fallen, start);
                         break;
+                    case Message.Replay: ReplayReceived?.Invoke(Replay.Read(reader)); break;
                     case Message.Alarm:
                         int alarmId = reader.ReadUInt16();
                         var where = new Vector2(reader.ReadInt16(), reader.ReadInt16());

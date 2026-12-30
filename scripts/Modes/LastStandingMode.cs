@@ -28,6 +28,7 @@ public class LastStandingMode : GameMode
     public override bool AllowsDamage => !State.RoundOver && CanShoot(Session.Netcode.Tick);
     public override int ItemRefills => 1;
     public override bool JoinsAlive => false;
+    public override bool OneLife => true;
 
     public override int ScoreLimit { get; } = LaunchOptions.Rounds ?? 5;
     public override string ScoreName => "rondas";
