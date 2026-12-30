@@ -102,7 +102,7 @@ public partial class Online : Node
 
     private static Client NewClient()
     {
-        if (!Uri.TryCreate(PlayerSettings.Backend, UriKind.Absolute, out Uri uri) || uri.Scheme is not ("http" or "https")) throw new InvalidOperationException("La dirección del servidor no es válida.");
+        if (!Uri.TryCreate(PlayerSettings.Backend, UriKind.Absolute, out Uri uri) || uri.Scheme is not ("http" or "https")) throw new InvalidOperationException("Esta versión del juego no tiene servidor.");
         return new Client(uri.Scheme, uri.Host, uri.Port, ServerKey) { Timeout = 8, GlobalRetryConfiguration = new RetryConfiguration(200, 1) };
     }
 

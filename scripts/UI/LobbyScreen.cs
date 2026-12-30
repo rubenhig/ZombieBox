@@ -13,8 +13,8 @@ public partial class LobbyScreen : CanvasLayer
     public override void _Ready()
     {
         VBoxContainer column = Ui.Dialog(Ui.Root(this), Ui.Background, 560);
-        Ui.Label(column, "ZombieBox", 48, Ui.Accent, HorizontalAlignment.Center);
-        _status = Ui.Label(column, $"Conectando a {GetNode<NetworkSystem>("/root/NetworkSystem").Address}…", 26, null, HorizontalAlignment.Center);
+        column.AddChild(new Logo(8) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter });
+        _status = Ui.Label(column, "Entrando en la partida…", 26, null, HorizontalAlignment.Center);
         _players = new VBoxContainer();
         column.AddChild(_players);
         Ui.Button(column, "Personalizar", () => AddChild(new LoadoutScreen { Closed = Changed }));

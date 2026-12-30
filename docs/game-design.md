@@ -528,7 +528,7 @@ Contenido previsto para Zombies una vez validados el Deathmatch mínimo y una pr
 
 - Modos híbridos
 - Meta-progresión (logros, cosméticos, leaderboards)
-- Matchmaking automático (conexión por IP de momento)
+- Matchmaking automático (de momento, salas)
 - Mecánicas activas entre oleadas
 - Vista isométrica
 - Audio/música definitivos (placeholders aceptables)

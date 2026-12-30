@@ -20,8 +20,6 @@ public partial class NetworkSystem : Node
 
     public static int MaxPlayers => LaunchOptions.MaxPlayers ?? 8;
 
-    /// <summary>Servidor al que se está conectado o conectando.</summary>
-    public string Address { get; private set; } = "";
     private string _leaveReason = "";
 
     /// <summary>True si este proceso es un servidor sin jugador local.</summary>
@@ -78,12 +76,11 @@ public partial class NetworkSystem : Node
     {
         _ticket = ticket;
         IsDedicatedServer = false;
-        Address = $"{address}:{port}";
         var peer = new ENetMultiplayerPeer();
         Error error = peer.CreateClient(address, port);
         if (error != Error.Ok)
         {
-            ReturnToMenu($"No se encuentra el servidor {Address}. Revisa la dirección.");
+            ReturnToMenu("No se encuentra el servidor de la partida.");
             return;
         }
 
@@ -94,7 +91,7 @@ public partial class NetworkSystem : Node
         GetTree().CreateTimer(ConnectTimeoutSeconds).Timeout += () =>
         {
             if (Multiplayer.MultiplayerPeer == peer && peer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Connecting)
-                ReturnToMenu($"El servidor {Address} no responde.");
+                ReturnToMenu("El servidor de la partida no responde.");
         };
     }
 

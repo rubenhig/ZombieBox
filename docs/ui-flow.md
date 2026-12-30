@@ -4,7 +4,7 @@
 Entrar ──> Inicio ──crear, código, lista o invitación──> Sala ──empezar──> Partida ──> Resultados
    │                                                       ^                 │              │
    │                                                       └───Esc > Volver──┴──────────────┘
-   └──sin conexión──> Un jugador, o conexión directa a un servidor suelto (sala de espera, partida, revancha)
+   └──sin conexión──> Zombies en solitario
 ```
 
 Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vuelve al menú por un error, dice el motivo.
@@ -12,11 +12,12 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 | Pantalla | Qué muestra |
 |---|---|
 | **Entrar** | Correo y contraseña, o crear cuenta. La sesión se recuerda |
+| **Sin conexión** | Zombies en solitario, personalizar, logros y ajustes |
 | **Inicio** | Crear sala, unirse con código, salas abiertas, tu personaje y tus números, y los amigos |
 | **Sala** | Jugadores, equipos, ajustes que cambia quien la lleva, chat y amigos a los que invitar |
-| **Conexión directa** | Nombre, dirección y puerto, que se recuerdan |
+| **Ajustes** | Volumen, pantalla completa, controles y cerrar sesión |
 | **Personalizar** | Personaje, dos armas y dos objetos. Se abre desde el inicio, la sala y la pausa, y se recuerda |
-| **Espera** | "Conectando a…" y después cuántos faltan y quién está. Cancelar |
+| **Espera** | "Entrando en la partida…" y después cuántos faltan y quién está. Cancelar |
 | **Partida** | Vida, arma y balas, tiempo, puesto y bajas, y las muertes de los últimos 5 s |
 | **Muerte** | Quién te ha matado y cuánto falta para volver |
 | **Marcador** (Tab) | Bajas y muertes de todos |
@@ -27,5 +28,6 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 
 - **No revelar posiciones**: la interfaz no indica dónde está un rival oculto. El aviso de muertes dice quién y con qué, nunca dónde.
 - **No tapar el ratón**: lo que se ve mientras se juega ignora el ratón; si no, no se podría disparar. Lo comprueba la integración.
-- **Errores en cristiano**: servidor lleno, no responde, dirección que no existe, puerto no válido y conexión perdida.
-- El estilo es provisional y vive en `scripts/UI/Ui.cs`.
+- **Errores en cristiano**: servidor lleno, no responde, versión distinta y conexión perdida.
+- **Sin direcciones**: quien juega nunca ve ni escribe una IP, un puerto o un servidor. Solo se entra desde una sala. Los servidores sueltos (`--connect`) son para desarrollar.
+- El estilo vive en `scripts/UI/Ui.cs`; las piezas dibujadas, en `Logo.cs`, `ModeIcon.cs` y `MapPreview.cs`, y el fondo del menú, en `Backdrop.cs`. Ver la [guía visual](visual-guide.md).

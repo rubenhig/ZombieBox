@@ -454,6 +454,14 @@ public partial class IntegrationProbe : Node
         }
     }
 
+    /// <summary>Entra en un servidor suelto. En el juego no se puede: solo se juega desde una sala.</summary>
+    private void Connect(string name)
+    {
+        PlayerSettings.Name = name;
+        PlayerSettings.Save();
+        Network.StartClient("127.0.0.1", LaunchOptions.Port);
+    }
+
     private Menu Menu => GetNode("/root/Master").GetChildren().OfType<Menu>().FirstOrDefault(m => m.IsNodeReady() && !m.IsQueuedForDeletion());
 
     /// <summary>Entra por el menú cuando ya están los cuatro que caben.</summary>
@@ -461,7 +469,7 @@ public partial class IntegrationProbe : Node
     {
         await Until("veo el menú", () => Menu != null);
         await Seconds(6);
-        Menu.Join("Sobrante", "127.0.0.1", LaunchOptions.Port.ToString());
+        Connect("Sobrante");
         await Until("me dicen que está lleno", () => Menu != null && Menu.Message.Contains("lleno"));
     }
 
@@ -469,7 +477,12 @@ public partial class IntegrationProbe : Node
     private async Task Screens()
     {
         await Until("veo el menú", () => Menu != null);
+        await Seconds(4); // que se mueva algo en el fondo
         await Shot("menu");
+        var settings = new SettingsScreen();
+        Menu.AddChild(settings);
+        await Shot("ajustes");
+        settings.QueueFree();
         var custom = new LoadoutScreen();
         Menu.AddChild(custom);
         custom.Pick(2);
@@ -485,7 +498,7 @@ public partial class IntegrationProbe : Node
         Menu.AddChild(achievements);
         await Shot("logros");
         achievements.QueueFree();
-        Menu.Join("Ana", "127.0.0.1", LaunchOptions.Port.ToString());
+        Connect("Ana");
         await Until("estoy en la sala", () => Session != null);
         await Seconds(1);
         await Shot("sala");
@@ -566,7 +579,7 @@ public partial class IntegrationProbe : Node
     private async Task OldVersion()
     {
         await Until("veo el menú", () => Menu != null);
-        Menu.Join("Antigua", "127.0.0.1", LaunchOptions.Port.ToString());
+        Connect("Antigua");
         await Until("me dicen que mi versión es otra", () => Menu != null && Menu.Message.Contains(LaunchOptions.FakeVersion));
     }
 
@@ -716,7 +729,7 @@ public partial class IntegrationProbe : Node
         for (int i = 0; i < 40; i++)
         {
             await Until("veo el menú", () => Menu != null);
-            Menu.Join("Intruso", "127.0.0.1", LaunchOptions.Port.ToString());
+            Connect("Intruso");
             await Until("vuelvo al menú", () => Menu != null && Menu.Message != "");
             if (Menu.Message.Contains("desde una sala")) return;
             Check($"nunca entro ({Menu.Message})", Menu.Message.Contains("no responde") || Menu.Message.Contains("conectar"));
@@ -734,14 +747,13 @@ public partial class IntegrationProbe : Node
     private async Task NoServer()
     {
         await Until("veo el menú", () => Menu != null);
-        Menu.Join("Ana", "127.0.0.1", "abc");
-        Check("explica que el puerto está mal", Menu.Message.Contains("puerto"));
-        Menu.Join("Ana", "127.0.0.1", LaunchOptions.Port.ToString());
+        Connect("Ana");
         await Until("intento conectar", () => Session != null);
         await Until("explica que no responde", () => Menu != null && Menu.Message != "");
-        (PlayerSettings.Name, PlayerSettings.Port) = ("", 0);
+        Check("sin enseñar ninguna dirección", !Menu.Message.Contains("127.0.0.1") && !Menu.Message.Contains($"{LaunchOptions.Port}"));
+        PlayerSettings.Name = "";
         PlayerSettings.Load();
-        Check("recuerda nombre y puerto", PlayerSettings.Name == "Ana" && PlayerSettings.Port == LaunchOptions.Port);
+        Check("recuerda el nombre", PlayerSettings.Name == "Ana");
     }
 
     private async Task SinglePlayer()

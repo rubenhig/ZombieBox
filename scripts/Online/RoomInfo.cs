@@ -22,6 +22,17 @@ public class RoomSettings
         GameMode.KillConfirmed => ("Placas para ganar", 5),
         _ => ("Bajas para ganar", 5),
     };
+    /// <summary>De qué va, en una frase.</summary>
+    public string Summary => Mode switch
+    {
+        GameMode.Teams => "Dos equipos que comparten lo que ven. Gana el que más elimine.",
+        GameMode.CaptureFlag => "Roba la bandera rival y llévala a tu base, con la tuya en casa.",
+        GameMode.Domination => "Tres zonas. Tomadlas y aguantad: dan un punto por segundo.",
+        GameMode.KillConfirmed => "Cada baja deja una placa. Solo cuenta si la recogéis.",
+        GameMode.LastStanding => "Una vida por ronda y la caja se encoge. Gana quien quede en pie.",
+        GameMode.Zombies => "Todos juntos contra las oleadas. Hasta cuatro jugadores.",
+        _ => "Todos contra todos. Gana quien más elimine.",
+    };
     public MapInfo[] Maps => Mode == GameMode.Zombies ? MapInfo.Coop : MapInfo.Versus;
     public string MapTitle => Map == "" ? "Al azar" : MapInfo.Get(Map).Title;
     public int MaxPlayers => Mode == GameMode.Zombies ? 4 : 8;

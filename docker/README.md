@@ -23,13 +23,11 @@ BACKEND=http://192.168.1.10:7350 PUBLIC_ADDRESS=192.168.1.10 docker compose -f d
 
 ## Que entren amigos por internet
 
-El servidor y el juego deben ser de la **misma versión** (se ve en la esquina del menú). Hace falta que el puerto **7777/UDP** sea accesible desde fuera.
+El servidor y el juego deben ser de la **misma versión**. Quien juega nunca escribe direcciones: la del backend va dentro de la versión que se reparte (`application/config/backend`) y la de cada partida se la da la sala. Hacen falta accesibles desde fuera el backend (con HTTPS) y los puertos **7800 a 7803/UDP**.
 
-**En tu ordenador, gratis.** Arráncalo con el primer comando y elige una:
-- **Red privada**, como Tailscale: cada uno la instala, os unís a la misma red y tus amigos entran con la dirección que te da. No hay que tocar el router.
-- **Abrir el puerto en el router**: redirige 7777/UDP a tu ordenador y da tu IP pública. Con algunas operadoras no funciona, porque comparten la IP entre clientes (CG-NAT).
+**En tu ordenador**: con una red privada como Tailscale, o redirigiendo esos puertos en el router. Con algunas operadoras lo segundo no funciona, porque comparten la IP entre clientes (CG-NAT).
 
-**En un servidor alquilado, siempre encendido.** Con Docker instalado:
+**En un servidor alquilado, siempre encendido.** Un servidor suelto, para probar con `--connect`:
 
 ```bash
 git clone https://github.com/rubenhig/ZombieBox.git && cd ZombieBox
