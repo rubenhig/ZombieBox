@@ -32,6 +32,16 @@ namespace ZombieBox.Test
         public void AlwaysNoticesWhoIsVeryClose() => AssertThat(At(180, 60)).IsEqual(1f);
 
         [TestCase]
+        public void ServerSendsALittleMoreThanIsSeenButNotTheBack()
+        {
+            bool Reaches(float degrees, float distance) => Gaze.Reaches(Vector2.Zero, 0, Vector2.FromAngle(Mathf.DegToRad(degrees)) * distance);
+            float half = GameSettings.Current.VisionDegrees / 2;
+            AssertThat(Reaches(half + 10, 800)).IsTrue();
+            AssertThat(Reaches(180, 800)).IsFalse();
+            AssertThat(Reaches(180, 200)).IsTrue();
+        }
+
+        [TestCase]
         public void WorksWhereTheAngleWrapsAround()
         {
             AssertThat(At(10, 800, facing: Mathf.Pi - 0.05f)).IsEqual(1f);

@@ -4,8 +4,8 @@ using System.Collections.Generic;
 
 /// <summary>
 /// Oscurece lo que el jugador local no ve: lo que tapan las paredes y lo que le queda a la
-/// espalda. El suelo se sigue reconociendo; las paredes se dibujan por encima. A quien está tras
-/// una pared el servidor ni lo envía; a quien está detrás lo ocultan los clientes, con ClarityAt.
+/// espalda. El suelo se sigue reconociendo; las paredes se dibujan por encima. A los rivales
+/// que no se ven el servidor ni los envía; ClarityAt solo los desvanece en el borde de la mirada.
 /// </summary>
 public partial class FogOverlay : Node2D
 {

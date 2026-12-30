@@ -133,11 +133,11 @@ namespace ZombieBox.Netcode
         /// Avisa de cada bala a un jugador cuando la tiene a la vista, no antes: su origen
         /// delataría a quien dispara escondido.
         /// </summary>
-        public void Reveal(int peer, Vector2 viewer, Action<int, int, Vector2, float, WeaponData, int> send)
+        public void Reveal(int peer, Func<Vector2, bool> sees, Action<int, int, Vector2, float, WeaponData, int> send)
         {
             foreach (Bullet b in _bullets)
             {
-                if (b.KnownBy.Contains(peer) || !Visibility.CanSee(viewer, b.Position, VisibilityMap.PeekMargin, 0)) continue;
+                if (b.KnownBy.Contains(peer) || !sees(b.Position)) continue;
                 b.KnownBy.Add(peer);
                 send(b.Shooter, b.ShotTick, b.Position, b.Direction.Angle(), b.Weapon, b.Age);
             }

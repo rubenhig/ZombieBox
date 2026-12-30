@@ -99,9 +99,9 @@ El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150
 | ¿Las balas se ven en la sombra? | No. Aparecen al entrar en tu zona visible |
 | ¿Qué se oye? | Disparos siempre, con posición aproximada. Pasos solo de cerca |
 
-**Trampas**: el servidor **no envía** la posición de rivales tras una pared. Si solo los tapara el cliente, un programa externo podría mostrarlos.
+**Trampas**: el servidor **no envía** la posición de rivales que no ves, ni tras una pared ni a tu espalda. Si solo los tapara el cliente, un programa externo podría mostrarlos.
 
-**La espalda la oculta el cliente**: a quien está detrás y sin pared de por medio sí se le envía. Girarse es instantáneo, y si el servidor esperase a saberlo, el rival aparecería tarde: la ida y vuelta más el colchón, unos 200 ms con 100 ms de latencia. Se acepta que un programa externo podría mostrar a quien tienes detrás en campo abierto, nunca a través de una pared.
+**Lo que cuesta**: al girarte de golpe, quien estaba detrás tarda en aparecer lo que tarda en saberlo el servidor y volver, unos 200 ms con 100 ms de latencia. Para que no se note en los giros normales, el servidor envía 25 grados más de los que se ven y 65 px más alrededor. Se prefiere ese retraso a que se pueda hacer trampas.
 
 **Sin apariciones bruscas**: el servidor da por visible a un rival un poco antes de que asome, con un margen de unos 150 ms de movimiento. El cliente decide el momento exacto de dibujarlo. Al reaparecer se vacía su historial de interpolación, para que no se deslice desde el último sitio donde se le vio.
 
