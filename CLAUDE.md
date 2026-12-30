@@ -36,6 +36,9 @@ tools/play.sh 100
 # Unit tests (GdUnit4)
 tools/test.sh
 
+# Capture the flag, Domination and Kill Confirmed with bots, all at once (~70 s)
+tools/objectives.sh
+
 # Accounts and rooms end to end, with a throwaway backend (needs Docker and ../ZombieBox-backend, ~70 s)
 tools/online.sh
 

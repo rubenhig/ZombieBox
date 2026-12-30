@@ -16,7 +16,11 @@ public readonly record struct Notice(string Text, bool Urgent);
 /// </summary>
 public abstract class GameMode
 {
-    public const string Deathmatch = "deathmatch", LastStanding = "last-standing", Teams = "teams", Zombies = "zombies";
+    public const string Deathmatch = "deathmatch", LastStanding = "last-standing", Teams = "teams", Zombies = "zombies",
+        CaptureFlag = "capture-flag", Domination = "domination", KillConfirmed = "kill-confirmed";
+
+    /// <summary>Si ese modo se juega por equipos.</summary>
+    public static bool IsTeam(string id) => id is Teams or CaptureFlag or Domination or KillConfirmed;
 
     protected SessionSystem Session { get; private set; }
 
@@ -84,6 +88,8 @@ public abstract class GameMode
     public virtual Loadout? FixedLoadout => null;
     /// <summary>Si quien cae espera a la siguiente ronda. Entonces se le enseña cómo ha sido.</summary>
     public virtual bool OneLife => false;
+    /// <summary>A dónde tendría que ir un bot, o null si le da igual.</summary>
+    public virtual EventGoal? GoalFor(Player bot) => null;
     public virtual Notice Notice(int tick, Player me) => default;
 
     /// <summary>Segundos que quedan, o -1 si el modo no tiene límite.</summary>
@@ -92,12 +98,13 @@ public abstract class GameMode
     public virtual Vector2 SpawnPosition(Player player) => Session.Level.PlayerSpawns[0];
 
     /// <summary>El punto cuyo rival más cercano está más lejos.</summary>
-    protected Vector2 FarthestSpawn(Player player)
+    /// <param name="allowed">Si se da, solo entre los que la cumplan.</param>
+    protected Vector2 FarthestSpawn(Player player, Func<Vector2, bool> allowed = null)
     {
         var others = Session.Players.Where(p => p != player && p.IsAlive).ToList();
         var rivals = others.Where(p => !p.IsMate(player)).Select(p => p.Position).ToList();
         var taken = others.Select(p => p.Position).ToList();
-        return Session.Level.PlayerSpawns
+        return Session.Level.PlayerSpawns.Where(s => allowed == null || allowed(s))
             .OrderByDescending(s => rivals.Count == 0 ? 0 : rivals.Min(r => r.DistanceSquaredTo(s)))
             .ThenBy(_ => GD.Randi()).Select(s => Beside(s, taken)).First();
     }
@@ -107,7 +114,7 @@ public abstract class GameMode
         Enumerable.Range(0, 9).Select(i => i == 0 ? spawn : spawn + Vector2.FromAngle(i * Mathf.Tau / 8) * 64)
             .First(s => taken.All(t => t.DistanceTo(s) > 60));
 
-    public static string TitleOf(string id) => id switch { Zombies => "Zombies", LastStanding => "Último en pie", Teams => "Por equipos", _ => "Deathmatch" };
+    public static string TitleOf(string id) => id switch { Zombies => "Zombies", LastStanding => "Último en pie", Teams => "Duelo por equipos", CaptureFlag => "Capturar la bandera", Domination => "Dominio", KillConfirmed => "Baja confirmada", _ => "Deathmatch" };
 
     public static GameMode Create(string id, SessionSystem session)
     {
@@ -116,6 +123,9 @@ public abstract class GameMode
             Zombies => new ZombiesMode(),
             LastStanding => new LastStandingMode(),
             Teams => new TeamDeathmatchMode(),
+            CaptureFlag => new CaptureFlagMode(),
+            Domination => new DominationMode(),
+            KillConfirmed => new KillConfirmedMode(),
             _ => new DeathmatchMode(),
         };
         mode.Session = session;

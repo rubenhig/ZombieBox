@@ -12,7 +12,16 @@ public class RoomSettings
     public int Bots { get; set; }
     public bool IsPublic { get; set; }
 
-    public static readonly string[] Modes = { GameMode.Deathmatch, GameMode.Teams, GameMode.LastStanding, GameMode.Zombies };
+    public static readonly string[] Modes = { GameMode.Deathmatch, GameMode.Teams, GameMode.CaptureFlag, GameMode.Domination, GameMode.KillConfirmed, GameMode.LastStanding, GameMode.Zombies };
+    /// <summary>Qué hay que alcanzar para ganar y de cuánto en cuánto se cambia.</summary>
+    public (string Title, int Step) Goal => Mode switch
+    {
+        GameMode.LastStanding => ("Rondas para ganar", 1),
+        GameMode.CaptureFlag => ("Capturas para ganar", 1),
+        GameMode.Domination => ("Puntos para ganar", 25),
+        GameMode.KillConfirmed => ("Placas para ganar", 5),
+        _ => ("Bajas para ganar", 5),
+    };
     public MapInfo[] Maps => Mode == GameMode.Zombies ? MapInfo.Coop : MapInfo.Versus;
     public string MapTitle => Map == "" ? "Al azar" : MapInfo.Get(Map).Title;
     public int MaxPlayers => Mode == GameMode.Zombies ? 4 : 8;

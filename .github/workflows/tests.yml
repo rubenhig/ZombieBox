@@ -49,6 +49,9 @@ jobs:
       - name: Partida automática
         shell: bash
         run: GODOT="$(command -v godot)" tools/integration.sh
+      - name: Modos con objetivos
+        shell: bash
+        run: GODOT="$(command -v godot)" NO_BUILD=1 tools/objectives.sh
 
   docker:
     name: Servidor en Docker
