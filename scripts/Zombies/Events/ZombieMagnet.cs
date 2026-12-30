@@ -18,8 +18,9 @@ public class ZombieMagnet : WaveEvent
     public override bool Step()
     {
         if (State.EventHolder == 0) return true;
-        if (Holder is not { Standing: true }) return false;
+        if (Holder is not { Standing: true } holder) return false;
         State.EventValue = CeilSeconds(--_left);
+        if (_left <= 0) Stage.Earn(holder, "magnet");
         return _left > 0;
     }
 

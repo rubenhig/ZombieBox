@@ -14,11 +14,13 @@ namespace ZombieBox.Test
         private readonly List<Player> _players = new();
         private GameStateManager _state;
         private int _explosions, _cleared;
+        private readonly List<(Player, string)> _earned = new();
 
         private T Begin<T>(params Vector2[] at) where T : WaveEvent
         {
             (_explosions, _cleared) = (0, 0);
             _players.Clear();
+            _earned.Clear();
             _state = AutoFree(new GameStateManager());
             foreach (Vector2 position in at)
             {
@@ -34,7 +36,8 @@ namespace ZombieBox.Test
                 State = _state,
                 Players = () => _players,
                 FreeSpot = () => new Vector2(1000, 0),
-                Explode = (_, _) => _explosions++,
+                Explode = (_, _) => { _explosions++; return 5; },
+                Earn = (player, id) => _earned.Add((player, id)),
                 ClearWave = _ => _cleared++,
             }).OfType<T>().Single();
             e.Start();
@@ -65,6 +68,7 @@ namespace ZombieBox.Test
             AssertThat(Steps(potato, HotPotato.FuseSeconds * 60 - 1)).IsTrue();
             AssertThat(Steps(potato, 1)).IsFalse();
             AssertThat(_explosions).IsEqual(1);
+            AssertThat(_earned.Single()).IsEqual((_players[1], "bomb")); // los dos la han tenido
             AssertThat(_players[1].Downed && _players[0].Standing).IsTrue();
         }
 
@@ -91,6 +95,7 @@ namespace ZombieBox.Test
             _players[0].Position = _state.EventSpot;
             AssertThat(Steps(zone, SacrificeZone.FillSeconds * 60)).IsFalse();
             AssertThat(_cleared).IsEqual(1);
+            AssertThat(_earned.Single()).IsEqual((_players[0], "zone"));
         }
 
         [TestCase]

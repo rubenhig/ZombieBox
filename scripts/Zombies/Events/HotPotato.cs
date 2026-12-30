@@ -15,10 +15,13 @@ public class HotPotato : WaveEvent
     public override string Description => "El primer mordisco infecta. Toca a un compañero para pasársela antes de que explote";
     public override int MinPlayers => 2;
 
+    private const int BombKills = 5;
     private int _left, _held;
+    private readonly System.Collections.Generic.HashSet<Player> _touched = new();
 
     public override void Start()
     {
+        _touched.Clear();
         State.EventCount = MaxPasses;
         _left = WaitSeconds * Second;
         State.EventValue = WaitSeconds;
@@ -33,6 +36,7 @@ public class HotPotato : WaveEvent
 
     private void Give(Player to)
     {
+        _touched.Add(to);
         State.EventHolder = to.PeerId;
         (_left, _held) = (FuseSeconds * Second, 0);
         State.EventValue = FuseSeconds;
@@ -53,7 +57,9 @@ public class HotPotato : WaveEvent
         if (_left <= 0)
         {
             Stage.Tell($"¡{holder.DisplayName} ha explotado!");
-            Stage.Explode(holder.Position, holder);
+            Player[] lucky = Standing.Where(p => !_touched.Contains(p)).ToArray();
+            if (Stage.Explode(holder.Position, holder) >= BombKills) Stage.Earn(holder, "bomb");
+            foreach (Player p in lucky) Stage.Earn(p, "no_potato");
             holder.TakeDamage(new DamageInfo(1000, null, holder.Position));
             return false;
         }

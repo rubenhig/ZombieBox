@@ -25,7 +25,9 @@ public partial class HUD : CanvasLayer
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
     private Label _prompt, _message, _perks, _pointsChange;
+    private Label _achievement, _resultsEarned;
     private int _lastPoints;
+    private double _achievementFor;
     private double _messageFor;
     private int _lastHealth;
     private string _killer;
@@ -67,6 +69,7 @@ public partial class HUD : CanvasLayer
         _reload.AddThemeStyleboxOverride("fill", Ui.Box(Ui.Accent, 6, 0));
 
         VBoxContainer bottom = Corner(Control.LayoutPreset.CenterBottom);
+        _achievement = Ui.Label(bottom, "", 30, Ui.Good, HorizontalAlignment.Center).Outlined();
         _message = Ui.Label(bottom, "", 30, Ui.Accent, HorizontalAlignment.Center).Outlined();
         _prompt = Ui.Label(bottom, "", 26, null, HorizontalAlignment.Center).Outlined();
         Ui.Label(bottom, "", 60); // que no tape al personaje cuando está pegado al borde de abajo
@@ -97,6 +100,8 @@ public partial class HUD : CanvasLayer
         VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
         _resultsTitle = Ui.Label(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
         _resultsTable = Table(results);
+        _resultsEarned = Ui.Label(results, "", 22, Ui.Good, HorizontalAlignment.Center);
+        _resultsEarned.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _next = Ui.Button(results, "Revancha", () => EmitSignal(SignalName.RestartRequested), primary: true);
         Ui.Button(results, "Salir al menú", Leave);
     }
@@ -113,6 +118,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     /// <summary>Algo que acaba de pasar y no se ve en otro sitio.</summary>
     public void ShowMessage(string text) => (_message.Text, _messageFor) = (text, MessageSeconds);
+
+    public void ShowAchievement(string title) => (_achievement.Text, _achievementFor) = ($"★ Logro: {title}", 5);
 
     public void ShowHit() => _crosshair.Hit();
 
@@ -177,6 +184,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _prompt.Text = playing && me.IsAlive ? mode.Prompt(me) : "";
         _messageFor -= delta;
         _message.Visible = _messageFor > 0;
+        _achievementFor -= delta;
+        _achievement.Visible = _achievementFor > 0;
         _crosshair.Player = me;
         _crosshair.Visible = aiming;
         if (DisplayServer.GetName() != "headless") Input.MouseMode = aiming ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
@@ -215,6 +224,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         if (_results.Visible)
         {
             Fill(_resultsTable, mode, ranking, me);
+            _resultsEarned.Text = _session.EarnedNow.Count == 0 ? "" : "★ " + string.Join("  ·  ", _session.EarnedNow);
+            _resultsEarned.Visible = _resultsEarned.Text != "";
             int nextIn = _session.GameState.NextIn;
             _next.Text = nextIn >= 0 ? $"Siguiente partida ({nextIn})" : "Revancha";
             bool tie = ranking.Count > 1 && mode.Score(ranking[0]) == mode.Score(ranking[1]) && ranking[0].Deaths == ranking[1].Deaths;
@@ -232,7 +243,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     private static void Fill(GridContainer table, GameMode mode, List<Player> ranking, Player me)
     {
         string[] cells = new[] { "", "Jugador", mode.Columns[0].Title, mode.Columns[1].Title }
-            .Concat(ranking.SelectMany((p, i) => new[] { $"{i + 1}", p.DisplayName, $"{mode.Columns[0].Value(p)}", $"{mode.Columns[1].Value(p)}" })).ToArray();
+            .Concat(ranking.SelectMany((p, i) => new[] { $"{i + 1}", p.DisplayName + (p.Badge > 0 && p.Badge <= Achievement.All.Length ? $"  ·  {Achievement.All[p.Badge - 1].Title}" : ""), $"{mode.Columns[0].Value(p)}", $"{mode.Columns[1].Value(p)}" })).ToArray();
         while (table.GetChildCount() > cells.Length)
         {
             Node last = table.GetChild(-1);

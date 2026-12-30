@@ -101,6 +101,7 @@ public class LastStandingMode : GameMode
         State.RoundWinner = "";
         State.RoundOver = false;
         State.RoundStart = Session.Netcode.Tick;
+        Session.Feats.RoundStarted();
     }
 
     public override void Tick()
@@ -123,7 +124,11 @@ public class LastStandingMode : GameMode
 
         if (Session.AlivePlayers > 1) return;
         Player winner = Session.Players.FirstOrDefault(p => p.IsAlive);
-        if (winner != null) winner.Wins++;
+        if (winner != null)
+        {
+            winner.Wins++;
+            Session.Feats.RoundWon(winner, Card.Health);
+        }
         State.RoundWinner = winner?.DisplayName ?? "";
         State.RoundOver = true;
         _nextRoundAt = tick + RoundOverTicks;

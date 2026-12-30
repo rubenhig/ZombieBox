@@ -13,7 +13,10 @@ public class EventStage
     public Action<string> Tell { get; init; } = _ => { };
     /// <summary>Un sitio al que se pueda llegar, lejos de todos si es posible.</summary>
     public Func<Vector2> FreeSpot { get; init; } = () => Vector2.Zero;
-    public Action<Vector2, Player> Explode { get; init; } = (_, _) => { };
+    /// <summary>Devuelve cuántos enemigos ha eliminado.</summary>
+    public Func<Vector2, Player, int> Explode { get; init; } = (_, _) => 0;
+    /// <summary>Concede un logro.</summary>
+    public Action<Player, string> Earn { get; init; } = (_, _) => { };
     public Action<Vector2> ClearWave { get; init; } = _ => { };
 }
 
@@ -53,6 +56,8 @@ public abstract class WaveEvent
     public virtual void Start() { }
     /// <summary>Un tick. Devuelve false cuando ya ha terminado.</summary>
     public abstract bool Step();
+    /// <summary>La oleada se ha superado con el evento en marcha.</summary>
+    public virtual void WaveWon() { }
     /// <summary>Un enemigo ha mordido a alguien.</summary>
     public virtual void Bitten(Player victim) { }
     /// <summary>Alguien ha pulsado usar. True si ha servido para algo.</summary>

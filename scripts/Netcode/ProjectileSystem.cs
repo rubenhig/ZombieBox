@@ -25,6 +25,8 @@ namespace ZombieBox.Netcode
         public static int ShooterId(Enemy enemy) => FirstEnemyShooter - enemy.NetId;
         public static bool IsEnemy(int shooter) => shooter <= FirstEnemyShooter;
         public bool MatesBlock { get; set; }
+        /// <summary>De qué color son las balas de cada uno.</summary>
+        public Func<int, Trail> TrailOf { get; set; } = _ => Trail.All[0];
         /// <summary>Una bala explosiva ha llegado a algo o al final de su alcance.</summary>
         public event Action<Vector2, WeaponData, int> Burst;
         private const uint WorldLayer = 1;
@@ -250,7 +252,7 @@ namespace ZombieBox.Netcode
                 if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);
                 DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f, clarity), 7);
-                DrawLine(tail, b.Position, new Color(b.Weapon.BulletColor, clarity), 4);
+                DrawLine(tail, b.Position, new Color(TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity), 4);
             }
         }
     }

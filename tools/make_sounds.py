@@ -94,6 +94,7 @@ SOUNDS = {
     "revive": (0.55, notes(392, 523, 784, each=0.09, length=0.4)),
     "wave": (0.7, mix(1.7, (0, 1, np.tanh(2 * tone(1.6, 73, 65)) * np.sin(np.pi * t(1.6) / 1.6)), (0, 0.5, tone(1.6, 110, 98) * np.sin(np.pi * t(1.6) / 1.6)))),
     "event": (0.65, notes(523, 622, 740, 1047, each=0.1, length=0.45)),
+    "achievement": (0.55, notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
 }
 
 os.makedirs(OUT, exist_ok=True)

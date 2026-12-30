@@ -1,4 +1,5 @@
 using Godot;
+using System.Linq;
 
 /// <summary>
 /// A oscuras se ve muy poco. Una luz ilumina mucho más a quien la lleva, y como el equipo comparte
@@ -13,10 +14,22 @@ public class Darkness : WaveEvent
     public override string Title => "A oscuras";
     public override string Description => "Quien lleve la luz ve por todos, pero no puede disparar. Protegedle";
 
-    public override void Start() => State.EventSpot = Stage.FreeSpot();
+    private bool _fell;
+
+    public override void Start()
+    {
+        _fell = false;
+        State.EventSpot = Stage.FreeSpot();
+    }
+
+    public override void WaveWon()
+    {
+        if (!_fell) foreach (Player p in Stage.Players().ToList()) Stage.Earn(p, "dark");
+    }
 
     public override bool Step()
     {
+        _fell |= Stage.Players().Any(p => !p.Standing);
         if (Holder is { Standing: true } holder) State.EventSpot = holder.Position; // ahí se queda si cae
         else State.EventHolder = 0;
         return true;
