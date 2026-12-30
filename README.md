@@ -30,4 +30,4 @@ See **[docs/README.md](./docs/README.md)** for the full documentation index, inc
 - **[Game Design Document](./docs/game-design.md)** — Game vision, mechanics, enemies, progression, MVP scope
 - **[Architecture](./docs/architecture.md)** — Technical reference: networking model, systems, project structure
 - **[Roadmap](./docs/roadmap.md)** — Milestones and workflow
-- **[Nakama Integration](./docs/nakama-integration.md)** — Backend integration design (Phase 4)
+- **[Backend](https://github.com/rubenhig/ZombieBox-backend)** — Accounts, friends, rooms and stats (Nakama)

@@ -248,6 +248,7 @@ public partial class SessionSystem : Node
         int id = Multiplayer.GetRemoteSenderId();
         if (!_connectedPeerIds.Contains(id)) return;
         _names.Remove(id);
+        if (TicketOf(id) is { } ticket) name = ticket.Name;
         name = new string(name.Where(c => !char.IsControl(c)).Take(16).ToArray()).Trim();
         if (name == "") name = "Jugador";
         // Dos iguales no se distinguirían en el marcador.
@@ -288,7 +289,12 @@ public partial class SessionSystem : Node
         Pockets items = Pockets.Unpack(packedItems);
         if (!items.IsValid) return;
         bool first = !_choices.ContainsKey(id);
-        // Si se los ha ganado de verdad no se puede saber hasta que haya cuentas. No dan ventaja.
+        if (TicketOf(id) is { } ticket)
+        {
+            if (!ticket.Has(Trail.Get(trail).Unlock)) trail = 0;
+            if (badge > 0 && badge <= Achievement.All.Length && !ticket.Has(Achievement.All[badge - 1].Id)) badge = 0;
+        }
+        // Sin pase no se puede saber si se los ha ganado de verdad. No dan ventaja.
         _choices[id] = (loadout, items, Mathf.PosMod(skin, CharacterSkins.Count), Mathf.Clamp(trail, 0, Trail.All.Length - 1), Mathf.Clamp(badge, 0, Achievement.All.Length));
         if (FindPlayer(id) is not { } player) return;
         DressUp(player);
@@ -339,6 +345,7 @@ public partial class SessionSystem : Node
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } gone)
         {
             Log.Left(gone);
+            GameHost.Current?.Count(TicketOf(id), gone, won: false);
             gone.QueueFree();
         }
         GD.Print($"SessionSystem: Peer {id} left. Alive: {AlivePlayers}");
@@ -362,7 +369,15 @@ public partial class SessionSystem : Node
 
     /// <summary>Personas y los bots que completan la sala.</summary>
     private int Participants => Mathf.Max(_connectedPeerIds.Count, LaunchOptions.Bots);
-    private bool EnoughPlayers => IsOffline || _connectedPeerIds.Count > 0 && Participants >= _minPlayers;
+    private bool EnoughPlayers => IsOffline || _connectedPeerIds.Count > 0 && Participants >= _minPlayers && (GameHost.Current?.MayStart(_connectedPeerIds.Count) ?? true);
+    /// <summary>Servidor de salas: con qué pase ha entrado, o null.</summary>
+    private Ticket TicketOf(long id) => GetNode<NetworkSystem>("/root/NetworkSystem").Tickets.GetValueOrDefault(id);
+    public void StartWhenReady()
+    {
+        if (_gameState.CurrentState == global::GameState.WaitingToStart && EnoughPlayers) Next();
+    }
+
+    public bool HasWon(Player p) => Mode is not ZombiesMode && (Mode.HasTeams ? Mode.TeamScore(p.Team) > Mode.TeamScore(3 - p.Team) : Ranking.First() == p);
 
     /// <summary>Entra con la partida empezada.</summary>
     private void JoinMatch(long id)
@@ -435,8 +450,8 @@ public partial class SessionSystem : Node
         foreach (Player player in Players) player.Health = 0;
         FillWithBots();
         foreach (Player player in Players) player.Team = 0;
-        // Primero las personas y después los bots, cada grupo barajado: así quedan repartidos.
-        foreach (long id in _connectedPeerIds.OrderBy(_ => _random.Next()).Concat(_bots.Keys.OrderBy(_ => _random.Next())).ToList()) SpawnPlayer(id);
+        // Primero quien ha elegido equipo, luego las demás personas y después los bots, cada grupo barajado: así quedan repartidos.
+        foreach (long id in _connectedPeerIds.OrderBy(id => TicketOf(id) is { Team: > 0 } ? 0 : 1).ThenBy(_ => _random.Next()).Concat(_bots.Keys.OrderBy(_ => _random.Next())).ToList()) SpawnPlayer(id);
 
         GD.Print($"SessionSystem: Match started with {_connectedPeerIds.Count} player(s)");
         Mode.Begin();
@@ -501,7 +516,7 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
     private void ServerRestart()
     {
-        if (!NetworkUtils.IsServer() || _gameState.CurrentState != global::GameState.GameOver) return;
+        if (!NetworkUtils.IsServer() || _gameState.CurrentState != global::GameState.GameOver || GameHost.Current != null) return;
 
         _countdown = 0;
         Next();
@@ -523,6 +538,7 @@ public partial class SessionSystem : Node
         Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? AddPlayer(id);
         if (_names.TryGetValue(id, out string name) || _bots.TryGetValue(id, out name)) player.DisplayName = name;
         if (!Mode.HasTeams) player.Team = Mode.TeamOf(player);
+        else if (player.Team == 0 && TicketOf(id) is { Team: > 0 } ticket) player.Team = ticket.Team;
         else if (player.Team == 0) player.Team = Players.Count(p => p.Team == 1) <= Players.Count(p => p.Team == 2) ? 1 : 2;
         if (_bots.ContainsKey(id) && player.Input.Controls is not BotControls)
         {
@@ -560,6 +576,7 @@ public partial class SessionSystem : Node
     private void Award(Player player, string achievement)
     {
         if (!_connectedPeerIds.Contains(player.PeerId) || !_awarded.Add((player.PeerId, achievement))) return;
+        if (GameHost.Current != null && !GameHost.Current.Earned(player.PeerId, achievement)) return;
         RpcId(player.PeerId, nameof(ClientEarned), Achievement.IndexOf(achievement));
     }
 
@@ -577,6 +594,7 @@ public partial class SessionSystem : Node
     public void Rescued(Player helper, Player fallen)
     {
         Feats.Rescued(helper);
+        GameHost.Current?.Rescued(helper.PeerId, fallen.DisplayName);
         foreach (var (me, mate, byMe) in new[] { (helper, fallen, true), (fallen, helper, false) })
             if (_connectedPeerIds.Contains(me.PeerId)) RpcId(me.PeerId, nameof(ClientRescue), mate.DisplayName, byMe);
     }
@@ -652,7 +670,7 @@ public partial class SessionSystem : Node
             EarnedNow.Clear();
         }
         if (state == global::GameState.GameOver && LocalPlayer is { } me)
-            Profile.Finished(me, Mode is ZombiesMode, Mode is not ZombiesMode && (Mode.HasTeams ? Mode.TeamScore(me.Team) > Mode.TeamScore(3 - me.Team) : Ranking.First() == me), _gameState.Wave);
+            Profile.Finished(me, Mode is ZombiesMode, HasWon(me), _gameState.Wave);
         if (state is global::GameState.Playing or global::GameState.GameOver) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
         if (state == global::GameState.Drawing) _raffle.Start();
         else _raffle.Visible = false;

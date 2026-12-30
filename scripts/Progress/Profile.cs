@@ -4,13 +4,36 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>
-/// Lo que ha conseguido quien juega en este ordenador. Hasta que haya cuentas se guarda aquí, donde
-/// cualquiera podría cambiarlo: por eso solo desbloquea cosas de aspecto.
+/// Lo que ha conseguido quien juega. Con cuenta es lo que dice el backend, que solo lo aprende de los
+/// servidores de partida. Sin ella se guarda en este ordenador, donde cualquiera podría cambiarlo.
 /// </summary>
 public static class Profile
 {
     // Ni las pruebas ni un bot que juega solo ganan nada para quien usa este ordenador.
-    private static string Path => LaunchOptions.Probe != null ? $"user://profile-{LaunchOptions.Probe}-{LaunchOptions.Port}.cfg" : LaunchOptions.Bot ? null : "user://profile.cfg";
+    private static string Path => _account ? null : LaunchOptions.Probe != null ? $"user://profile-{LaunchOptions.Probe}-{LaunchOptions.Port}.cfg" : LaunchOptions.Bot ? null : "user://profile.cfg";
+
+    private static bool _account;
+    private class Stats
+    {
+        public int Matches { get; set; }
+        public int Wins { get; set; }
+        public int Kills { get; set; }
+        public int Zombies { get; set; }
+        public int Wave { get; set; }
+        public int Rescues { get; set; }
+        public Dictionary<string, long> Achievements { get; set; } = new();
+    }
+
+    /// <summary>Pasa a enseñar lo de la cuenta.</summary>
+    /// <param name="json">Lo guardado en el backend, o null si aún no hay nada.</param>
+    public static void UseAccount(string json)
+    {
+        _account = true;
+        Clear();
+        Stats s = json == null ? new() : System.Text.Json.JsonSerializer.Deserialize<Stats>(json, Online.Json);
+        foreach (var (id, when) in s.Achievements) if (Achievement.IndexOf(id) >= 0) Achievements[id] = DateTimeOffset.FromUnixTimeSeconds(when).LocalDateTime.ToString("dd-MM-yyyy");
+        (Counters["matches"], Counters["wins"], Counters["kills"], Counters["zombies"], Counters["wave"], Counters["rescues"]) = (s.Matches, s.Wins, s.Kills, s.Zombies, s.Wave, s.Rescues);
+    }
 
     private static readonly Dictionary<string, string> Achievements = new();
     private static readonly Dictionary<string, int> Counters = new();
@@ -42,6 +65,7 @@ public static class Profile
     /// <summary>Suma una partida terminada.</summary>
     public static void Finished(Player me, bool zombies, bool won, int wave)
     {
+        if (_account) return; // lo apunta el servidor
         void Add(string counter, int n) => Counters[counter] = Get(counter) + n;
         Add("matches", 1);
         Add(zombies ? "zombies" : "kills", me.Kills);
@@ -57,8 +81,10 @@ public static class Profile
         Mates.Clear();
     }
 
+    /// <summary>Lo guardado en este ordenador.</summary>
     public static void Load()
     {
+        _account = false;
         Clear();
         var file = new ConfigFile();
         if (Path == null || file.Load(Path) != Error.Ok) return;

@@ -11,7 +11,8 @@ public partial class Master : Node
 
         if (LaunchOptions.Probe != null) AddChild(new IntegrationProbe { Name = "IntegrationProbe" });
 
-        if (LaunchOptions.Server)
+        if (LaunchOptions.Host != null) AddChild(new GameHost { Name = "GameHost" });
+        else if (LaunchOptions.Server)
         {
             if (network.StartDedicatedServer(LaunchOptions.Port)) LoadGame();
             else GetTree().Quit(1);

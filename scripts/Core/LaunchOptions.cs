@@ -6,7 +6,17 @@ public static class LaunchOptions
 {
     private static readonly string[] Args = OS.GetCmdlineUserArgs();
 
+    private static System.Collections.Generic.Dictionary<string, string> _overrides = new();
+    /// <summary>Valores que mandan sobre los de arranque: los pone la sala que encarga una partida.</summary>
+    public static void Override(System.Collections.Generic.Dictionary<string, string> values) => _overrides = values;
+
     public static bool Server => Has("--server");
+    /// <summary>Servidor de partidas para las salas, con este nombre (ver GameHost y tools/host.sh).</summary>
+    public static string Host => Value("--host");
+    /// <summary>Dónde está el backend, por ejemplo http://127.0.0.1:7350.</summary>
+    public static string Backend => Value("--backend");
+    /// <summary>La dirección con la que los jugadores llegan a este servidor.</summary>
+    public static string PublicAddress => Value("--public-address") ?? "127.0.0.1";
     public static bool SinglePlayer => Has("--single-player");
     /// <summary>Se conecta sin pasar por el menú: --connect 127.0.0.1 (o --client-test).</summary>
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);
@@ -72,6 +82,7 @@ public static class LaunchOptions
 
     private static string Value(string name)
     {
+        if (_overrides.TryGetValue(name, out string set)) return set;
         int i = Array.IndexOf(Args, name);
         return i >= 0 && i + 1 < Args.Length ? Args[i + 1] : null;
     }

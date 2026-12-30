@@ -36,6 +36,9 @@ tools/play.sh 100
 # Unit tests (GdUnit4)
 tools/test.sh
 
+# Accounts and rooms end to end, with a throwaway backend (needs Docker and ../ZombieBox-backend, ~70 s)
+tools/online.sh
+
 # Measure netcode under simulated latency and loss (~40 s)
 tools/netcode-bench.sh
 
@@ -96,6 +99,7 @@ tools/integration.sh
 | scripts/Netcode/ProjectileSystem.cs | All bullets: simulation, lag compensation and drawing |
 | scripts/Modes/ | Rules of each game mode |
 | scripts/Zombies/, scripts/Systems/EnemySystem.cs | Zombies: enemy kinds, waves, wave events, path finding, shop, perks and reviving; how enemies move and attack |
+| scripts/Online/ | Account, friends, room, signed tickets, and `GameHost` (server that takes matches from the backend) |
 | scripts/Progress/ | Achievements, bullet trails and the local profile; the server decides who earns what |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |

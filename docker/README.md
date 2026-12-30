@@ -12,6 +12,15 @@ El código va dentro de la imagen: si lo cambias, repite el primer comando.
 
 En VSCode, "Multiplayer Simulation (Docker Server + 2 Clients)" lo arranca junto a dos clientes.
 
+## Servidores para las salas
+
+`docker-compose.rooms.yml` tiene cuatro servidores en reserva (puertos 7800 a 7803/UDP) que juegan lo que pidan las [salas](https://github.com/rubenhig/ZombieBox-backend). Con las claves de su `.env`:
+
+```bash
+set -a; source ../ZombieBox-backend/.env; set +a
+BACKEND=http://192.168.1.10:7350 PUBLIC_ADDRESS=192.168.1.10 docker compose -f docker/docker-compose.rooms.yml up -d --build
+```
+
 ## Que entren amigos por internet
 
 El servidor y el juego deben ser de la **misma versión** (se ve en la esquina del menú). Hace falta que el puerto **7777/UDP** sea accesible desde fuera.
