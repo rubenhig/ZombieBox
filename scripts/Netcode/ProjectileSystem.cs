@@ -13,7 +13,13 @@ namespace ZombieBox.Netcode
     public partial class ProjectileSystem : Node2D
     {
         public const int MaxRewindTicks = 21;
-        public const float PlayerRadius = 20, EnemyRadius = 22;
+        public const float PlayerRadius = 20;
+
+        /// <summary>Las balas de un enemigo llevan su número por debajo de este; así no se confunden con las de nadie.</summary>
+        private const int FirstEnemyShooter = -1000;
+        public static int ShooterId(Enemy enemy) => FirstEnemyShooter - enemy.NetId;
+        public static bool IsEnemy(int shooter) => shooter <= FirstEnemyShooter;
+        public bool MatesBlock { get; set; }
         private const uint WorldLayer = 1;
         private const int StatsSettleTicks = 150;
 
@@ -77,18 +83,22 @@ namespace ZombieBox.Netcode
         {
             foreach (Player p in _players.GetChildren().OfType<Player>())
                 if (p.IsAlive) Get(_playerHistory, p.PeerId).Record(tick, p.Position, 0);
+            // Solo lo que se envía y tal como se envía: así aquí y en las pantallas salen las mismas posiciones.
+            if (tick % NetcodeSystem.EnemySendInterval != 0) return;
             foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
-                Get(_enemyHistory, e.NetId).Record(tick, e.Position, 0);
+                Get(_enemyHistory, e.NetId).Record(tick, NetcodeSystem.Rounded(e.Position), 0);
         }
 
-        /// <summary>Servidor: dónde estaban los demás en un tick reciente. Los compañeros se atraviesan: no taponan puertas.</summary>
-        public IEnumerable<Vector2> RivalsAt(int peer, int viewTick, int now)
+        /// <summary>Servidor: dónde estaban los demás en un tick reciente. Los compañeros se atraviesan, salvo que el modo diga lo contrario.</summary>
+        public IEnumerable<(Vector2 Position, float Radius)> RivalsAt(int peer, int viewTick, int now)
         {
             Player me = _players.GetNodeOrNull<Player>(peer.ToString());
             int tick = Math.Clamp(viewTick, now - _maxRewind, now - 1);
             foreach (Player p in _players.GetChildren().OfType<Player>())
-                if (p.PeerId != peer && p.IsAlive && me?.IsMate(p) != true && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
-                    yield return position;
+                if (p.PeerId != peer && p.IsAlive && (MatesBlock || me?.IsMate(p) != true) && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
+                    yield return (position, PlayerRadius);
+            foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
+                if (!e.IsQueuedForDeletion() && Get(_enemyHistory, e.NetId).Sample(tick - NetcodeSystem.EnemyExtraDelay, out Vector2 at, out _)) yield return (at, e.Radius);
         }
 
         public void ForgetPlayer(int id) => _playerHistory.Remove(id);
@@ -108,7 +118,9 @@ namespace ZombieBox.Netcode
                 float bestDistance = float.MaxValue;
                 void Consider(Node2D body, RemoteHistory history, int rewind, float radius)
                 {
-                    if (!history.SampleExact(tick - rewind, out Vector2 position)) return;
+                    Vector2 position = body.Position;
+                    // Un enemigo no tiene todos los ticks guardados.
+                    if (body is Enemy ? rewind > 0 && !history.Sample(tick - rewind, out position, out _) : !history.SampleExact(tick - rewind, out position)) return;
                     if (!Touches(bullet, position, radius, out float distance) || distance >= bestDistance) return;
                     (best, bestDistance, seenAt) = (body, distance, position);
                 }
@@ -117,9 +129,9 @@ namespace ZombieBox.Netcode
                     if (p.IsAlive && !p.IsQueuedForDeletion() && p.PeerId != bullet.Shooter && CanHit(bullet.Shooter, p))
                         Consider(p, Get(_playerHistory, p.PeerId), bullet.Rewind, PlayerRadius);
                 foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
-                    if (!e.IsQueuedForDeletion())
+                    if (!IsEnemy(bullet.Shooter) && !e.IsQueuedForDeletion())
                         // Los enemigos se dibujan más atrás que los jugadores.
-                        Consider(e, Get(_enemyHistory, e.NetId), bullet.Rewind == 0 ? 0 : bullet.Rewind + NetcodeSystem.EnemyExtraDelay, EnemyRadius);
+                        Consider(e, Get(_enemyHistory, e.NetId), bullet.Rewind == 0 ? 0 : bullet.Rewind + NetcodeSystem.EnemyExtraDelay, e.Radius);
 
                 if (best == null) return false;
                 Hit?.Invoke(new HitEvent(bullet.Shooter, bullet.ShotTick, bullet.Pellet, bullet.Position, best, bullet.Weapon, bullet.KnownBy, bullet.From, seenAt));
@@ -161,7 +173,7 @@ namespace ZombieBox.Netcode
                 if (bullet.Shooter != me) return false;
                 bool hit =
                     _players.GetChildren().OfType<Player>().Any(p => p.PeerId != me && p.Visible && CanHit(me, p) && Touches(bullet, p.Position, PlayerRadius, out _)) ||
-                    _enemies.GetChildren().OfType<Enemy>().Any(e => Touches(bullet, e.Position, EnemyRadius, out _));
+                    _enemies.GetChildren().OfType<Enemy>().Any(e => e.Visible && Touches(bullet, e.Position, e.Radius, out _));
                 if (!hit) return false;
                 if (_ownShots.TryGetValue((bullet.ShotTick, bullet.Pellet), out var shot)) _ownShots[(bullet.ShotTick, bullet.Pellet)] = (true, shot.Confirmed);
                 ImpactShown?.Invoke(bullet.Position, bullet.Direction, true, true);
@@ -227,7 +239,7 @@ namespace ZombieBox.Netcode
                 if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);
                 DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f, clarity), 7);
-                DrawLine(tail, b.Position, new Color(1f, 0.9f, 0.35f, clarity), 4);
+                DrawLine(tail, b.Position, new Color(b.Weapon.BulletColor, clarity), 4);
             }
         }
     }

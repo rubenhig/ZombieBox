@@ -27,7 +27,7 @@ El MVP es el final de **M4**: un grupo de 2 a 8 amigos descarga el juego, entra 
 - Aspecto coherente, aunque provisional: personajes distinguibles, animaciones básicas, efectos y sonido.
 - Builds para Windows y macOS, y servidor dedicado en Docker.
 
-**No incluye**: Zombies (el prototipo actual se conserva, sin ampliarlo), backend, cuentas, matchmaking, equipos, mando, móvil ni arte definitivo.
+**No incluye**: Zombies (llegan después, en M6), backend, cuentas, matchmaking, equipos, mando, móvil ni arte definitivo.
 
 **Está terminado cuando**
 

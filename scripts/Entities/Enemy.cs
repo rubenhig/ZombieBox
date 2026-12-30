@@ -2,147 +2,47 @@ using Godot;
 using System;
 
 /// <summary>
-/// Enemy entity - Server-authoritative zombie with simple chase AI.
-/// Implements IDamageable for damage handling.
+/// Un enemigo: qué es y cuánta vida le queda. No decide nada: lo mueve EnemySystem en el servidor
+/// y NetcodeSystem en los clientes.
 /// </summary>
 public partial class Enemy : CharacterBody2D, IDamageable
 {
-    [Export]
-    public float Speed { get; set; } = 150.0f;
+    /// <summary>Muerte, con lo que la causó. Solo servidor.</summary>
+    public event Action<Enemy, DamageInfo> Died;
 
-    [Export]
-    public int Health { get; private set; } = 1;
-
-    /// <summary>Un corazón de los tres que tiene un jugador.</summary>
-    private const int ContactDamage = 34;
-
-    /// <summary>Identificador en red. Va en el nombre, que ya replica el spawner.</summary>
+    /// <summary>Identificador en red. Va en el nombre, que ya replica el spawner, con el tipo detrás.</summary>
     public int NetId { get; private set; }
+    public EnemyKind Kind { get; private set; }
+    public int Health { get; private set; }
+    public float Radius => Kind.Radius;
 
-    // IDamageable Implementation
-    public event Action Died;
+    // Lo que EnemySystem necesita recordar de cada uno.
+    /// <summary>Tick desde el que se mueve: antes está saliendo.</summary>
+    public int AwakeTick { get; set; }
+    /// <summary>Tick desde el que puede volver a atacar.</summary>
+    public int ReadyTick { get; set; }
+    /// <summary>Tick en que acaba el ataque que está haciendo, o -1.</summary>
+    public int StrikeTick { get; set; } = -1;
 
-    // Godot signal version of Died (for editor connections)
-    [Signal]
-    public delegate void DiedSignalEventHandler();
+    public static string NameFor(int id, int kind) => $"Enemy_{id}_{kind}";
 
-    private Player _target;
-    private NavigationAgent2D _navAgent;
-
-    public override void _Ready()
+    public override void _EnterTree()
     {
-        NetId = int.Parse(Name.ToString().Split('_')[1]);
-        _navAgent = GetNode<NavigationAgent2D>("NavigationAgent2D");
-
-        // Connect avoidance callback
-        _navAgent.VelocityComputed += OnVelocityComputed;
+        string[] parts = Name.ToString().Split('_');
+        NetId = int.Parse(parts[1]);
+        Kind = EnemyKind.All[int.Parse(parts[2])];
+        Health = Kind.Health;
     }
 
-    /// <summary>
-    /// Applies damage to the enemy. Server-only.
-    /// Implements IDamageable interface.
-    /// </summary>
+    public override void _Ready() =>
+        GetNode<CollisionShape2D>("CollisionShape2D").Shape = new CircleShape2D { Radius = Radius };
+
     public void TakeDamage(DamageInfo damage)
     {
-        // Server authority check
-        if (!NetworkUtils.IsServer()) return;
-
         if (IsQueuedForDeletion()) return;
         Health -= damage.Amount;
-        if (Health <= 0)
-        {
-            Die();
-        }
-    }
-
-    /// <summary>
-    /// Handles enemy death. Server-only.
-    /// Emits Died signal for systems (like WaveSystem) to listen to.
-    /// </summary>
-    private void Die()
-    {
-        if (!NetworkUtils.IsServer()) return;
-
-        // Emit signals for systems to react
-        EmitSignal(SignalName.DiedSignal);
-        Died?.Invoke();
-
-        // Remove from game
+        if (Health > 0) return;
         QueueFree();
-    }
-
-    /// <summary>
-    /// Server-side physics process - handles AI and movement.
-    /// Simple chase AI: finds nearest player and navigates towards them.
-    /// </summary>
-    public override void _PhysicsProcess(double delta)
-    {
-        // Server authority - only server calculates AI and physics
-        if (!NetworkUtils.IsServer()) return;
-
-        _target = FindNearestAlivePlayer();
-        if (_target == null)
-        {
-            Velocity = Vector2.Zero;
-            return;
-        }
-
-        // Update navigation target
-        _navAgent.TargetPosition = _target.GlobalPosition;
-
-        // Get next point in path
-        Vector2 nextPathPosition = _navAgent.GetNextPathPosition();
-        Vector2 currentAgentPosition = GlobalPosition;
-
-        // Calculate desired velocity
-        Vector2 newVelocity = (nextPathPosition - currentAgentPosition).Normalized() * Speed;
-
-        // Rotate towards movement direction
-        if (newVelocity != Vector2.Zero)
-        {
-            Rotation = newVelocity.Angle();
-        }
-
-        // Send to avoidance system (triggers OnVelocityComputed callback)
-        _navAgent.Velocity = newVelocity;
-    }
-
-    /// <summary>
-    /// Callback from NavigationAgent2D with collision-avoided velocity.
-    /// </summary>
-    private void OnVelocityComputed(Vector2 safeVelocity)
-    {
-        if (!NetworkUtils.IsServer()) return;
-
-        Velocity = safeVelocity;
-        MoveAndSlide();
-    }
-
-    private Player FindNearestAlivePlayer()
-    {
-        Player nearest = null;
-        float best = float.MaxValue;
-        foreach (Node node in GetTree().GetNodesInGroup("players"))
-        {
-            if (node is not Player player || !player.IsAlive || player.IsQueuedForDeletion()) continue;
-            float distance = GlobalPosition.DistanceSquaredTo(player.GlobalPosition);
-            if (distance < best) (nearest, best) = (player, distance);
-        }
-        return nearest;
-    }
-
-    /// <summary>
-    /// Called when enemy's damage area collides with a player.
-    /// Deals damage to the player and destroys the enemy.
-    /// </summary>
-    private void _on_damage_area_body_entered(Node2D body)
-    {
-        if (!NetworkUtils.IsServer()) return;
-
-        if (body is Player { IsAlive: true } target)
-        {
-            target.TakeDamage(new DamageInfo(ContactDamage, null, GlobalPosition));
-            Die(); // Zombie attacks once then dies
-        }
+        Died?.Invoke(this, damage);
     }
 }

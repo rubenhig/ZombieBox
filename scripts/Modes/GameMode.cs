@@ -32,13 +32,17 @@ public abstract class GameMode
     public virtual void Tick() { }
     public virtual void End() { }
     public virtual void PlayerDied(Player victim, DamageInfo damage) { }
-    public virtual void EnemyKilled(Player attacker) { }
+    public virtual void EnemyKilled(Player attacker, Enemy enemy) { }
     /// <summary>Puntos para ganar, o 0 si no se gana así.</summary>
     public virtual int ScoreLimit => 0;
     public virtual string ScoreName => "bajas";
     public virtual int Score(Player player) => player.Kills;
     /// <summary>Si se juega en dos equipos (ver Player.Team).</summary>
     public virtual bool HasTeams => false;
+    /// <summary>El bando de alguien si el modo lo fija. Con HasTeams se reparten solos.</summary>
+    public virtual int TeamOf(Player player) => 0;
+    /// <summary>Si los compañeros se estorban el paso.</summary>
+    public virtual bool MatesBlock => false;
     /// <summary>Puntos de un equipo, 1 o 2.</summary>
     public virtual int TeamScore(int team) => 0;
     public virtual ScoreColumn[] Columns { get; } = { new("Bajas", p => p.Kills), new("Muertes", p => p.Deaths) };

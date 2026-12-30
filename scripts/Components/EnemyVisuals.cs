@@ -1,61 +1,28 @@
 using Godot;
-using System;
 
+/// <summary>Dibujo de un enemigo: su tamaño y color, cómo sale del suelo y el balanceo al andar.</summary>
 public partial class EnemyVisuals : Node
 {
-    [Export]
-    public Enemy EnemyRef { get; set; }
+    private const float EmergeSeconds = 0.7f, BobFrequency = 12, BobAmplitude = 0.15f;
 
-    private Sprite2D _sprite;
+    [Export] public Enemy Enemy { get; set; }
+    [Export] public Sprite2D Sprite { get; set; }
 
-    // Juice parameters
-    private float _walkBobFrequency = 12.0f;
-    private float _walkBobAmplitude = 0.15f; 
-    private float _timeAccumulator = 0.0f;
+    private float _time, _age;
 
     public override void _Ready()
     {
-        if (EnemyRef == null)
-        {
-             // Fallback
-            EnemyRef = GetParentOrNull<Enemy>();
-            
-            if (EnemyRef == null)
-            {
-                GD.PrintErr("EnemyVisuals: EnemyRef is not assigned!");
-                return;
-            }
-        }
-
-        _sprite = EnemyRef.GetNode<Sprite2D>("Sprite2D");
-        
-        // Randomize phase so zombies don't walk in sync
-        _timeAccumulator = GD.Randf() * 10.0f;
+        Sprite.SelfModulate = Enemy.Kind.Tint;
+        _time = GD.Randf() * 10; // que no vayan al compás
     }
 
     public override void _Process(double delta)
     {
-        if (EnemyRef == null) return;
-        AnimateMovement(delta);
-    }
-
-    private void AnimateMovement(double delta)
-    {
-        // Zombies are always "moving" towards target if they have one
-        if (EnemyRef.Velocity.LengthSquared() > 0.1f)
-        {
-            _timeAccumulator += (float)delta * _walkBobFrequency;
-            float bob = Mathf.Sin(_timeAccumulator) * _walkBobAmplitude;
-            _sprite.Rotation = bob;
-            
-            // Add a slight scale squash/stretch for extra juice
-            float stretch = 1.0f + Mathf.Sin(_timeAccumulator * 2.0f) * 0.05f;
-            _sprite.Scale = new Vector2(stretch, 2.0f - stretch);
-        }
-        else
-        {
-            _sprite.Rotation = Mathf.Lerp(_sprite.Rotation, 0, (float)delta * 5.0f);
-            _sprite.Scale = _sprite.Scale.Lerp(Vector2.One, (float)delta * 5.0f);
-        }
+        if (Enemy.Visible) _age += (float)delta;
+        float size = Enemy.Kind.Scale * Mathf.SmoothStep(0, EmergeSeconds, _age + 0.1f);
+        if (Enemy.Velocity.LengthSquared() > 100) _time += (float)delta * BobFrequency;
+        Sprite.Rotation = Mathf.Sin(_time) * BobAmplitude;
+        float stretch = 1 + Mathf.Sin(_time * 2) * 0.05f;
+        Sprite.Scale = new Vector2(stretch, 2 - stretch) * size;
     }
 }

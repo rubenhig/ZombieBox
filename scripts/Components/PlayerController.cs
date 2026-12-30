@@ -15,7 +15,7 @@ public partial class PlayerController : Node
     /// Dónde estaban los rivales en el tick que este jugador veía. Chocar con eso, y no con su
     /// posición actual, da el mismo resultado en el servidor y en la predicción.
     /// </summary>
-    public Func<int, IEnumerable<Vector2>> RivalsAt { get; set; } = _ => Array.Empty<Vector2>();
+    public Func<int, IEnumerable<(Vector2 Position, float Radius)>> RivalsAt { get; set; } = _ => Array.Empty<(Vector2, float)>();
 
     public override void _Ready() => _player = GetParent<Player>();
 
@@ -32,9 +32,9 @@ public partial class PlayerController : Node
         _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed;
         _player.MoveAndSlide();
 
-        const float contact = 2 * ProjectileSystem.PlayerRadius;
-        foreach (Vector2 rival in RivalsAt(command.ViewTick))
+        foreach ((Vector2 rival, float radius) in RivalsAt(command.ViewTick))
         {
+            float contact = ProjectileSystem.PlayerRadius + radius;
             Vector2 away = _player.Position - rival;
             float distance = away.Length();
             if (distance >= contact) continue;

@@ -63,7 +63,7 @@ namespace ZombieBox.Test
             Player player = Spawn();
             Vector2 start = player.Position, rival = start + new Vector2(100, 0);
             int asked = -1;
-            player.Controller.RivalsAt = view => { asked = view; return new[] { rival }; };
+            player.Controller.RivalsAt = view => { asked = view; return new[] { (rival, 20f) }; };
             float closest = 999;
             for (int tick = 0; tick < 120; tick++)
             {

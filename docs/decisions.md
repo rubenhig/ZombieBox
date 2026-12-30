@@ -136,7 +136,7 @@ El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150
 
 - **SessionSystem** gestiona conexiones, carga del mapa y ciclo sala → partida → resultados → revancha. No sabe a qué se juega.
 - **GameMode** (clase base) define las reglas: inicio, respawn, puntuación, quién puede dañar a quién y cuándo termina. `DeathmatchMode` y `ZombiesMode` la implementan.
-- El servidor elige modo con `--mode`; por defecto, Deathmatch. `WaveSystem` pasa a pertenecer a `ZombiesMode`.
+- El servidor elige modo con `--mode`; por defecto, Deathmatch. Las oleadas son cosa de `ZombiesMode`.
 
 **Armas**: cada arma es un recurso `WeaponData` con sus valores. Un único componente `WeaponHolder` dispara cualquiera. Solo se escribe código para un arma cuando se comporta de forma realmente distinta. Sustituye a la idea de una clase `IWeapon` por arma.
 
