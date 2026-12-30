@@ -102,20 +102,31 @@ public partial class IntegrationProbe : Node
     private async Task WavesServer()
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
-        int first = 0, kinds = 0, most = 0;
+        int first = 0, kinds = 0, most = 0, falls = 0, saved = 0;
+        var down = new System.Collections.Generic.HashSet<Player>();
         double until = Time.GetTicksMsec() / 1000.0 + (LaunchOptions.MatchSeconds ?? 60);
+        // En las fáciles nadie caería: así se prueba siempre que un compañero lo levanta.
+        bool easy = LaunchOptions.Wave < 5;
         await Until("se juegan oleadas", () =>
         {
+            if (easy && falls == 0 && Session.GameState.Wave > 0) Session.Players.First().TakeDamage(new DamageInfo(500, null, Vector2.Zero));
             if (first == 0) first = Session.GameState.Wave;
             foreach (Enemy e in Session.Enemies.All) kinds |= 1 << Array.IndexOf(EnemyKind.All, e.Kind);
             most = Math.Max(most, Session.Enemies.All.Count());
+            foreach (Player p in Session.Players)
+                if (p.Downed) { if (down.Add(p)) falls++; }
+                else if (down.Remove(p) && p.Standing) saved++;
             return State == GameState.GameOver || Time.GetTicksMsec() / 1000.0 > until;
         }, 180);
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         GD.Print($"OLEADAS de {first} a {Session.GameState.Wave}, hasta {most} a la vez, tipos {Convert.ToString(kinds, 2)}, bajas {string.Join(" ", Session.Players.Select(p => $"{p.Kills}/{p.Deaths}/{p.Points}"))}");
+        GD.Print($"CAÍDAS {falls}, reanimados {saved}");
+        if (easy) Check("levantan al que cae", saved > 0);
         GD.Print($"COMPRAS puertas {Convert.ToString(Session.GameState.Doors, 2)}, armas {string.Join(" ", Session.Players.Select(p => p.Weapons.Carried))}, ventajas {string.Join(" ", Session.Players.Select(p => (Perk)p.Perks))}");
         Check("caen enemigos y dan puntos", Session.Players.Sum(p => p.Kills) > 0 && (LaunchOptions.Points > 0 || Session.Players.Any(p => p.Points > 0 || p.Weapons.Carried.Count == 2)));
-        if (LaunchOptions.Points > 0) Check("se compra y se abre camino", Session.GameState.Doors != 0 && Session.Players.Any(p => p.Weapons.Carried.Count == 2) && Session.Players.All(p => p.Points >= 0));
+        Check("nadie gasta lo que no tiene", Session.Players.All(p => p.Points >= 0));
+        // En las difíciles los bots bastante tienen con defenderse.
+        if (LaunchOptions.Points > 0 && easy) Check("se compra y se abre camino", Session.GameState.Doors != 0 && Session.Players.Any(p => p.Weapons.Carried.Count == 2));
         await Until("se van todos", () => State == GameState.WaitingToStart, 60);
     }
 
@@ -148,6 +159,8 @@ public partial class IntegrationProbe : Node
         await Shot("zombies-compras");
         await Until("me rodean", () => Session.Enemies.All.Count(e => e.Visible && e.Modulate.A > 0.8f && e.Position.DistanceTo(Me.Position) < 500) >= 4, 60);
         await Shot("zombies-oleada");
+        await Until("alguien cae", () => Session.Players.Any(p => p.Downed), 120);
+        await Shot("zombies-caido");
         await Until("acaba", () => State == GameState.GameOver, 180);
         await Seconds(0.5);
         await Shot("zombies-final");

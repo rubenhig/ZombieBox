@@ -38,6 +38,10 @@ public abstract class GameMode
     /// <summary>Lo que se puede hacer donde está, o vacío.</summary>
     public virtual string Prompt(Player me) => "";
     public virtual int DamageOf(WeaponData weapon, Player attacker, Node2D target) => weapon.Damage;
+    /// <summary>Un jugador recién creado, en esta partida.</summary>
+    public virtual void Joined(Player player) { }
+    /// <summary>Alguien ha caído, pero lo pueden reanimar.</summary>
+    public virtual void PlayerFell(Player player) { }
     public virtual void PlayerDied(Player victim, DamageInfo damage) { }
     public virtual void EnemyKilled(Player attacker, Enemy enemy) { }
     /// <summary>Puntos para ganar, o 0 si no se gana así.</summary>

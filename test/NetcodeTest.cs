@@ -2,6 +2,7 @@ using GdUnit4;
 using Godot;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ZombieBox.Netcode;
 using static GdUnit4.Assertions;
 
@@ -203,6 +204,17 @@ namespace ZombieBox.Test
             AssertThat(position.X).IsEqual(5f);
             // Gira por el lado corto, sin dar la vuelta entera.
             AssertThat(Mathf.Abs(Mathf.AngleDifference(rotation, Mathf.Pi)) < 0.05f).IsTrue();
+        }
+
+        [TestCase]
+        public void AKilledEnemyStillBlocksInTheTicksItWasThere()
+        {
+            var tracks = new EnemyTracks();
+            for (int t = 0; t <= 30; t += 3) tracks.Record(7, t, new Vector2(t, 0), 0, 20);
+            AssertThat(tracks.At(28).Single()).IsEqual((new Vector2(28, 0), 20f));
+            AssertThat(tracks.At(31).Any()).IsFalse(); // murió después del 30
+            tracks.Forget(200);
+            AssertThat(tracks.At(28).Any()).IsFalse();
         }
 
         [TestCase]

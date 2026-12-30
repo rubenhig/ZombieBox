@@ -65,7 +65,7 @@ public partial class EnemySystem : Node
         {
             Enemy enemy = all[i];
             if (tick < enemy.AwakeTick || enemy.IsQueuedForDeletion()) { enemy.Velocity = Vector2.Zero; continue; }
-            Player target = targets.Where(t => t.IsAlive).MinBy(t => t.Position.DistanceSquaredTo(enemy.Position));
+            Player target = targets.Where(t => t.Standing).MinBy(t => t.Position.DistanceSquaredTo(enemy.Position));
             enemy.Velocity = target == null ? Vector2.Zero : Decide(enemy, target, tick);
             if (enemy.IsQueuedForDeletion()) continue;
             if (enemy.Velocity != Vector2.Zero) enemy.Velocity = (enemy.Velocity + Apart(enemy, all)).LimitLength(enemy.Kind.Speed);

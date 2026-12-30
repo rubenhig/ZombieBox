@@ -85,6 +85,7 @@ public partial class PlayerVisuals : Node
         // Por encima de 1 el color se aclara: un destello al recibir daño.
         Color tint = Colors.White.Lerp(new Color(2.6f, 0.7f, 0.6f), _hurt);
         if (PlayerRef.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0) tint.A = 0.35f;
+        if (PlayerRef.Downed) tint *= new Color(0.7f, 0.55f, 0.55f);
         tint.A *= Clarity;
         VisualRoot.Modulate = tint;
 
@@ -92,7 +93,9 @@ public partial class PlayerVisuals : Node
         int steps = (int)(_walked / StepLength);
         _walked = speed > 5 ? _walked + speed * (float)delta : 0;
         if (_walked > 0 && (int)(_walked / StepLength) != steps && PlayerRef.Visible) Stepped?.Invoke();
-        Sprite.Rotation = Mathf.Sin(_walked / StepLength * Mathf.Pi) * 0.06f;
+        // En el suelo: encogido y de lado.
+        Sprite.Rotation = Mathf.Sin(_walked / StepLength * Mathf.Pi) * 0.06f + (PlayerRef.Downed ? 1.2f : 0);
+        Sprite.Scale = Vector2.One * (PlayerRef.Downed ? 0.85f : 1);
         _feet.QueueRedraw();
     }
 

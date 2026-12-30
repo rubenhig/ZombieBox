@@ -139,7 +139,7 @@ public partial class SessionSystem : Node
         Enemies = new EnemySystem
         {
             Name = "Enemies", Container = enemies, CurrentTick = () => Netcode.Tick, Playing = () => _gameState.CurrentState == global::GameState.Playing,
-            Targets = () => Players.Where(p => p.IsAlive),
+            Targets = () => Players.Where(p => p.Standing),
             Bite = (enemy, victim) => victim.TakeDamage(new DamageInfo(enemy.Kind.Damage, null, enemy.Position)),
             Spit = (enemy, angle) => Netcode.FireFromEnemy(enemy, angle, GD.Load<WeaponData>("res://resources/weapons/spit.tres")),
             Burst = enemy => enemy.TakeDamage(new DamageInfo(enemy.Health, null, enemy.Position)),
@@ -521,6 +521,8 @@ public partial class SessionSystem : Node
         }
         ChooseLoadout(player);
         Log.Born(player, Netcode.Tick);
+        player.FallSeconds = 0;
+        Mode.Joined(player);
         player.ResetForMatch(Mode.SpawnPosition(player));
         FillPockets(player);
         player.Health = Mode.Card.Health;
@@ -620,6 +622,7 @@ public partial class SessionSystem : Node
     {
         if (node is not Player player) return;
 
+        if (NetworkUtils.IsServer()) player.Fell += fallen => Mode.PlayerFell(fallen);
         if (NetworkUtils.IsServer())
             player.Died += (victim, damage) =>
             {
