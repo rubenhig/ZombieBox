@@ -12,6 +12,7 @@ config_version=5
 
 config/name="ZombieBox"
 config/version="0.2.0"
+config/google_client_id="134371439681-7ofvhh51stut5s3scosporknqf5b66rm.apps.googleusercontent.com"
 run/main_scene="res://scenes/Master.tscn"
 config/features=PackedStringArray("4.5", "C#", "Mobile")
 config/icon="res://icon.svg"
