@@ -12,6 +12,8 @@ public struct ControlState
     /// <summary>Objeto que tiene en la mano, para enseñar dónde quedaría, y si lo usa ya.</summary>
     public Item Holding;
     public bool Use;
+    /// <summary>Mantiene pulsado el botón de usar lo que tiene delante.</summary>
+    public bool Interact;
 }
 
 /// <summary>Origen de los controles. Un mando o un bot solo tienen que implementar esto.</summary>
@@ -45,6 +47,7 @@ public class KeyboardMouseControls : IControlSource
             Fire = click && holding == Item.None && !_untilReleased,
             Holding = holding,
             Use = use,
+            Interact = Input.IsActionPressed("interact"),
             Reload = Input.IsActionJustPressed("reload"),
             SwitchWeapon = Input.IsActionJustPressed("switch_weapon"),
         };

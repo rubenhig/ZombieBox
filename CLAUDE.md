@@ -7,7 +7,7 @@ For documentation index, see **[docs/README.md](docs/README.md)**.
 
 ## Project Overview
 
-**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). Deathmatch and Last Standing (rounds, closing box, barricades, decoys) are playable; Zombies is still the wave prototype.
+**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). Deathmatch and Last Standing (rounds, closing box, items, round cards) and team matches are playable; Zombies is being built.
 
 **Tech Stack:** Godot 4.x Mono, C# / .NET 8.0+, ENet (UDP), GdUnit4 for testing.
 
@@ -57,6 +57,9 @@ tools/rounds8.sh
 # Team match with 8 clients on a bad network: also fails if anyone receives what their team cannot see (~60 s)
 tools/teams8.sh
 
+# Zombies with 4 clients on a bad network, from a given wave (~50 s). POINTS=4000 to test buying
+tools/zombies4.sh 21
+
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
 ```
@@ -91,6 +94,7 @@ tools/integration.sh
 | scripts/Netcode/NetcodeSystem.cs | Tick clock, commands, snapshots, prediction and interpolation |
 | scripts/Netcode/ProjectileSystem.cs | All bullets: simulation, lag compensation and drawing |
 | scripts/Modes/ | Rules of each game mode |
+| scripts/Zombies/, scripts/Systems/EnemySystem.cs | Zombies: enemy kinds, waves, path finding, shop and perks; how enemies move and attack |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |
 | scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |
@@ -144,7 +148,7 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 
 ## Input Actions
 
-`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `toggle_debug` (F1), `walk` (Shift), `barricade` (1), `decoy` (2). Tab shows the scoreboard, Esc the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
+`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `interact` (E), `toggle_debug` (F1), `walk` (Shift), `barricade` (1), `decoy` (2). Tab shows the scoreboard, Esc the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
 
 ## Versions
 

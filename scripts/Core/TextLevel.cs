@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>
-/// Mapa escrito como texto en el inspector: # pared, S aparición, Z trampilla de enemigos, cualquier otra cosa suelo.
+/// Mapa escrito como texto en el inspector: # pared, S aparición, Z trampilla de enemigos, del 1 al 9
+/// una puerta, letras minúsculas y B las tiendas (ver Shop), cualquier otra cosa suelo.
 /// Se ve también en el editor.
 /// </summary>
 [Tool]
@@ -48,6 +49,31 @@ public partial class TextLevel : Level
         var walls = new Node2D { Name = "WallsView", ZIndex = FogOverlay.Layer + 1 };
         walls.Draw += () => DrawWalls(walls);
         AddChild(walls);
+    }
+
+    private const int MaxDoors = 9;
+    private StaticBody2D _doors;
+
+    public override IReadOnlyList<Vector2> Marks(char mark) => Find(mark);
+
+    public override Rect2? DoorArea(int door)
+    {
+        List<Vector2> cells = Find((char)('1' + door));
+        return cells.Count == 0 ? null : cells.Select(c => new Rect2(c, Vector2.Zero).Grow(Cell / 2f)).Aggregate((a, b) => a.Merge(b));
+    }
+
+    public override void SetDoors(int open)
+    {
+        Rect2[] closed = Enumerable.Range(0, MaxDoors).Where(d => (open & 1 << d) == 0).Select(DoorArea).OfType<Rect2>().ToArray();
+        _doors?.QueueFree();
+        _doors = null;
+        if (closed.Length > 0)
+        {
+            _doors = new StaticBody2D { CollisionLayer = 1, CollisionMask = 0 };
+            foreach (Rect2 r in closed) _doors.AddChild(new CollisionShape2D { Position = r.GetCenter(), Shape = new RectangleShape2D { Size = r.Size } });
+            AddChild(_doors);
+        }
+        Visibility.Doors = closed;
     }
 
     protected override IEnumerable<Rect2> Walls() => WallRects();

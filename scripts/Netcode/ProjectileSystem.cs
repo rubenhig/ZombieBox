@@ -20,6 +20,8 @@ namespace ZombieBox.Netcode
         public static int ShooterId(Enemy enemy) => FirstEnemyShooter - enemy.NetId;
         public static bool IsEnemy(int shooter) => shooter <= FirstEnemyShooter;
         public bool MatesBlock { get; set; }
+        /// <summary>Una bala explosiva ha llegado a algo o al final de su alcance.</summary>
+        public event Action<Vector2, WeaponData, int> Burst;
         private const uint WorldLayer = 1;
         private const int StatsSettleTicks = 150;
 
@@ -213,7 +215,10 @@ namespace ZombieBox.Netcode
                 var wall = space.IntersectRay(PhysicsRayQueryParameters2D.Create(b.From, b.Position, WorldLayer));
                 if (wall.Count > 0) b.Position = (Vector2)wall["position"]; // nadie recibe una bala a través de la pared
 
-                if (hitsSomeone(b) || b.Age >= b.Weapon.LifetimeTicks) _bullets.RemoveAt(i);
+                bool ends = hitsSomeone(b) || b.Age >= b.Weapon.LifetimeTicks;
+                // Un paso atrás, para que no estalle dentro de la pared.
+                if (b.Weapon.BlastRadius > 0 && (ends || wall.Count > 0)) Burst?.Invoke(b.Position - b.Direction * 8, b.Weapon, b.Shooter);
+                if (ends) _bullets.RemoveAt(i);
                 else if (wall.Count > 0)
                 {
                     _bullets.RemoveAt(i);

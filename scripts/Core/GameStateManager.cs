@@ -105,6 +105,23 @@ public partial class GameStateManager : Node
     /// <summary>Entre una oleada y la siguiente.</summary>
     [Export] public bool Resting { get; set; }
 
+    [Signal] public delegate void DoorsChangedEventHandler();
+    private int _doors;
+    /// <summary>Puertas abiertas, un bit por cada una.</summary>
+    [Export]
+    public int Doors
+    {
+        get => _doors;
+        set
+        {
+            if (_doors == value) return;
+            _doors = value;
+            EmitSignal(SignalName.DoorsChanged);
+        }
+    }
+    /// <summary>En cuál de sus sitios está la caja misteriosa.</summary>
+    [Export] public int BoxSpot { get; set; }
+
     private Node _worldNode;
 
     // Called by SessionSystem to inject dependencies

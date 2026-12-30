@@ -27,12 +27,18 @@ public class ZombiesMode : GameMode
     private int Now => Session.Netcode.Tick;
     private readonly Random _random = new();
     private readonly Queue<int> _waiting = new();
-    private int _nextSpawn, _restUntil;
+    private int _nextSpawn, _restUntil, _boxUses;
+    private List<Station> _stations = new();
+    private readonly Dictionary<Player, int> _pressed = new();
 
     public override void Begin()
     {
         _waiting.Clear();
         State.Wave = 0;
+        State.Doors = 0;
+        State.BoxSpot = _random.Next(Math.Max(1, _stations.Count(s => s.Kind == StationKind.Box)));
+        _boxUses = 0;
+        foreach (Player p in Session.Players) p.Points = LaunchOptions.Points;
         Rest(FirstWaveSeconds);
     }
 
@@ -78,7 +84,7 @@ public class ZombiesMode : GameMode
 
     private void EndWave()
     {
-        foreach (Player p in Session.Players.Where(p => p.IsAlive)) p.Health = Mathf.Min(p.Health + Heart, Player.MaxHealth);
+        foreach (Player p in Session.Players.Where(p => p.IsAlive)) p.Health = Mathf.Min(p.Health + Heart, p.FullHealth);
         Rest(RestSeconds);
     }
 
@@ -98,6 +104,87 @@ public class ZombiesMode : GameMode
     {
         attacker.Kills++;
         attacker.Points += enemy.Kind.Points;
+    }
+
+    // --- Compras ---
+
+    /// <summary>Tras estos usos, como poco, la caja se va a otro sitio.</summary>
+    private const int BoxUses = 3;
+
+    public override void Dress(Level level)
+    {
+        _stations = Shop.Stations(level);
+        foreach (bool above in new[] { false, true }) level.AddChild(new ShopView { Session = Session, Stations = _stations, Above = above });
+    }
+
+    public override int DamageOf(WeaponData weapon, Player attacker, Node2D target) =>
+        target is Enemy && attacker?.Has(Perk.Heavy) == true ? Mathf.RoundToInt(weapon.Damage * PerkInfo.DamageShare) : weapon.Damage;
+
+    /// <summary>Lo que tiene a mano, o null.</summary>
+    private Station Near(Vector2 at) => _stations.Where(s => Shop.IsActive(s, State.Doors, State.BoxSpot) && s.DistanceTo(at) < Shop.Reach).MinBy(s => s.DistanceTo(at));
+
+    public override string Prompt(Player me) => Near(me.Position) is { } s ? Shop.For(s, me).Text : "";
+
+    public override void Interact(Player player)
+    {
+        // Mantenerlo pulsado no compra dos veces. Se admite que falte algún tick.
+        bool held = Now - _pressed.GetValueOrDefault(player, -100) < 6;
+        _pressed[player] = Now;
+        if (held || Near(player.Position) is not { } station || Shop.For(station, player) is not { Allowed: true } offer) return;
+        player.Points -= offer.Price;
+        switch (station.Kind)
+        {
+            case StationKind.Door:
+                State.Doors |= station.Value;
+                Session.Tell(null, $"{player.DisplayName} ha abierto una puerta");
+                break;
+            case StationKind.Weapon: Give(player, station.Value); break;
+            case StationKind.Perk:
+                int before = player.FullHealth;
+                player.Perks |= station.Value;
+                player.Health += player.FullHealth - before;
+                break;
+            case StationKind.Box: OpenBox(player); break;
+        }
+    }
+
+    private static void Give(Player player, int weapon)
+    {
+        WeaponHolder weapons = player.Weapons;
+        weapons.Carried = Shop.With(weapons.Carried, weapons.Index, weapon);
+    }
+
+    private void OpenBox(Player player)
+    {
+        var options = Shop.BoxWeapons.Where(w => !player.Weapons.Carried.Has(w.Weapon)).ToList();
+        int pick = _random.Next(options.Sum(o => o.Weight));
+        int weapon = options.First(o => (pick -= o.Weight) < 0).Weapon;
+        Give(player, weapon);
+        Session.Tell(player, $"Te ha tocado: {player.Weapons.Weapons[weapon].DisplayName}");
+        int spots = _stations.Count(s => s.Kind == StationKind.Box);
+        if (++_boxUses < BoxUses || spots < 2 || _random.Next(2) == 0) return;
+        _boxUses = 0;
+        State.BoxSpot = (State.BoxSpot + 1 + _random.Next(spots - 1)) % spots;
+        Session.Tell(null, "La caja se ha ido a otro sitio");
+    }
+
+    /// <summary>Para los bots: adónde ir a gastar lo que tiene, o null. Primero un arma y luego abrir camino.</summary>
+    public Station Errand(Player bot)
+    {
+        if (!State.Resting && Session.Enemies.All.Count() > 3) return null;
+        return _stations.Where(s => Shop.IsActive(s, State.Doors, State.BoxSpot) && Shop.For(s, bot).Allowed && (s.Kind != StationKind.Weapon || bot.Weapons.Carried.Count == 1) && s.Kind != StationKind.Box)
+            .OrderBy(s => s.Kind == StationKind.Weapon ? 0 : 1).ThenBy(s => s.DistanceTo(bot.Position)).FirstOrDefault(s => CanWalkTo(bot.Position, s));
+    }
+
+    /// <summary>Si hay camino hasta al lado. Con lo que hay abierto ahora.</summary>
+    private bool CanWalkTo(Vector2 from, Station s)
+    {
+        if (Session.Level.Bounds is not { } bounds) return true;
+        var field = new FlowField(Session.Level.Visibility, bounds);
+        field.Update(new[] { from });
+        Rect2 around = s.Area.Grow(TextLevel.Cell / 2f);
+        return new[] { s.Center, new Vector2(around.Position.X, s.Center.Y), new Vector2(around.End.X, s.Center.Y), new Vector2(s.Center.X, around.Position.Y), new Vector2(s.Center.X, around.End.Y) }
+            .Any(p => float.IsFinite(field.Distance(p)));
     }
 
     public override void PlayerDied(Player victim, DamageInfo damage) => victim.Deaths++;

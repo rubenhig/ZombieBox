@@ -36,7 +36,7 @@ public partial class PlayerInput : Node
             Fire = _player.Weapons.WantsToFire(tick, state),
             Reload = _player.Weapons.Reloading,
             Weapon = _player.Weapons.Index,
-            Use = state.Use ? state.Holding : Item.None,
+            Use = state.Use ? state.Holding : state.Interact ? Item.Interact : Item.None,
         }.Quantized();
     }
 }

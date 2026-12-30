@@ -37,6 +37,8 @@ public partial class WeaponData : Resource
     [Export] public float BlastRadius { get; set; }
     /// <summary>Si su explosión alcanza también a los compañeros, aunque el modo no permita dañarlos.</summary>
     [Export] public bool HurtsMates { get; set; }
+    /// <summary>Lo máximo que quita su explosión a un jugador.</summary>
+    [Export] public int MaxPlayerDamage { get; set; } = int.MaxValue;
     [Export] public Color BulletColor { get; set; } = new(1f, 0.9f, 0.35f);
     public int CooldownTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / ShotsPerSecond);
     public int ReloadTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * ReloadSeconds);

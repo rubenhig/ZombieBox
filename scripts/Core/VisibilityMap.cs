@@ -23,6 +23,9 @@ public class VisibilityMap
 
     /// <summary>Lo que tapa ahora además de las paredes: las barricadas en pie.</summary>
     public Rect2[] Extra { get => _extra; set { _extra = value; Rebuild(); } }
+    private Rect2[] _doors = Array.Empty<Rect2>();
+    /// <summary>Puertas cerradas.</summary>
+    public Rect2[] Doors { get => _doors; set { _doors = value; Rebuild(); } }
     private Rect2[] _low = Array.Empty<Rect2>();
     /// <summary>Lo que estorba el paso pero no la vista: los bidones.</summary>
     public Rect2[] Low { get => _low; set { _low = value; Version++; } }
@@ -38,7 +41,7 @@ public class VisibilityMap
     private void Rebuild()
     {
         Version++;
-        _walls = Walls.Concat(_extra).ToArray();
+        _walls = Walls.Concat(_doors).Concat(_extra).ToArray();
         _corners = _walls.SelectMany(r => new[] { r.Position, r.End, new Vector2(r.End.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y) }).Distinct().ToArray();
     }
 

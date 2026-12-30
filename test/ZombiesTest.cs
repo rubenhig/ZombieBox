@@ -66,16 +66,76 @@ namespace ZombieBox.Test
             AssertThat(float.IsFinite(field.Distance(At(1, 1)))).IsTrue();
         }
 
+        private static readonly Vector2[] Beside = { new(0, 0), new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+        private static bool CanUse(FlowField field, Station s) => Beside.Any(b => float.IsFinite(field.Distance(s.Center + b * TextLevel.Cell)));
+
         [TestCase]
-        public void TheLaboratoryIsPlayable()
+        public void TheLaboratoryOpensStepByStep()
         {
             var level = GD.Load<PackedScene>(MapInfo.Get(MapInfo.Laboratory).Path).Instantiate<TextLevel>();
+            List<Station> stations = Shop.Stations(level);
+            AssertThat(stations.Count(s => s.Kind == StationKind.Door)).IsEqual(5);
+            AssertThat(stations.Count(s => s.Kind == StationKind.Perk)).IsEqual(PerkInfo.All.Length);
+            AssertThat(stations.Count(s => s.Kind == StationKind.Box) >= 2).IsTrue();
+
+            level.SetDoors(0);
             var field = new FlowField(level.Visibility, level.Bounds.Value);
             field.Update(new[] { level.PlayerSpawns[0] });
-            AssertThat(level.PlayerSpawns.Count >= 4).IsTrue();
-            AssertThat(level.EnemySpawns.Count >= 8).IsTrue();
-            AssertThat(level.PlayerSpawns.Concat(level.EnemySpawns).All(p => float.IsFinite(field.Distance(p)))).IsTrue();
+            AssertThat(level.PlayerSpawns.Count >= 4 && level.PlayerSpawns.All(p => float.IsFinite(field.Distance(p)))).IsTrue();
+            // Encerrados desde el principio: por algún sitio tienen que salir y algo hay que poder comprar.
+            AssertThat(level.EnemySpawns.Count(p => float.IsFinite(field.Distance(p))) >= 3).IsTrue();
+            AssertThat(level.EnemySpawns.Any(p => !float.IsFinite(field.Distance(p)))).IsTrue();
+            AssertThat(stations.Any(s => s.Kind == StationKind.Weapon && CanUse(field, s))).IsTrue();
+
+            // Comprando lo que esté a mano se llega a todo.
+            int open = 0;
+            for (int round = 0; round < 5; round++)
+            {
+                foreach (Station door in stations.Where(s => s.Kind == StationKind.Door && CanUse(field, s))) open |= door.Value;
+                level.SetDoors(open);
+                field.Update(new[] { level.PlayerSpawns[0] });
+            }
+            AssertThat(stations.All(s => CanUse(field, s))).IsTrue();
+            AssertThat(level.EnemySpawns.All(p => float.IsFinite(field.Distance(p)))).IsTrue();
             level.Free();
+        }
+
+        [TestCase]
+        public void ABoughtWeaponReplacesTheOneInHand()
+        {
+            AssertThat(Shop.With(new Loadout(0), 0, 2)).IsEqual(new Loadout(2, 0));
+            AssertThat(Shop.With(new Loadout(2, 0), 2, 3)).IsEqual(new Loadout(3, 0));
+            AssertThat(Shop.With(new Loadout(2, 0), 0, 3)).IsEqual(new Loadout(3, 2));
+            Player player = PlayerRulesTest.Spawn();
+            player.Weapons.Carried = new Loadout(0);
+            player.Weapons.Carried = new Loadout(2, 0);
+            AssertThat(player.Weapons.Index).IsEqual(2);
+        }
+
+        [TestCase]
+        public void ThePerksHaveALimitAndAreLostWithTheLife()
+        {
+            Player player = PlayerRulesTest.Spawn();
+            var station = new Station(StationKind.Perk, new Rect2(), (int)Perk.Armor, 1500);
+            player.Points = 1499;
+            AssertThat(Shop.For(station, player).Allowed).IsFalse();
+            player.Points = 1500;
+            AssertThat(Shop.For(station, player).Allowed).IsTrue();
+            player.Perks = (int)Perk.Armor;
+            AssertThat(player.FullHealth).IsEqual(Player.MaxHealth + PerkInfo.ArmorHealth);
+            AssertThat(Shop.For(station, player).Allowed).IsFalse();
+            player.Perks = (int)(Perk.Hands | Perk.Boots | Perk.Heavy);
+            AssertThat(Shop.For(station, player).Allowed).IsFalse();
+            AssertThat(player.Weapons.ReloadShare).IsEqual(PerkInfo.ReloadShare);
+            player.Respawn(Vector2.Zero, 0);
+            AssertThat(player.Perks == 0 && player.Weapons.ReloadShare == 1).IsTrue();
+        }
+
+        [TestCase]
+        public void EveryWeaponOnSaleExists()
+        {
+            AssertThat(Shop.BoxWeapons.All(w => LoadoutScreen.Catalog[w.Weapon].DisplayName is not ("" or "Escupitajo"))).IsTrue();
+            AssertThat(Shop.BoxWeapons.Any(w => LoadoutScreen.Catalog[w.Weapon].DisplayName == "Lanzacohetes")).IsTrue();
         }
 
         [TestCase]
