@@ -155,6 +155,8 @@ public partial class IntegrationProbe : Node
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("no recibo a ningún enemigo oculto", hidden && Session.Netcode.Stats.Leaks == 0);
         Check("ninguno atraviesa paredes", !inside);
+        GD.Print("SONIDOS " + string.Join(" ", Session.Sound.Played.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
+        Check("suena la oleada", Session.Sound.Played.ContainsKey("wave"));
     }
 
     /// <summary>Lo que se ve en Zombies.</summary>

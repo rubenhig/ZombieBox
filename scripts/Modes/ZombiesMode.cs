@@ -214,6 +214,7 @@ public class ZombiesMode : GameMode
         foreach (bool above in new[] { false, true }) level.AddChild(new ShopView { Session = Session, Stations = _stations, Above = above });
         level.AddChild(new RescueView { Session = Session });
         level.AddChild(new EventView { Mode = this });
+        level.AddChild(new ZombiesCues { Session = Session, Stations = _stations });
     }
 
     public override int DamageOf(WeaponData weapon, Player attacker, Node2D target) =>

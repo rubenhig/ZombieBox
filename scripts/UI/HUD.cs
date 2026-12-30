@@ -24,7 +24,8 @@ public partial class HUD : CanvasLayer
     private ColorRect _hurt;
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
-    private Label _prompt, _message, _perks;
+    private Label _prompt, _message, _perks, _pointsChange;
+    private int _lastPoints;
     private double _messageFor;
     private int _lastHealth;
     private string _killer;
@@ -47,6 +48,7 @@ public partial class HUD : CanvasLayer
 
         VBoxContainer topRight = Corner(Control.LayoutPreset.TopRight);
         _standing = Ui.Label(topRight, "", 26, null, HorizontalAlignment.Right).Outlined();
+        _pointsChange = Ui.Label(topRight, "", 24, null, HorizontalAlignment.Right).Outlined();
         _killFeed = new VBoxContainer();
         topRight.AddChild(_killFeed);
 
@@ -160,6 +162,15 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             : versus
             ? $"{ranking.IndexOf(me) + 1}.º de {ranking.Count}   {mode.Score(me)}{(_session.ScoreLimit > 0 ? $" / {_session.ScoreLimit}" : "")} {mode.ScoreName}"
             : $"{me.Points} puntos";
+
+        // Lo último ganado o gastado, un momento.
+        if (me.Points != _lastPoints && !versus)
+        {
+            _pointsChange.Text = $"{me.Points - _lastPoints:+0;-0}";
+            _pointsChange.Modulate = me.Points > _lastPoints ? Ui.Good : Ui.Accent;
+        }
+        _lastPoints = me.Points;
+        _pointsChange.Modulate = new Color(_pointsChange.Modulate, Mathf.MoveToward(_pointsChange.Modulate.A, 0, (float)delta * 0.8f));
 
         // La mirilla sustituye al cursor, salvo encima de botones o paneles.
         bool aiming = playing && me.IsAlive && !_pause.Visible && GetViewport().GuiGetHoveredControl() == null;
