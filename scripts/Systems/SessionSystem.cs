@@ -106,6 +106,9 @@ public partial class SessionSystem : Node
             Sound.Play("hit_marker");
         };
         _projectiles.Viewpoint = () => Viewed?.Position;
+        _projectiles.Clarity = _effects.Clarity = _fog.ClarityAt;
+        _effects.Eyes = () => _fog.Eyes;
+        Netcode.Wounded += _effects.Wounded;
 
         SpawnSystem.Configure(_playersContainer, enemies);
         _projectiles.Configure(_playersContainer, enemies);
@@ -491,6 +494,8 @@ public partial class SessionSystem : Node
         bool reloading = LocalPlayer?.Weapons.Reloading ?? false;
         if (reloading && !_wasReloading) Sound.Play("reload");
         _wasReloading = reloading;
+
+        foreach (Player p in Players) p.Visuals.Clarity = p == Viewed ? 1 : _fog.ClarityAt(p.Position);
 
         if (Viewed is { } viewed && viewed != _cameraOwner && viewed.IsInsideTree()) SetUpCamera(viewed);
         if (IsInstanceValid(_camera) && Level?.Bounds is { } bounds) FitCamera(bounds);

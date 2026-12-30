@@ -84,23 +84,28 @@ El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150
 
 **Por qué**: funcionará igual con la palanca de un mando y nadie puede fingir que camina. Correr a tirones sí se oye.
 
-## D2. Visión de 360 grados, impuesta por el servidor
+## D2. Se ve como con los ojos, y las paredes las impone el servidor
 
-**Decisión** ([#47](https://github.com/rubenhig/ZombieBox/issues/47)): ves en todas direcciones lo que no tape una pared. Lo tapado se oscurece: el terreno se reconoce y los rivales no aparecen.
+**Decisión** ([#47](https://github.com/rubenhig/ZombieBox/issues/47)): ves lo que no tape una pared. Lo tapado se oscurece: el terreno se reconoce y los rivales no aparecen.
+
+**Decisión** ([#98](https://github.com/rubenhig/ZombieBox/issues/98)): además, se ve nítido delante, cada vez menos a los lados y nada detrás. El campo de visión es de 210 grados y se pierde poco a poco en los últimos 35 de cada lado. A menos de 170 px se nota a cualquiera, también a la espalda. Los dos valores se ajustan jugando, en el panel F2; con 360 se vuelve a ver todo alrededor.
 
 | Pregunta | Respuesta |
 |----------|-----------|
-| ¿Cono de visión? | No en el MVP. Haría el juego más lento |
+| ¿Por qué tan ancho? | Un cono estrecho haría el juego más lento y agobiante. Así solo se pierde la espalda, que es lo que permite flanquear |
+| ¿Y si te atacan por detrás? | Sus pasos se oyen, si no camina despacio, y un arco rojo alrededor del personaje indica de dónde viene cada disparo recibido |
 | ¿Visión de equipo? | Compartida, cuando existan equipos |
 | ¿Y en Zombies? | Misma regla, con visión compartida entre compañeros |
 | ¿Las balas se ven en la sombra? | No. Aparecen al entrar en tu zona visible |
 | ¿Qué se oye? | Disparos siempre, con posición aproximada. Pasos solo de cerca |
 
-**Trampas**: el servidor **no envía** la posición de rivales ocultos. Si solo los tapara el cliente, un programa externo podría mostrarlos.
+**Trampas**: el servidor **no envía** la posición de rivales que no ves, ni tras una pared ni a tu espalda. Si solo los tapara el cliente, un programa externo podría mostrarlos.
+
+**Lo que cuesta**: al girarte de golpe, quien estaba detrás tarda en aparecer lo que tarda en saberlo el servidor y volver, unos 200 ms con 100 ms de latencia. Para que no se note en los giros normales, el servidor envía 25 grados más de los que se ven y 65 px más alrededor. Se prefiere ese retraso a que se pueda hacer trampas.
 
 **Sin apariciones bruscas**: el servidor da por visible a un rival un poco antes de que asome, con un margen de unos 150 ms de movimiento. El cliente decide el momento exacto de dibujarlo. Al reaparecer se vacía su historial de interpolación, para que no se deslice desde el último sitio donde se le vio.
 
-**Cómo está hecho**: `VisibilityMap` calcula las líneas de visión con las paredes del mapa. La usan el servidor para filtrar y el cliente para dibujar la sombra. Una bala ajena se envía cuando entra en tu vista, no cuando se dispara, porque su origen delataría al tirador. Lo que se oye sin verse llega situado en el centro de una casilla (256 px los disparos, 96 px los pasos, que solo se oyen a menos de 450 px), sin decir de quién es, y suena apagado.
+**Cómo está hecho**: `VisibilityMap` calcula las líneas de visión con las paredes del mapa. La usan el servidor para filtrar y el cliente para dibujar la sombra. `Gaze` calcula cuánto se distingue algo según hacia dónde se mira; con ella se desvanecen rivales, nombres, balas y efectos, y los bots tampoco ven a su espalda. Una bala ajena se envía cuando entra en tu vista, no cuando se dispara, porque su origen delataría al tirador. Lo que se oye sin verse llega situado en el centro de una casilla (256 px los disparos, 96 px los pasos, que solo se oyen a menos de 450 px), sin decir de quién es, y suena apagado.
 
 **Coste**: con 8 jugadores son 28 parejas, unas pocas líneas de visión por pareja y tick. Asumible.
 

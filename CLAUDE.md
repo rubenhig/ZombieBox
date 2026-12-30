@@ -94,6 +94,7 @@ tools/integration.sh
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
 | scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |
+| scripts/Core/Gaze.cs | Field of view: sharp ahead, fading at the sides, nothing behind (client and bots) |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 

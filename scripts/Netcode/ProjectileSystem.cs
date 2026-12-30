@@ -133,11 +133,11 @@ namespace ZombieBox.Netcode
         /// Avisa de cada bala a un jugador cuando la tiene a la vista, no antes: su origen
         /// delataría a quien dispara escondido.
         /// </summary>
-        public void Reveal(int peer, Vector2 viewer, Action<int, int, Vector2, float, WeaponData, int> send)
+        public void Reveal(int peer, Func<Vector2, bool> sees, Action<int, int, Vector2, float, WeaponData, int> send)
         {
             foreach (Bullet b in _bullets)
             {
-                if (b.KnownBy.Contains(peer) || !Visibility.CanSee(viewer, b.Position, VisibilityMap.PeekMargin, 0)) continue;
+                if (b.KnownBy.Contains(peer) || !sees(b.Position)) continue;
                 b.KnownBy.Add(peer);
                 send(b.Shooter, b.ShotTick, b.Position, b.Direction.Angle(), b.Weapon, b.Age);
             }
@@ -151,6 +151,8 @@ namespace ZombieBox.Netcode
 
         /// <summary>Cliente: desde dónde mira el jugador local. Las balas ajenas que no ve no se dibujan.</summary>
         public Func<Vector2?> Viewpoint { get; set; } = () => null;
+        /// <summary>Cliente: con qué claridad se ve un punto, según hacia dónde se mira.</summary>
+        public Func<Vector2, float> Clarity { get; set; } = _ => 1;
 
         /// <summary>
         /// Las balas propias desaparecen al tocar a un rival en pantalla. Las ajenas, cuando
@@ -227,9 +229,11 @@ namespace ZombieBox.Netcode
             foreach (Bullet b in _bullets)
             {
                 if (viewer is { } v && !Visibility.LineOfSight(v, b.Position)) continue;
+                float clarity = Clarity(b.Position);
+                if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);
-                DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f), 7);
-                DrawLine(tail, b.Position, new Color(1f, 0.9f, 0.35f), 4);
+                DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f, clarity), 7);
+                DrawLine(tail, b.Position, new Color(1f, 0.9f, 0.35f, clarity), 4);
             }
         }
     }

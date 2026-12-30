@@ -111,7 +111,8 @@ public class BotControls : IControlSource
         {
             _seenSince = -1;
             state.Move = Patrol(player);
-            state.Aim = state.Move;
+            // Si acaba de oír algo, mira hacia allí: puede estar a su espalda.
+            state.Aim = _tick - _heardTick < 60 ? _lastSeen - player.Position : state.Move;
             state.Reload = !_peaceful && player.Weapons.Ammo < player.Weapons.Current.MagazineSize / 2;
             return state;
         }
@@ -194,7 +195,7 @@ public class BotControls : IControlSource
         var space = player.GetWorld2D().DirectSpaceState;
         bool InSight(Vector2 to) => space.IntersectRay(PhysicsRayQueryParameters2D.Create(player.Position, to, 1)).Count == 0;
         return player.GetTree().GetNodesInGroup("enemies").Concat(player.GetTree().GetNodesInGroup("players")).OfType<CharacterBody2D>()
-            .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive))
+            .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive && Gaze.Clarity(player.Position, player.Rotation, p.Position) > 0.3f))
             .OrderBy(b => b is Enemy ? 0 : 1).ThenBy(b => b.Position.DistanceSquaredTo(player.Position))
             .FirstOrDefault(b => (b.Position - player.Position).Abs() is var d && d.X < HalfScreen.X && d.Y < HalfScreen.Y && InSight(b.Position));
     }

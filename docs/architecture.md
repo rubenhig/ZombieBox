@@ -20,7 +20,7 @@ Hasta M8 los clientes se conectan por IP. El plan del backend está en [nakama-i
 
 1. **El servidor decide.** El cliente envía intenciones, nunca resultados. El servidor valida emisor, vida, cadencia y arma.
 2. **El cliente propio no espera.** Predice su movimiento y dibuja su bala al instante. Si el servidor discrepa, corrige.
-3. **Lo que no puedes ver no se te envía.** La niebla la impone el servidor.
+3. **Lo que no puedes ver no se te envía**, esté tras una pared o a tu espalda. La niebla la impone el servidor.
 4. **Una sola versión de cada regla.** El movimiento es el mismo código en servidor y cliente.
 5. **Fallar pronto y con un mensaje claro** si falta una dependencia.
 

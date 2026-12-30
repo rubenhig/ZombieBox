@@ -337,6 +337,9 @@ public partial class IntegrationProbe : Node
         await Shot("pausa");
         Press(Key.Escape, true);
         Press(Key.Escape, false);
+        await Until("me hieren", () => State == GameState.GameOver || Me.Health < Player.MaxHealth, 60);
+        await Seconds(0.1);
+        await Shot("herido");
         await Until("muero", () => State == GameState.GameOver || !Me.IsAlive, 60);
         await Seconds(0.5);
         if (State == GameState.Playing) await Shot("muerte");

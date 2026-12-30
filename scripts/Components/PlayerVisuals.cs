@@ -18,6 +18,8 @@ public partial class PlayerVisuals : Node
 
     /// <summary>De los demás jugadores solo se sabe por la red si están recargando.</summary>
     public bool RemoteReloading { get; set; }
+    /// <summary>De 0 a 1, con qué claridad lo ve quien mira la pantalla: a los lados se desvanece y detrás no se ve.</summary>
+    public float Clarity { get; set; } = 1;
     /// <summary>Si se le veía en el último frame. Al morir ya no está visible y hace falta saberlo.</summary>
     public bool WasShown { get; private set; }
 
@@ -61,7 +63,7 @@ public partial class PlayerVisuals : Node
 
     public override void _Process(double delta)
     {
-        WasShown = PlayerRef.Visible;
+        WasShown = PlayerRef.Visible && Clarity > 0.1f;
         WeaponHolder weapons = PlayerRef.Weapons;
         Sprite.Texture = CharacterSkins.Get(PlayerRef.Skin, weapons.Reloading || RemoteReloading ? "reload" : weapons.Current.Pose);
 
@@ -72,6 +74,7 @@ public partial class PlayerVisuals : Node
         // Por encima de 1 el color se aclara: un destello al recibir daño.
         Color tint = Colors.White.Lerp(new Color(2.6f, 0.7f, 0.6f), _hurt);
         if (PlayerRef.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0) tint.A = 0.35f;
+        tint.A *= Clarity;
         VisualRoot.Modulate = tint;
 
         float speed = PlayerRef.Velocity.Length();
