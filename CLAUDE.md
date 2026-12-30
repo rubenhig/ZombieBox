@@ -96,6 +96,7 @@ tools/integration.sh
 | scripts/Netcode/ProjectileSystem.cs | All bullets: simulation, lag compensation and drawing |
 | scripts/Modes/ | Rules of each game mode |
 | scripts/Zombies/, scripts/Systems/EnemySystem.cs | Zombies: enemy kinds, waves, wave events, path finding, shop, perks and reviving; how enemies move and attack |
+| scripts/Progress/ | Achievements, bullet trails and the local profile; the server decides who earns what |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |
 | scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |

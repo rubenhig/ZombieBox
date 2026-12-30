@@ -46,7 +46,7 @@ public partial class SessionSystem : Node
     private readonly System.Random _random = new();
     private RaffleScreen _raffle;
     /// <summary>Servidor: armas, objetos y personaje que prefiere cada uno.</summary>
-    private readonly Dictionary<long, (Loadout Loadout, Pockets Items, int Skin)> _choices = new();
+    private readonly Dictionary<long, (Loadout Loadout, Pockets Items, int Skin, int Trail, int Badge)> _choices = new();
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
     public MatchLog Log { get; } = new();
@@ -154,6 +154,8 @@ public partial class SessionSystem : Node
         _projectiles.Configure(_playersContainer, enemies);
         _projectiles.Hit += OnBulletHit;
         if (NetworkUtils.IsServer()) _projectiles.Burst += (at, weapon, shooter) => Explode(at, FindPlayer(shooter), weapon);
+        Feats = new Feats { Earned = Award };
+        _projectiles.TrailOf = shooter => Trail.Get(FindPlayer(shooter)?.Trail ?? 0);
         Netcode.Interacted += player => Mode.Interact(player);
         _gameState.DoorsChanged += () => Level?.SetDoors(_gameState.Doors);
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
@@ -260,7 +262,8 @@ public partial class SessionSystem : Node
     public void SendChoices()
     {
         (Loadout loadout, Pockets items, int skin) = LaunchOptions.Bot ? (RandomLoadout(), LaunchOptions.Items, 0) : (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin);
-        RpcId(1, nameof(ServerSetChoices), loadout.Pack(), items.Pack(), skin);
+        (int trail, int badge) = LaunchOptions.Bot ? (_random.Next(Trail.All.Length), _random.Next(Achievement.All.Length + 1)) : (PlayerSettings.Trail, PlayerSettings.Badge);
+        RpcId(1, nameof(ServerSetChoices), loadout.Pack(), items.Pack(), skin, trail, badge);
     }
 
     /// <summary>Si aún se está conectando no hace falta: se envía al entrar.</summary>
@@ -276,7 +279,7 @@ public partial class SessionSystem : Node
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-    private void ServerSetChoices(int packed, int packedItems, int skin)
+    private void ServerSetChoices(int packed, int packedItems, int skin, int trail, int badge)
     {
         if (!NetworkUtils.IsServer()) return;
         long id = Multiplayer.GetRemoteSenderId();
@@ -285,8 +288,10 @@ public partial class SessionSystem : Node
         Pockets items = Pockets.Unpack(packedItems);
         if (!items.IsValid) return;
         bool first = !_choices.ContainsKey(id);
-        _choices[id] = (loadout, items, Mathf.PosMod(skin, CharacterSkins.Count));
+        // Si se los ha ganado de verdad no se puede saber hasta que haya cuentas. No dan ventaja.
+        _choices[id] = (loadout, items, Mathf.PosMod(skin, CharacterSkins.Count), Mathf.Clamp(trail, 0, Trail.All.Length - 1), Mathf.Clamp(badge, 0, Achievement.All.Length));
         if (FindPlayer(id) is not { } player) return;
+        DressUp(player);
         player.NextLoadout = Mode.FixedLoadout ?? loadout;
         // Quien entra con la partida empezada aparece antes de decir qué quiere.
         if (!first) return;
@@ -313,7 +318,7 @@ public partial class SessionSystem : Node
         if (id == 1)
         {
             _names[id] = MyName == "" ? "Jugador" : MyName;
-            _choices[id] = (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin);
+            _choices[id] = (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin, PlayerSettings.Trail, PlayerSettings.Badge);
         }
         if (_gameState.CurrentState == global::GameState.Playing)
         {
@@ -424,6 +429,7 @@ public partial class SessionSystem : Node
         Decoys.Clear();
         Alarms.Clear();
         Log.Start(Netcode.Tick);
+        Feats.MatchStarted();
         Mode.Prepare();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
@@ -525,6 +531,7 @@ public partial class SessionSystem : Node
             Netcode.AddBot((int)id, controls);
         }
         ChooseLoadout(player);
+        DressUp(player);
         Log.Born(player, Netcode.Tick);
         player.FallSeconds = 0;
         Mode.Joined(player);
@@ -535,6 +542,47 @@ public partial class SessionSystem : Node
 
     private void ChooseLoadout(Player player) =>
         player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(player.PeerId, out var choice) ? choice.Loadout : _bots.ContainsKey(player.PeerId) ? RandomLoadout() : Loadout.Default);
+
+    private void DressUp(Player player)
+    {
+        if (_choices.TryGetValue(player.PeerId, out var choice)) (player.Trail, player.Badge) = (choice.Trail, choice.Badge);
+    }
+
+    // --- Logros ---
+
+    /// <summary>Servidor: lo que merece un logro.</summary>
+    public Feats Feats { get; private set; }
+    /// <summary>Los conseguidos en esta partida por quien juega aquí.</summary>
+    public List<string> EarnedNow { get; } = new();
+    private readonly HashSet<(long, string)> _awarded = new();
+
+    /// <summary>Una vez por conexión: el cliente ya sabe si lo tenía de antes.</summary>
+    private void Award(Player player, string achievement)
+    {
+        if (!_connectedPeerIds.Contains(player.PeerId) || !_awarded.Add((player.PeerId, achievement))) return;
+        RpcId(player.PeerId, nameof(ClientEarned), Achievement.IndexOf(achievement));
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+    private void ClientEarned(int index)
+    {
+        if (index < 0 || index >= Achievement.All.Length || !Profile.Earn(Achievement.All[index].Id)) return;
+        string title = Achievement.All[index].Title;
+        EarnedNow.Add(title);
+        _hud.ShowAchievement(title);
+        Sound.Play("achievement");
+    }
+
+    /// <summary>Servidor: alguien ha reanimado a otro. Los dos llevan la cuenta.</summary>
+    public void Rescued(Player helper, Player fallen)
+    {
+        Feats.Rescued(helper);
+        foreach (var (me, mate, byMe) in new[] { (helper, fallen, true), (fallen, helper, false) })
+            if (_connectedPeerIds.Contains(me.PeerId)) RpcId(me.PeerId, nameof(ClientRescue), mate.DisplayName, byMe);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+    private void ClientRescue(string mate, bool byMe) => Profile.Rescue(mate, byMe);
 
     private void FillPockets(Player player)
     {
@@ -598,7 +646,13 @@ public partial class SessionSystem : Node
         _lobbyScreen.Visible = state == global::GameState.WaitingToStart;
         _hud.OnStateChanged(state);
         Replay.Stop();
-        if (state == global::GameState.Playing) _effects.Clear();
+        if (state == global::GameState.Playing)
+        {
+            _effects.Clear();
+            EarnedNow.Clear();
+        }
+        if (state == global::GameState.GameOver && LocalPlayer is { } me)
+            Profile.Finished(me, Mode is ZombiesMode, Mode is not ZombiesMode && (Mode.HasTeams ? Mode.TeamScore(me.Team) > Mode.TeamScore(3 - me.Team) : Ranking.First() == me), _gameState.Wave);
         if (state is global::GameState.Playing or global::GameState.GameOver) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
         if (state == global::GameState.Drawing) _raffle.Start();
         else _raffle.Visible = false;
@@ -633,6 +687,7 @@ public partial class SessionSystem : Node
             {
                 Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
                 Mode.PlayerDied(victim, damage);
+                Feats.Killed(victim, damage);
                 if (Mode.OneLife) Netcode.SendReplay(victim, damage);
                 foreach (long id in _names.Keys)
                     RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId);

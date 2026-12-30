@@ -157,6 +157,7 @@ public partial class IntegrationProbe : Node
         Check("ninguno atraviesa paredes", !inside);
         GD.Print("SONIDOS " + string.Join(" ", Session.Sound.Played.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
         Check("suena la oleada", Session.Sound.Played.ContainsKey("wave"));
+        GD.Print($"LOGROS {string.Join(", ", Session.EarnedNow)}");
     }
 
     /// <summary>Lo que se ve en Zombies.</summary>
@@ -470,6 +471,15 @@ public partial class IntegrationProbe : Node
         await Shot("personalizar");
         custom.Close();
         Check("recuerda las armas elegidas", PlayerSettings.Loadout.Has(2));
+        Profile.Clear();
+        foreach (string id in new[] { "first_blood", "rescue", "zone", "wave5" }) Profile.Earn(id);
+        Profile.Rescue("Jaime", byMe: false);
+        Profile.Load();
+        Check("los logros se guardan", Profile.Count == 4 && Profile.Has("zone") && Profile.Mates["Jaime"].Y == 1);
+        var achievements = new AchievementsScreen();
+        Menu.AddChild(achievements);
+        await Shot("logros");
+        achievements.QueueFree();
         Menu.Join("Ana", "127.0.0.1", LaunchOptions.Port.ToString());
         await Until("estoy en la sala", () => Session != null);
         await Seconds(1);

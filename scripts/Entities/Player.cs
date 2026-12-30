@@ -49,6 +49,11 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Qué personaje es (ver CharacterSkins). Lo reparte el servidor.</summary>
     [Export] public int Skin { get; set; }
 
+    /// <summary>Rastro de sus balas (ver Trail).</summary>
+    [Export] public int Trail { get; set; }
+    /// <summary>Logro que lleva como título: su posición en Achievement.All más uno, o 0.</summary>
+    [Export] public int Badge { get; set; }
+
     /// <summary>1 o 2, o 0 si cada uno va por su cuenta. Lo reparte el servidor.</summary>
     [Export] public int Team { get; set; }
     public bool IsMate(Player other) => Team != 0 && other != this && other.Team == Team;

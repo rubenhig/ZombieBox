@@ -19,6 +19,10 @@ public static class PlayerSettings
     /// <summary>El personaje que prefiere. Si otro ya lo tiene, el servidor le da uno libre.</summary>
     public static int Skin { get; set; }
 
+    /// <summary>Rastro de las balas y título (ver Player).</summary>
+    public static int Trail { get; set; }
+    public static int Badge { get; set; }
+
     static PlayerSettings() => Load();
 
     public static void Load()
@@ -33,6 +37,8 @@ public static class PlayerSettings
         Items = Pockets.Unpack(file.GetValue("player", "items", Items.Pack()).AsInt32());
         if (!Items.IsValid) Items = Pockets.Default;
         Skin = Mathf.PosMod(file.GetValue("player", "skin", Skin).AsInt32(), CharacterSkins.Count);
+        Trail = Mathf.Clamp(file.GetValue("player", "trail", 0).AsInt32(), 0, global::Trail.All.Length - 1);
+        Badge = Mathf.Clamp(file.GetValue("player", "badge", 0).AsInt32(), 0, Achievement.All.Length);
         Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
     }
 
@@ -45,6 +51,8 @@ public static class PlayerSettings
         file.SetValue("player", "loadout", Loadout.Pack());
         file.SetValue("player", "items", Items.Pack());
         file.SetValue("player", "skin", Skin);
+        file.SetValue("player", "trail", Trail);
+        file.SetValue("player", "badge", Badge);
         file.SetValue("audio", "volume", Volume);
         file.Save(Path);
     }

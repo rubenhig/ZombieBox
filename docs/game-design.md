@@ -427,9 +427,11 @@ Los eventos de oleada también funcionan como progresión: el jugador quiere lle
 
 La meta-progresión existe para dar razones de volver, no para dar ventaja.
 
-**Logros con historia**: no "mata 1000 zombies", sino logros que son anécdotas. "Sobrevive a la Patata Caliente sin tocar a nadie", "Revive a un compañero teniendo 1 HP", "Completa una oleada en la oscuridad total sin que muera nadie". Los logros se convierten en historias que compartes.
+**Logros con historia**: no "mata 1000 zombies", sino logros que son anécdotas. "Sobrevive a la Patata Caliente sin tocar a nadie", "Revive a un compañero teniendo 1 HP", "Completa una oleada en la oscuridad total sin que muera nadie". Los logros se convierten en historias que compartes. Hay 18 (`scripts/Progress/Achievement.cs`).
 
-**Personalización cosmética**: skins de personaje, colores, efectos visuales de disparo, emotes. Se desbloquean por jugar, por logros, por llegar a oleadas altas. No afectan al gameplay.
+**Personalización cosmética**: skins de personaje, colores, efectos visuales de disparo, emotes. Se desbloquean por jugar, por logros, por llegar a oleadas altas. No afectan al gameplay. De momento: ocho rastros de bala que dan algunos logros, y el nombre de cada logro como título en el marcador. Los personajes son libres para todos.
+
+El servidor decide quién consigue un logro. Hasta que haya cuentas se guardan en el ordenador de cada uno, donde se podrían modificar; por eso nunca darán ventaja.
 
 **Estadísticas sociales**: kills totales, oleada récord, tiempo jugado. Pero sobre todo: estadísticas compartidas con amigos. "Jaime te ha revivido 47 veces. Tú a él, 3." "Tu equipo con Pablo tiene una media de oleada 22." Los números cuentan la historia de tu grupo.
 

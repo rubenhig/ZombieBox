@@ -47,7 +47,13 @@ public class ZombiesMode : GameMode
         IsBusy = p => Near(p.Position) != null,
         Tell = text => Session.Tell(null, text),
         FreeSpot = FreeSpot,
-        Explode = (at, by) => Session.Explode(at, by, GD.Load<WeaponData>("res://resources/weapons/potato.tres")),
+        Explode = (at, by) =>
+        {
+            int before = Session.Enemies.All.Count();
+            Session.Explode(at, by, GD.Load<WeaponData>("res://resources/weapons/potato.tres"));
+            return before - Session.Enemies.All.Count();
+        },
+        Earn = (player, id) => Session.Feats.Earned(player, id),
         ClearWave = ClearWave,
     });
 
@@ -180,6 +186,8 @@ public class ZombiesMode : GameMode
 
     private void EndWave()
     {
+        Event?.WaveWon();
+        Session.Feats.WaveSurvived(State.Wave, Session.Players.Where(p => p.Standing));
         StopEvent();
         foreach (Player p in Session.Players.Where(p => p.Standing)) p.Health = Mathf.Min(p.Health + Heart, p.FullHealth);
         Rest(RestSeconds);
@@ -239,7 +247,11 @@ public class ZombiesMode : GameMode
         if (Rescue.Near(player, Session.Players) is { } fallen)
         {
             _pressed[player] = Now; // al acabar, no comprar lo que haya al lado
-            if (_rescue.Help(player, fallen, Now)) Session.Tell(null, $"{player.DisplayName} ha reanimado a {fallen.DisplayName}");
+            if (_rescue.Help(player, fallen, Now))
+            {
+                Session.Tell(null, $"{player.DisplayName} ha reanimado a {fallen.DisplayName}");
+                Session.Rescued(player, fallen);
+            }
             return;
         }
         // Mantenerlo pulsado no compra dos veces. Se admite que falte algún tick.

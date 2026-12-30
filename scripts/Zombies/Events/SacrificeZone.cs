@@ -31,6 +31,7 @@ public class SacrificeZone : WaveEvent
         State.EventValue = Mathf.Min(100, _charge * 100 / full);
         if (_charge < full) return true;
         Stage.Tell("¡Zona completada! No queda ni uno");
+        foreach (Player p in Inside.ToList()) Stage.Earn(p, "zone");
         Stage.ClearWave(State.EventSpot);
         return false;
     }
