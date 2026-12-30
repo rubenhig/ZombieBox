@@ -48,7 +48,7 @@ public class BotControls : IControlSource
         if (_tick < _itemsAt) return;
         Item item = Item.None;
         Vector2 toRival = _lastSeen - player.Position;
-        bool preparing = session?.Mode.CanShoot(session.Netcode.Tick) == false;
+        bool preparing = session?.Mode?.CanShoot(session.Netcode.Tick) == false;
         if (_seenSince >= 0 && toRival.Length() > NearDistance && (player.Weapons.Reloading || player.Health < 60)) (item, state.Aim) = (Item.Barricade, toRival);
         // Lo que se deja preparado, antes de que empiece o con calma.
         else if (_seenSince < 0 && _rng.Next(preparing ? 200 : 900) == 0) item = _rng.Next(2) == 0 ? Item.Barrel : Item.Alarm;
@@ -202,7 +202,7 @@ public class BotControls : IControlSource
         var space = player.GetWorld2D().DirectSpaceState;
         bool InSight(Vector2 to) => space.IntersectRay(PhysicsRayQueryParameters2D.Create(player.Position, to, 1)).Count == 0;
         return player.GetTree().GetNodesInGroup("enemies").Concat(player.GetTree().GetNodesInGroup("players")).OfType<CharacterBody2D>()
-            .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive && Gaze.Clarity(player.Position, player.Rotation, p.Position) > 0.3f))
+            .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive && !p.IsMate(player) && Gaze.Clarity(player.Position, player.Rotation, p.Position) > 0.3f))
             .OrderBy(b => b is Enemy ? 0 : 1).ThenBy(b => b.Position.DistanceSquaredTo(player.Position))
             .FirstOrDefault(b => (b.Position - player.Position).Abs() is var d && d.X < HalfScreen.X && d.Y < HalfScreen.Y && InSight(b.Position));
     }

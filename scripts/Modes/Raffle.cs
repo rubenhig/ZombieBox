@@ -29,11 +29,15 @@ public readonly record struct MatchSetup(string Mode, string Map)
 /// <summary>Elige a qué se juega. Solo el servidor; los demás reciben el resultado.</summary>
 public static class Raffle
 {
-    private static readonly string[] Modes = { GameMode.Deathmatch, GameMode.LastStanding };
+    public static readonly string[] Modes = { GameMode.Deathmatch, GameMode.LastStanding, GameMode.Teams };
+
+    /// <summary>Por equipos hacen falta dos contra dos, y que sean los mismos en cada lado.</summary>
+    private static bool Fits(string mode, int players) => mode != GameMode.Teams || players >= 4 && players % 2 == 0;
 
     /// <param name="map">Si se da, solo se sortea el modo.</param>
     public static List<MatchSetup> Options(int players, string map = null) => (
         from mode in Modes
+        where Fits(mode, players)
         from m in MapInfo.Versus
         where map != null ? m.Id == map : players >= m.MinPlayers && players <= m.MaxPlayers
         select new MatchSetup(mode, m.Id)).ToList();

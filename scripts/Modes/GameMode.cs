@@ -16,7 +16,7 @@ public readonly record struct Notice(string Text, bool Urgent);
 /// </summary>
 public abstract class GameMode
 {
-    public const string Deathmatch = "deathmatch", LastStanding = "last-standing", Zombies = "zombies";
+    public const string Deathmatch = "deathmatch", LastStanding = "last-standing", Teams = "teams", Zombies = "zombies";
 
     protected SessionSystem Session { get; private set; }
 
@@ -35,6 +35,10 @@ public abstract class GameMode
     public virtual int ScoreLimit => 0;
     public virtual string ScoreName => "bajas";
     public virtual int Score(Player player) => player.Kills;
+    /// <summary>Si se juega en dos equipos (ver Player.Team).</summary>
+    public virtual bool HasTeams => false;
+    /// <summary>Puntos de un equipo, 1 o 2.</summary>
+    public virtual int TeamScore(int team) => 0;
     public virtual ScoreColumn[] Columns { get; } = { new("Bajas", p => p.Kills), new("Muertes", p => p.Deaths) };
 
     public virtual bool CanShoot(int tick) => true;
@@ -59,10 +63,12 @@ public abstract class GameMode
     /// <summary>El punto cuyo rival más cercano está más lejos.</summary>
     protected Vector2 FarthestSpawn(Player player)
     {
-        var rivals = Session.Players.Where(p => p != player && p.IsAlive).Select(p => p.Position).ToList();
+        var others = Session.Players.Where(p => p != player && p.IsAlive).ToList();
+        var rivals = others.Where(p => !p.IsMate(player)).Select(p => p.Position).ToList();
+        var taken = others.Select(p => p.Position).ToList();
         return Session.Level.PlayerSpawns
             .OrderByDescending(s => rivals.Count == 0 ? 0 : rivals.Min(r => r.DistanceSquaredTo(s)))
-            .ThenBy(_ => GD.Randi()).Select(s => Beside(s, rivals)).First();
+            .ThenBy(_ => GD.Randi()).Select(s => Beside(s, taken)).First();
     }
 
     /// <summary>Si hay más jugadores que puntos, al lado y no encima de quien ya está.</summary>
@@ -70,7 +76,7 @@ public abstract class GameMode
         Enumerable.Range(0, 9).Select(i => i == 0 ? spawn : spawn + Vector2.FromAngle(i * Mathf.Tau / 8) * 64)
             .First(s => taken.All(t => t.DistanceTo(s) > 60));
 
-    public static string TitleOf(string id) => id switch { Zombies => "Zombies", LastStanding => "Último en pie", _ => "Deathmatch" };
+    public static string TitleOf(string id) => id switch { Zombies => "Zombies", LastStanding => "Último en pie", Teams => "Por equipos", _ => "Deathmatch" };
 
     public static GameMode Create(string id, SessionSystem session)
     {
@@ -78,6 +84,7 @@ public abstract class GameMode
         {
             Zombies => new ZombiesMode(),
             LastStanding => new LastStandingMode(),
+            Teams => new TeamDeathmatchMode(),
             _ => new DeathmatchMode(),
         };
         mode.Session = session;

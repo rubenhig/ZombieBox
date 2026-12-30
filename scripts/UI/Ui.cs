@@ -4,6 +4,7 @@ using System;
 /// <summary>Estilo y piezas comunes de todas las pantallas, para que se cambien en un solo sitio.</summary>
 public static class Ui
 {
+    public static readonly Color Mate = new("7fc4ff"), Rival = new("ff9c8f");
     public static readonly Color Background = new("14181f"), Surface = new("1e2530f0"), Text = new("eef2f6"),
         Muted = new("9aa7b5"), Accent = new("ffc857"), Danger = new("ff6b5e"), Good = new("7bd88f");
 

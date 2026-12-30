@@ -59,9 +59,6 @@ namespace ZombieBox.Netcode
             QueueRedraw();
         }
 
-        /// <summary>Paredes del mapa, para no enseñar balas que no se ven.</summary>
-        public VisibilityMap Visibility { get; set; } = new(Array.Empty<Rect2>());
-
         public void Fire(int shooter, int tick, Vector2 position, float angle, WeaponData weapon, int rewind, bool own = false, int age = 0, int pellet = 0)
         {
             _bullets.Add(new Bullet
@@ -149,9 +146,7 @@ namespace ZombieBox.Netcode
 
         // ------------------------------------------------------------ Cliente
 
-        /// <summary>Cliente: desde dónde mira el jugador local. Las balas ajenas que no ve no se dibujan.</summary>
-        public Func<Vector2?> Viewpoint { get; set; } = () => null;
-        /// <summary>Cliente: con qué claridad se ve un punto, según hacia dónde se mira.</summary>
+        /// <summary>Cliente: con qué claridad se ve un punto, contando paredes. Las balas que no se ven no se dibujan.</summary>
         public Func<Vector2, float> Clarity { get; set; } = _ => 1;
 
         /// <summary>
@@ -225,10 +220,8 @@ namespace ZombieBox.Netcode
 
         public override void _Draw()
         {
-            Vector2? viewer = Viewpoint();
             foreach (Bullet b in _bullets)
             {
-                if (viewer is { } v && !Visibility.LineOfSight(v, b.Position)) continue;
                 float clarity = Clarity(b.Position);
                 if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);

@@ -138,7 +138,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         Notice notice = playing ? mode.Notice(tick, me) : default;
         _notice.Text = notice.Text ?? "";
         _notice.Modulate = notice.Urgent ? Ui.Danger : Colors.White;
-        _standing.Text = versus
+        _standing.Text = mode.HasTeams && me.Team != 0
+            ? $"Tu equipo {mode.TeamScore(me.Team)}  ·  Rivales {mode.TeamScore(3 - me.Team)}   a {_session.ScoreLimit} {mode.ScoreName}"
+            : versus
             ? $"{ranking.IndexOf(me) + 1}.º de {ranking.Count}   {mode.Score(me)}{(_session.ScoreLimit > 0 ? $" / {_session.ScoreLimit}" : "")} {mode.ScoreName}"
             : $"{me.Kills} bajas";
 
@@ -183,7 +185,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             int nextIn = _session.GameState.NextIn;
             _next.Text = nextIn >= 0 ? $"Siguiente partida ({nextIn})" : "Revancha";
             bool tie = ranking.Count > 1 && mode.Score(ranking[0]) == mode.Score(ranking[1]) && ranking[0].Deaths == ranking[1].Deaths;
-            _resultsTitle.Text = !versus ? $"Habéis llegado a la oleada {_wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
+            int ahead = mode.HasTeams && me.Team != 0 ? mode.TeamScore(me.Team) - mode.TeamScore(3 - me.Team) : 0;
+            _resultsTitle.Text = mode.HasTeams ? ahead == 0 ? "Empate" : ahead > 0 ? "¡Gana tu equipo!" : "Gana el equipo rival" : !versus ? $"Habéis llegado a la oleada {_wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
         }
     }
 
@@ -214,7 +217,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         {
             var cell = table.GetChild<Label>(i);
             cell.Text = cells[i];
-            cell.Modulate = i < table.Columns ? Ui.Muted : i / table.Columns == mine ? Ui.Accent : Colors.White;
+            cell.Modulate = i < table.Columns ? Ui.Muted : i / table.Columns == mine ? Ui.Accent : me.Team == 0 ? Colors.White : ranking[i / table.Columns - 1].Team == me.Team ? Ui.Mate : Ui.Rival;
         }
     }
 

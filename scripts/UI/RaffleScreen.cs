@@ -9,7 +9,6 @@ public partial class RaffleScreen : CanvasLayer
 {
     public const double Seconds = 6;
     private const double ModeStopsAt = 1.8, MapStopsAt = 3.4;
-    private static readonly string[] Modes = { GameMode.Deathmatch, GameMode.LastStanding };
 
     private SessionSystem _session;
     private Label _mode, _map, _summary, _keys;
@@ -44,7 +43,7 @@ public partial class RaffleScreen : CanvasLayer
         double before = _time;
         _time += delta;
         MatchSetup setup = _session.Setup;
-        Spin(_mode, ModeStopsAt, Modes.Select(id => GameMode.TitleOf(id)).ToArray(), GameMode.TitleOf(setup.Mode));
+        Spin(_mode, ModeStopsAt, Raffle.Modes.Select(GameMode.TitleOf).ToArray(), GameMode.TitleOf(setup.Mode));
         Spin(_map, MapStopsAt, MapInfo.Versus.Select(m => m.Title).ToArray(), MapInfo.Get(setup.Map).Title);
         bool done = _time >= MapStopsAt;
         // Un espacio y no vacío, para que el panel no cambie de tamaño al parar.
