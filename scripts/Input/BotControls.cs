@@ -48,7 +48,7 @@ public class BotControls : IControlSource
         if (_tick < _itemsAt) return;
         Item item = Item.None;
         Vector2 toRival = _lastSeen - player.Position;
-        bool preparing = session?.Mode.CanShoot(session.Netcode.Tick) == false;
+        bool preparing = session?.Mode?.CanShoot(session.Netcode.Tick) == false;
         if (_seenSince >= 0 && toRival.Length() > NearDistance && (player.Weapons.Reloading || player.Health < 60)) (item, state.Aim) = (Item.Barricade, toRival);
         // Lo que se deja preparado, antes de que empiece o con calma.
         else if (_seenSince < 0 && _rng.Next(preparing ? 200 : 900) == 0) item = _rng.Next(2) == 0 ? Item.Barrel : Item.Alarm;

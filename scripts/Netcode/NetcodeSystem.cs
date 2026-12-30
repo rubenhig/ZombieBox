@@ -22,7 +22,6 @@ namespace ZombieBox.Netcode
         private const int EnemiesPerPacket = 150;
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
         /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
-        private const int StartMargin = 3, JumpMargin = 8;
 
         private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Barricade = 7, Decoy = 8, Alarm = 9, Explosion = 10 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
@@ -65,7 +64,14 @@ namespace ZombieBox.Netcode
         public Func<int, Player, bool> IsRival { get; set; } = (_, _) => true;
 
         /// <summary>Servidor: tick actual. Cliente: tick que está prediciendo, por delante del servidor.</summary>
-        public int Tick { get; private set; }
+        /// <summary>
+        /// Cliente: ya hay modo y mapa. Hasta entonces no envía nada, y el servidor tampoco le cuenta qué hay:
+        /// lo que llegara antes se perdería al cargar el mapa.
+        /// </summary>
+        public bool Loaded { get; set; }
+
+        public int Tick { get => _clock.Tick; private set => _clock.Tick = value; }
+        private readonly ClientClock _clock = new();
         public NetStats Stats { get; private set; } = new();
         private bool Playing => _gameState.CurrentState == GameState.Playing;
 
@@ -89,7 +95,7 @@ namespace ZombieBox.Netcode
         private readonly Dictionary<int, RemoteHistory> _remotePlayers = new(), _remoteEnemies = new();
         private int _latestSnapshot = -1, _renderTick = -1, _margin;
         // Todo lo que sobra aquí es retraso: quien dispara ve a los demás más atrás de donde están.
-        private readonly Cushion _commandCushion = new(0, 1), _viewCushion = new(0, 1);
+        private readonly Cushion _viewCushion = new(0, 1);
         private long _bytesInStart, _bytesOutStart;
 
         public void Configure(Node players, Node enemies, GameStateManager gameState, ProjectileSystem projectiles)
@@ -503,7 +509,7 @@ namespace ZombieBox.Netcode
             if (!PlayerCommand.TryReadAll(reader, _readBuffer)) return;
 
             if (!_queues.TryGetValue(from, out CommandQueue queue)) _queues[from] = queue = new CommandQueue();
-            foreach (PlayerCommand command in _readBuffer) queue.Add(command, Tick);
+            queue.Receive(_readBuffer, Tick);
         }
 
         private void SendSnapshots()
@@ -573,7 +579,7 @@ namespace ZombieBox.Netcode
 
         private void ClientTick()
         {
-            if (Multiplayer.MultiplayerPeer.GetConnectionStatus() != MultiplayerPeer.ConnectionStatus.Connected) return;
+            if (!Loaded || Multiplayer.MultiplayerPeer.GetConnectionStatus() != MultiplayerPeer.ConnectionStatus.Connected) return;
 
             Player me = FindPlayer(Multiplayer.GetUniqueId());
             while (_link.TryReceive(out _, out byte[] data))
@@ -827,25 +833,15 @@ namespace ZombieBox.Netcode
             foreach (int id in all.Keys.Where(id => !alive.Contains(id)).ToList()) all.Remove(id);
         }
 
-        /// <summary>
-        /// Cuántos ticks avanza el cliente en este frame. Lo normal es uno; se salta o repite
-        /// alguno para que sus comandos lleguen al servidor con el margen justo.
-        /// </summary>
         private int ClockSteps()
         {
             Stats.Margin = _margin;
             Stats.Lead = Tick - _latestSnapshot;
-            if (_latestSnapshot < 0) return 1;
-
-            int change = _commandCushion.Update(_margin);
-            if (change == 0) return 1;
-            Stats.ClockAdjusts++;
-            if (Math.Abs(_margin - StartMargin) <= JumpMargin) return 1 + change;
-
-            Tick = Math.Max(0, Tick + StartMargin - _margin);
-            Stats.ClockJumps++;
-            _commandCushion.Restart();
-            return 1;
+            (int adjusts, int jumps) = (_clock.Adjusts, _clock.Jumps);
+            int steps = _latestSnapshot < 0 ? 1 : _clock.Steps(_margin);
+            Stats.ClockAdjusts += _clock.Adjusts - adjusts;
+            Stats.ClockJumps += _clock.Jumps - jumps;
+            return steps;
         }
 
         private void Step(Player me)

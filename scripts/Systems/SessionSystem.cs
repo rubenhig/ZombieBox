@@ -96,7 +96,8 @@ public partial class SessionSystem : Node
         Alarms = new AlarmSystem { Name = "Alarms", CurrentTick = () => Netcode.Tick, Me = () => Multiplayer.GetUniqueId() };
         GetNode("World").AddChild(Alarms);
         Netcode.Alarms = Alarms;
-        Netcode.BarrelExploded += barrel => Explode(barrel.Rect.GetCenter(), FindPlayer(barrel.BrokenBy), Blast.Barrel);
+        WeaponData barrelBlast = Blast.Barrel;
+        Netcode.BarrelExploded += barrel => Explode(barrel.Rect.GetCenter(), FindPlayer(barrel.BrokenBy), barrelBlast);
         Netcode.ExplosionShown += (position, radius) =>
         {
             _effects.Blast(position, radius);
@@ -193,6 +194,7 @@ public partial class SessionSystem : Node
         GetNode("World/Level").AddChild(Level);
         Netcode.Visibility = _fog.Map = Decoys.Visibility = Alarms.Visibility = Level.Visibility;
         Barricades.Configure(Level);
+        Netcode.Loaded = true;
         Decoys.Clear();
         Alarms.Clear();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
