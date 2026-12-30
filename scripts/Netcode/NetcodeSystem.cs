@@ -80,7 +80,7 @@ namespace ZombieBox.Netcode
         /// <summary>Si los compañeros se estorban el paso.</summary>
         public bool MatesBlock { get; set; }
         /// <summary>Hasta dónde se ve en esta ronda, o 0 sin límite.</summary>
-        public Func<float> SightRange { get; set; } = () => 0;
+        public Func<Player, float> SightRange { get; set; } = _ => 0;
 
         public int Tick { get => _clock.Tick; private set => _clock.Tick = value; }
         private readonly ClientClock _clock = new();
@@ -180,7 +180,7 @@ namespace ZombieBox.Netcode
         }
 
         private bool AnySees(List<Player> eyes, Vector2 target, float viewerMargin, float targetMargin) =>
-            eyes.Any(e => Sees(e.Position, e.Rotation, target, viewerMargin, targetMargin));
+            eyes.Any(e => Sees(e.Position, e.Rotation, SightRange(e), target, viewerMargin, targetMargin));
         private bool AnyCanSee(List<Player> eyes, Vector2 target) => eyes.Any(e => CanSee(e, target));
 
         /// <summary>El dueño de un objeto y sus compañeros.</summary>
@@ -569,8 +569,8 @@ namespace ZombieBox.Netcode
             queue.Receive(_readBuffer, Tick);
         }
 
-        /// <summary>Lo que cambia hasta dónde se ve y llega por otro lado: la carta y las puertas.</summary>
-        private ushort Rules => (ushort)(_gameState.Card | _gameState.Doors << 8);
+        /// <summary>Lo que cambia hasta dónde se ve y llega por otro lado: la carta, las puertas, el evento y quién lleva la luz.</summary>
+        private uint Rules => (uint)(_gameState.Card & 255 | (_gameState.Doors & 255) << 8 | (_gameState.Event & 15) << 16 | (_gameState.EventHolder & 4095) << 20);
 
         private void SendSnapshots()
         {
@@ -609,13 +609,13 @@ namespace ZombieBox.Netcode
         }
 
         /// <summary>Si alguien ve a un jugador ahí, o está a punto de verlo.</summary>
-        private bool CanSee(Player viewer, Vector2 target) => CanSee(viewer.Position, viewer.Rotation, target);
-        private bool CanSee(Vector2 eyes, float facing, Vector2 target) => Sees(eyes, facing, target,
+        private bool CanSee(Player viewer, Vector2 target) => CanSee(viewer.Position, viewer.Rotation, SightRange(viewer), target);
+        private bool CanSee(Vector2 eyes, float facing, float range, Vector2 target) => Sees(eyes, facing, range, target,
             VisibilityMap.PeekMargin, ProjectileSystem.PlayerRadius + VisibilityMap.PeekMargin);
 
         /// <summary>Ni paredes de por medio ni a la espalda. En un mapa sin paredes no hay niebla.</summary>
-        private bool Sees(Vector2 eyes, float facing, Vector2 target, float viewerMargin, float targetMargin) =>
-            !Visibility.HasWalls || Gaze.Reaches(eyes, facing, target, SightRange()) && Visibility.CanSee(eyes, target, viewerMargin, targetMargin);
+        private bool Sees(Vector2 eyes, float facing, float range, Vector2 target, float viewerMargin, float targetMargin) =>
+            !Visibility.HasWalls || Gaze.Reaches(eyes, facing, target, range) && Visibility.CanSee(eyes, target, viewerMargin, targetMargin);
 
         private List<byte[]> WriteEnemies(List<Player> eyes)
         {
@@ -699,12 +699,12 @@ namespace ZombieBox.Netcode
             _latestSnapshot = tick;
             _margin = r.ReadInt16();
             ViewedId = r.ReadInt32();
-            bool sameCard = r.ReadUInt16() == Rules;
+            bool sameCard = r.ReadUInt32() == Rules;
             Stats.Snapshots++;
 
             var received = new Dictionary<int, Vector2>();
             // Por los ojos de quién ha decidido el servidor: los de a quien sigo y los de los compañeros.
-            var eyes = new List<(Vector2 Position, float Facing)>();
+            var eyes = new List<(Vector2 Position, float Facing, float Range)>();
             int count = r.ReadByte();
             for (int i = 0; i < count; i++)
             {
@@ -713,7 +713,7 @@ namespace ZombieBox.Netcode
                 received[id] = position;
                 float rotation = r.ReadSingle();
                 byte state = r.ReadByte();
-                if (id == ViewedId || (state & MateFlag) != 0) eyes.Add((position, rotation));
+                if (id == ViewedId || (state & MateFlag) != 0) eyes.Add((position, rotation, SightRange(FindPlayer(id))));
                 int weapon = state & 15;
                 Player player = FindPlayer(id);
                 if (player != null && (state & InvulnerableFlag) != 0 != player.Invulnerable) player.Invulnerable = !player.Invulnerable;
@@ -731,7 +731,7 @@ namespace ZombieBox.Netcode
         }
 
         /// <summary>Quien no viene en el snapshot está oculto. Comprueba de paso que el servidor no enseña de más.</summary>
-        private void RecordHidden(int tick, Dictionary<int, Vector2> received, List<(Vector2 Position, float Facing)> eyes, bool sameCard)
+        private void RecordHidden(int tick, Dictionary<int, Vector2> received, List<(Vector2 Position, float Facing, float Range)> eyes, bool sameCard)
         {
             int me = Multiplayer.GetUniqueId();
             foreach (Player player in _players.GetChildren().OfType<Player>())
@@ -746,7 +746,7 @@ namespace ZombieBox.Netcode
             // Ni se puede juzgar con las reglas de otra ronda: la carta llega por separado.
             if (Playing && sameCard && received.ContainsKey(ViewedId))
             {
-                int leaks = received.Count(r => !eyes.Any(e => e.Position == r.Value || CanSee(e.Position, e.Facing, r.Value)));
+                int leaks = received.Count(r => !eyes.Any(e => e.Position == r.Value || CanSee(e.Position, e.Facing, e.Range, r.Value)));
                 if (leaks > 0) GD.Print($"FUGA tick={tick} ronda={_gameState.RoundStart} estado={_gameState.CurrentState} partida={_gameState.Setup} ojos={string.Join(" ", eyes)} otros={string.Join(" ", received.Values)}");
                 Stats.Leaks += leaks;
             }
@@ -797,7 +797,7 @@ namespace ZombieBox.Netcode
             FindPlayer(Multiplayer.GetUniqueId())?.Weapons.Reset();
         }
 
-        private List<(Vector2 Position, float Facing)> _eyes = new();
+        private List<(Vector2 Position, float Facing, float Range)> _eyes = new();
         private int _eyesTick = -1;
 
         private void ReceiveEnemies(BinaryReader r)
@@ -811,7 +811,7 @@ namespace ZombieBox.Netcode
                 int id = r.ReadUInt16();
                 var position = new Vector2(r.ReadInt16(), r.ReadInt16()) / EnemyPositionScale;
                 _remoteEnemies.Record(id, tick, position, r.ReadByte() / 256f * Mathf.Tau, 0);
-                if (judge && !_eyes.Any(e => CanSee(e.Position, e.Facing, position)))
+                if (judge && !_eyes.Any(e => CanSee(e.Position, e.Facing, e.Range, position)))
                 {
                     Stats.Leaks++;
                     GD.Print($"FUGA de enemigo tick={tick} en={position} ojos={string.Join(" ", _eyes)}");

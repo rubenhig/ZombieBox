@@ -318,29 +318,29 @@ En números: quien cae aguanta **30 segundos**, se arrastra a un cuarto de su ve
 
 ### 6.8 Eventos de Oleada
 
-Además de traer más y mejores enemigos, ciertas oleadas traen un evento que cambia la dinámica social de golpe. Los eventos son aleatorios o están asignados a oleadas concretas. Hacen que cada partida sea distinta.
+Además de traer más y mejores enemigos, ciertas oleadas traen un evento que cambia la dinámica social de golpe. Llega uno **cada tres oleadas** (la 3, la 6, la 9…), al azar y sin repetir el anterior. Se anuncia en grande con su regla y termina, como tarde, con la oleada. Hacen que cada partida sea distinta.
 
 #### Patata Caliente
 
-Un enemigo especial golpea a un jugador y lo "infecta". Aparece un cronómetro de 10 segundos. El infectado puede tocar a un compañero para pasarle la infección (el cronómetro se reinicia para el nuevo infectado). La infección se puede pasar un máximo de 3 veces. El último que la tiene cuando se acaban los pases, explota (daño masivo a sí mismo y alrededor).
+El primer mordisco de la oleada "infecta" a un jugador; si en 15 segundos no muerden a nadie, le toca a uno al azar. Aparece un cronómetro de 10 segundos. El infectado puede tocar a un compañero para pasarle la infección (el cronómetro se reinicia para el nuevo infectado). La infección se puede pasar un máximo de 3 veces. El último que la tiene cuando se acaban los pases, explota: cae al suelo, quita hasta dos corazones a los compañeros que tenga cerca y arrasa a los zombies. Por eso también sirve de bomba. Recién recibida no se puede devolver hasta pasado algo más de un segundo. Hace falta ser dos.
 
 El momento: tu mejor amigo te persigue desesperado mientras tú gritas "¡Aléjate de mí!". Los otros dos intentan alejarse de ambos.
 
 #### Zona de Sacrificio
 
-Un círculo aparece en el suelo. Si un jugador permanece dentro, se carga una barra que al completarse otorga un super arma o limpia la oleada. Mientras estás dentro, los zombies se concentran en tu posición. Alguien tiene que quedarse dentro y alguien tiene que cubrirle.
+Un círculo aparece en el suelo. Si un jugador permanece dentro, se carga una barra que al completarse (15 segundos) limpia la oleada. Si se queda vacío se descarga poco a poco, a la mitad de velocidad. Mientras estás dentro, los zombies van solo a por ti. Alguien tiene que quedarse dentro y alguien tiene que cubrirle.
 
 El momento: "¡Quédate tú dentro que yo te cubro!" Y de repente vienen demasiados y el que cubría se va corriendo, dejando al otro solo en el círculo.
 
 #### Imán de Zombies
 
-Un objeto aparece en el mapa. Al recogerlo, el 100% de los zombies del mapa ignoran a los demás y te persiguen exclusivamente a ti durante 15 segundos.
+Un objeto aparece en el mapa. Al recogerlo con `E`, el 100% de los zombies del mapa ignoran a los demás y te persiguen exclusivamente a ti durante 15 segundos.
 
 El momento: el jugador heroico que dice "¡Corred a por la munición, yo me los llevo!" O el troll que lo recoge y corre directamente hacia donde están sus amigos escondidos.
 
 #### Luz vs Oscuridad
 
-El mapa se queda a oscuras. Solo se ve un pequeño radio alrededor de cada jugador. Aparece un orbe de luz que un jugador puede recoger: ilumina un área grande a su alrededor, pero mientras lo lleva no puede disparar. El equipo tiene que proteger al portador.
+El mapa se queda a oscuras. Solo se ve un pequeño radio alrededor de cada jugador. Aparece un orbe de luz que un jugador puede recoger con `E`: ve casi tres veces más lejos y el equipo ve lo que él ve, pero mientras lo lleva no puede disparar. Si cae, la luz se queda en el suelo. El equipo tiene que proteger al portador.
 
 El momento: el portador se asusta, sale corriendo, y deja a los demás a ciegas gritando "¡Jaime, vuelve con la luz que no veo nada!".
 

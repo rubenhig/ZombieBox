@@ -72,7 +72,7 @@ public class BotControls : IControlSource
             if (player.Pockets.Left(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
         }
         if (_peaceful) return state;
-        if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
+        if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && !JoinEvent(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
         if (state.Fire && session?.Barricades.All.FirstOrDefault(b => b.Kind == Item.Barrel && !b.Broken && b.Rect.GetCenter().DistanceTo(_lastSeen) < 110) is { } barrel
             && barrel.Rect.GetCenter().DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Rect.GetCenter() - player.Position;
@@ -99,6 +99,19 @@ public class BotControls : IControlSource
         if (fallen == null) return false;
         if (player.Position.DistanceTo(fallen.Position) < Rescue.Reach - 20) (state.Move, state.Interact) = (Vector2.Zero, true);
         else state.Move = Patrol(player, fallen.Position);
+        return true;
+    }
+
+    private Vector2 _eventGoal;
+
+    /// <summary>En Zombies: hace lo que pide el evento de la oleada, sin dejar de disparar.</summary>
+    private bool JoinEvent(Player player, ZombiesMode mode, ref ControlState state)
+    {
+        if (mode.GoalFor(player) is not { } goal) return false;
+        if (goal.At.DistanceTo(_eventGoal) > 40) _path.Clear();
+        if (_path.Count == 0) _eventGoal = goal.At;
+        if (player.Position.DistanceTo(goal.At) < goal.Near) (state.Move, state.Interact) = (Vector2.Zero, goal.Use && _tick % 30 < 5);
+        else state.Move = Patrol(player, goal.At);
         return true;
     }
 
@@ -236,7 +249,7 @@ public class BotControls : IControlSource
     private static CharacterBody2D FindTarget(Player player)
     {
         var space = player.GetWorld2D().DirectSpaceState;
-        float range = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession")?.Mode?.Card.SightRange ?? 0;
+        float range = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession")?.Mode?.SightOf(player) ?? 0;
         bool InSight(Vector2 to) => space.IntersectRay(PhysicsRayQueryParameters2D.Create(player.Position, to, 1)).Count == 0;
         return player.GetTree().GetNodesInGroup("enemies").Concat(player.GetTree().GetNodesInGroup("players")).OfType<CharacterBody2D>()
             .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive && !p.IsMate(player) && Gaze.Clarity(player.Position, player.Rotation, p.Position, range) > 0.3f))

@@ -57,7 +57,8 @@ tools/rounds8.sh
 # Team match with 8 clients on a bad network: also fails if anyone receives what their team cannot see (~60 s)
 tools/teams8.sh
 
-# Zombies with 4 clients on a bad network, from a given wave (~50 s). POINTS=4000 to test buying
+# Zombies with 4 clients on a bad network, from a given wave (~50 s). POINTS=4000 to test buying,
+# EVENT=potato|zone|magnet|dark to force an event
 tools/zombies4.sh 21
 
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
@@ -94,7 +95,7 @@ tools/integration.sh
 | scripts/Netcode/NetcodeSystem.cs | Tick clock, commands, snapshots, prediction and interpolation |
 | scripts/Netcode/ProjectileSystem.cs | All bullets: simulation, lag compensation and drawing |
 | scripts/Modes/ | Rules of each game mode |
-| scripts/Zombies/, scripts/Systems/EnemySystem.cs | Zombies: enemy kinds, waves, path finding, shop and perks; how enemies move and attack |
+| scripts/Zombies/, scripts/Systems/EnemySystem.cs | Zombies: enemy kinds, waves, wave events, path finding, shop, perks and reviving; how enemies move and attack |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |
 | scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |

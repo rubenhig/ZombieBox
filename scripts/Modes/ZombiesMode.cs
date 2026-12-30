@@ -33,6 +33,84 @@ public class ZombiesMode : GameMode
 
     private readonly Rescue _rescue = new();
 
+    // --- Eventos ---
+
+    private const int AnnounceMs = 4500;
+    private WaveEvent[] _events;
+    private int _lastEvent, _announced;
+    private ulong _announcedAt;
+
+    private WaveEvent[] Events => _events ??= WaveEvent.Create(new EventStage
+    {
+        State = State,
+        Players = () => Session.Players,
+        IsBusy = p => Near(p.Position) != null,
+        Tell = text => Session.Tell(null, text),
+        FreeSpot = FreeSpot,
+        Explode = (at, by) => Session.Explode(at, by, GD.Load<WeaponData>("res://resources/weapons/potato.tres")),
+        ClearWave = ClearWave,
+    });
+
+    /// <summary>El de esta oleada, o null.</summary>
+    public WaveEvent Event => State.Event > 0 && State.Event <= Events.Length ? Events[State.Event - 1] : null;
+
+    private void StartEvent()
+    {
+        StopEvent();
+        List<int> options = Enumerable.Range(1, Events.Length).Where(i => Events[i - 1].MinPlayers <= Session.Players.Count()).ToList();
+        if (LaunchOptions.Event is { } id) options.RemoveAll(i => Events[i - 1].Id != id);
+        else if (!WavePlan.HasEvent(State.Wave)) return;
+        else options.Remove(_lastEvent);
+        if (options.Count == 0) return;
+        _lastEvent = State.Event = options[_random.Next(options.Count)];
+        Event.Start();
+        GD.Print($"ZombiesMode: Event {Event.Id}");
+    }
+
+    private void StopEvent()
+    {
+        State.Event = State.EventHolder = State.EventValue = State.EventCount = 0;
+        State.EventSpot = Vector2.Zero;
+    }
+
+    /// <summary>Un sitio con espacio al que se llegue andando. Entre varios, el más apartado.</summary>
+    private Vector2 FreeSpot()
+    {
+        Session.Enemies.Refresh();
+        Vector2 fallback = Session.Level.PlayerSpawns[0];
+        if (Session.Level.Bounds is not { } bounds) return fallback;
+        var free = new List<Vector2>();
+        for (int i = 0; i < 400 && free.Count < 6; i++)
+        {
+            Vector2 at = bounds.Position + bounds.Size * new Vector2(_random.NextSingle(), _random.NextSingle());
+            if (!Session.Level.Visibility.IsInsideWall(at, 50) && float.IsFinite(Session.Enemies.PathLength(at)) && _stations.All(s => s.DistanceTo(at) > Shop.Reach * 2)) free.Add(at);
+        }
+        return free.Count == 0 ? fallback : free.MaxBy(at => Session.Enemies.PathLength(at));
+    }
+
+    /// <summary>Desaparecen todos, los que están y los que faltaban por salir.</summary>
+    private void ClearWave(Vector2 at)
+    {
+        _waiting.Clear();
+        foreach (Enemy e in Session.Enemies.All.ToList()) e.QueueFree();
+        Session.Netcode.SendExplosion(at, SacrificeZone.Radius);
+    }
+
+    public override IEnumerable<Player> Targets => Event?.Lures ?? base.Targets;
+    public override void Bitten(Player victim) => Event?.Bitten(victim);
+    public override float SightOf(Player player) => Event?.SightOf(player) ?? 0;
+    public override bool CanFire(Player player, int tick) => Event?.CanFire(player) ?? true;
+    /// <summary>Para los bots: lo que pide el evento, o null.</summary>
+    public EventGoal? GoalFor(Player bot) => bot.Standing ? Event?.GoalFor(bot) : null;
+
+    public override (string Title, string Rule, bool Big) Banner(int tick, Player me)
+    {
+        if (_announced != State.Event) (_announced, _announcedAt) = (State.Event, Time.GetTicksMsec());
+        if (Event is not { } now) return ("", "", false);
+        bool fresh = Time.GetTicksMsec() - _announcedAt < AnnounceMs;
+        return (now.Title, fresh ? now.Description : now.Status(me), fresh);
+    }
+
     public override void Prepare() => _rescue.Clear();
 
     public override void Joined(Player player) => player.FallSeconds = Rescue.BleedSeconds;
@@ -48,6 +126,7 @@ public class ZombiesMode : GameMode
         _waiting.Clear();
         State.Wave = 0;
         State.Doors = 0;
+        StopEvent();
         State.BoxSpot = _random.Next(Math.Max(1, _stations.Count(s => s.Kind == StationKind.Box)));
         _boxUses = 0;
         foreach (Player p in Session.Players) p.Points = LaunchOptions.Points;
@@ -58,6 +137,7 @@ public class ZombiesMode : GameMode
     {
         _waiting.Clear();
         State.Resting = false;
+        StopEvent();
         foreach (Player p in Session.Players.Where(p => p.Downed).ToList()) p.Die();
     }
 
@@ -76,6 +156,7 @@ public class ZombiesMode : GameMode
             if (Now >= _restUntil) StartWave();
             return;
         }
+        if (Event?.Step() == false) StopEvent();
         int alive = Session.Enemies.All.Count();
         if (_waiting.Count > 0)
         {
@@ -94,10 +175,12 @@ public class ZombiesMode : GameMode
         foreach (Player p in Session.Players.Where(p => !p.IsAlive).ToList()) p.Respawn(SpawnPosition(p), Engine.PhysicsTicksPerSecond * 2);
         foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random)) _waiting.Enqueue(kind);
         GD.Print($"ZombiesMode: Wave {State.Wave}, {_waiting.Count} enemies");
+        StartEvent();
     }
 
     private void EndWave()
     {
+        StopEvent();
         foreach (Player p in Session.Players.Where(p => p.Standing)) p.Health = Mathf.Min(p.Health + Heart, p.FullHealth);
         Rest(RestSeconds);
     }
@@ -130,6 +213,7 @@ public class ZombiesMode : GameMode
         _stations = Shop.Stations(level);
         foreach (bool above in new[] { false, true }) level.AddChild(new ShopView { Session = Session, Stations = _stations, Above = above });
         level.AddChild(new RescueView { Session = Session });
+        level.AddChild(new EventView { Mode = this });
     }
 
     public override int DamageOf(WeaponData weapon, Player attacker, Node2D target) =>
@@ -143,7 +227,7 @@ public class ZombiesMode : GameMode
         if (me.Downed) return me.ReviveShare > 0 ? "Te están reanimando" : $"Has caído. Te quedan {me.BleedSeconds} segundos";
         if (Rescue.Near(me, Session.Players) is { } fallen)
             return $"[E] Mantén para reanimar a {fallen.DisplayName}" + (me.Has(Perk.Medic) ? "" : me.Health > Heart ? " · te cuesta un corazón" : " · caerás tú en su lugar");
-        return StationPrompt(me);
+        return Event?.Prompt(me) is { Length: > 0 } text ? text : StationPrompt(me);
     }
 
     private string StationPrompt(Player me) => Near(me.Position) is { } s ? Shop.For(s, me).Text : "";
@@ -160,7 +244,8 @@ public class ZombiesMode : GameMode
         // Mantenerlo pulsado no compra dos veces. Se admite que falte algún tick.
         bool held = Now - _pressed.GetValueOrDefault(player, -100) < 6;
         _pressed[player] = Now;
-        if (held || Near(player.Position) is not { } station || Shop.For(station, player) is not { Allowed: true } offer) return;
+        if (held || Event?.Interact(player) == true) return;
+        if (Near(player.Position) is not { } station || Shop.For(station, player) is not { Allowed: true } offer) return;
         player.Points -= offer.Price;
         switch (station.Kind)
         {
