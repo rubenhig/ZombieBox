@@ -42,6 +42,10 @@ public abstract class GameMode
     public virtual void Joined(Player player) { }
     /// <summary>Alguien ha caído, pero lo pueden reanimar.</summary>
     public virtual void PlayerFell(Player player) { }
+    /// <summary>Un enemigo ha mordido a alguien.</summary>
+    public virtual void Bitten(Player victim) { }
+    /// <summary>A quién pueden perseguir los enemigos.</summary>
+    public virtual System.Collections.Generic.IEnumerable<Player> Targets => Session.Players.Where(p => p.Standing);
     public virtual void PlayerDied(Player victim, DamageInfo damage) { }
     public virtual void EnemyKilled(Player attacker, Enemy enemy) { }
     /// <summary>Puntos para ganar, o 0 si no se gana así.</summary>
@@ -59,6 +63,12 @@ public abstract class GameMode
     public virtual ScoreColumn[] Columns { get; } = { new("Bajas", p => p.Kills), new("Muertes", p => p.Deaths) };
 
     public virtual bool CanShoot(int tick) => true;
+    /// <summary>Si alguien en concreto puede disparar.</summary>
+    public virtual bool CanFire(Player player, int tick) => CanShoot(tick);
+    /// <summary>Hasta dónde ve alguien, o 0 sin límite. Lo usa el servidor para decidir qué le envía.</summary>
+    public virtual float SightOf(Player player) => Card.SightRange;
+    /// <summary>Lo especial que está pasando: nombre, una línea y si va en grande.</summary>
+    public virtual (string Title, string Rule, bool Big) Banner(int tick, Player me) => (Card.Title, CanShoot(tick) ? "" : Card.Description, !CanShoot(tick));
     public virtual bool AllowsDamage => true;
     /// <summary>Si quien entra con la partida empezada juega ya o espera.</summary>
     public virtual bool JoinsAlive => true;

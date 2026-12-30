@@ -147,11 +147,10 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         int seconds = _session.GameState.SecondsLeft;
         _time.Text = seconds >= 0 ? $"{seconds / 60}:{seconds % 60:00}" : _session.GameState.Wave > 0 ? $"Oleada {_session.GameState.Wave}" : "";
         _time.Modulate = seconds is >= 0 and <= 30 && mode.CanShoot(tick) ? Ui.Danger : Colors.White;
-        // La carta, en grande mientras se puede leer con calma y después solo su nombre.
-        bool reading = !mode.CanShoot(tick);
-        (_card.Text, _cardRule.Text) = (mode.Card.Title, mode.Card.Description);
+        // La carta o el evento, en grande mientras se puede leer con calma y después solo su nombre.
+        (_card.Text, _cardRule.Text, bool reading) = playing ? mode.Banner(tick, me) : ("", "", false);
         _card.Visible = _card.Text != "";
-        _cardRule.Visible = _card.Visible && reading;
+        _cardRule.Visible = _cardRule.Text != "";
         if (_card.GetThemeFontSize("font_size") is var size && size != (reading ? 52 : 22)) _card.AddThemeFontSizeOverride("font_size", reading ? 52 : 22);
         Notice notice = playing ? mode.Notice(tick, me) : default;
         _notice.Text = notice.Text ?? "";

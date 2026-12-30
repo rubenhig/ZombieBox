@@ -122,6 +122,14 @@ public partial class GameStateManager : Node
     /// <summary>En cuál de sus sitios está la caja misteriosa.</summary>
     [Export] public int BoxSpot { get; set; }
 
+    /// <summary>Evento de la oleada: su posición en WaveEvent.Create más uno, o 0. Qué es lo demás lo dice cada evento.</summary>
+    [Export] public int Event { get; set; }
+    [Export] public Vector2 EventSpot { get; set; }
+    /// <summary>Número de quien lleva algo, o 0.</summary>
+    [Export] public int EventHolder { get; set; }
+    [Export] public int EventValue { get; set; }
+    [Export] public int EventCount { get; set; }
+
     private Node _worldNode;
 
     // Called by SessionSystem to inject dependencies

@@ -10,6 +10,9 @@ public static class WavePlan
 
     public static int Count(int wave, int players) => (int)Math.Round((4 + 2.5 * wave) * (0.5 + 0.5 * Math.Max(1, players)));
 
+    /// <summary>Si esa oleada trae un evento.</summary>
+    public static bool HasEvent(int wave) => wave >= 3 && wave % 3 == 0;
+
     /// <summary>Ticks entre una aparición y la siguiente.</summary>
     public static int Interval(int wave) => Math.Max(12, 60 - 3 * wave);
 

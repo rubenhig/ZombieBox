@@ -139,8 +139,12 @@ public partial class SessionSystem : Node
         Enemies = new EnemySystem
         {
             Name = "Enemies", Container = enemies, CurrentTick = () => Netcode.Tick, Playing = () => _gameState.CurrentState == global::GameState.Playing,
-            Targets = () => Players.Where(p => p.Standing),
-            Bite = (enemy, victim) => victim.TakeDamage(new DamageInfo(enemy.Kind.Damage, null, enemy.Position)),
+            Targets = () => Mode.Targets,
+            Bite = (enemy, victim) =>
+            {
+                victim.TakeDamage(new DamageInfo(enemy.Kind.Damage, null, enemy.Position));
+                Mode.Bitten(victim);
+            },
             Spit = (enemy, angle) => Netcode.FireFromEnemy(enemy, angle, GD.Load<WeaponData>("res://resources/weapons/spit.tres")),
             Burst = enemy => enemy.TakeDamage(new DamageInfo(enemy.Health, null, enemy.Position)),
         };
@@ -205,7 +209,8 @@ public partial class SessionSystem : Node
         Setup = MatchSetup.Parse(setup);
         Mode = GameMode.Create(Setup.Mode, this);
         Netcode.IsRival = Mode.CanHit;
-        Netcode.SightRange = _fog.SightRange = () => Mode.Card.SightRange;
+        Netcode.SightRange = Mode.SightOf;
+        _fog.SightRange = () => Mode.SightOf(Viewed);
         _projectiles.CanHit = LaunchOptions.Sandbox ? (_, _) => true : Mode.CanHit;
         Level?.QueueFree();
         Level = GD.Load<PackedScene>(MapInfo.Get(Setup.Map).Path).Instantiate<Level>();
@@ -633,7 +638,7 @@ public partial class SessionSystem : Node
                     RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId);
             };
 
-        player.Controller.CanShoot = tick => Mode?.CanShoot(tick) ?? true;
+        player.Controller.CanShoot = tick => Mode?.CanFire(player, tick) ?? true;
         _effects.Watch(player);
         player.Visuals.Stepped += () => { if (!Footsteps.AreQuiet(player.Velocity.Length())) Sound.PlayAt("step", player.Position); };
         int last = player.Health;
@@ -689,7 +694,7 @@ public partial class SessionSystem : Node
         float best = 0;
         foreach (Player w in Watching)
         {
-            float clarity = w == Viewed ? _fog.ClarityAt(at) : Gaze.Clarity(w.Position, w.Rotation, at, Mode.Card.SightRange);
+            float clarity = w == Viewed ? _fog.ClarityAt(at) : Gaze.Clarity(w.Position, w.Rotation, at, Mode.SightOf(w));
             if (clarity > best && (margin is not { } m || Level.Visibility.CanSee(w.Position, at, 0, m))) best = clarity;
         }
         return best;
