@@ -26,8 +26,7 @@ public class LastStandingMode : GameMode
     public override bool CanHit(int shooter, Player victim) => true;
     public override bool CanShoot(int tick) => FightTick(tick) >= 0;
     public override bool AllowsDamage => !State.RoundOver && CanShoot(Session.Netcode.Tick);
-    public override int Barricades => 2;
-    public override int Decoys => 1;
+    public override int ItemRefills => 1;
     public override bool JoinsAlive => false;
 
     public override int ScoreLimit { get; } = LaunchOptions.Rounds ?? 5;

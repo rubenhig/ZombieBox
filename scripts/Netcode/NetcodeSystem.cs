@@ -24,11 +24,11 @@ namespace ZombieBox.Netcode
         /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
         private const int StartMargin = 3, JumpMargin = 8;
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Barricade = 7, Decoy = 8 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Barricade = 7, Decoy = 8, Alarm = 9, Explosion = 10 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
         private const float ShotNoiseCell = 256, StepNoiseCell = 96;
         // Los números bajos son armas.
-        private const byte StepNoise = 255, BuildNoise = 254, BreakNoise = 253;
+        private const byte StepNoise = 255, BuildNoise = 254, BreakNoise = 253, ExplosionNoise = 252, AlarmNoise = 251;
         private const byte InvulnerableFlag = 128, ReloadingFlag = 64;
 
         private Node _players, _enemies;
@@ -55,6 +55,14 @@ namespace ZombieBox.Netcode
         public event Action<Vector2, string> BarricadeChanged;
         public BarricadeSystem Barricades { get; set; }
         public DecoySystem Decoys { get; set; }
+        public AlarmSystem Alarms { get; set; }
+        /// <summary>Servidor: un bidón revienta en este tick.</summary>
+        public event Action<Barricade> BarrelExploded;
+        /// <summary>Cliente: una explosión a la vista y su radio.</summary>
+        public event Action<Vector2, float> ExplosionShown;
+        public event Action<Alarm> AlarmRang;
+        /// <summary>Servidor: si a alguien le interesa saber que ese otro pasa cerca.</summary>
+        public Func<int, Player, bool> IsRival { get; set; } = (_, _) => true;
 
         /// <summary>Servidor: tick actual. Cliente: tick que está prediciendo, por delante del servidor.</summary>
         public int Tick { get; private set; }
@@ -166,13 +174,14 @@ namespace ZombieBox.Netcode
                     else continue;
                     player.Controller.RivalsAt = view => _projectiles.RivalsAt(id, view, Tick);
                     if (player.Controller.Simulate(command)) FireOnServer(player, command);
-                    if (command.Use == Item.Barricade) PlaceBarricade(player);
-                    if (command.Use == Item.Decoy) ThrowDecoy(player);
+                    if (command.Use != Item.None && player.IsAlive && player.Pockets.Left(command.Use) > 0) UseItem(player, command.Use);
                 }
                 _projectiles.RecordHistory(Tick);
                 RevealBullets();
                 SendStepNoises();
                 SendDecoys();
+                SendAlarms();
+                foreach (Barricade b in Barricades.All.Where(b => b.Kind == Item.Barrel && b.GoneTick == Tick).ToList()) BarrelExploded?.Invoke(b);
                 _projectiles.ServerStep(Tick);
                 RevealBarricades();
                 ServerTicked?.Invoke();
@@ -216,23 +225,42 @@ namespace ZombieBox.Netcode
             }
         }
 
-        private void PlaceBarricade(Player player)
+        private void UseItem(Player player, Item item)
         {
-            if (!player.IsAlive || player.Barricades <= 0) return;
-            (Rect2 rect, bool fits) = Barricades.Plan(player, _players.GetChildren().OfType<Player>());
+            if (ItemInfo.IsSolid(item)) PlaceBarricade(player, item);
+            else
+            {
+                player.Pockets = player.Pockets.Spend(item);
+                if (item == Item.Decoy) TellDecoy(player.PeerId, Decoys.Throw(player, Tick));
+                else TellAlarm(player.PeerId, Alarms.Place(player.PeerId, Decoys.Landing(player, item), Tick));
+            }
+        }
+
+        private void PlaceBarricade(Player player, Item item)
+        {
+            (Rect2 rect, bool fits) = Barricades.Plan(player, _players.GetChildren().OfType<Player>(), item);
             if (!fits) return;
-            player.Barricades--;
-            Barricade built = Barricades.Build(rect, Tick);
+            player.Pockets = player.Pockets.Spend(item);
+            Barricade built = Barricades.Build(rect, Tick, item);
             TellBarricade(player.PeerId, built);
             MakeNoise(built, BuildNoise);
         }
 
         /// <summary>Servidor: daño a lo que haya parado una bala, si era una barricada.</summary>
-        public void DamageBarricade(GodotObject collider, int amount)
+        public void DamageBarricade(GodotObject collider, int amount, int attacker) => Tell(Barricades.Damage(collider, amount, Tick, attacker));
+
+        /// <summary>Servidor: una explosión también rompe barricadas y hace estallar otros bidones.</summary>
+        public void DamageBarricadesAround(Vector2 at, WeaponData weapon, int attacker)
         {
-            if (Barricades.Damage(collider, amount, Tick) is not { } hit) return;
+            foreach (Barricade b in Barricades.All.Where(b => !b.Broken && Tick >= b.ReadyTick).ToList())
+                if (Blast.Damage(weapon, at.DistanceTo(at.Clamp(b.Rect.Position, b.Rect.End))) is > 0 and var damage) Tell(Barricades.Damage(b, damage, Tick, attacker));
+        }
+
+        private void Tell(Barricade hit)
+        {
+            if (hit == null) return;
             foreach (int peer in hit.KnownBy.ToList()) if (_queues.ContainsKey(peer)) TellBarricade(peer, hit);
-            if (hit.Broken) MakeNoise(hit, BreakNoise);
+            if (hit.Broken && hit.Kind == Item.Barricade) MakeNoise(hit, BreakNoise);
         }
 
         /// <summary>Cada uno sabe de una barricada cuando la ve: conocerlas todas delataría a los rivales.</summary>
@@ -249,11 +277,54 @@ namespace ZombieBox.Netcode
             }
         }
 
-        private void ThrowDecoy(Player player)
+        /// <summary>El dueño sabe siempre lo que hace su alarma; los demás, si la ven o la oyen.</summary>
+        private void SendAlarms()
         {
-            if (!player.IsAlive || player.Decoys <= 0) return;
-            player.Decoys--;
-            TellDecoy(player.PeerId, Decoys.Throw(player, Tick));
+            foreach (Alarm a in Alarms.Step(Tick, _players.GetChildren().OfType<Player>(), IsRival))
+                foreach (int peer in Listeners)
+                {
+                    if (Viewer(peer) is not { } viewer) continue;
+                    if (peer == a.Owner && _bots.TryGetValue(peer, out BotControls bot)) bot.Hear(a.Position);
+                    if (peer == a.Owner || a.KnownBy.Contains(peer)) TellAlarm(peer, a);
+                    else if (viewer.Position.DistanceTo(a.Position) < SoundSystem.OtherRange) SendNoise(peer, a.Position, StepNoiseCell, AlarmNoise);
+                }
+            foreach (int peer in Listeners)
+                if (Viewer(peer) is { } viewer)
+                    foreach (Alarm a in Alarms.All)
+                        if (!a.KnownBy.Contains(peer) && Sees(viewer.Position, viewer.Rotation, a.Position, 0, 8)) TellAlarm(peer, a);
+        }
+
+        private void TellAlarm(int peer, Alarm a)
+        {
+            a.KnownBy.Add(peer);
+            if (peer == Multiplayer.GetUniqueId()) return;
+            Send(peer, Message.Alarm, w =>
+            {
+                w.Write((ushort)a.Id);
+                w.Write((short)a.Position.X);
+                w.Write((short)a.Position.Y);
+                w.Write(a.PlacedTick);
+                w.Write(a.RangTick);
+                w.Write(a.Owner == peer);
+            });
+        }
+
+        /// <summary>Servidor: la ve quien la tenga delante; los demás la oyen.</summary>
+        public void SendExplosion(Vector2 at, float radius)
+        {
+            foreach (int peer in Listeners)
+            {
+                if (Viewer(peer) is not { } viewer) continue;
+                if (Sees(viewer.Position, viewer.Rotation, at, VisibilityMap.PeekMargin, radius / 2))
+                    Send(peer, Message.Explosion, w =>
+                    {
+                        w.Write((short)at.X);
+                        w.Write((short)at.Y);
+                        w.Write((short)radius);
+                    });
+                else if (viewer.Position.DistanceTo(at) < SoundSystem.BlastRange) SendNoise(peer, at, StepNoiseCell, ExplosionNoise);
+            }
+            if (Multiplayer.MultiplayerPeer is OfflineMultiplayerPeer) ExplosionShown?.Invoke(at, radius);
         }
 
         /// <summary>
@@ -299,7 +370,7 @@ namespace ZombieBox.Netcode
                 w.Write((ushort)b.Id);
                 w.Write((short)b.Rect.Position.X);
                 w.Write((short)b.Rect.Position.Y);
-                w.Write(b.Rect.Size.Y > b.Rect.Size.X);
+                w.Write((byte)((int)b.Kind << 1 | (b.Rect.Size.Y > b.Rect.Size.X ? 1 : 0)));
                 w.Write(b.ReadyTick);
                 w.Write(b.GoneTick);
                 w.Write((byte)b.Health);
@@ -320,15 +391,18 @@ namespace ZombieBox.Netcode
         {
             int id = r.ReadUInt16();
             var position = new Vector2(r.ReadInt16(), r.ReadInt16());
-            Vector2 size = r.ReadBoolean() ? new Vector2(BarricadeRules.Thickness, BarricadeRules.Length) : new Vector2(BarricadeRules.Length, BarricadeRules.Thickness);
+            byte shape = r.ReadByte();
+            var kind = (Item)(shape >> 1);
+            Vector2 size = kind == Item.Barrel ? new Vector2(BarricadeRules.BarrelSize, BarricadeRules.BarrelSize)
+                : (shape & 1) != 0 ? new Vector2(BarricadeRules.Thickness, BarricadeRules.Length) : new Vector2(BarricadeRules.Length, BarricadeRules.Thickness);
             int ready = r.ReadInt32(), gone = r.ReadInt32(), health = r.ReadByte();
             // Un aviso retrasado de la ronda anterior crearía una que el servidor ya no tiene.
             if (ready - BarricadeSystem.BuildTicks < _gameState.RoundStart) return;
             bool isNew = Barricades.All.All(b => b.Id != id);
-            Barricade b = Barricades.Set(id, new Rect2(position, size), ready, gone, health);
+            Barricade b = Barricades.Set(id, new Rect2(position, size), ready, gone, health, kind);
             // Las que se descubren ya montadas no suenan.
             if (isNew && Tick < ready + 5) BarricadeChanged?.Invoke(b.Rect.GetCenter(), "build");
-            if (b.Broken) BarricadeChanged?.Invoke(b.Rect.GetCenter(), "break");
+            if (b.Broken && kind == Item.Barricade) BarricadeChanged?.Invoke(b.Rect.GetCenter(), "break");
         }
 
         /// <summary>Los pasos de quien no se ve se oyen, pero solo de cerca.</summary>
@@ -486,7 +560,7 @@ namespace ZombieBox.Netcode
                     case Message.Noise:
                         var place = new Vector2(reader.ReadInt16(), reader.ReadInt16());
                         byte what = reader.ReadByte();
-                        if (me != null) NoiseHeard?.Invoke(place, what switch { StepNoise => "step", BuildNoise => "build", BreakNoise => "break", _ => me.Weapons.Weapons[what].Sound });
+                        if (me != null) NoiseHeard?.Invoke(place, what switch { StepNoise => "step", BuildNoise => "build", BreakNoise => "break", ExplosionNoise => "explosion", AlarmNoise => "alarm", _ => me.Weapons.Weapons[what].Sound });
                         break;
                     case Message.Barricade: ReceiveBarricade(reader); break;
                     case Message.Decoy:
@@ -494,6 +568,17 @@ namespace ZombieBox.Netcode
                         var fallen = new Vector2(reader.ReadInt16(), reader.ReadInt16());
                         int start = reader.ReadInt32();
                         if (start - DecoySystem.LandTicks >= _gameState.RoundStart) Decoys.Set(id, fallen, start);
+                        break;
+                    case Message.Alarm:
+                        int alarmId = reader.ReadUInt16();
+                        var where = new Vector2(reader.ReadInt16(), reader.ReadInt16());
+                        int placed = reader.ReadInt32(), rang = reader.ReadInt32(), owner = reader.ReadBoolean() ? Multiplayer.GetUniqueId() : 0;
+                        if (placed < _gameState.RoundStart) break;
+                        Alarm alarm = Alarms.Set(alarmId, owner, where, placed, rang);
+                        if (alarm.Rang) AlarmRang?.Invoke(alarm);
+                        break;
+                    case Message.Explosion:
+                        ExplosionShown?.Invoke(new Vector2(reader.ReadInt16(), reader.ReadInt16()), reader.ReadInt16());
                         break;
                     case Message.Hit:
                         _projectiles.ConfirmHit(reader.ReadInt32(), reader.ReadInt32(), reader.ReadByte(), new Vector2(reader.ReadSingle(), reader.ReadSingle()), Multiplayer.GetUniqueId());
@@ -606,6 +691,7 @@ namespace ZombieBox.Netcode
             _projectiles.Clear();
             Barricades.ForgetBefore(_gameState.RoundStart);
             Decoys.Clear();
+            Alarms.Clear();
             FindPlayer(Multiplayer.GetUniqueId())?.Weapons.Reset();
         }
 

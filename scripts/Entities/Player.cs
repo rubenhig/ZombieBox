@@ -56,10 +56,9 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Rondas ganadas, en los modos que las tienen.</summary>
     [Export] public int Wins { get => _wins; set { _wins = value; EmitSignal(SignalName.ScoreChanged); } }
 
-    /// <summary>Objetos que le quedan por colocar.</summary>
-    [Export] public int Barricades { get; set; }
-    [Export] public int Decoys { get; set; }
-    public int Stock(Item item) => item switch { Item.Barricade => Barricades, Item.Decoy => Decoys, _ => 0 };
+    /// <summary>Objetos que lleva y cuántos le quedan.</summary>
+    public Pockets Pockets { get; set; }
+    [Export] public int PackedPockets { get => Pockets.Pack(); set => Pockets = Pockets.Unpack(value); }
 
     /// <summary>Las armas que lleva, en un número (ver Loadout).</summary>
     [Export]

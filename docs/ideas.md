@@ -14,8 +14,8 @@ Piezas que sirven para los dos modos.
 | **Señuelo**: imita pasos o disparos en otro sitio | Núcleo |
 | **Zombis atraídos por el ruido** | Solo en el modo Zombies |
 | **Caminar en silencio**: más lento, pero no se te oye | Segunda tanda |
-| **Alarma**: suena si alguien pasa cerca | Segunda tanda |
-| **Bidón explosivo**: cobertura hasta que alguien le dispara | Segunda tanda |
+| **Alarma**: suena si alguien pasa cerca | Hecha |
+| **Bidón explosivo**: cobertura hasta que alguien le dispara | Hecho |
 | **Puertas** que se abren, se atrancan y chirrían | Más adelante |
 | **Paredes finas** que se pueden reventar | Más adelante |
 | Humo, maniquí que parece un jugador, apagar las luces de una zona | Sin priorizar |

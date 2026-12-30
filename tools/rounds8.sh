@@ -14,7 +14,11 @@ names=(ls-server $(seq -f 'ls-%g' "$players")); pids=()
 run() { "$GODOT" --headless --path . -- --probe "$1" "${@:2}" "${args[@]}" >"$logs/$1" 2>&1 & pids+=($!); }
 run ls-server --server --mode last-standing --map "${MAP:-warehouse}" --min-players "$players" --rounds "$rounds"
 sleep 2
-for c in "${names[@]:1}"; do run "$c" --connect 127.0.0.1 --bot; done
+# La mitad con cada pareja de objetos.
+for c in "${names[@]:1}"; do
+  [ $(( ${c#ls-} % 2 )) = 1 ] && items=barricade,decoy || items=barrel,alarm
+  run "$c" --connect 127.0.0.1 --bot --items "$items"
+done
 failed=0
 for i in "${!pids[@]}"; do
   n="${names[$i]}"

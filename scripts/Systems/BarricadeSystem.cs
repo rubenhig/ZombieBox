@@ -3,12 +3,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-/// <summary>Una barricada. Existe para todos entre los mismos dos ticks, aunque el aviso llegue antes o después.</summary>
+/// <summary>Una barricada o un bidón. Existe para todos entre los mismos dos ticks, aunque el aviso llegue antes o después.</summary>
 public class Barricade
 {
-    public const int MaxHealth = 150;
-
-    public int Id, ReadyTick, GoneTick = int.MaxValue, Health = MaxHealth;
+    public int Id, ReadyTick, GoneTick = int.MaxValue, Health;
+    public Item Kind = Item.Barricade;
+    /// <summary>Servidor: quién la rompió.</summary>
+    public int BrokenBy;
+    public int MaxHealth => MaxHealthOf(Kind);
+    public static int MaxHealthOf(Item kind) => kind == Item.Barrel ? 40 : 150;
     public Rect2 Rect;
     public StaticBody2D Body;
     /// <summary>Servidor: quién sabe que existe.</summary>
@@ -48,6 +51,7 @@ public partial class BarricadeSystem : Node2D
 
     public IEnumerable<Barricade> All => _all.Values;
     public int Placed { get; private set; }
+    public int Barrels { get; private set; }
     public int Destroyed { get; private set; }
     /// <summary>Cliente: tick que se está viendo y silueta de la que se va a colocar.</summary>
     public Func<int> CurrentTick { get; set; } = () => 0;
@@ -75,7 +79,7 @@ public partial class BarricadeSystem : Node2D
             b.Body.CollisionLayer = 0;
             _all.Remove(b.Id);
         }
-        if (_all.Count == 0 && _level != null) _level.Visibility.Extra = Array.Empty<Rect2>();
+        if (_all.Count == 0 && _level != null) _level.Visibility.Extra = _level.Visibility.Low = Array.Empty<Rect2>();
         _applied = "";
     }
 
@@ -87,13 +91,15 @@ public partial class BarricadeSystem : Node2D
         if (up == _applied) return;
         _applied = up;
         foreach (Barricade b in _all.Values) b.Body.CollisionLayer = b.IsUp(tick) ? 1u : 0;
-        _level.Visibility.Extra = _all.Values.Where(b => b.IsUp(tick)).Select(b => b.Rect).ToArray();
+        Rect2[] Up(Item kind) => _all.Values.Where(b => b.Kind == kind && b.IsUp(tick)).Select(b => b.Rect).ToArray();
+        _level.Visibility.Extra = Up(Item.Barricade);
+        _level.Visibility.Low = Up(Item.Barrel);
     }
 
     /// <summary>Dónde quedaría la que coloque este jugador y si cabe, contando las que se están montando.</summary>
-    public (Rect2 Rect, bool Fits) Plan(Player player, IEnumerable<Player> others)
+    public (Rect2 Rect, bool Fits) Plan(Player player, IEnumerable<Player> others, Item item)
     {
-        Rect2 rect = BarricadeRules.Place(player.Position, player.Rotation);
+        Rect2 rect = BarricadeRules.Place(player.Position, player.Rotation, item);
         if (_level?.Bounds is not { } bounds || _all.Count >= MaxAtOnce) return (rect, false);
         List<Rect2> obstacles = _level.Visibility.Walls.Concat(_all.Values.Where(b => !b.Broken).Select(b => b.Rect)).ToList();
         List<Vector2> bodies = others.Where(p => p.IsAlive).Select(p => p.Position).ToList();
@@ -102,14 +108,14 @@ public partial class BarricadeSystem : Node2D
     }
 
     /// <summary>Añade una nueva o actualiza una conocida. Devuelve la que queda.</summary>
-    public Barricade Set(int id, Rect2 rect, int readyTick, int goneTick, int health)
+    public Barricade Set(int id, Rect2 rect, int readyTick, int goneTick, int health, Item kind = Item.Barricade)
     {
         if (!_all.TryGetValue(id, out Barricade b))
         {
             var body = new StaticBody2D { CollisionLayer = 0, CollisionMask = 0, Position = rect.GetCenter() };
             body.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = rect.Size } });
             AddChild(body);
-            _all[id] = b = new Barricade { Id = id, Rect = rect, Body = body };
+            _all[id] = b = new Barricade { Id = id, Rect = rect, Body = body, Kind = kind };
         }
         (b.ReadyTick, b.GoneTick, b.Health) = (readyTick, goneTick, health);
         _applied = "";
@@ -118,21 +124,25 @@ public partial class BarricadeSystem : Node2D
 
     // --- Servidor ---
 
-    public Barricade Build(Rect2 rect, int tick)
+    public Barricade Build(Rect2 rect, int tick, Item kind)
     {
         Placed++;
-        return Set(++_nextId, rect, tick + BuildTicks, int.MaxValue, Barricade.MaxHealth);
+        if (kind == Item.Barrel) Barrels++;
+        return Set(++_nextId, rect, tick + BuildTicks, int.MaxValue, Barricade.MaxHealthOf(kind), kind);
     }
 
     /// <summary>Devuelve la barricada dañada, o null si eso no era una o ya estaba rota.</summary>
-    public Barricade Damage(GodotObject collider, int amount, int tick)
+    public Barricade Damage(GodotObject collider, int amount, int tick, int attacker) =>
+        Damage(_all.Values.FirstOrDefault(x => x.Body == collider), amount, tick, attacker);
+
+    public Barricade Damage(Barricade b, int amount, int tick, int attacker)
     {
-        Barricade b = _all.Values.FirstOrDefault(x => x.Body == collider);
         if (b == null || b.Broken) return null;
         b.Health = Math.Max(0, b.Health - amount);
         if (b.Health == 0)
         {
             b.GoneTick = tick + CrumbleTicks;
+            b.BrokenBy = attacker;
             Destroyed++;
         }
         return b;
@@ -159,7 +169,9 @@ public partial class BarricadeSystem : Node2D
         {
             float built = Mathf.Clamp(1 - (b.ReadyTick - tick) / (float)BuildTicks, 0, 1);
             float alpha = b.Broken ? Mathf.Clamp((b.GoneTick - tick) / (float)CrumbleTicks, 0, 1) : tick < b.ReadyTick ? 0.45f : 1;
-            Planks(b.Rect, built, 1 - b.Health / (float)Barricade.MaxHealth, alpha);
+            float damage = 1 - b.Health / (float)b.MaxHealth;
+            if (b.Kind == Item.Barrel) Drum(b.Rect.GetCenter(), built, damage, b.Broken ? 1 : alpha, b.Broken && tick / 3 % 2 == 0);
+            else Planks(b.Rect, built, damage, alpha);
         }
         if (Preview() is { } preview)
         {
@@ -167,6 +179,20 @@ public partial class BarricadeSystem : Node2D
             DrawRect(preview.Rect, new Color(color, 0.35f));
             DrawRect(preview.Rect, color, false, 3);
         }
+    }
+
+    /// <summary>Bidón visto desde arriba. Parpadea justo antes de explotar.</summary>
+    private void Drum(Vector2 center, float built, float damage, float alpha, bool flash)
+    {
+        float radius = BarricadeRules.BarrelSize / 2 * (0.6f + 0.4f * built);
+        Color red = flash ? Colors.White : new Color("c4392f").Darkened(damage * 0.4f);
+        DrawCircle(center + new Vector2(2, 4), radius, new Color(0, 0, 0, 0.3f * alpha));
+        DrawCircle(center, radius, new Color(red.Darkened(0.35f), alpha));
+        DrawCircle(center, radius - 4, new Color(red, alpha));
+        DrawArc(center, radius - 9, 0, Mathf.Tau, 28, new Color(red.Darkened(0.3f), alpha), 2.5f);
+        // Un triángulo de aviso.
+        Vector2 Corner(float turn, float size) => center + Vector2.Up.Rotated(turn * Mathf.Tau) * size;
+        DrawColoredPolygon(new[] { Corner(0, 10), Corner(1 / 3f, 10), Corner(2 / 3f, 10) }, new Color(Ui.Accent, alpha));
     }
 
     /// <summary>Tablones que aparecen de un extremo al otro y se oscurecen y agrietan al recibir tiros.</summary>

@@ -36,7 +36,10 @@ sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 run leaves --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 for c in dm-asks dm-1 dm-2 dm-3; do run "$c" --connect 127.0.0.1 --port "$((port + 1))" --bot "${bad_net[@]}"; done
-for c in ls-1 ls-2 ls-leaves; do run "$c" --connect 127.0.0.1 --port "$((port + 3))" --bot --round-seconds 20 "${bad_net[@]}"; done
+for c in ls-1 ls-2 ls-leaves; do
+  items=(); [ "$c" != ls-2 ] || items=(--items barrel,alarm)
+  run "$c" --connect 127.0.0.1 --port "$((port + 3))" --bot --round-seconds 20 ${items[@]+"${items[@]}"} "${bad_net[@]}"
+done
 for c in raffle-1 raffle-2; do run "$c" --connect 127.0.0.1 --port "$((port + 4))" --bot "${bad_net[@]}"; done
 run bots-1 --connect 127.0.0.1 --port "$((port + 5))" --bot "${bad_net[@]}"
 

@@ -50,10 +50,12 @@ public class BotControls : IControlSource
         Vector2 toRival = _lastSeen - player.Position;
         bool preparing = session?.Mode.CanShoot(session.Netcode.Tick) == false;
         if (_seenSince >= 0 && toRival.Length() > NearDistance && (player.Weapons.Reloading || player.Health < 60)) (item, state.Aim) = (Item.Barricade, toRival);
+        // Lo que se deja preparado, antes de que empiece o con calma.
+        else if (_seenSince < 0 && _rng.Next(preparing ? 200 : 900) == 0) item = _rng.Next(2) == 0 ? Item.Barrel : Item.Alarm;
         else if (preparing && _rng.Next(500) == 0) item = Item.Barricade;
         else if (!preparing && _seenSince < 0 && _tick - _heardTick < RememberTicks && _rng.Next(90) == 0)
             (item, state.Aim) = (Item.Decoy, Vector2.FromAngle((float)(_rng.NextDouble() * Math.Tau)));
-        if (player.Stock(item) == 0) return;
+        if (player.Pockets.Left(item) == 0) return;
         (state.Holding, state.Use, state.Fire) = (item, true, false);
         _itemsAt = _tick + 90;
     }
@@ -66,10 +68,13 @@ public class BotControls : IControlSource
         if (_plansItems) PlanItems(player, session, ref state);
         else
         {
-            Item next = _tick / 240 % 3 == 1 ? Item.Decoy : Item.Barricade;
-            if (player.Stock(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
+            Item next = player.Pockets[_tick / 240 % 3 == 1 ? 1 : 0];
+            if (player.Pockets.Left(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
         }
         if (_peaceful) return state;
+        // Mejor el bidón que tenga al lado, si a él no le alcanza.
+        if (state.Fire && session?.Barricades.All.FirstOrDefault(b => b.Kind == Item.Barrel && !b.Broken && b.Rect.GetCenter().DistanceTo(_lastSeen) < 110) is { } barrel
+            && barrel.Rect.GetCenter().DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Rect.GetCenter() - player.Position;
         // Con un ruido cerca se acerca sin hacerlo él.
         if (_seenSince < 0 && _tick - _heardTick < RememberTicks && _lastSeen.DistanceTo(player.Position) < 500) state.Move *= Footsteps.WalkShare;
         // Lo primero es no quedarse fuera de la caja.

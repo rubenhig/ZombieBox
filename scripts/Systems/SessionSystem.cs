@@ -23,6 +23,7 @@ public partial class SessionSystem : Node
     private EffectsSystem _effects;
     public BarricadeSystem Barricades { get; private set; }
     public DecoySystem Decoys { get; private set; }
+    public AlarmSystem Alarms { get; private set; }
 
     public SoundSystem Sound { get; private set; }
     public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
@@ -43,8 +44,8 @@ public partial class SessionSystem : Node
     private bool UsesRaffle => !IsOffline && LaunchOptions.Mode == null;
     private readonly System.Random _random = new();
     private RaffleScreen _raffle;
-    /// <summary>Servidor: armas y personaje que prefiere cada uno.</summary>
-    private readonly Dictionary<long, (Loadout Loadout, int Skin)> _choices = new();
+    /// <summary>Servidor: armas, objetos y personaje que prefiere cada uno.</summary>
+    private readonly Dictionary<long, (Loadout Loadout, Pockets Items, int Skin)> _choices = new();
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
     public MatchLog Log { get; } = new();
@@ -88,10 +89,24 @@ public partial class SessionSystem : Node
         Decoys = new DecoySystem
         {
             Name = "Decoys", CurrentTick = () => Netcode.Tick,
-            Preview = () => LocalPlayer is { IsAlive: true } me && me.Input.Holding == Item.Decoy ? (me.Position, Decoys.Landing(me)) : null,
+            Preview = () => LocalPlayer is { IsAlive: true } me && me.Input.Holding is Item.Decoy or Item.Alarm ? (LocalPlayer.Position, Decoys.Landing(LocalPlayer, LocalPlayer.Input.Holding)) : null,
         };
         GetNode("World").AddChild(Decoys);
         Netcode.Decoys = Decoys;
+        Alarms = new AlarmSystem { Name = "Alarms", CurrentTick = () => Netcode.Tick, Me = () => Multiplayer.GetUniqueId() };
+        GetNode("World").AddChild(Alarms);
+        Netcode.Alarms = Alarms;
+        Netcode.BarrelExploded += barrel => Explode(barrel.Rect.GetCenter(), FindPlayer(barrel.BrokenBy), Blast.Barrel);
+        Netcode.ExplosionShown += (position, radius) =>
+        {
+            _effects.Blast(position, radius);
+            Sound.PlayAt("explosion", position);
+        };
+        Netcode.AlarmRang += alarm =>
+        {
+            if (alarm.Owner == Multiplayer.GetUniqueId()) Sound.Play("alarm");
+            else Sound.PlayAt("alarm", alarm.Position);
+        };
         Sound = new SoundSystem { Name = "Sound", Viewed = () => Viewed };
         AddChild(Sound);
         _projectiles.ShotShown += (id, angle, weapon, seen) =>
@@ -122,7 +137,7 @@ public partial class SessionSystem : Node
         Netcode.Spectated = dead => Mode.Spectated(dead);
         Netcode.NoiseHeard += (position, sound) => Sound.PlayAt(sound, position, hidden: true);
         Netcode.BarricadeChanged += (position, sound) => Sound.PlayAt(sound, position);
-        if (NetworkUtils.IsServer()) _projectiles.WallHit += (body, weapon) => { if (Mode.AllowsDamage) Netcode.DamageBarricade(body, weapon.Damage); };
+        if (NetworkUtils.IsServer()) _projectiles.WallHit += (body, weapon, shooter) => { if (Mode.AllowsDamage) Netcode.DamageBarricade(body, weapon.Damage, shooter); };
         Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
         Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
         AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
@@ -174,9 +189,10 @@ public partial class SessionSystem : Node
         Level?.QueueFree();
         Level = GD.Load<PackedScene>(MapInfo.Get(Setup.Map).Path).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
-        Netcode.Visibility = _projectiles.Visibility = _fog.Map = _effects.Visibility = Decoys.Visibility = Level.Visibility;
+        Netcode.Visibility = _projectiles.Visibility = _fog.Map = _effects.Visibility = Decoys.Visibility = Alarms.Visibility = Level.Visibility;
         Barricades.Configure(Level);
         Decoys.Clear();
+        Alarms.Clear();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
@@ -212,8 +228,8 @@ public partial class SessionSystem : Node
     /// <summary>Cuenta al servidor qué personaje y armas quiero. Los bots de prueba las eligen al azar.</summary>
     public void SendChoices()
     {
-        (Loadout loadout, int skin) = LaunchOptions.Bot ? (RandomLoadout(), 0) : (PlayerSettings.Loadout, PlayerSettings.Skin);
-        RpcId(1, nameof(ServerSetChoices), loadout.Pack(), skin);
+        (Loadout loadout, Pockets items, int skin) = LaunchOptions.Bot ? (RandomLoadout(), LaunchOptions.Items, 0) : (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin);
+        RpcId(1, nameof(ServerSetChoices), loadout.Pack(), items.Pack(), skin);
     }
 
     /// <summary>Si aún se está conectando no hace falta: se envía al entrar.</summary>
@@ -229,19 +245,22 @@ public partial class SessionSystem : Node
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-    private void ServerSetChoices(int packed, int skin)
+    private void ServerSetChoices(int packed, int packedItems, int skin)
     {
         if (!NetworkUtils.IsServer()) return;
         long id = Multiplayer.GetRemoteSenderId();
         Loadout loadout = Loadout.Unpack(packed);
         if (!_connectedPeerIds.Contains(id) || !loadout.IsValid(LoadoutScreen.Catalog)) return;
+        Pockets items = Pockets.Unpack(packedItems);
+        if (!items.IsValid) return;
         bool first = !_choices.ContainsKey(id);
-        _choices[id] = (loadout, Mathf.PosMod(skin, CharacterSkins.Count));
+        _choices[id] = (loadout, items, Mathf.PosMod(skin, CharacterSkins.Count));
         if (FindPlayer(id) is not { } player) return;
         player.NextLoadout = Mode.FixedLoadout ?? loadout;
         // Quien entra con la partida empezada aparece antes de decir qué quiere.
         if (!first) return;
         player.Weapons.Carried = player.NextLoadout;
+        FillPockets(player);
         if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
     }
 
@@ -263,7 +282,7 @@ public partial class SessionSystem : Node
         if (id == 1)
         {
             _names[id] = MyName == "" ? "Jugador" : MyName;
-            _choices[id] = (PlayerSettings.Loadout, PlayerSettings.Skin);
+            _choices[id] = (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin);
         }
         if (_gameState.CurrentState == global::GameState.Playing)
         {
@@ -372,6 +391,7 @@ public partial class SessionSystem : Node
         _projectiles.Clear();
         Barricades.Clear();
         Decoys.Clear();
+        Alarms.Clear();
         Log.Start(Netcode.Tick);
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
@@ -389,6 +409,7 @@ public partial class SessionSystem : Node
         _projectiles.Clear();
         Barricades.Clear();
         Decoys.Clear();
+        Alarms.Clear();
         FillWithBots();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         List<Player> players = Players.ToList();
@@ -397,7 +418,7 @@ public partial class SessionSystem : Node
         {
             Log.Born(player, Netcode.Tick);
             player.Respawn(Mode.SpawnPosition(player), 0);
-            (player.Barricades, player.Decoys) = (Mode.Barricades, Mode.Decoys);
+            FillPockets(player);
         }
     }
 
@@ -468,7 +489,14 @@ public partial class SessionSystem : Node
         player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(id, out var choice) ? choice.Loadout : _bots.ContainsKey(id) ? RandomLoadout() : Loadout.Default);
         Log.Born(player, Netcode.Tick);
         player.ResetForMatch(Mode.SpawnPosition(player));
-        (player.Barricades, player.Decoys) = (Mode.Barricades, Mode.Decoys);
+        FillPockets(player);
+    }
+
+    private void FillPockets(Player player)
+    {
+        Item[] two = ItemInfo.All.OrderBy(_ => _random.Next()).Take(2).ToArray();
+        Pockets items = _choices.TryGetValue(player.PeerId, out var choice) ? choice.Items : _bots.ContainsKey(player.PeerId) ? Pockets.Full(two[0], two[1]) : Pockets.Default;
+        player.Pockets = Mode.ItemRefills == 0 ? default : items.Refilled(Mode.ItemRefills);
     }
 
     private void OnBulletHit(ProjectileSystem.HitEvent hit)
@@ -480,6 +508,24 @@ public partial class SessionSystem : Node
         if (target is Player { IsAlive: true, Invulnerable: false } victim && attacker != null) Log.Hit(attacker, victim, hit.Weapon, Netcode.Tick);
         if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(hit.Weapon.Damage, attacker, hit.Position, hit.Weapon));
         if (wasAlive && target.IsQueuedForDeletion() && attacker != null) Mode.EnemyKilled(attacker);
+    }
+
+    /// <summary>Servidor: daña a todo lo que haya cerca y no esté tras una pared, también a quien la provocó.</summary>
+    public void Explode(Vector2 at, Player attacker, WeaponData weapon)
+    {
+        Netcode.SendExplosion(at, weapon.BlastRadius);
+        if (!Mode.AllowsDamage) return;
+        int DamageTo(Vector2 target) => Level.Visibility.LineOfSight(at, target) ? Blast.Damage(weapon, at.DistanceTo(target)) : 0;
+        foreach (Player p in Players.Where(p => p.IsAlive).ToList())
+            if (DamageTo(p.Position) is > 0 and var damage && (attacker == null || p == attacker || Mode.CanHit(attacker.PeerId, p)))
+                p.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
+        foreach (Enemy e in GetNode("World/Entities/Enemies").GetChildren().OfType<Enemy>().Where(e => !e.IsQueuedForDeletion()).ToList())
+        {
+            if (DamageTo(e.Position) is not (> 0 and var damage)) continue;
+            e.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
+            if (e.IsQueuedForDeletion() && attacker != null) Mode.EnemyKilled(attacker);
+        }
+        Netcode.DamageBarricadesAround(at, weapon, attacker?.PeerId ?? 0);
     }
 
     // --- Reacción a lo que ocurre (servidor y clientes) ---
@@ -556,10 +602,10 @@ public partial class SessionSystem : Node
     /// <summary>Silueta de la barricada que se va a colocar. </summary>
     private (Rect2, bool)? PreviewBarricade()
     {
-        if (LocalPlayer is not { IsAlive: true } me || me.Input.Holding != Item.Barricade) return _preview = null;
+        if (LocalPlayer is not { IsAlive: true } me || !ItemInfo.IsSolid(me.Input.Holding)) return _preview = null;
         // Comprobarlo lleva unos milisegundos: basta con hacerlo si cambia de sitio o de vez en cuando.
-        var now = (BarricadeRules.Place(me.Position, me.Rotation), Netcode.Tick / 10);
-        if (_preview == null || now != _previewFor) _preview = Barricades.Plan(me, Players.Where(p => p.Visible));
+        var now = (BarricadeRules.Place(me.Position, me.Rotation, me.Input.Holding), Netcode.Tick / 10);
+        if (_preview == null || now != _previewFor) _preview = Barricades.Plan(me, Players.Where(p => p.Visible), me.Input.Holding);
         _previewFor = now;
         me.Input.PlacementFits = _preview.Value.Fits;
         return _preview;
