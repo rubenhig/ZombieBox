@@ -49,11 +49,12 @@ public partial class DecoySystem : Node2D
     }
 
     /// <summary>Cae delante, tan lejos como llegue sin atravesar una pared.</summary>
-    public Vector2 Landing(Player player)
+    public Vector2 Landing(Player player, Item item = Item.Decoy)
     {
+        float reach = item == Item.Alarm ? AlarmSystem.PlaceReach : Reach;
         Vector2 forward = Vector2.FromAngle(player.Rotation);
-        float free = Visibility.FreeDistance(player.Position, forward * (Reach + WallMargin));
-        return player.Position + forward * Mathf.Clamp(free - WallMargin, 0, Reach);
+        float free = Visibility.FreeDistance(player.Position, forward * (reach + WallMargin));
+        return player.Position + forward * Mathf.Clamp(free - WallMargin, 0, reach);
     }
 
     public Decoy Set(int id, Vector2 position, int startTick) => _all[id] = new Decoy { Id = id, Position = position, StartTick = startTick };

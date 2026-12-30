@@ -5,7 +5,7 @@ using System.Linq;
 /// <summary>Dónde queda una barricada y dónde no puede ponerse. Geometría pura, igual en servidor y cliente.</summary>
 public static class BarricadeRules
 {
-    public const float Length = 128, Thickness = 24;
+    public const float Length = 128, Thickness = 24, BarrelSize = 48;
     private const float Reach = 72, Snap = 32, BodyRadius = 20;
     /// <summary>Un hueco menor que un jugador es peor que ninguno: se encajaría en él.</summary>
     private const float MinGap = 2 * BodyRadius + 4;
@@ -13,11 +13,12 @@ public static class BarricadeRules
     private const float DetourRange = 320;
 
     /// <summary>Delante del jugador, en horizontal o vertical y encajada en la cuadrícula.</summary>
-    public static Rect2 Place(Vector2 position, float aim)
+    public static Rect2 Place(Vector2 position, float aim, Item item = Item.Barricade)
     {
         Vector2 forward = Vector2.FromAngle(aim);
         Vector2 center = ((position + forward * Reach) / Snap).Round() * Snap;
         Vector2 size = Mathf.Abs(forward.X) > Mathf.Abs(forward.Y) ? new Vector2(Thickness, Length) : new Vector2(Length, Thickness);
+        if (item == Item.Barrel) size = new Vector2(BarrelSize, BarrelSize);
         return new Rect2(center - size / 2, size);
     }
 

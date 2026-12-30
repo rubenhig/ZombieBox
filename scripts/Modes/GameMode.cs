@@ -45,9 +45,8 @@ public abstract class GameMode
     public virtual Player Spectated(Player dead) => dead;
     /// <summary>Zona en la que no se pierde vida, o null si es todo el mapa.</summary>
     public virtual Rect2? SafeArea(int tick) => null;
-    /// <summary>Objetos de cada uno al empezar la ronda. 0 si el modo no los usa.</summary>
-    public virtual int Barricades => 0;
-    public virtual int Decoys => 0;
+    /// <summary>Cuántas veces se llenan los bolsillos en cada ronda. 0 si el modo no usa objetos.</summary>
+    public virtual int ItemRefills => 0;
     /// <summary>Con qué se empieza si aquí no vale lo que cada uno haya elegido.</summary>
     public virtual Loadout? FixedLoadout => null;
     public virtual Notice Notice(int tick, Player me) => default;

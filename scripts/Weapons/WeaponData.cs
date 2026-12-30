@@ -33,6 +33,8 @@ public partial class WeaponData : Resource
 
     /// <summary>Hasta dónde llega, en píxeles.</summary>
     public float Range => BulletSpeed * RangeSeconds;
+    /// <summary>Si explota, hasta dónde alcanza.</summary>
+    [Export] public float BlastRadius { get; set; }
     public int CooldownTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / ShotsPerSecond);
     public int ReloadTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * ReloadSeconds);
     public int LifetimeTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * RangeSeconds);

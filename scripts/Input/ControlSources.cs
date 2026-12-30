@@ -1,8 +1,5 @@
 using Godot;
 
-/// <summary>Objetos que se colocan. Todos con el mismo gesto: una tecla para elegirlo y un clic.</summary>
-public enum Item { None, Barricade, Decoy }
-
 /// <summary>Lo que quiere hacer el jugador en este instante, venga del dispositivo que venga.</summary>
 public struct ControlState
 {
@@ -34,11 +31,11 @@ public class KeyboardMouseControls : IControlSource
         // Con el ratón sobre un panel, el click es para el panel.
         bool click = Input.IsActionPressed("shoot") && player.GetViewport().GuiGetHoveredControl() == null;
         if (!click) _untilReleased = false;
-        foreach (Item item in new[] { Item.Barricade, Item.Decoy })
-            if (Input.IsActionJustPressed(item == Item.Barricade ? "barricade" : "decoy")) _holding = _holding == item ? Item.None : item;
-        if (player.Stock(_holding) == 0 || !player.IsAlive || Input.IsMouseButtonPressed(MouseButton.Right)) _holding = Item.None;
+        for (int slot = 0; slot < 2; slot++)
+            if (Input.IsActionJustPressed($"item_{slot + 1}")) _holding = _holding == player.Pockets[slot] ? Item.None : player.Pockets[slot];
+        if (player.Pockets.Left(_holding) == 0 || !player.IsAlive || Input.IsMouseButtonPressed(MouseButton.Right)) _holding = Item.None;
         Item holding = _holding;
-        bool use = holding != Item.None && click && !_untilReleased && (holding != Item.Barricade || player.Input.PlacementFits);
+        bool use = holding != Item.None && click && !_untilReleased && (!ItemInfo.IsSolid(holding) || player.Input.PlacementFits);
         // El mismo clic que coloca no debe disparar después.
         if (use) (_holding, _untilReleased) = (Item.None, true);
         return new ControlState

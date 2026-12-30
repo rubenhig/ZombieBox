@@ -13,7 +13,7 @@ Para ver todas las pantallas: `tools/screens.sh`.
 | Pantalla | Qué muestra |
 |---|---|
 | **Menú** | Nombre, dirección y puerto, que se recuerdan. Si se vuelve por un error, el motivo |
-| **Personalizar** | Personaje y las dos armas. Se abre desde el menú, la sala y la pausa, y se recuerda |
+| **Personalizar** | Personaje, dos armas y dos objetos. Se abre desde el menú, la sala y la pausa, y se recuerda |
 | **Sala** | "Conectando a…" y después cuántos faltan y quién está. Cancelar |
 | **Partida** | Vida, arma y balas, tiempo, puesto y bajas, y las muertes de los últimos 5 s |
 | **Muerte** | Quién te ha matado y cuánto falta para volver |

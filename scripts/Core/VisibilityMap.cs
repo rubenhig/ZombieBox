@@ -23,6 +23,9 @@ public class VisibilityMap
 
     /// <summary>Lo que tapa ahora además de las paredes: las barricadas en pie.</summary>
     public Rect2[] Extra { get => _extra; set { _extra = value; Rebuild(); } }
+    private Rect2[] _low = Array.Empty<Rect2>();
+    /// <summary>Lo que estorba el paso pero no la vista: los bidones.</summary>
+    public Rect2[] Low { get => _low; set { _low = value; Version++; } }
     /// <summary>Cambia cada vez que lo hace lo que tapa.</summary>
     public int Version { get; private set; }
 
@@ -41,7 +44,7 @@ public class VisibilityMap
 
     public bool HasWalls => _walls.Length > 0;
 
-    public bool IsInsideWall(Vector2 point, float margin = 0) => _walls.Any(r => r.Grow(margin).HasPoint(point));
+    public bool IsInsideWall(Vector2 point, float margin = 0) => _walls.Concat(_low).Any(r => r.Grow(margin).HasPoint(point));
 
     public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
 

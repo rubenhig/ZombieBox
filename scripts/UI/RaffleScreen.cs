@@ -49,7 +49,7 @@ public partial class RaffleScreen : CanvasLayer
         bool done = _time >= MapStopsAt;
         // Un espacio y no vacío, para que el panel no cambie de tamaño al parar.
         _summary.Text = _time >= ModeStopsAt ? _session.Mode.Summary : " ";
-        _keys.Text = "WASD moverse · Shift sin ruido · R recargar · Q cambiar de arma" + (_time >= ModeStopsAt && _session.Mode.Barricades > 0 ? "\n1 barricada · 2 señuelo" : "\n ");
+        _keys.Text = "WASD moverse · Shift sin ruido · R recargar · Q cambiar de arma" + (_time >= ModeStopsAt && _session.Mode.ItemRefills > 0 ? "\n1 y 2, y clic: colocar tus objetos" : "\n ");
         _preview.Level = done ? _session.Level : null;
         _preview.QueueRedraw();
         foreach (double stop in new[] { ModeStopsAt, MapStopsAt })

@@ -10,7 +10,7 @@ using System.Linq;
 /// </summary>
 public partial class EffectsSystem : Node2D
 {
-    private enum Kind { Muzzle, WallHit, BodyHit, Spawn, Wound }
+    private enum Kind { Muzzle, WallHit, BodyHit, Spawn, Wound, Blast }
     private record struct Effect(Kind Kind, Vector2 Position, float Angle, double Born, float Life, uint Seed);
     private record struct Corpse(Vector2 Position, float Angle, Texture2D Texture, double Born);
 
@@ -62,6 +62,13 @@ public partial class EffectsSystem : Node2D
 
     public void Impact(Vector2 position, Vector2 direction, bool body) =>
         Add(body ? Kind.BodyHit : Kind.WallHit, position, direction.Angle(), body ? 0.3f : 0.22f);
+
+    /// <summary>Una explosión. Su tamaño real se ve, para aprender hasta dónde llega.</summary>
+    public void Blast(Vector2 position, float radius)
+    {
+        _effects.Add(new Effect(Kind.Blast, position, radius, _now, 0.55f, GD.Randi()));
+        if (Viewed() is { } me) _shake = Mathf.Max(_shake, 14 * Mathf.Clamp(1.4f - me.Position.DistanceTo(position) / 700, 0, 1));
+    }
 
     /// <summary>De dónde viene el disparo que acaba de recibir el jugador local.</summary>
     public void Wounded(float angle) => _effects.Add(new Effect(Kind.Wound, default, angle, _now, 1.2f, 0));
@@ -137,6 +144,14 @@ public partial class EffectsSystem : Node2D
                     break;
                 case Kind.Spawn:
                     DrawArc(e.Position, 24 + 50 * t, 0, Mathf.Tau, 40, new Color(Ui.Accent, 1 - t), 5);
+                    break;
+                case Kind.Blast:
+                    // En Angle va el radio.
+                    float wave = e.Angle * Mathf.Sqrt(t);
+                    DrawCircle(e.Position, wave, new Color(1, 0.55f, 0.15f, 0.45f * (1 - t) * clarity));
+                    DrawCircle(e.Position, wave * 0.6f, new Color(1, 0.88f, 0.5f, 0.8f * (1 - t) * clarity));
+                    DrawArc(e.Position, wave, 0, Mathf.Tau, 48, new Color(1, 0.8f, 0.4f, (1 - t) * clarity), 6);
+                    Burst(e, t, 16, 0, Mathf.Pi, e.Angle, 5, new Color(Spark, clarity));
                     break;
                 case Kind.Wound:
                     if (LocalPlayer() is not { IsAlive: true }) break;

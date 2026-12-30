@@ -182,7 +182,8 @@ public partial class IntegrationProbe : Node
             Check("puntúa quien queda vivo", round.RoundWinner == (Session.Players.FirstOrDefault(p => p.IsAlive)?.DisplayName ?? ""));
             await Until("empieza otra con todos vivos", () => !round.RoundOver && Session.Players.All(p => p.IsAlive && p.Health == Player.MaxHealth) || State != GameState.Playing);
         }
-        GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}; señuelos {Session.Decoys.Thrown}");
+        GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}; señuelos {Session.Decoys.Thrown}; alarmas {Session.Alarms.Placed}, saltaron {Session.Alarms.Triggered}");
+        Check("se han puesto alarmas y bidones", LaunchOptions.Probe != "ls-server" || Session.Alarms.Placed > 0 && Session.Barricades.Barrels > 0);
         Check("se han puesto barricadas", Session.Barricades.Placed > 0);
         Check("se han lanzado señuelos", Session.Decoys.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
@@ -355,23 +356,23 @@ public partial class IntegrationProbe : Node
         recorder.GetRecording().SaveToWav(System.IO.Path.Combine(LaunchOptions.PlaytestDir, "audio.wav"));
     }
 
-    /// <summary>Lo que se ve en una partida por rondas.</summary>
+    /// <summary>Lo que se ve en una partida por rondas. Con --items se eligen los objetos.</summary>
     private async Task RoundScreens()
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Session.Mode is LastStandingMode, 60);
         int Tick() => Session.Netcode.Tick;
-        await Until("elijo dónde poner una barricada", () => Me.Input.Holding == Item.Barricade);
+        await Until("elijo dónde poner el primer objeto", () => Me.Input.Holding == Me.Pockets.First && Me.Input.Holding != Item.None);
         await Seconds(0.3);
         await Shot("ronda-preparacion");
         await Until("la tengo montada", () => Session.Barricades.All.Any(b => b.IsUp(Tick())));
         await Seconds(0.3);
         await Shot("ronda-barricada");
-        await Until("voy a lanzar el señuelo", () => Me.Input.Holding == Item.Decoy || !Me.IsAlive);
+        await Until("voy a usar el segundo", () => Me.Input.Holding == Me.Pockets.Second || !Me.IsAlive);
         await Seconds(0.3);
-        await Shot("ronda-senuelo-apuntar");
-        await Until("el señuelo suena", () => Session.Decoys.All.Any(d => Tick() > d.StartTick) || !Me.IsAlive);
+        await Shot("ronda-segundo-apuntar");
+        await Until("ya funciona", () => Session.Decoys.All.Any(d => Tick() > d.StartTick) || Session.Alarms.All.Any(a => Tick() > a.PlacedTick + 60) || !Me.IsAlive);
         await Seconds(0.3);
-        await Shot("ronda-senuelo");
+        await Shot("ronda-segundo");
         await Until("la caja se está cerrando", () => Session.Mode.SafeArea(Tick()) is { } a && a.Size.X < Session.Level.Bounds.Value.Size.X * 0.7f, 120);
         await Shot("ronda-caja");
         await Until("caigo y sigo a otro", () => !Me.IsAlive && Session.Viewed != Me || State != GameState.Playing, 120);

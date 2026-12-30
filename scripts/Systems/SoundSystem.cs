@@ -12,7 +12,7 @@ public partial class SoundSystem : Node2D
     private const int Voices = 32;
     /// <summary>Hasta dónde se oye cada cosa, en píxeles.</summary>
     public const float ShotRange = 3000, StepRange = 450;
-    public const float OtherRange = 1100;
+    public const float OtherRange = 1100, BlastRange = 2200;
 
     private static readonly Dictionary<string, AudioStream> Streams = new();
     private readonly AudioStreamPlayer2D[] _voices = new AudioStreamPlayer2D[Voices];
@@ -63,7 +63,7 @@ public partial class SoundSystem : Node2D
         voice.Stream = Load(sound);
         voice.GlobalPosition = position;
         voice.Bus = hidden ? Muffled : "Master";
-        voice.MaxDistance = IsShot(sound) ? ShotRange : sound == "step" ? StepRange : OtherRange;
+        voice.MaxDistance = IsShot(sound) ? ShotRange : sound == "step" ? StepRange : sound == "explosion" ? BlastRange : OtherRange;
         voice.Attenuation = 1.6f;
         voice.PitchScale = (float)GD.RandRange(0.94, 1.06); // que no suene a metrónomo
         voice.Play();

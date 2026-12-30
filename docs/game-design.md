@@ -104,8 +104,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Q | Cambiar arma | Todos |
 | R | Recargar | Todos |
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| 1 y clic | Colocar barricada (clic derecho cancela) | Último en pie |
-| 2 y clic | Lanzar señuelo (clic derecho cancela) | Último en pie |
+| 1 o 2, y clic | Colocar uno de tus dos objetos (clic derecho cancela) | Último en pie |
 | E cerca de un aliado caído | Revivir | Zombies |
 | F | Comprar arma o perk, abrir puerta | Zombies |
 
@@ -172,12 +171,14 @@ Armas repartidas por el mapa, equipos, progresión y matchmaking.
 
 ### 5.5 Objetos
 
-Todos se usan igual: una tecla enseña dónde quedará y un clic lo coloca. Se reponen en cada ronda.
+**Cada uno lleva dos**, elegidos en «Personalizar» igual que las armas. Todos se usan igual: una tecla (1 o 2) enseña dónde quedará y un clic lo coloca. Se reponen en cada ronda.
 
 | Objeto | Por ronda | Qué hace |
 |---|---|---|
 | **Barricada** | 2 | Tapa la vista y las balas. Se rompe a tiros (150 de vida, unos 5 de pistola). Montarla hace ruido. No puede cerrar un paso del todo |
 | **Señuelo** | 1 | Se lanza, y unos segundos suena como pasos y disparos |
+| **Bidón** | 1 | Cubre de las balas, pero deja ver. Con 40 de daño explota: hasta 110 en 170 px, también a quien lo puso, y hace estallar a otros. Una pared o barricada protege |
+| **Alarma** | 1 | Salta una vez si un rival pasa a menos de 130 px. Su dueño lo sabe esté donde esté; los demás solo lo oyen de cerca |
 
 Los valores son de partida y se ajustan jugando.
 
