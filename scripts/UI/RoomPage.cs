@@ -79,7 +79,7 @@ public partial class RoomPage : Control
     private void Refresh()
     {
         if (Online.Room is not { } room) return;
-        bool leads = Online.Leads, idle = room.Phase == "lobby", teams = room.Settings.Mode == GameMode.Teams;
+        bool leads = Online.Leads, idle = room.Phase == "lobby", teams = GameMode.IsTeam(room.Settings.Mode);
         _code.Text = $"Sala {room.Code}";
         _count.Text = $"Jugadores  {room.Members.Count} / {room.Settings.MaxPlayers}";
 
@@ -102,12 +102,8 @@ public partial class RoomPage : Control
         string[] maps = new[] { "" }.Concat(s.Maps.Select(m => m.Id)).ToArray();
         Setting("Modo", GameMode.TitleOf(s.Mode), can, step => new { mode = Turn(RoomSettings.Modes, s.Mode, step) });
         Setting("Mapa", s.MapTitle, can && s.Maps.Length > 1, step => new { map = Turn(maps, s.Map, step) });
-        if (s.Mode == GameMode.LastStanding) Setting("Rondas para ganar", $"{s.Score}", can, step => new { score = s.Score + step });
-        else if (s.Mode != GameMode.Zombies)
-        {
-            Setting("Bajas para ganar", $"{s.Score}", can, step => new { score = s.Score + step * 5 });
-            Setting("Tiempo", $"{s.Minutes} min", can, step => new { minutes = s.Minutes + step });
-        }
+        if (s.Mode != GameMode.Zombies) Setting(s.Goal.Title, $"{s.Score}", can, step => new { score = s.Score + step * s.Goal.Step });
+        if (s.Mode is not GameMode.Zombies and not GameMode.LastStanding) Setting("Tiempo", $"{s.Minutes} min", can, step => new { minutes = s.Minutes + step });
         Setting("Rellenar con bots", s.Bots == 0 ? "No" : $"hasta {s.Bots}", can, step => new { bots = s.Bots + step });
         Setting("Quién puede entrar", s.IsPublic ? "Cualquiera" : "Con el código", can, _ => new { isPublic = !s.IsPublic });
 
@@ -123,7 +119,7 @@ public partial class RoomPage : Control
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         if (can) Ui.Small(row, " ‹ ", () => Online.ChangeSettings(change(-1)));
         Label shown = Ui.Label(row, value, 24, null, HorizontalAlignment.Center);
-        shown.CustomMinimumSize = new Vector2(190, 0);
+        shown.CustomMinimumSize = new Vector2(230, 0);
         if (can) Ui.Small(row, " › ", () => Online.ChangeSettings(change(1)));
     }
 

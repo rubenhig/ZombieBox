@@ -13,6 +13,9 @@ public class TeamDeathmatchMode : DeathmatchMode
     public override int ScoreLimit { get; } = LaunchOptions.KillLimit ?? 25;
     public override int TeamScore(int team) => Session.GameState.TeamScores[team - 1];
 
+    /// <summary>Lo que suma al equipo cada baja.</summary>
+    protected virtual int PointsPerKill => 1;
+
     public override bool IsOver => base.IsOver || new[] { 1, 2 }.Any(team => Session.Players.All(p => p.Team != team));
     protected override bool LimitReached => TeamScore(1) >= ScoreLimit || TeamScore(2) >= ScoreLimit;
 
@@ -28,7 +31,7 @@ public class TeamDeathmatchMode : DeathmatchMode
         // Se guarda aparte de las bajas de cada uno para no perder las de quien se va.
         if (damage.Attacker is not { Team: > 0 } attacker || attacker == victim) return;
         Vector2I scores = Session.GameState.TeamScores;
-        scores[attacker.Team - 1]++;
+        scores[attacker.Team - 1] += PointsPerKill;
         Session.GameState.TeamScores = scores;
     }
 }

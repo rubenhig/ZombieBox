@@ -117,7 +117,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | **Deathmatch** | 2-8 | Todos contra todos | 1º, en versión mínima |
 | **Zombies** (Endless) | 2-4 | Cooperativo por oleadas | 4º |
 | **Último en pie** | 2-8 | Rondas a una vida con barricadas y señuelos | 2º |
-| **Por equipos** | 2 contra 2 a 4 contra 4 | Deathmatch en dos equipos que comparten lo que ven | 3º |
+| **Duelo por equipos** | 2 contra 2 a 4 contra 4 | Deathmatch en dos equipos que comparten lo que ven | 3º |
 | **Híbridos** | Por definir | Infección, Traidor | Futuro |
 
 **Por qué Deathmatch primero**: necesita poco contenido y pone a prueba lo más difícil, que disparar a otro jugador se sienta bien con latencia. Zombies se construye después sobre una base ya probada.
@@ -393,7 +393,19 @@ Las oleadas tempranas solo tienen zombies básicos. Cada cierto número de olead
 
 ## 7. Otros Modos
 
-### 7.1 Por equipos
+### 7.0 Objetivos por equipos
+
+Los clásicos, con dos equipos que comparten lo que ven y ajustes en la sala. Las bajas no dan puntos al equipo.
+
+| Modo | Reglas |
+|---|---|
+| **Capturar la bandera** | Llevar la bandera rival a la base propia, con la tuya en casa. Gana quien haga 3. Al caer se queda en el suelo; un compañero la devuelve tocándola, o vuelve sola a los 20 s. Se aparece en la mitad propia |
+| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 100 |
+| **Baja confirmada** | Quien cae deja una placa 30 s. Si la coge un rival, punto; si la coge un compañero, se anula. Gana quien llegue a 20 |
+
+**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve.
+
+### 7.1 Duelo por equipos
 
 Dos equipos iguales, de 2 a 4, con las reglas del Deathmatch. Gana el que llegue antes a 25 bajas o vaya por delante al acabar el tiempo. Entra en el sorteo cuando sois 4, 6 u 8.
 

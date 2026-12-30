@@ -50,6 +50,8 @@ public partial class IntegrationProbe : Node
                 case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
                 case "screens": await Screens(); break;
+                case "obj-server": await ObjectiveServer(); break;
+                case "obj-client": await ObjectiveClient(); break;
                 case "online-lead": await OnlineLead(); break;
                 case "online-mate": await OnlineMate(); break;
                 case "online-intruder": await OnlineIntruder(); break;
@@ -566,6 +568,36 @@ public partial class IntegrationProbe : Node
         await Until("veo el menú", () => Menu != null);
         Menu.Join("Antigua", "127.0.0.1", LaunchOptions.Port.ToString());
         await Until("me dicen que mi versión es otra", () => Menu != null && Menu.Message.Contains(LaunchOptions.FakeVersion));
+    }
+
+    // --- Modos con objetivos (tools/objectives.sh) ---
+
+    private async Task ObjectiveServer()
+    {
+        await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+        await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
+        int total = Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2);
+        GD.Print($"RESULT {Session.Setup} {Session.GameState.TeamScores} con {Session.Players.Sum(p => p.Kills)} bajas: {Session.Netcode.Stats}");
+        Check("alguien ha puntuado", total > 0);
+        if (Session.Setup.Mode != GameMode.Domination) Check("el equipo suma lo de los suyos", Session.Players.Sum(p => p.Wins) == total);
+        await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    private async Task ObjectiveClient()
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Me.Team != 0);
+        bool visible = DisplayServer.GetName() != "headless";
+        for (int i = 1; visible && i <= 3; i++)
+        {
+            await Seconds(7);
+            await Until("estoy vivo", () => Me.IsAlive || State != GameState.Playing);
+            await Shot($"{Session.Setup.Mode}-{i}");
+        }
+        await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
+        await Seconds(1);
+        await ShotIfVisible($"{Session.Setup.Mode}-fin");
+        GD.Print($"RESULT cliente {Session.GameState.TeamScores} {Session.Netcode.Stats}");
+        Check("no recibo a ningún rival oculto", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
     }
 
     // --- Cuentas y salas (tools/online.sh) ---

@@ -41,7 +41,7 @@ El [backend](https://github.com/rubenhig/ZombieBox-backend) (Nakama) lleva cuent
 |------|---------|--------------|
 | Arranque | `scripts/Core/Master.cs` | Argumentos y cambio de escena |
 | Sistemas | `scripts/Systems/` | Orquestan: sesión, aparición, enemigos |
-| Modos | `scripts/Modes/` | Reglas de Deathmatch, Por equipos, Último en pie y Zombies, y el sorteo |
+| Modos | `scripts/Modes/` | Reglas de cada modo y el sorteo. Los que tienen algo que coger o tomar en el mapa parten de `ObjectiveMode` |
 | Armas | `scripts/Weapons/` | Datos, cadencia y daño. Valores en `resources/weapons/` |
 | Entidades | `scripts/Entities/` | Objetos del mundo con estado: Player, Enemy, Bullet |
 | Componentes | `scripts/Components/` | Piezas de una entidad: input, control, visuales |

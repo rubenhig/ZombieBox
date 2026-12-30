@@ -73,6 +73,7 @@ public class BotControls : IControlSource
         }
         if (_peaceful) return state;
         if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && !JoinEvent(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
+        else if (session?.Mode is ObjectiveMode objective && player.IsAlive) JoinEvent(player, objective, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
         if (state.Fire && session?.Barricades.All.FirstOrDefault(b => b.Kind == Item.Barrel && !b.Broken && b.Rect.GetCenter().DistanceTo(_lastSeen) < 110) is { } barrel
             && barrel.Rect.GetCenter().DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Rect.GetCenter() - player.Position;
@@ -104,8 +105,8 @@ public class BotControls : IControlSource
 
     private Vector2 _eventGoal;
 
-    /// <summary>En Zombies: hace lo que pide el evento de la oleada, sin dejar de disparar.</summary>
-    private bool JoinEvent(Player player, ZombiesMode mode, ref ControlState state)
+    /// <summary>Va a por el objetivo del modo o del evento de la oleada, sin dejar de disparar.</summary>
+    private bool JoinEvent(Player player, GameMode mode, ref ControlState state)
     {
         if (mode.GoalFor(player) is not { } goal) return false;
         if (goal.At.DistanceTo(_eventGoal) > 40) _path.Clear();

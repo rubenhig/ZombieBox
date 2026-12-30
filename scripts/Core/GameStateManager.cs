@@ -130,6 +130,20 @@ public partial class GameStateManager : Node
     [Export] public int EventValue { get; set; }
     [Export] public int EventCount { get; set; }
 
+    // --- Objetivos por equipos ---
+
+    /// <summary>Quién lleva la bandera de cada equipo, o 0. Nunca dónde está: eso lo sabe quien lo ve.</summary>
+    [Export] public Vector2I FlagHolders { get; set; }
+    /// <summary>Dónde está la bandera de cada equipo si no la lleva nadie.</summary>
+    [Export] public Vector2 FlagA { get; set; }
+    [Export] public Vector2 FlagB { get; set; }
+    /// <summary>De quién es cada zona, dos bits por zona.</summary>
+    [Export] public int ZoneOwners { get; set; }
+    /// <summary>Cuánto lleva tomada cada zona, de -20 (equipo 2) a 20 (equipo 1).</summary>
+    [Export] public Vector3I ZoneProgress { get; set; }
+    /// <summary>Placas en el suelo: dónde y de qué equipo.</summary>
+    [Export] public Vector3[] Tags { get; set; } = System.Array.Empty<Vector3>();
+
     private Node _worldNode;
 
     // Called by SessionSystem to inject dependencies

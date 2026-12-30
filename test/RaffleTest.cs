@@ -43,7 +43,7 @@ namespace ZombieBox.Test
         public void AFixedMapOnlyRafflesTheMode()
         {
             var options = Raffle.Options(8, "patio");
-            AssertThat(options.Count).IsEqual(3);
+            AssertThat(options.Count).IsEqual(Raffle.Modes.Length);
             AssertThat(options.All(o => o.Map == "patio")).IsTrue();
         }
     }
