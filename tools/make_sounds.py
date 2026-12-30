@@ -87,6 +87,13 @@ SOUNDS = {
     "alarm": (0.7, mix(1.1, *[(i * 0.18, 0.7, (tone(0.15, 1180 if i % 2 else 1480) + 0.4 * tone(0.15, 2960)) * decay(0.15, 6)) for i in range(6)])),
     "groan": (0.6, mix(0.9, (0, 1, np.tanh(3 * tone(0.85, 95, 62) * (1 + 0.6 * np.sin(2 * np.pi * 23 * t(0.85))) * np.sin(np.pi * t(0.85) / 0.85))), (0, 0.35, noise(0.85, 200, 900) * np.sin(np.pi * t(0.85) / 0.85)))),
     "spit": (0.6, mix(0.3, (0, 1, noise(0.2, 300, 2200) * decay(0.2, 22)), (0, 0.8, tone(0.22, 420, 130) * decay(0.22, 16)))),
+    "buy": (0.55, mix(0.5, (0, 0.5, click(3600)), (0.06, 0.7, tone(0.3, 1320) * decay(0.3, 12)), (0.13, 0.7, tone(0.35, 1760) * decay(0.35, 11)))),
+    "door": (0.8, mix(1.0, (0, 1, noise(0.15, 100, 1500) * decay(0.15, 25)), (0.08, 0.6, noise(0.8, 120, 900) * np.sin(np.pi * t(0.8) / 0.8) * (1 + 0.5 * np.sin(2 * np.pi * 17 * t(0.8)))), (0.85, 1, tone(0.14, 140, 60) * decay(0.14, 25)))),
+    "box": (0.5, notes(880, 660, 990, 740, each=0.07, length=0.3)),
+    "fallen": (0.65, notes(440, 311, each=0.18, length=0.5)),
+    "revive": (0.55, notes(392, 523, 784, each=0.09, length=0.4)),
+    "wave": (0.7, mix(1.7, (0, 1, np.tanh(2 * tone(1.6, 73, 65)) * np.sin(np.pi * t(1.6) / 1.6)), (0, 0.5, tone(1.6, 110, 98) * np.sin(np.pi * t(1.6) / 1.6)))),
+    "event": (0.65, notes(523, 622, 740, 1047, each=0.1, length=0.45)),
 }
 
 os.makedirs(OUT, exist_ok=True)

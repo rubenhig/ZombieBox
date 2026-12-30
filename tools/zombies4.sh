@@ -24,7 +24,7 @@ for i in "${!pids[@]}"; do
   grep -E "^PROBE $n: (OK|FAIL)" "$logs/$n" || failed=1
   if sed "/^PROBE $n: OK/q" "$logs/$n" | grep -E '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' | grep -vE 'max channels: 0|fontconfig'; then failed=1; fi
 done
-grep -hE '^(OLEADAS|COMPRAS|CAÍDAS|EVENTOS)' "$logs"/* || true
+grep -hE '^(OLEADAS|COMPRAS|CAÍDAS|EVENTOS|SONIDOS)' "$logs"/* || true
 grep -h '^FUGA' "$logs"/* | head -5 || true
 grep -h '^RESULT' "$logs"/* | grep -oE '^RESULT server|corrections=[^)]*\)|err(Avg|Max)=\S+|confirmed=[^)]*\)|leaks=[0-9]+|lead=[0-9]+t|tick(Avg|Max)=\S+| (in|out)=[0-9]+kbps' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
 # Los enemigos empujan: se admite algo más que entre jugadores.

@@ -419,7 +419,7 @@ Estos modos requieren que la infraestructura de red soporte cambio de equipo en 
 
 ### 8.1 Dentro de la partida (Zombies)
 
-El jugador empieza con la pistola y 3 HP. A lo largo de la partida progresa mediante la economía de puntos: compra armas mejores en wall buys o prueba suerte en la Mystery Box, desbloquea zonas del mapa abriendo puertas, y adquiere perks que mejoran sus capacidades. Las armas compradas no se pierden: se acumulan y se ciclan con Q. Esta progresión económica crea una curva de poder que compensa la dificultad creciente de las oleadas.
+El jugador empieza con la pistola y 3 HP. A lo largo de la partida progresa mediante la economía de puntos: compra armas mejores en wall buys o prueba suerte en la Mystery Box, desbloquea zonas del mapa abriendo puertas, y adquiere perks que mejoran sus capacidades. Se llevan dos armas, que se cambian con Q: comprar una tercera es dejar otra. Esta progresión económica crea una curva de poder que compensa la dificultad creciente de las oleadas.
 
 Los eventos de oleada también funcionan como progresión: el jugador quiere llegar a oleadas altas porque sabe que ahí pasan cosas nuevas que no ha visto.
 
