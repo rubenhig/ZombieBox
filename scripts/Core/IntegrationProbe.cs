@@ -148,6 +148,7 @@ public partial class IntegrationProbe : Node
         // tools/integration.sh comprueba que todos ven el mismo marcador.
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Kills}/{p.Deaths}")));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         GD.Print("SONIDOS " + string.Join(" ", Session.Sound.Played.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
         Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start", "match_end" }.All(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(SoundSystem.IsShot));
@@ -184,6 +185,7 @@ public partial class IntegrationProbe : Node
         await Seconds(1);
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
     }
 
@@ -261,6 +263,7 @@ public partial class IntegrationProbe : Node
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
     }
 
@@ -301,6 +304,7 @@ public partial class IntegrationProbe : Node
         }
         GD.Print("PARTIDAS " + string.Join(" ", played));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
     }
 
@@ -326,6 +330,7 @@ public partial class IntegrationProbe : Node
         Check("los bots tienen nombre", Session.Players.Any(p => p.PeerId < 0 && p.DisplayName.StartsWith("Bot ")));
         await Seconds(asks ? 8 : 40);
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
     }
 

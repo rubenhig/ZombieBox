@@ -5,8 +5,11 @@ public static class Blast
 {
     private const float FullShare = 0.35f, EdgeShare = 0.25f;
 
-    /// <summary>El bidón, como si fuera un arma, para que conste quién mató con él.</summary>
-    public static readonly WeaponData Barrel = new() { DisplayName = "Bidón", Damage = 110, BlastRadius = 170, Selectable = false };
+    /// <summary>
+    /// El bidón, como si fuera un arma, para que conste quién mató con él. No se guarda en una
+    /// variable estática: un recurso creado desde C# seguiría vivo al apagarse el motor.
+    /// </summary>
+    public static WeaponData Barrel => GD.Load<WeaponData>("res://resources/weapons/barrel.tres");
 
     public static int Damage(WeaponData weapon, float distance)
     {

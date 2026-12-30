@@ -98,10 +98,10 @@ namespace ZombieBox.Test
         public void AppliesEachTickOnceEvenIfUnorderedOrRepeated()
         {
             var queue = new CommandQueue();
-            foreach (int tick in new[] { 12, 11, 12, 11 }) queue.Add(Right(tick), serverTick: 10);
+            foreach (int tick in new[] { 12, 11, 12, 11 }) queue.Receive(new[] { Right(tick) }, serverTick: 10);
             AssertThat(queue.Take(11).Tick).IsEqual(11);
             AssertThat(queue.Take(12).Tick).IsEqual(12);
-            queue.Add(Right(12), serverTick: 12); // llega tarde otra copia
+            queue.Receive(new[] { Right(12) }, serverTick: 12); // llega tarde otra copia
             queue.Take(13);
             AssertThat(queue.Applied).IsEqual(2);
             AssertThat(queue.Missing).IsEqual(1);
@@ -111,19 +111,54 @@ namespace ZombieBox.Test
         public void MissingCommandKeepsMovingButDoesNotFire()
         {
             var queue = new CommandQueue();
-            queue.Add(Right(11), 10);
+            queue.Receive(new[] { Right(11) }, 10);
             queue.Take(11);
             PlayerCommand repeated = queue.Take(12);
             AssertThat(repeated.Move == Vector2.Right).IsTrue();
             AssertThat(repeated.Fire).IsFalse();
         }
 
+        /// <summary>Un cliente y el servidor con 6 ticks de viaje. Uno de los dos se queda parado un rato.</summary>
+        [TestCase(200, true)]
+        [TestCase(1000, true)]
+        [TestCase(200, false)]
+        [TestCase(1000, false)]
+        public void TheClockRecoversFromALongFreeze(int frozenTicks, bool serverFreezes)
+        {
+            const int trip = 6, freezeAt = 600;
+            var queue = new CommandQueue();
+            var clock = new ClientClock();
+            var toServer = new Queue<(int At, int Tick)>();
+            var toClient = new Queue<(int At, int Margin)>();
+            int server = 0, margin = 0, appliedBefore = 0, end = freezeAt + frozenTicks + 1200;
+            for (int now = 0; now < end; now++)
+            {
+                bool frozen = now >= freezeAt && now < freezeAt + frozenTicks;
+                if (!(frozen && serverFreezes))
+                {
+                    while (toServer.Count > 0 && toServer.Peek().At <= now) queue.Receive(new[] { Right(toServer.Dequeue().Tick) }, server);
+                    queue.Take(++server);
+                    toClient.Enqueue((now + trip, queue.NewestTick - server));
+                }
+                if (!(frozen && !serverFreezes))
+                {
+                    while (toClient.Count > 0 && toClient.Peek().At <= now) margin = toClient.Dequeue().Margin;
+                    int steps = clock.Steps(margin); // puede saltar
+                    clock.Tick += steps;
+                    toServer.Enqueue((now + trip, clock.Tick));
+                }
+                if (now == end - 300) appliedBefore = queue.Applied;
+            }
+            AssertThat(queue.NewestTick - server).IsBetween(0, 10);
+            AssertThat(queue.Applied - appliedBefore).IsGreaterEqual(290);
+        }
+
         [TestCase]
         public void CommandsFromTheFarFutureAreDropped()
         {
             var queue = new CommandQueue();
-            queue.Add(Right(10 + CommandQueue.MaxTicksAhead), 10);
-            AssertThat(queue.NewestTick).IsEqual(-1);
+            queue.Receive(new[] { Right(10 + CommandQueue.MaxTicksAhead) }, 10);
+            AssertThat(queue.Take(10 + CommandQueue.MaxTicksAhead).Fire).IsFalse();
         }
 
         // --- Reconciliación ---

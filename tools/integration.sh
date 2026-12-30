@@ -55,14 +55,17 @@ run ls-late --connect 127.0.0.1 --port "$((port + 3))" --bot --round-seconds 20 
 
 failed=0
 for i in "${!pids[@]}"; do
-  wait "${pids[$i]}" || failed=1
   name="${names[$i]}"
+  code=0; wait "${pids[$i]}" || { code=$?; failed=1; echo "$name acabó con código $code"; }
   grep -E '^PROBE.*(OK|FAIL)' "$logs/$name" || true
   grep -q "^PROBE $name: OK" "$logs/$name" || failed=1
   # Un error de Godot o una excepción también es un fallo.
   # Salvo este: Godot intenta replicar a un cliente que acaba de irse. No tiene efecto.
   # Lo que Godot escribe al cerrarse, después del OK, no es de la partida.
-  if sed "/^PROBE $name: OK/q" "$logs/$name" | grep -nE '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' | grep -vE 'Unable to send packet on channel 0, max channels: 0|Unable to load fontconfig'; then failed=1; fi
+  if sed "/^PROBE $name: OK/q" "$logs/$name" | grep -nE '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' | grep -vE 'Unable to send packet on channel 0, max channels: 0|Unable to load fontconfig'; then
+    failed=1
+    grep -m1 -A14 -E 'Exception' "$logs/$name" | cut -c1-220 || true
+  fi
 done
 # Todos los clientes del Deathmatch deben ver el mismo marcador.
 grep -h '^RANKING' "$logs"/dm-* | sort | uniq -c
