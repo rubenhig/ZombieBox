@@ -91,6 +91,8 @@ public partial class GameStateManager : Node
             EmitSignal(SignalName.RoundStarted);
         }
     }
+    /// <summary>Carta de la ronda, por su posición en RoundCard.All.</summary>
+    [Export] public int Card { get; set; }
     [Export] public int RoundSeconds { get; set; }
     /// <summary>Punto hacia el que se cierra la caja.</summary>
     [Export] public Vector2 BoxCenter { get; set; }

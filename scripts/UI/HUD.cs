@@ -15,7 +15,7 @@ public partial class HUD : CanvasLayer
 
     private SessionSystem _session;
     private Control _root, _death, _scoreboard, _pause, _results;
-    private Label _time, _notice, _standing, _healthNumber, _weapon, _ammo, _items, _deathText, _deathHint, _resultsTitle;
+    private Label _time, _card, _cardRule, _notice, _standing, _healthNumber, _weapon, _ammo, _items, _deathText, _deathHint, _resultsTitle;
     private ProgressBar _health, _reload;
     private VBoxContainer _killFeed;
     private GridContainer _scoreboardTable, _resultsTable;
@@ -40,6 +40,8 @@ public partial class HUD : CanvasLayer
 
         _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
 
+        _card = Ui.Label((VBoxContainer)_time.GetParent(), "", 24, Ui.Accent, HorizontalAlignment.Center).Outlined();
+        _cardRule = Ui.Label((VBoxContainer)_time.GetParent(), "", 24, null, HorizontalAlignment.Center).Outlined();
         _notice = Ui.Label((VBoxContainer)_time.GetParent(), "", 28, null, HorizontalAlignment.Center).Outlined();
 
         VBoxContainer topRight = Corner(Control.LayoutPreset.TopRight);
@@ -135,6 +137,12 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         int seconds = _session.GameState.SecondsLeft;
         _time.Text = seconds >= 0 ? $"{seconds / 60}:{seconds % 60:00}" : $"Oleada {_wave}";
         _time.Modulate = seconds is >= 0 and <= 30 && mode.CanShoot(tick) ? Ui.Danger : Colors.White;
+        // La carta, en grande mientras se puede leer con calma y después solo su nombre.
+        bool reading = !mode.CanShoot(tick);
+        (_card.Text, _cardRule.Text) = (mode.Card.Title, mode.Card.Description);
+        _card.Visible = _card.Text != "";
+        _cardRule.Visible = _card.Visible && reading;
+        if (_card.GetThemeFontSize("font_size") is var size && size != (reading ? 52 : 22)) _card.AddThemeFontSizeOverride("font_size", reading ? 52 : 22);
         Notice notice = playing ? mode.Notice(tick, me) : default;
         _notice.Text = notice.Text ?? "";
         _notice.Modulate = notice.Urgent ? Ui.Danger : Colors.White;

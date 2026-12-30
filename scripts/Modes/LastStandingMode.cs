@@ -15,7 +15,8 @@ public class LastStandingMode : GameMode
     // Partes de lo que dura una ronda (100 s): 8 s de preparación y 40 antes de cerrarse.
     private const float PrepShare = 0.08f, WaitShare = 0.4f;
 
-    private int _nextRoundAt;
+    private int _nextRoundAt, _round;
+    private readonly System.Random _random = new();
 
     private GameStateManager State => Session.GameState;
     private int RoundTicks => State.RoundSeconds * TicksPerSecond;
@@ -26,7 +27,9 @@ public class LastStandingMode : GameMode
     public override bool CanHit(int shooter, Player victim) => true;
     public override bool CanShoot(int tick) => FightTick(tick) >= 0;
     public override bool AllowsDamage => !State.RoundOver && CanShoot(Session.Netcode.Tick);
-    public override int ItemRefills => 1;
+    public override RoundCard Card => RoundCard.All[Mathf.Clamp(State.Card, 0, RoundCard.All.Length - 1)];
+    public override int ItemRefills => Card.ItemRefills;
+    public override Loadout? FixedLoadout => Card.Loadout;
     public override bool JoinsAlive => false;
     public override bool OneLife => true;
 
@@ -75,8 +78,21 @@ public class LastStandingMode : GameMode
 
     public override void Begin()
     {
-        State.RoundSeconds = LaunchOptions.RoundSeconds ?? 100;
         StartRound();
+    }
+
+    /// <summary>Antes de repartir a la gente: la carta decide qué llevan.</summary>
+    public override void Prepare()
+    {
+        _round = 0;
+        DrawCard();
+    }
+
+    private void DrawCard()
+    {
+        State.Card = RoundCard.Pick(_round, State.Card, _random);
+        State.RoundSeconds = Mathf.RoundToInt((LaunchOptions.RoundSeconds ?? 100) * Card.Length);
+        if (State.Card != 0) GD.Print($"LastStandingMode: Card {Card.Id}");
     }
 
     private void StartRound()
@@ -93,6 +109,8 @@ public class LastStandingMode : GameMode
         if (State.RoundOver)
         {
             if (tick < _nextRoundAt) return;
+            _round++;
+            DrawCard();
             Session.RespawnAll();
             StartRound();
             return;

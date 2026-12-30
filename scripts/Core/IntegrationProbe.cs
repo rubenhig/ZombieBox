@@ -212,7 +212,7 @@ public partial class IntegrationProbe : Node
         await Until("acaba la preparación", () =>
         {
             if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
-            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Player.MaxHealth);
+            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
             return false;
         });
         Check("nadie ha disparado ni recibido daño antes", quiet);
@@ -226,13 +226,13 @@ public partial class IntegrationProbe : Node
             if (State != GameState.Playing) break;
             Check("queda uno o ninguno", Session.AlivePlayers <= 1);
             Check("puntúa quien queda vivo", round.RoundWinner == (Session.Players.FirstOrDefault(p => p.IsAlive)?.DisplayName ?? ""));
-            await Until("empieza otra con todos vivos", () => !round.RoundOver && Session.Players.All(p => p.IsAlive && p.Health == Player.MaxHealth) || State != GameState.Playing);
+            await Until("empieza otra con todos vivos", () => !round.RoundOver && Session.Players.All(p => p.IsAlive && p.Health == Session.Mode.Card.Health) || State != GameState.Playing);
         }
         GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}; señuelos {Session.Decoys.Thrown}; alarmas {Session.Alarms.Placed}, saltaron {Session.Alarms.Triggered}");
-        Check("se han puesto alarmas y bidones", LaunchOptions.Probe != "ls-server" || Session.Alarms.Placed > 0 && Session.Barricades.Barrels > 0);
+        Check("se han puesto alarmas y bidones", LaunchOptions.Probe != "ls-server" || LaunchOptions.Card != null || Session.Alarms.Placed > 0 && Session.Barricades.Barrels > 0);
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
-        Check("se han puesto barricadas", Session.Barricades.Placed > 0);
-        Check("se han lanzado señuelos", Session.Decoys.Thrown > 0);
+        Check("se han puesto barricadas", LaunchOptions.Card != null || Session.Barricades.Placed > 0);
+        Check("se han lanzado señuelos", LaunchOptions.Card != null || Session.Decoys.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
@@ -260,7 +260,7 @@ public partial class IntegrationProbe : Node
         }, 240);
         await Seconds(1);
         Check("he visto cerrarse la caja", closed);
-        Check("he visto alguna barricada", barricade);
+        Check("he visto alguna barricada", barricade || Session.Mode.Card.ItemRefills == 0);
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
