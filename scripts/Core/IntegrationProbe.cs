@@ -230,6 +230,7 @@ public partial class IntegrationProbe : Node
         }
         GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}; señuelos {Session.Decoys.Thrown}; alarmas {Session.Alarms.Placed}, saltaron {Session.Alarms.Triggered}");
         Check("se han puesto alarmas y bidones", LaunchOptions.Probe != "ls-server" || Session.Alarms.Placed > 0 && Session.Barricades.Barrels > 0);
+        Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
         Check("se han puesto barricadas", Session.Barricades.Placed > 0);
         Check("se han lanzado señuelos", Session.Decoys.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
@@ -425,8 +426,14 @@ public partial class IntegrationProbe : Node
         await Until("la caja se está cerrando", () => Session.Mode.SafeArea(Tick()) is { } a && a.Size.X < Session.Level.Bounds.Value.Size.X * 0.7f, 120);
         await Shot("ronda-caja");
         await Until("caigo y sigo a otro", () => !Me.IsAlive && Session.Viewed != Me || State != GameState.Playing, 120);
-        await Seconds(0.5);
         await Shot("ronda-siguiendo");
+        // Con --bot-peaceful acaba cayendo por un disparo, y no por la caja, en alguna ronda.
+        await Until("veo cómo me han eliminado", () => Session.Replay.Playing || State != GameState.Playing, 240);
+        if (Session.Replay.Playing)
+        {
+            await Seconds(2.2);
+            await Shot("ronda-repeticion");
+        }
         await Until("acaba una ronda", () => Session.GameState.RoundOver || State != GameState.Playing, 120);
         await Shot("ronda-fin");
         await Until("acaba la partida", () => State == GameState.GameOver, 240);

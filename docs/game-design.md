@@ -167,7 +167,7 @@ Armas repartidas por el mapa, equipos, progresión y matchmaking.
 | **Fuera de la caja** | Se pierde vida poco a poco |
 | **Victoria** | Un punto por ronda para el último en pie. Gana quien llegue a 5 |
 | **Empate** | Si caen a la vez, nadie puntúa |
-| **Al caer** | Sigues la ronda con la vista de alguien vivo |
+| **Al caer** | Sigues la ronda con la vista de alguien vivo, y una ventana repite sin niebla cómo te han eliminado, tal como lo vio quien lo hizo. Se quita con un clic |
 
 ### 5.5 Objetos
 

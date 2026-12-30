@@ -24,6 +24,7 @@ public partial class SessionSystem : Node
     public BarricadeSystem Barricades { get; private set; }
     public DecoySystem Decoys { get; private set; }
     public AlarmSystem Alarms { get; private set; }
+    public ReplayView Replay { get; private set; }
 
     public SoundSystem Sound { get; private set; }
     public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
@@ -108,6 +109,9 @@ public partial class SessionSystem : Node
             if (alarm.Owner == Multiplayer.GetUniqueId()) Sound.Play("alarm");
             else Sound.PlayAt("alarm", alarm.Position);
         };
+        Replay = new ReplayView { Name = "Replay" };
+        AddChild(Replay);
+        Netcode.ReplayReceived += replay => Replay.Play(replay, Level, FindPlayer(replay.KillerId), FindPlayer(replay.VictimId));
         Sound = new SoundSystem { Name = "Sound", Viewed = () => Viewed };
         AddChild(Sound);
         _projectiles.ShotShown += (id, angle, weapon, seen) =>
@@ -543,6 +547,7 @@ public partial class SessionSystem : Node
         var state = (GameState)stateIdx;
         _lobbyScreen.Visible = state == global::GameState.WaitingToStart;
         _hud.OnStateChanged(state);
+        Replay.Stop();
         if (state == global::GameState.Playing) _effects.Clear();
         if (state is global::GameState.Playing or global::GameState.GameOver) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
         if (state == global::GameState.Drawing) _raffle.Start();
@@ -553,6 +558,7 @@ public partial class SessionSystem : Node
 
     private void OnRoundStarted()
     {
+        Replay.Stop();
         _effects.Clear();
         if (_gameState.CurrentState == global::GameState.Playing) Sound.Play("match_start");
         if (!NetworkUtils.IsServer()) Netcode.ResetForMatch();
@@ -576,6 +582,7 @@ public partial class SessionSystem : Node
             {
                 Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
                 Mode.PlayerDied(victim, damage);
+                if (Mode.OneLife) Netcode.SendReplay(victim, damage);
                 foreach (long id in _names.Keys)
                     RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId);
             };
