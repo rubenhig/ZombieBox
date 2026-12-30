@@ -89,7 +89,7 @@ Los rivales se dibujan **un poco por detrás** del último snapshot, con un relo
 
 - **Predicción**: el cliente aplica su input al momento y guarda el resultado por tick. Al llegar el snapshot compara ese mismo tick; si difiere en más de 0,5 px, coloca la posición del servidor y vuelve a simular los inputs posteriores.
 - **Interpolación**: los rivales se colocan entre dos estados conocidos.
-- **Compensación**: el servidor comprueba la bala contra la posición que veía el tirador, con un límite de 21 ticks ([D1](./decisions.md)).
+- **Compensación**: el servidor comprueba la bala contra la posición que veía el tirador, con un límite de 21 ticks ([D1](./decisions.md)). Los choques entre personajes miran igual hacia atrás, con un límite de 45: el del disparo se queda corto en conexiones lentas y separaría al servidor de la predicción.
 
 > **Los paquetes se guardan al llegar y se procesan dentro de `_PhysicsProcess`.** Fuera de él, `MoveAndSlide` usa el tiempo de render y la resimulación avanza de menos.
 

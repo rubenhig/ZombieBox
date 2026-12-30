@@ -1,5 +1,6 @@
 using GdUnit4;
 using Godot;
+using System.Linq;
 using ZombieBox.Netcode;
 using static GdUnit4.Assertions;
 
@@ -37,6 +38,30 @@ namespace ZombieBox.Test
             AssertThat(clicking).IsEqual(4);
             AssertThat(holding).IsEqual(1); // semiautomática: una por pulsación
             AssertThat(machineGun).IsEqual(9);
+        }
+
+        [TestCase]
+        [RequireGodotRuntime]
+        public void WithASlowConnectionYouTouchWhatYouSee()
+        {
+            Player other = Spawn();
+            var players = new Node();
+            other.GetParent().RemoveChild(other);
+            players.AddChild(other);
+            var enemies = new Node();
+            var system = new ProjectileSystem();
+            system.Configure(players, enemies);
+            for (int t = 0; t <= 100; t++)
+            {
+                other.Position = new Vector2(t, 0);
+                system.RecordHistory(t);
+            }
+            float At(int view) => system.RivalsAt(-1, view, 101).Single().Position.X;
+            AssertThat(At(66)).IsEqual(66f); // 35 ticks: más de lo que se permite a una bala
+            AssertThat(At(0)).IsEqual(101f - ProjectileSystem.MaxTouchRewindTicks); // pero no cualquier cosa
+            system.Free();
+            players.Free();
+            enemies.Free();
         }
 
         [TestCase]

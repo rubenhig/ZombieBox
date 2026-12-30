@@ -32,6 +32,8 @@ public partial class PlayerController : Node
         _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare;
         _player.MoveAndSlide();
 
+        // A quien está en el suelo se le pasa por encima: con una horda encima no pararían de empujarlo.
+        if (_player.Downed) return;
         foreach ((Vector2 rival, float radius) in RivalsAt(command.ViewTick))
         {
             float contact = ProjectileSystem.PlayerRadius + radius;
@@ -48,7 +50,7 @@ public partial class PlayerController : Node
     {
         if (!_player.IsAlive) return false;
         Move(command);
-        command.Fire &= CanShoot(command.Tick);
+        command.Fire &= CanShoot(command.Tick) && !_player.Downed;
         bool fired = _player.Weapons.Apply(command);
         _player.TickInvulnerability(fired);
         return fired;

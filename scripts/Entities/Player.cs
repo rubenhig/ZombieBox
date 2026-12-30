@@ -63,6 +63,20 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Lo que tiene para gastar en la partida, en los modos con compras.</summary>
     [Export] public int Points { get; set; }
 
+    /// <summary>Segundos que le quedan a un caído, o 0 si está en pie.</summary>
+    [Export] public int BleedSeconds { get; set; }
+    /// <summary>De 0 a 100, cuánto falta para que lo reanimen.</summary>
+    [Export] public int ReviveShare { get; set; }
+    /// <summary>En el suelo: se arrastra, no dispara y nadie le hace más daño.</summary>
+    public bool Downed => IsAlive && BleedSeconds > 0;
+    public bool Standing => IsAlive && !Downed;
+    /// <summary>Servidor: segundos que aguanta en el suelo en vez de morir, o 0 si muere sin más. Lo fija el modo.</summary>
+    public int FallSeconds { get; set; }
+    /// <summary>Cae al suelo. Solo servidor.</summary>
+    public event System.Action<Player> Fell;
+    private const float CrawlShare = 0.25f;
+    private DamageInfo _lastDamage;
+
     /// <summary>Ventajas compradas (ver Perk).</summary>
     [Export]
     public int Perks
@@ -78,7 +92,7 @@ public partial class Player : CharacterBody2D, IDamageable
     public bool Has(Perk perk) => ((Perk)_perks & perk) != 0;
     /// <summary>Toda la vida que puede tener.</summary>
     public int FullHealth => MaxHealth + (Has(Perk.Armor) ? PerkInfo.ArmorHealth : 0);
-    public float SpeedShare => Has(Perk.Boots) ? PerkInfo.SpeedShare : 1;
+    public float SpeedShare => Downed ? CrawlShare : Has(Perk.Boots) ? PerkInfo.SpeedShare : 1;
 
     /// <summary>Objetos que lleva y cuántos le quedan.</summary>
     public Pockets Pockets { get; set; }
@@ -114,9 +128,39 @@ public partial class Player : CharacterBody2D, IDamageable
 
     public void TakeDamage(DamageInfo damage)
     {
-        if (!IsAlive || Invulnerable) return;
+        if (!Standing || Invulnerable) return;
+        _lastDamage = damage;
+        if (Health <= damage.Amount && FallSeconds > 0)
+        {
+            BleedSeconds = FallSeconds;
+            Health = 1;
+            Fell?.Invoke(this);
+            return;
+        }
         Health = Mathf.Max(0, Health - damage.Amount);
         if (!IsAlive) Died?.Invoke(this, damage);
+    }
+
+    /// <summary>Un caído al que nadie ha ayudado a tiempo.</summary>
+    public void Die()
+    {
+        BleedSeconds = ReviveShare = 0;
+        Health = 0;
+        Died?.Invoke(this, _lastDamage);
+    }
+
+    /// <summary>Lo han reanimado.</summary>
+    public void GetUp(int health, int protectedTicks)
+    {
+        BleedSeconds = ReviveShare = 0;
+        Health = health;
+        Protect(protectedTicks);
+    }
+
+    private void Protect(int ticks)
+    {
+        _invulnerableTicks = ticks;
+        Invulnerable = ticks > 0;
     }
 
     /// <summary>Deja al jugador como al empezar una partida.</summary>
@@ -138,8 +182,8 @@ public partial class Player : CharacterBody2D, IDamageable
         Perks = 0;
         Weapons.Carried = NextLoadout;
         Weapons.Refill();
-        _invulnerableTicks = invulnerableTicks;
-        Invulnerable = invulnerableTicks > 0;
+        BleedSeconds = ReviveShare = 0;
+        Protect(invulnerableTicks);
         Health = MaxHealth;
     }
 

@@ -17,7 +17,7 @@ public class ZombiesMode : GameMode
     public override Loadout? FixedLoadout => new Loadout(0);
     /// <summary>Entre compañeros no hay daño. Las explosiones van aparte.</summary>
     public override bool CanHit(int shooter, Player victim) => ZombieBox.Netcode.ProjectileSystem.IsEnemy(shooter);
-    public override bool IsOver => Session.AlivePlayers == 0;
+    public override bool IsOver => !Session.Players.Any(p => p.Standing);
     /// <summary>Todos en el mismo bando: comparten lo que ven.</summary>
     public override int TeamOf(Player player) => 1;
     public override bool MatesBlock => true;
@@ -30,6 +30,18 @@ public class ZombiesMode : GameMode
     private int _nextSpawn, _restUntil, _boxUses;
     private List<Station> _stations = new();
     private readonly Dictionary<Player, int> _pressed = new();
+
+    private readonly Rescue _rescue = new();
+
+    public override void Prepare() => _rescue.Clear();
+
+    public override void Joined(Player player) => player.FallSeconds = Rescue.BleedSeconds;
+
+    public override void PlayerFell(Player player)
+    {
+        player.Deaths++;
+        if (Session.Players.Any(p => p.Standing)) Session.Tell(null, $"{player.DisplayName} ha caído");
+    }
 
     public override void Begin()
     {
@@ -46,6 +58,7 @@ public class ZombiesMode : GameMode
     {
         _waiting.Clear();
         State.Resting = false;
+        foreach (Player p in Session.Players.Where(p => p.Downed).ToList()) p.Die();
     }
 
     private void Rest(int seconds)
@@ -57,6 +70,7 @@ public class ZombiesMode : GameMode
     public override void Tick()
     {
         if (LaunchOptions.Sandbox) return;
+        _rescue.Step(Session.Players, Now);
         if (State.Resting)
         {
             if (Now >= _restUntil) StartWave();
@@ -84,7 +98,7 @@ public class ZombiesMode : GameMode
 
     private void EndWave()
     {
-        foreach (Player p in Session.Players.Where(p => p.IsAlive)) p.Health = Mathf.Min(p.Health + Heart, p.FullHealth);
+        foreach (Player p in Session.Players.Where(p => p.Standing)) p.Health = Mathf.Min(p.Health + Heart, p.FullHealth);
         Rest(RestSeconds);
     }
 
@@ -115,6 +129,7 @@ public class ZombiesMode : GameMode
     {
         _stations = Shop.Stations(level);
         foreach (bool above in new[] { false, true }) level.AddChild(new ShopView { Session = Session, Stations = _stations, Above = above });
+        level.AddChild(new RescueView { Session = Session });
     }
 
     public override int DamageOf(WeaponData weapon, Player attacker, Node2D target) =>
@@ -123,10 +138,25 @@ public class ZombiesMode : GameMode
     /// <summary>Lo que tiene a mano, o null.</summary>
     private Station Near(Vector2 at) => _stations.Where(s => Shop.IsActive(s, State.Doors, State.BoxSpot) && s.DistanceTo(at) < Shop.Reach).MinBy(s => s.DistanceTo(at));
 
-    public override string Prompt(Player me) => Near(me.Position) is { } s ? Shop.For(s, me).Text : "";
+    public override string Prompt(Player me)
+    {
+        if (me.Downed) return me.ReviveShare > 0 ? "Te están reanimando" : $"Has caído. Te quedan {me.BleedSeconds} segundos";
+        if (Rescue.Near(me, Session.Players) is { } fallen)
+            return $"[E] Mantén para reanimar a {fallen.DisplayName}" + (me.Has(Perk.Medic) ? "" : me.Health > Heart ? " · te cuesta un corazón" : " · caerás tú en su lugar");
+        return StationPrompt(me);
+    }
+
+    private string StationPrompt(Player me) => Near(me.Position) is { } s ? Shop.For(s, me).Text : "";
 
     public override void Interact(Player player)
     {
+        if (player.Downed) return;
+        if (Rescue.Near(player, Session.Players) is { } fallen)
+        {
+            _pressed[player] = Now; // al acabar, no comprar lo que haya al lado
+            if (_rescue.Help(player, fallen, Now)) Session.Tell(null, $"{player.DisplayName} ha reanimado a {fallen.DisplayName}");
+            return;
+        }
         // Mantenerlo pulsado no compra dos veces. Se admite que falte algún tick.
         bool held = Now - _pressed.GetValueOrDefault(player, -100) < 6;
         _pressed[player] = Now;
@@ -168,6 +198,10 @@ public class ZombiesMode : GameMode
         Session.Tell(null, "La caja se ha ido a otro sitio");
     }
 
+    /// <summary>Para los bots: a quién levantar, si no tiene a nadie encima. No se cambia por otro.</summary>
+    public Player Fallen(Player bot) => bot.Downed || bot.Health <= Heart && !bot.Has(Perk.Medic) || Session.Enemies.All.Any(e => e.Position.DistanceTo(bot.Position) < 170) ? null :
+        Session.Players.Where(p => p.Downed).MinBy(p => p.Position.DistanceSquaredTo(bot.Position));
+
     /// <summary>Para los bots: adónde ir a gastar lo que tiene, o null. Primero un arma y luego abrir camino.</summary>
     public Station Errand(Player bot)
     {
@@ -187,9 +221,7 @@ public class ZombiesMode : GameMode
             .Any(p => float.IsFinite(field.Distance(p)));
     }
 
-    public override void PlayerDied(Player victim, DamageInfo damage) => victim.Deaths++;
-
-    public override Player Spectated(Player dead) => Session.Players.FirstOrDefault(p => p.IsAlive) ?? dead;
+    public override Player Spectated(Player dead) => Session.Players.OrderBy(p => p.Downed).FirstOrDefault(p => p.IsAlive) ?? dead;
 
     public override Vector2 SpawnPosition(Player player)
     {

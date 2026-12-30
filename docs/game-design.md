@@ -314,6 +314,8 @@ Estas mecánicas están siempre activas. Son las que definen la identidad del ju
 
 **Héroe Caído + Revive con Sacrificio**: cuando un jugador llega a 0 HP, no muere inmediatamente. Cae al suelo en estado herido. Los compañeros pueden acercarse y revivirlo, pero revivir cuesta: le das un corazón de tu propia vida. Si tienes 3 HP, tu amigo revive con 1 y tú te quedas con 2. Si solo te queda 1 de vida, revivirlo te mata a ti. Esto genera los momentos más intensos del juego: el heroísmo real de sacrificarte, o la traición de dejarlo morir porque "no me podía arriesgar".
 
+En números: quien cae aguanta **30 segundos**, se arrastra a un cuarto de su velocidad y no dispara. Los zombies lo ignoran y no choca con nadie. Se le reanima manteniendo `E` a su lado **2,5 segundos** (la mitad con Botiquín) y se levanta con un corazón; mientras lo ayudan no se desangra. Conserva armas y ventajas: solo se pierden al morir. La partida acaba cuando no queda nadie en pie.
+
 ### 6.8 Eventos de Oleada
 
 Además de traer más y mejores enemigos, ciertas oleadas traen un evento que cambia la dinámica social de golpe. Los eventos son aleatorios o están asignados a oleadas concretas. Hacen que cada partida sea distinta.

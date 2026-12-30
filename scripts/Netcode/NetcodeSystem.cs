@@ -104,7 +104,8 @@ namespace ZombieBox.Netcode
 
         // Cliente
         private readonly Predictor _predictor = new();
-        private readonly Dictionary<int, RemoteHistory> _remotePlayers = new(), _remoteEnemies = new();
+        private readonly Dictionary<int, RemoteHistory> _remotePlayers = new();
+        private readonly EnemyTracks _remoteEnemies = new();
         private int _latestSnapshot = -1, _renderTick = -1, _margin;
         // Todo lo que sobra aquí es retraso: quien dispara ve a los demás más atrás de donde están.
         private readonly Cushion _viewCushion = new(0, 1);
@@ -809,7 +810,7 @@ namespace ZombieBox.Netcode
             {
                 int id = r.ReadUInt16();
                 var position = new Vector2(r.ReadInt16(), r.ReadInt16()) / EnemyPositionScale;
-                History(_remoteEnemies, id).Record(tick, position, r.ReadByte() / 256f * Mathf.Tau);
+                _remoteEnemies.Record(id, tick, position, r.ReadByte() / 256f * Mathf.Tau, 0);
                 if (judge && !_eyes.Any(e => CanSee(e.Position, e.Facing, position)))
                 {
                     Stats.Leaks++;
@@ -830,12 +831,11 @@ namespace ZombieBox.Netcode
             // Al empezar la ronda todos cambian de sitio: donde estaban antes ya no cuenta.
             if (tick <= _gameState.RoundStart) yield break;
             Player me = FindPlayer(Multiplayer.GetUniqueId());
-            foreach (Player player in _players.GetChildren().OfType<Player>())
-                if (player != me && player.IsAlive && (MatesBlock || me?.IsMate(player) != true) && _remotePlayers.TryGetValue(player.PeerId, out RemoteHistory history)
+            foreach (Player player in _players.GetChildren().OfType<Player>().OrderBy(p => p.PeerId))
+                if (player != me && player.Standing && (MatesBlock || me?.IsMate(player) != true) && _remotePlayers.TryGetValue(player.PeerId, out RemoteHistory history)
                     && history.Sample(tick, out Vector2 position, out _))
                     yield return (position, ProjectileSystem.PlayerRadius);
-            foreach (Enemy enemy in _enemies.GetChildren().OfType<Enemy>())
-                if (_remoteEnemies.TryGetValue(enemy.NetId, out RemoteHistory past) && past.Sample(tick - EnemyExtraDelay, out Vector2 at, out _)) yield return (at, enemy.Radius);
+            foreach (var enemy in _remoteEnemies.At(tick - EnemyExtraDelay)) yield return enemy;
         }
 
         private void PlaceRemotes(Player me)
@@ -871,16 +871,14 @@ namespace ZombieBox.Netcode
             }
             Forget(_remotePlayers, alive);
 
-            alive.Clear();
             foreach (Enemy enemy in _enemies.GetChildren().OfType<Enemy>())
             {
-                alive.Add(enemy.NetId);
                 bool wasVisible = enemy.Visible;
-                enemy.Visible = Place(enemy, History(_remoteEnemies, enemy.NetId), _renderTick - EnemyExtraDelay, countStats: false)
+                enemy.Visible = Place(enemy, _remoteEnemies.Follow(enemy.NetId, enemy.Radius), _renderTick - EnemyExtraDelay, countStats: false)
                     && (view == null || watching.Any(w => Visibility.CanSee(w.Position, enemy.Position, 0, enemy.Radius)));
                 if (enemy.Visible && !wasVisible) enemy.ResetPhysicsInterpolation();
             }
-            Forget(_remoteEnemies, alive);
+            _remoteEnemies.Forget(_latestSnapshot);
         }
 
         private bool Place(CharacterBody2D body, RemoteHistory history, int tick, bool countStats)

@@ -72,7 +72,7 @@ public class BotControls : IControlSource
             if (player.Pockets.Left(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
         }
         if (_peaceful) return state;
-        if (_seenSince < 0 && session?.Mode is ZombiesMode zombies) RunErrand(player, zombies, ref state);
+        if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
         if (state.Fire && session?.Barricades.All.FirstOrDefault(b => b.Kind == Item.Barrel && !b.Broken && b.Rect.GetCenter().DistanceTo(_lastSeen) < 110) is { } barrel
             && barrel.Rect.GetCenter().DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Rect.GetCenter() - player.Position;
@@ -88,6 +88,19 @@ public class BotControls : IControlSource
     }
 
     private Station _errand;
+    private Player _helping;
+
+    /// <summary>En Zombies, si alguien ha caído y puede: va a levantarlo. Dispara por el camino.</summary>
+    private bool Help(Player player, ZombiesMode mode, ref ControlState state)
+    {
+        Player fallen = mode.Fallen(player);
+        if (fallen != _helping) _path.Clear();
+        _helping = fallen;
+        if (fallen == null) return false;
+        if (player.Position.DistanceTo(fallen.Position) < Rescue.Reach - 20) (state.Move, state.Interact) = (Vector2.Zero, true);
+        else state.Move = Patrol(player, fallen.Position);
+        return true;
+    }
 
     /// <summary>En Zombies, sin nadie a la vista: va a gastar sus puntos.</summary>
     private void RunErrand(Player player, ZombiesMode mode, ref ControlState state)

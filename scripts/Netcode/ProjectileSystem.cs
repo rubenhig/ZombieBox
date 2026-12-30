@@ -13,6 +13,11 @@ namespace ZombieBox.Netcode
     public partial class ProjectileSystem : Node2D
     {
         public const int MaxRewindTicks = 21;
+        /// <summary>
+        /// Lo más atrás que se mira para chocar. Más que con las balas: aquí mirar atrás no hace daño a nadie,
+        /// y quedarse corto con una conexión lenta separa al servidor de lo que predice el cliente.
+        /// </summary>
+        public const int MaxTouchRewindTicks = 45;
         public const float PlayerRadius = 20;
 
         /// <summary>Las balas de un enemigo llevan su número por debajo de este; así no se confunden con las de nadie.</summary>
@@ -51,7 +56,8 @@ namespace ZombieBox.Netcode
 
         private readonly int _maxRewind = LaunchOptions.MaxRewind ?? MaxRewindTicks;
         private readonly List<Bullet> _bullets = new();
-        private readonly Dictionary<int, RemoteHistory> _playerHistory = new(), _enemyHistory = new();
+        private readonly Dictionary<int, RemoteHistory> _playerHistory = new();
+        private readonly EnemyTracks _enemyTracks = new();
         // Cliente: disparos propios por tick, si se vio el impacto y si el servidor lo confirmó.
         private readonly Dictionary<(int Tick, int Pellet), (bool Seen, bool Confirmed)> _ownShots = new();
         private Node _players, _enemies;
@@ -63,7 +69,7 @@ namespace ZombieBox.Netcode
         {
             _bullets.Clear();
             _playerHistory.Clear();
-            _enemyHistory.Clear();
+            _enemyTracks.Clear();
             QueueRedraw();
         }
 
@@ -88,19 +94,19 @@ namespace ZombieBox.Netcode
             // Solo lo que se envía y tal como se envía: así aquí y en las pantallas salen las mismas posiciones.
             if (tick % NetcodeSystem.EnemySendInterval != 0) return;
             foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
-                Get(_enemyHistory, e.NetId).Record(tick, NetcodeSystem.Rounded(e.Position), 0);
+                if (!e.IsQueuedForDeletion()) _enemyTracks.Record(e.NetId, tick, NetcodeSystem.Rounded(e.Position), 0, e.Radius);
+            _enemyTracks.Forget(tick);
         }
 
         /// <summary>Servidor: dónde estaban los demás en un tick reciente. Los compañeros se atraviesan, salvo que el modo diga lo contrario.</summary>
         public IEnumerable<(Vector2 Position, float Radius)> RivalsAt(int peer, int viewTick, int now)
         {
             Player me = _players.GetNodeOrNull<Player>(peer.ToString());
-            int tick = Math.Clamp(viewTick, now - _maxRewind, now - 1);
-            foreach (Player p in _players.GetChildren().OfType<Player>())
-                if (p.PeerId != peer && p.IsAlive && (MatesBlock || me?.IsMate(p) != true) && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
+            int tick = Math.Clamp(viewTick, now - MaxTouchRewindTicks, now - 1);
+            foreach (Player p in _players.GetChildren().OfType<Player>().OrderBy(p => p.PeerId))
+                if (p.PeerId != peer && p.Standing && (MatesBlock || me?.IsMate(p) != true) && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
                     yield return (position, PlayerRadius);
-            foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
-                if (!e.IsQueuedForDeletion() && Get(_enemyHistory, e.NetId).Sample(tick - NetcodeSystem.EnemyExtraDelay, out Vector2 at, out _)) yield return (at, e.Radius);
+            foreach (var enemy in _enemyTracks.At(tick - NetcodeSystem.EnemyExtraDelay)) yield return enemy;
         }
 
         public void ForgetPlayer(int id) => _playerHistory.Remove(id);
@@ -118,22 +124,22 @@ namespace ZombieBox.Netcode
                 Node2D best = null;
                 Vector2 seenAt = default;
                 float bestDistance = float.MaxValue;
-                void Consider(Node2D body, RemoteHistory history, int rewind, float radius)
+                void Consider(Node2D body, Vector2 position, float radius)
                 {
-                    Vector2 position = body.Position;
-                    // Un enemigo no tiene todos los ticks guardados.
-                    if (body is Enemy ? rewind > 0 && !history.Sample(tick - rewind, out position, out _) : !history.SampleExact(tick - rewind, out position)) return;
                     if (!Touches(bullet, position, radius, out float distance) || distance >= bestDistance) return;
                     (best, bestDistance, seenAt) = (body, distance, position);
                 }
 
                 foreach (Player p in _players.GetChildren().OfType<Player>())
                     if (p.IsAlive && !p.IsQueuedForDeletion() && p.PeerId != bullet.Shooter && CanHit(bullet.Shooter, p))
-                        Consider(p, Get(_playerHistory, p.PeerId), bullet.Rewind, PlayerRadius);
+                        if (Get(_playerHistory, p.PeerId).SampleExact(tick - bullet.Rewind, out Vector2 at)) Consider(p, at, PlayerRadius);
                 foreach (Enemy e in _enemies.GetChildren().OfType<Enemy>())
-                    if (!IsEnemy(bullet.Shooter) && !e.IsQueuedForDeletion())
-                        // Los enemigos se dibujan más atrás que los jugadores.
-                        Consider(e, Get(_enemyHistory, e.NetId), bullet.Rewind == 0 ? 0 : bullet.Rewind + NetcodeSystem.EnemyExtraDelay, e.Radius);
+                {
+                    if (IsEnemy(bullet.Shooter) || e.IsQueuedForDeletion()) continue;
+                    // Los enemigos se dibujan más atrás que los jugadores.
+                    Vector2 at = e.Position;
+                    if (bullet.Rewind == 0 || _enemyTracks.Sample(e.NetId, tick - bullet.Rewind - NetcodeSystem.EnemyExtraDelay, out at, out _)) Consider(e, at, e.Radius);
+                }
 
                 if (best == null) return false;
                 Hit?.Invoke(new HitEvent(bullet.Shooter, bullet.ShotTick, bullet.Pellet, bullet.Position, best, bullet.Weapon, bullet.KnownBy, bullet.From, seenAt));
