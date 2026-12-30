@@ -1,0 +1,55 @@
+using GdUnit4;
+using Godot;
+using System.Collections.Generic;
+using System.Linq;
+using static GdUnit4.Assertions;
+
+namespace ZombieBox.Test
+{
+    /// <summary>Lo que debe cumplir cualquier mapa del multijugador.</summary>
+    [TestSuite]
+    [RequireGodotRuntime]
+    public class MapTest
+    {
+        private static readonly Vector2I[] Sides = { Vector2I.Right, Vector2I.Left, Vector2I.Up, Vector2I.Down };
+
+        private static int Reachable(HashSet<Vector2I> free, Vector2I? closed)
+        {
+            Vector2I start = free.First(c => c != closed);
+            var seen = new HashSet<Vector2I> { start };
+            var pending = new Stack<Vector2I>(seen);
+            while (pending.TryPop(out Vector2I cell))
+                foreach (Vector2I next in Sides.Select(s => cell + s))
+                    if (next != closed && free.Contains(next) && seen.Add(next)) pending.Push(next);
+            return seen.Count;
+        }
+
+        [TestCase]
+        public void EveryMapCanBeFlankedAndHasRoomForItsPlayers()
+        {
+            foreach (MapInfo map in MapInfo.Versus)
+            {
+                var level = GD.Load<PackedScene>(map.Path).Instantiate<TextLevel>();
+                string[] rows = level.Layout.Split('\n').Select(r => r.TrimEnd()).Where(r => r.Length > 0).ToArray();
+                Vector2[] spawns = level.PlayerSpawns.ToArray();
+                level.Free();
+
+                AssertThat(rows.All(r => r.Length == rows[0].Length)).OverrideFailureMessage($"{map.Title}: filas desiguales").IsTrue();
+                var free = new HashSet<Vector2I>();
+                for (int y = 0; y < rows.Length; y++)
+                    for (int x = 0; x < rows[y].Length; x++)
+                        if (rows[y][x] != '#') free.Add(new Vector2I(x, y));
+                bool closed = free.All(c => c.X > 0 && c.Y > 0 && c.X < rows[0].Length - 1 && c.Y < rows.Length - 1);
+                AssertThat(closed).OverrideFailureMessage($"{map.Title}: se puede salir").IsTrue();
+                AssertThat(Reachable(free, null)).OverrideFailureMessage($"{map.Title}: hay zonas aisladas").IsEqual(free.Count);
+                // Si tapar una sola casilla aísla algo, a ese sitio solo se llega por ahí.
+                Vector2I[] only = free.Where(c => Reachable(free, c) != free.Count - 1).ToArray();
+                AssertThat(only.Length).OverrideFailureMessage($"{map.Title}: ruta única por {string.Join(" ", only)}").IsEqual(0);
+
+                AssertThat(spawns.Length >= map.MaxPlayers).OverrideFailureMessage($"{map.Title}: faltan apariciones").IsTrue();
+                float closest = spawns.SelectMany((a, i) => spawns.Skip(i + 1).Select(b => a.DistanceTo(b))).Min();
+                AssertThat(closest > 380).OverrideFailureMessage($"{map.Title}: dos apariciones a {closest} px").IsTrue();
+            }
+        }
+    }
+}

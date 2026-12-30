@@ -149,7 +149,18 @@ De 5.1 a 5.3, el Deathmatch mínimo, el primer modo que se construyó. Si no div
 
 ### 5.2 Mapa
 
-Los hay de dos tamaños: Almacén para 3-8, y Patio (abierto en el centro) y Pasillos (líneas largas y puertas) para 2-4. Todos con paredes que corten la visión, esquinas, una zona central abierta y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir.
+Los hay de dos tamaños, y cada uno pide jugar de otra manera:
+
+| Mapa | Gente | Carácter |
+|---|---|---|
+| **Almacén** | 3-8 | Variado, el de referencia |
+| **Mercado** | 3-8 | Puestos sueltos: muchas esquinas y nunca se está del todo a cubierto |
+| **Oficinas** | 3-8 | Habitaciones con varias puertas y un pasillo central |
+| **Patio** | 2-4 | Abierto en el centro |
+| **Pasillos** | 2-4 | Líneas largas y puertas |
+| **Cruce** | 2-4 | Cuatro esquinas cerradas; el camino corto pasa por el centro |
+
+Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. `test/MapTest.cs` lo comprueba en cada mapa.
 
 ### 5.3 Fuera de esta versión
 
@@ -352,6 +363,7 @@ Las oleadas tempranas solo tienen zombies básicos. Cada cierto número de olead
 Dos equipos iguales, de 2 a 4, con las reglas del Deathmatch. Gana el que llegue antes a 25 bajas o vaya por delante al acabar el tiempo. Entra en el sorteo cuando sois 4, 6 u 8.
 
 - **Se comparte lo que se ve.** Los compañeros se ven siempre. Un rival que solo ve un compañero aparece también en tu pantalla, dentro de tu zona oscura: avisar de dónde están es útil sin tener que hablar.
+- **Los compañeros se atraviesan**, para no taponar puertas.
 - **Sin fuego amigo**, ni con balas ni con explosiones: jugando con desconocidos se usaría para molestar.
 - El reparto separa primero a las personas y rellena con bots. Quien entra tarde va al equipo con menos gente.
 - Los compañeros se distinguen por un aro y el nombre azul; los rivales, por el nombre rojo.

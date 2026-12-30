@@ -11,8 +11,11 @@ public record MapInfo(string Id, string Title, string Path, int MinPlayers, int 
     public static readonly MapInfo[] Versus =
     {
         new(Warehouse, "Almacén", "res://scenes/modes/Warehouse.tscn", 3, 8),
+        new("market", "Mercado", "res://scenes/modes/Mercado.tscn", 3, 8),
+        new("offices", "Oficinas", "res://scenes/modes/Oficinas.tscn", 3, 8),
         new("patio", "Patio", "res://scenes/modes/Patio.tscn", 2, 4),
         new("corridors", "Pasillos", "res://scenes/modes/Pasillos.tscn", 2, 4),
+        new("crossing", "Cruce", "res://scenes/modes/Cruce.tscn", 2, 4),
     };
     private static readonly MapInfo ZombieArena = new(Arena, "Arena", "res://scenes/modes/Arena01.tscn", 1, 4);
 
