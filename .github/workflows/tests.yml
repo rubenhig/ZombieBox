@@ -73,3 +73,30 @@ jobs:
           # El servidor no debe dar errores mientras se juega.
           if docker logs server 2>&1 | sed '/^PROBE server: OK/q' | grep -E '^(ERROR|SCRIPT ERROR)|Exception' | grep -v 'max channels: 0'; then ok=1; fi
           [ $ok = 0 ] || { cat stays.log leaves.log; docker logs server; exit 1; }
+
+  online:
+    name: Cuentas y salas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: rubenhig/ZombieBox-backend
+          path: backend
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Godot
+        run: |
+          wget -q -O /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_mono_linux_x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp
+          mv backend "$RUNNER_TEMP/backend"
+      - name: Dos jugadores se registran y juegan
+        run: |
+          export GODOT=/tmp/Godot_v4.5.1-stable_mono_linux_x86_64/Godot_v4.5.1-stable_mono_linux.x86_64
+          dotnet build --nologo -v quiet && "$GODOT" --headless --path . --import
+          BACKEND_DIR="$RUNNER_TEMP/backend" NO_BUILD=1 tools/online.sh

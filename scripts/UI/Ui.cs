@@ -100,6 +100,49 @@ public static class Ui
         return button;
     }
 
+    /// <summary>Uno al lado del otro.</summary>
+    public static HBoxContainer Row(Node parent, int separation = 12)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", separation);
+        parent.AddChild(row);
+        return row;
+    }
+
+    /// <summary>Panel con título. Devuelve la columna donde poner cosas.</summary>
+    public static VBoxContainer Card(Node parent, string title, float width = 0)
+    {
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(width, 0), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        if (width == 0) panel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        parent.AddChild(panel);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 12);
+        panel.AddChild(column);
+        if (title != "") Label(column, title, 26, Accent);
+        return column;
+    }
+
+    /// <summary>Lista que se desplaza si no cabe.</summary>
+    public static VBoxContainer Scroll(Node parent)
+    {
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        parent.AddChild(scroll);
+        var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 8);
+        scroll.AddChild(column);
+        return column;
+    }
+
+    /// <summary>Botón pequeño, para dentro de una lista.</summary>
+    public static Button Small(Node parent, string text, Action pressed)
+    {
+        Button button = Button(parent, text, pressed);
+        button.CustomMinimumSize = Vector2.Zero;
+        button.AddThemeFontSizeOverride("font_size", 18);
+        foreach (var (state, color) in new[] { ("normal", "2e3846"), ("hover", "3d4a5c"), ("pressed", "232b36") }) button.AddThemeStyleboxOverride(state, Box(new Color(color), 6, 8));
+        return button;
+    }
+
     public static LineEdit Field(Node parent, string label, string value, string hint, int maxLength)
     {
         var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };

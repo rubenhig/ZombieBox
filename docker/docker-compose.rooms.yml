@@ -1,0 +1,23 @@
+# Servidores de partida para las salas (ver tools/host.sh). Necesita HTTP_KEY y TICKET_SECRET, los
+# mismos del .env de ZombieBox-backend, y las direcciones:
+#   BACKEND         donde está Nakama, vista desde este ordenador
+#   PUBLIC_ADDRESS  la dirección de este ordenador, vista desde el de los jugadores
+services:
+  rooms:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: zombiebox-server
+    # Forma parte del nombre de cada servidor: tiene que ser siempre el mismo.
+    hostname: rooms
+    entrypoint: ["tools/host.sh", "4", "7800"]
+    init: true
+    environment:
+      GODOT: /usr/local/bin/godot
+      HTTP_KEY: ${HTTP_KEY:?falta}
+      TICKET_SECRET: ${TICKET_SECRET:?falta}
+      BACKEND: ${BACKEND:?falta}
+      PUBLIC_ADDRESS: ${PUBLIC_ADDRESS:?falta}
+    ports:
+      - "7800-7803:7800-7803/udp"
+    restart: unless-stopped

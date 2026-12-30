@@ -23,6 +23,10 @@ public static class PlayerSettings
     public static int Trail { get; set; }
     public static int Badge { get; set; }
 
+    /// <summary>Dónde están las cuentas y las salas.</summary>
+    public static string Backend { get; set; } = DefaultBackend;
+    public static string DefaultBackend => LaunchOptions.Backend ?? ProjectSettings.GetSetting("application/config/backend", "http://127.0.0.1:7350").AsString();
+
     static PlayerSettings() => Load();
 
     public static void Load()
@@ -31,6 +35,7 @@ public static class PlayerSettings
         if (file.Load(Path) != Error.Ok) return;
         Name = file.GetValue(Section, "name", Name).AsString();
         Address = file.GetValue(Section, "address", Address).AsString();
+        Backend = LaunchOptions.Backend ?? file.GetValue(Section, "backend", Backend).AsString();
         Port = file.GetValue(Section, "port", Port).AsInt32();
         Loadout = Loadout.Unpack(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32());
         if (!Loadout.IsValid(LoadoutScreen.Catalog)) Loadout = Loadout.Default;
@@ -48,6 +53,8 @@ public static class PlayerSettings
         file.SetValue(Section, "name", Name);
         file.SetValue(Section, "address", Address);
         file.SetValue(Section, "port", Port);
+        // Solo si se ha cambiado: así, si el oficial se muda, el juego lo sigue.
+        if (Backend != DefaultBackend) file.SetValue(Section, "backend", Backend);
         file.SetValue("player", "loadout", Loadout.Pack());
         file.SetValue("player", "items", Items.Pack());
         file.SetValue("player", "skin", Skin);

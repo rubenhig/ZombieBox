@@ -94,7 +94,7 @@ public partial class HUD : CanvasLayer
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
         _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas y los objetos cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
-        Ui.Button(pause, "Salir al menú", Leave);
+        Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
         _results = Overlay();
         VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
@@ -102,8 +102,8 @@ public partial class HUD : CanvasLayer
         _resultsTable = Table(results);
         _resultsEarned = Ui.Label(results, "", 22, Ui.Good, HorizontalAlignment.Center);
         _resultsEarned.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _next = Ui.Button(results, "Revancha", () => EmitSignal(SignalName.RestartRequested), primary: true);
-        Ui.Button(results, "Salir al menú", Leave);
+        _next = Ui.Button(results, "Revancha", () => { if (InRoom) Leave(); else EmitSignal(SignalName.RestartRequested); }, primary: true);
+        if (!InRoom) Ui.Button(results, "Salir al menú", Leave);
     }
 
     /// <summary>Bordes rojos al recibir daño: el centro se deja libre para seguir jugando.</summary>
@@ -227,7 +227,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             _resultsEarned.Text = _session.EarnedNow.Count == 0 ? "" : "★ " + string.Join("  ·  ", _session.EarnedNow);
             _resultsEarned.Visible = _resultsEarned.Text != "";
             int nextIn = _session.GameState.NextIn;
-            _next.Text = nextIn >= 0 ? $"Siguiente partida ({nextIn})" : "Revancha";
+            _next.Text = InRoom ? "Volver a la sala" : nextIn >= 0 ? $"Siguiente partida ({nextIn})" : "Revancha";
             bool tie = ranking.Count > 1 && mode.Score(ranking[0]) == mode.Score(ranking[1]) && ranking[0].Deaths == ranking[1].Deaths;
             int ahead = mode.HasTeams && me.Team != 0 ? mode.TeamScore(me.Team) - mode.TeamScore(3 - me.Team) : 0;
             _resultsTitle.Text = mode.HasTeams ? ahead == 0 ? "Empate" : ahead > 0 ? "¡Gana tu equipo!" : "Gana el equipo rival" : !versus ? $"Habéis llegado a la oleada {_session.GameState.Wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
@@ -271,6 +271,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     // --- Piezas ---
 
+    private bool InRoom => GetNode<Online>("/root/Online").Room != null;
     private void Leave() => GetNode<NetworkSystem>("/root/NetworkSystem").Leave();
 
     private Control Overlay()

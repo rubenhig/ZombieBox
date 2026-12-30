@@ -50,6 +50,9 @@ public partial class IntegrationProbe : Node
                 case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
                 case "screens": await Screens(); break;
+                case "online-lead": await OnlineLead(); break;
+                case "online-mate": await OnlineMate(); break;
+                case "online-intruder": await OnlineIntruder(); break;
                 case "single": await SinglePlayer(); break;
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
@@ -563,6 +566,137 @@ public partial class IntegrationProbe : Node
         await Until("veo el menú", () => Menu != null);
         Menu.Join("Antigua", "127.0.0.1", LaunchOptions.Port.ToString());
         await Until("me dicen que mi versión es otra", () => Menu != null && Menu.Message.Contains(LaunchOptions.FakeVersion));
+    }
+
+    // --- Cuentas y salas (tools/online.sh) ---
+
+    private Online Online => GetNode<Online>("/root/Online");
+    private NetworkSystem Network => GetNode<NetworkSystem>("/root/NetworkSystem");
+
+    private async Task Register()
+    {
+        await Until("veo el menú", () => Menu != null);
+        await ShotIfVisible("entrar");
+        string name = LaunchOptions.PlayerName;
+        try
+        {
+            await Online.Login($"{name}@example.com", "contraseña1");
+            throw new Exception("se ha entrado sin cuenta");
+        }
+        catch (Nakama.ApiResponseException e) { Check("explica que no puede entrar", Online.Explain(e).Contains("no son correctos")); }
+        await Online.Register(name, $"{name}@example.com", "contraseña1");
+        Check("tengo cuenta", Online.UserName == name && Online.Connected && Profile.Count == 0);
+    }
+
+    private async Task PlayOnline(int team = 0)
+    {
+        await Until("empieza la partida de la sala", () => Session != null && Me != null && State == GameState.Playing, 60);
+        await Until("juego con mi nombre", () => Me.DisplayName == Online.UserName);
+        await Seconds(1);
+        Check("solo llevo lo que me he ganado", Profile.Has(Trail.Get(Me.Trail).Unlock) && (Me.Badge == 0 || Profile.Has(Achievement.All[Me.Badge - 1].Id)));
+        Check("hay bots", Session.Players.Count() == 6);
+        if (team != 0) Check("voy en el equipo que he elegido", Me.Team == team);
+    }
+
+    private async Task OnlineLead()
+    {
+        await Register();
+        await ShotIfVisible("inicio");
+        await Online.CreateRoom();
+        await Until("llevo la sala", () => Online.Leads);
+        Online.ChangeSettings(new { isPublic = true, score = 5, bots = 6, map = "patio" });
+        await Until("entra el otro y saluda", () => Online.Room.Members.Count == 2 && Online.Chat.Count > 0);
+        RoomMember mate = Online.Room.Members[1];
+        await Online.AddFriend(mate.Name);
+        await Until("somos amigos", () => Online.Friends.Any(f => f.User == mate.User && f.State == FriendState.Friend && f.IsOnline));
+        await ShotIfVisible("sala");
+        Online.StartMatch();
+        await PlayOnline();
+        await Until("acaba", () => State == GameState.GameOver, 130);
+        int kills = Me.Kills, earned = Session.EarnedNow.Count;
+        await ShotIfVisible("resultados-sala");
+        await Until("la sala vuelve a esperar", () => Online.Room is { Phase: "lobby" });
+        await Until("las estadísticas están en mi cuenta", () => Profile.Get("matches") == 1);
+        Check($"y son las mías ({kills} bajas, {earned} logros)", Profile.Get("kills") == kills && Profile.Count == earned);
+        await Until("al apagarse el servidor vuelvo a la sala", () => Menu != null && Menu.Message == "", 40);
+
+        // Otra, por equipos y los dos en el mismo. Se van a mitad.
+        Online.ChangeSettings(new { mode = GameMode.Teams, map = "patio" });
+        Online.ChooseTeam(2);
+        await Until("los dos en el mismo equipo", () => Online.Room.Settings.Mode == GameMode.Teams && Online.Room.Members.All(m => m.Team == 2));
+        await ShotIfVisible("sala-equipos");
+        for (int i = 0; i < 20 && Online.Room.Phase == "lobby"; i++)
+        {
+            Online.StartMatch(); // el servidor puede estar volviendo a arrancar
+            await Seconds(1.5);
+        }
+        await PlayOnline(team: 2);
+        Network.Leave();
+        await Until("sigo en la sala y puedo volver", () => Menu != null && Online.CanPlay);
+        Online.Play();
+        await PlayOnline(team: 2);
+        Network.Leave();
+        await Until("sin nadie, la partida acaba y cuenta", () => Online.Room.Phase == "lobby" && Profile.Get("matches") == 2);
+        Online.Logout();
+        Check("al cerrar sesión no queda nada mío", !Online.LoggedIn && Profile.Get("matches") == 0);
+    }
+
+    private async Task OnlineMate()
+    {
+        await Register();
+        OpenRoom room = null;
+        for (int i = 0; i < 40 && room == null; i++)
+        {
+            room = (await Online.OpenRooms()).FirstOrDefault();
+            await Seconds(0.5);
+        }
+        Check("encuentro la sala abierta", room != null);
+        await Online.JoinRoom(room.Code.ToLower());
+        await Until("estoy dentro", () => Online.Room.Members.Count == 2);
+        Check("no la llevo", !Online.Leads);
+        Online.Say("hola");
+        await Until("me piden amistad", () => Online.Friends.Any(f => f.State == FriendState.AsksMe));
+        await Online.AddFriend(Online.Friends[0].Name);
+        await PlayOnline();
+        await Until("acaba", () => State == GameState.GameOver, 130);
+        await Until("vuelvo a la sala", () => Menu != null && Online.Room is { Phase: "lobby" }, 40);
+        Online.ChooseTeam(2);
+        await PlayOnline(team: 2);
+        // La partida sigue mientras quede alguien: se espera a que el otro salga y vuelva.
+        int People() => Session.Players.Count(p => p.PeerId > 0);
+        await Until("el otro se va", () => People() == 1);
+        await Until("y vuelve", () => People() == 2);
+        await Seconds(2);
+        Network.Leave();
+        await Until("acaba sin nadie", () => Online.Room.Phase == "lobby", 40);
+        Check("he jugado dos", await ProfileSays("matches", 2));
+    }
+
+    private async Task<bool> ProfileSays(string counter, int value)
+    {
+        for (int i = 0; i < 20 && Profile.Get(counter) != value; i++) await Seconds(0.25);
+        return Profile.Get(counter) == value;
+    }
+
+    /// <summary>Conoce la dirección, pero no ha pasado por la sala.</summary>
+    private async Task OnlineIntruder()
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            await Until("veo el menú", () => Menu != null);
+            Menu.Join("Intruso", "127.0.0.1", LaunchOptions.Port.ToString());
+            await Until("vuelvo al menú", () => Menu != null && Menu.Message != "");
+            if (Menu.Message.Contains("desde una sala")) return;
+            Check($"nunca entro ({Menu.Message})", Menu.Message.Contains("no responde") || Menu.Message.Contains("conectar"));
+        }
+        throw new Exception("no me han echado");
+    }
+
+    private async Task ShotIfVisible(string name)
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        await Seconds(0.4);
+        await Shot(name);
     }
 
     private async Task NoServer()

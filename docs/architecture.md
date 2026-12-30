@@ -11,10 +11,19 @@ Shooter top-down online en Godot 4.5 y C#, con varios modos sobre una base comú
 ```
 Clientes (Godot)  <-- ENet/UDP -->  Servidor dedicado (Godot headless)
         \                                   /
-         \------ HTTPS --> Backend <-------/      M8, repositorio aparte
+         \------ HTTP ---> Backend <-------/      repositorio aparte
 ```
 
-Hasta M8 los clientes se conectan por IP. El plan del backend está en [nakama-integration.md](./nakama-integration.md).
+El [backend](https://github.com/rubenhig/ZombieBox-backend) (Nakama) lleva cuentas, amigos, salas y estadísticas. También se puede entrar en un servidor suelto por su dirección, sin cuenta.
+
+**De la sala a la partida** (`scripts/Online/`)
+
+1. `Online` guarda la sesión y la sala, y sigue conectado mientras se juega.
+2. `GameHost` es un servidor de partida en reserva (`--host`, `tools/host.sh`). Pregunta al backend cada segundo si hay algo que jugar y lo arranca con los mismos argumentos que se usarían a mano.
+3. La sala da a cada jugador un pase firmado. `NetworkSystem` lo comprueba antes de dejarle entrar: de él salen el nombre, el equipo y lo que puede llevar puesto.
+4. Al acabar, `GameHost` envía los resultados y se apaga; `tools/host.sh` arranca otro limpio.
+
+`tools/online.sh` lo prueba entero con un backend de usar y tirar.
 
 ### Principios
 
@@ -36,6 +45,7 @@ Hasta M8 los clientes se conectan por IP. El plan del backend está en [nakama-i
 | Armas | `scripts/Weapons/` | Datos, cadencia y daño. Valores en `resources/weapons/` |
 | Entidades | `scripts/Entities/` | Objetos del mundo con estado: Player, Enemy, Bullet |
 | Componentes | `scripts/Components/` | Piezas de una entidad: input, control, visuales |
+| Cuenta y salas | `scripts/Online/` | Sesión, amigos, sala, pases y servidores en reserva |
 | Netcode | `scripts/Netcode/` | Predicción, interpolación, historiales y mensajes |
 | Infraestructura | `scripts/Core/` | Conexión, reloj y utilidades |
 

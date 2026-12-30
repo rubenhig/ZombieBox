@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
 /// <summary>Abre y cierra conexiones. No sabe nada de la partida.</summary>
 public partial class NetworkSystem : Node
@@ -8,6 +9,10 @@ public partial class NetworkSystem : Node
     private const int RejectionSlots = 4;
     private const double ConnectTimeoutSeconds = 8;
     private const string Welcome = "ok";
+    /// <summary>Lo que se envía al entrar, además de la versión. Vacío en servidores sin salas.</summary>
+    private string _ticket = "";
+    /// <summary>Servidor de salas: con qué pase ha entrado cada uno.</summary>
+    public Dictionary<long, Ticket> Tickets { get; } = new();
 
     // Servidor: a quién se ha dejado entrar.
     private readonly HashSet<long> _accepted = new();
@@ -27,8 +32,17 @@ public partial class NetworkSystem : Node
         Scene.AuthCallback = Callable.From<int, byte[]>(OnAuthMessage);
         Scene.AuthTimeout = 5;
         Scene.PeerAuthenticating += OnAuthenticating;
-        Scene.PeerAuthenticationFailed += id => _accepted.Remove(id);
-        Multiplayer.PeerDisconnected += id => _accepted.Remove(id);
+        Scene.PeerAuthenticationFailed += id =>
+        {
+            _accepted.Remove(id);
+            Tickets.Remove(id);
+        };
+        Multiplayer.PeerDisconnected += id =>
+        {
+            _accepted.Remove(id);
+            // Después de que la partida haya apuntado sus resultados.
+            Callable.From(() => Tickets.Remove(id)).CallDeferred();
+        };
         Multiplayer.PeerConnected += id => GD.Print($"NetworkSystem: Peer connected: {id}");
         Multiplayer.PeerDisconnected += id => GD.Print($"NetworkSystem: Peer disconnected: {id}");
         Multiplayer.ConnectedToServer += () => GD.Print("NetworkSystem: Connected to server");
@@ -59,8 +73,10 @@ public partial class NetworkSystem : Node
         return true;
     }
 
-    public void StartClient(string address, int port)
+    /// <param name="ticket">El pase que da la sala, si se entra desde una.</param>
+    public void StartClient(string address, int port, string ticket = "")
     {
+        _ticket = ticket;
         IsDedicatedServer = false;
         Address = $"{address}:{port}";
         var peer = new ENetMultiplayerPeer();
@@ -88,7 +104,7 @@ public partial class NetworkSystem : Node
 
     private void OnAuthenticating(long id)
     {
-        if (!IsDedicatedServer) Scene.SendAuth((int)id, GameVersion.Current.ToUtf8Buffer());
+        if (!IsDedicatedServer) Scene.SendAuth((int)id, (_ticket == "" ? GameVersion.Current : $"{GameVersion.Current}\n{_ticket}").ToUtf8Buffer());
     }
 
     private void OnAuthMessage(int id, byte[] data)
@@ -101,13 +117,23 @@ public partial class NetworkSystem : Node
             return;
         }
 
+        string[] lines = text.Split('\n', 2);
+        text = lines[0];
+        Ticket ticket = GameHost.Current == null || lines.Length < 2 ? null : GameHost.Current.ReadTicket(lines[1]);
         string reason =
             text != GameVersion.Current ? $"Tu versión es la {text.Left(20)} y la del servidor, la {GameVersion.Current}. Descarga la misma versión." :
+            GameHost.Current != null && ticket == null ? "A esta partida se entra desde una sala." :
             _accepted.Count >= MaxPlayers ? "El servidor está lleno. Prueba dentro de un rato." : null;
         Scene.SendAuth(id, (reason ?? Welcome).ToUtf8Buffer());
         if (reason == null)
         {
             _accepted.Add(id);
+            if (ticket != null)
+            {
+                // La misma cuenta dos veces: se queda el último.
+                foreach (long old in Tickets.Where(t => t.Value.User == ticket.User).Select(t => t.Key).ToList()) Scene.DisconnectPeer((int)old);
+                Tickets[id] = ticket;
+            }
             Scene.CompleteAuth(id);
         }
         else GD.Print($"NetworkSystem: Rejected {id}: {reason}"); // se va él al leerlo; si no, caduca AuthTimeout
@@ -116,7 +142,7 @@ public partial class NetworkSystem : Node
     /// <summary>Por qué se volvió al menú. Se muestra una sola vez.</summary>
     public string TakeLeaveReason()
     {
-        string reason = _leaveReason;
+        string reason = _leaveReason.Trim();
         _leaveReason = "";
         return reason;
     }
@@ -133,6 +159,8 @@ public partial class NetworkSystem : Node
     {
         // Tras el primer motivo puede llegar además el de la desconexión.
         if (_leaveReason != "") return;
+        // Al acabar, el servidor se apaga: no es un fallo, se vuelve a la sala.
+        if (GetNode<Online>("/root/Online").Room is { Phase: "lobby" }) reason = " ";
         _leaveReason = reason;
         GD.Print($"NetworkSystem: Back to menu: {reason}");
         CallDeferred(nameof(Leave));

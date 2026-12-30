@@ -11,7 +11,11 @@ Necesitas la versión para tu sistema y la dirección del servidor. Os las pasa 
 2. La primera vez, macOS no lo dejará abrir porque no está firmado con una cuenta de Apple. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
 
 ## Entrar
-Escribe tu nombre, la dirección y el puerto (7777 si no te dicen otro) y pulsa **Jugar online**. La partida empieza con dos jugadores y se puede entrar a medias. El modo y el mapa se sortean cada vez.
+1. La primera vez, pulsa **Crear una cuenta** y elige el nombre que verán los demás. Si os han pasado una dirección de servidor, escríbela abajo.
+2. Uno pulsa **Crear sala** y pasa el código de cinco letras. Los demás lo escriben y pulsan **Unirse**. También se puede invitar a los amigos desde la sala.
+3. Quien ha creado la sala elige modo, mapa y límites, y pulsa **Empezar**. Al acabar volvéis todos a la sala.
+
+Para entrar en un servidor suelto, sin sala, usa **Conexión directa** con su dirección y puerto (7777 si no te dicen otro).
 
 | Control | Acción |
 |---|---|

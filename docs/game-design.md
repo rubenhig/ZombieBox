@@ -431,7 +431,7 @@ La meta-progresión existe para dar razones de volver, no para dar ventaja.
 
 **Personalización cosmética**: skins de personaje, colores, efectos visuales de disparo, emotes. Se desbloquean por jugar, por logros, por llegar a oleadas altas. No afectan al gameplay. De momento: ocho rastros de bala que dan algunos logros, y el nombre de cada logro como título en el marcador. Los personajes son libres para todos.
 
-El servidor decide quién consigue un logro. Hasta que haya cuentas se guardan en el ordenador de cada uno, donde se podrían modificar; por eso nunca darán ventaja.
+El servidor decide quién consigue un logro y lo guarda en su cuenta. Jugando sin conexión o por conexión directa se guardan aparte, en el ordenador, y no cuentan para la cuenta.
 
 **Estadísticas sociales**: kills totales, oleada récord, tiempo jugado. Pero sobre todo: estadísticas compartidas con amigos. "Jaime te ha revivido 47 veces. Tú a él, 3." "Tu equipo con Pablo tiene una media de oleada 22." Los números cuentan la historia de tu grupo.
 
