@@ -9,7 +9,6 @@ using ZombieBox.Netcode;
 /// </summary>
 public partial class SessionSystem : Node
 {
-    [Export] public WaveSystem WaveSystem { get; set; }
     [Export] public SpawnSystem SpawnSystem { get; set; }
 
     private readonly int _minPlayers = LaunchOptions.MinPlayers ?? 2;
@@ -21,6 +20,7 @@ public partial class SessionSystem : Node
     private ProjectileSystem _projectiles;
     private FogOverlay _fog;
     private EffectsSystem _effects;
+    public EnemySystem Enemies { get; private set; }
     public BarricadeSystem Barricades { get; private set; }
     public DecoySystem Decoys { get; private set; }
     public AlarmSystem Alarms { get; private set; }
@@ -136,6 +136,17 @@ public partial class SessionSystem : Node
         Netcode.Wounded += _effects.Wounded;
 
         SpawnSystem.Configure(_playersContainer, enemies);
+        Enemies = new EnemySystem
+        {
+            Name = "Enemies", Container = enemies, CurrentTick = () => Netcode.Tick, Playing = () => _gameState.CurrentState == global::GameState.Playing,
+            Targets = () => Players.Where(p => p.IsAlive),
+            Bite = (enemy, victim) => victim.TakeDamage(new DamageInfo(enemy.Kind.Damage, null, enemy.Position)),
+            Spit = (enemy, angle) => Netcode.FireFromEnemy(enemy, angle, GD.Load<WeaponData>("res://resources/weapons/spit.tres")),
+            Burst = enemy => enemy.TakeDamage(new DamageInfo(enemy.Health, null, enemy.Position)),
+        };
+        AddChild(Enemies);
+        // Hasta que el servidor diga dónde está, no se ve.
+        if (!NetworkUtils.IsServer()) enemies.ChildEnteredTree += node => ((Enemy)node).Visible = false;
         _projectiles.Configure(_playersContainer, enemies);
         _projectiles.Hit += OnBulletHit;
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
@@ -149,7 +160,6 @@ public partial class SessionSystem : Node
         AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
 
         _playersContainer.ChildEnteredTree += OnPlayerNodeAdded;
-        WaveSystem.WaveChanged += _hud.OnWaveChanged;
         _hud.RestartRequested += RequestRestart;
         _gameState.StateChanged += OnGameStateChanged;
         _gameState.SetupChanged += LoadSetup;
@@ -199,6 +209,8 @@ public partial class SessionSystem : Node
         GetNode("World/Level").AddChild(Level);
         Netcode.Visibility = _fog.Map = Decoys.Visibility = Alarms.Visibility = Level.Visibility;
         Barricades.Configure(Level);
+        Enemies.Configure(Level);
+        Netcode.MatesBlock = _projectiles.MatesBlock = Mode.MatesBlock;
         Netcode.Loaded = true;
         Decoys.Clear();
         Alarms.Clear();
@@ -334,7 +346,7 @@ public partial class SessionSystem : Node
     }
 
     /// <summary>Personas y los bots que completan la sala.</summary>
-    private int Participants => Mathf.Max(_connectedPeerIds.Count, Mode is ZombiesMode ? 0 : LaunchOptions.Bots);
+    private int Participants => Mathf.Max(_connectedPeerIds.Count, LaunchOptions.Bots);
     private bool EnoughPlayers => IsOffline || _connectedPeerIds.Count > 0 && Participants >= _minPlayers;
 
     /// <summary>Entra con la partida empezada.</summary>
@@ -494,7 +506,7 @@ public partial class SessionSystem : Node
     {
         Player player = _playersContainer.GetNodeOrNull<Player>(id.ToString()) ?? AddPlayer(id);
         if (_names.TryGetValue(id, out string name) || _bots.TryGetValue(id, out name)) player.DisplayName = name;
-        if (!Mode.HasTeams) player.Team = 0;
+        if (!Mode.HasTeams) player.Team = Mode.TeamOf(player);
         else if (player.Team == 0) player.Team = Players.Count(p => p.Team == 1) <= Players.Count(p => p.Team == 2) ? 1 : 2;
         if (_bots.ContainsKey(id) && player.Input.Controls is not BotControls)
         {
@@ -524,10 +536,20 @@ public partial class SessionSystem : Node
         if (!Mode.AllowsDamage) return;
         Node2D target = hit.Target;
         var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
-        bool wasAlive = target is Enemy && !target.IsQueuedForDeletion();
         if (target is Player { IsAlive: true, Invulnerable: false } victim && attacker != null) Log.Hit(attacker, victim, hit.Weapon, Netcode.Tick);
         if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(hit.Weapon.Damage, attacker, hit.Position, hit.Weapon));
-        if (wasAlive && target.IsQueuedForDeletion() && attacker != null) Mode.EnemyKilled(attacker);
+    }
+
+    /// <summary>Servidor: hace salir a un enemigo (ver EnemyKind).</summary>
+    public void SpawnEnemy(Vector2 at, int kind)
+    {
+        Enemy enemy = SpawnSystem.SpawnEnemy(at, kind);
+        enemy.AwakeTick = Netcode.Tick + EnemySystem.EmergeTicks;
+        enemy.Died += (dead, damage) =>
+        {
+            if (damage.Attacker != null) Mode.EnemyKilled(damage.Attacker, dead);
+            if (dead.Kind.Behaviour == EnemyBehaviour.Bomber) Explode(dead.Position, damage.Attacker, GD.Load<WeaponData>("res://resources/weapons/burst.tres"));
+        };
     }
 
     /// <summary>Servidor: daña a todo lo que haya cerca y no esté tras una pared, también a quien la provocó.</summary>
@@ -537,14 +559,10 @@ public partial class SessionSystem : Node
         if (!Mode.AllowsDamage) return;
         int DamageTo(Vector2 target) => Level.Visibility.LineOfSight(at, target) ? Blast.Damage(weapon, at.DistanceTo(target)) : 0;
         foreach (Player p in Players.Where(p => p.IsAlive).ToList())
-            if (DamageTo(p.Position) is > 0 and var damage && (attacker == null || p == attacker || Mode.CanHit(attacker.PeerId, p)))
+            if (DamageTo(p.Position) is > 0 and var damage && (attacker == null || p == attacker || weapon.HurtsMates || Mode.CanHit(attacker.PeerId, p)))
                 p.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
-        foreach (Enemy e in GetNode("World/Entities/Enemies").GetChildren().OfType<Enemy>().Where(e => !e.IsQueuedForDeletion()).ToList())
-        {
-            if (DamageTo(e.Position) is not (> 0 and var damage)) continue;
-            e.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
-            if (e.IsQueuedForDeletion() && attacker != null) Mode.EnemyKilled(attacker);
-        }
+        foreach (Enemy e in Enemies.All.ToList())
+            if (DamageTo(e.Position) is > 0 and var damage) e.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
         Netcode.DamageBarricadesAround(at, weapon, attacker?.PeerId ?? 0);
     }
 
@@ -621,9 +639,22 @@ public partial class SessionSystem : Node
             p.ZIndex = mate || p.Team != 0 && p != Viewed && !SeenByMe(p.Position, ProjectileSystem.PlayerRadius) ? FogOverlay.Layer + 1 : 0;
         }
 
+        foreach (Enemy e in Enemies.All)
+        {
+            if (!e.Visible) continue;
+            float clarity = ClarityAt(e.Position, e.Radius);
+            e.Modulate = new Color(1, 1, 1, clarity);
+            e.ZIndex = SeenByMe(e.Position, e.Radius) ? 0 : FogOverlay.Layer + 1;
+            // Los que no se ven los hace oír el servidor.
+            if (clarity > 0.3f && GD.Randf() < delta / GroanSeconds) Sound.PlayAt("groan", e.Position);
+        }
+
         if (Viewed is { } viewed && viewed != _cameraOwner && viewed.IsInsideTree()) SetUpCamera(viewed);
         if (IsInstanceValid(_camera) && Level?.Bounds is { } bounds) FitCamera(bounds);
     }
+
+    /// <summary>Cada cuánto gruñe un enemigo, de media.</summary>
+    private const float GroanSeconds = 6;
 
     /// <summary>Por los ojos de quién se ve: los de a quien se sigue y los de sus compañeros vivos.</summary>
     private IEnumerable<Player> Watching => Players.Where(p => p.IsAlive && p.Visible && Viewed?.IsMate(p) == true).Prepend(Viewed);

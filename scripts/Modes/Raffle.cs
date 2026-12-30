@@ -5,7 +5,7 @@ using System.Linq;
 /// <summary>Un mapa y para cuánta gente tiene buen tamaño.</summary>
 public record MapInfo(string Id, string Title, string Path, int MinPlayers, int MaxPlayers)
 {
-    public const string Warehouse = "warehouse", Arena = "arena";
+    public const string Warehouse = "warehouse", Laboratory = "laboratory";
 
     /// <summary>Los de jugador contra jugador: los que entran en el sorteo.</summary>
     public static readonly MapInfo[] Versus =
@@ -17,9 +17,11 @@ public record MapInfo(string Id, string Title, string Path, int MinPlayers, int 
         new("corridors", "Pasillos", "res://scenes/modes/Pasillos.tscn", 2, 4),
         new("crossing", "Cruce", "res://scenes/modes/Cruce.tscn", 2, 4),
     };
-    private static readonly MapInfo ZombieArena = new(Arena, "Arena", "res://scenes/modes/Arena01.tscn", 1, 4);
+    /// <summary>Los de zombis, y uno abierto y sin paredes para medir.</summary>
+    public static readonly MapInfo[] Coop = { new(Laboratory, "Laboratorio", "res://scenes/modes/Laboratorio.tscn", 1, 4) };
+    private static readonly MapInfo Open = new("arena", "Arena", "res://scenes/modes/Arena01.tscn", 1, 8);
 
-    public static MapInfo Get(string id) => id == Arena ? ZombieArena : Versus.FirstOrDefault(m => m.Id == id) ?? Versus[0];
+    public static MapInfo Get(string id) => Versus.Concat(Coop).Append(Open).FirstOrDefault(m => m.Id == id) ?? Versus[0];
 }
 
 /// <summary>A qué se juega: modo y mapa. Viaja en un solo texto para que lleguen siempre juntos.</summary>

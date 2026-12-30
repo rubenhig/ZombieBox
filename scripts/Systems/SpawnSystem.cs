@@ -71,7 +71,7 @@ public partial class SpawnSystem : Node
     /// Server-only.
     /// </summary>
     /// <returns>The spawned Enemy instance, or null if spawn failed.</returns>
-    public Enemy SpawnEnemy(Vector2 position)
+    public Enemy SpawnEnemy(Vector2 position, int kind)
     {
         if (!NetworkUtils.IsServer()) return null;
 
@@ -82,13 +82,12 @@ public partial class SpawnSystem : Node
         }
 
         Enemy enemy = EnemyScene.Instantiate<Enemy>();
-        enemy.Name = $"Enemy_{_nextEnemyId}";
+        enemy.Name = Enemy.NameFor(_nextEnemyId, kind);
         _nextEnemyId = _nextEnemyId % ushort.MaxValue + 1;
         enemy.Position = position;
 
         _enemiesContainer.AddChild(enemy, true);
 
-        GD.Print($"SpawnSystem: Spawned Enemy at {position}");
         return enemy;
     }
 

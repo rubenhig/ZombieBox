@@ -85,6 +85,8 @@ SOUNDS = {
     "rifle": (0.98, mix(0.8, (0, 1, shot(14000, 240, 0.7, 8)), (0.09, 0.35, noise(0.6, 200, 2200) * decay(0.6, 7)))),
     "explosion": (1, np.tanh(2 * mix(1.4, (0, 1, noise(0.3, 80, 5000) * decay(0.3, 12)), (0, 1.2, tone(0.7, 90, 24) * decay(0.7, 5)), (0.03, 0.9, noise(1.3, 30, 700) * decay(1.3, 4))))),
     "alarm": (0.7, mix(1.1, *[(i * 0.18, 0.7, (tone(0.15, 1180 if i % 2 else 1480) + 0.4 * tone(0.15, 2960)) * decay(0.15, 6)) for i in range(6)])),
+    "groan": (0.6, mix(0.9, (0, 1, np.tanh(3 * tone(0.85, 95, 62) * (1 + 0.6 * np.sin(2 * np.pi * 23 * t(0.85))) * np.sin(np.pi * t(0.85) / 0.85))), (0, 0.35, noise(0.85, 200, 900) * np.sin(np.pi * t(0.85) / 0.85)))),
+    "spit": (0.6, mix(0.3, (0, 1, noise(0.2, 300, 2200) * decay(0.2, 22)), (0, 0.8, tone(0.22, 420, 130) * decay(0.22, 16)))),
 }
 
 os.makedirs(OUT, exist_ok=True)

@@ -13,7 +13,7 @@ port="${PORT:-7820}"
 # Con tres bots por servidor hay impactos de sobra en medio minuto. Mapa abierto para que se vean.
 for rtt in ${RTTS:-50 100 150}; do
   port=$((port + 1))
-  common=(--port "$port" --sandbox --probe measure --sim-rtt "$rtt" --sim-jitter 5 --sim-loss 0.02 --mode zombies ${EXTRA:-})
+  common=(--port "$port" --sandbox --probe measure --sim-rtt "$rtt" --sim-jitter 5 --sim-loss 0.02 --mode deathmatch --map arena ${EXTRA:-})
   "$GODOT" --headless --path . -- --server --min-players 3 "${common[@]}" --seconds "$((seconds + 1))" >"$logs/$rtt-s" 2>&1 & pids+=($!)
   sleep 1
   for n in 1 2 3; do

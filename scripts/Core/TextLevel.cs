@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>
-/// Mapa escrito como texto en el inspector: # pared, S aparición, cualquier otra cosa suelo.
+/// Mapa escrito como texto en el inspector: # pared, S aparición, Z trampilla de enemigos, cualquier otra cosa suelo.
 /// Se ve también en el editor.
 /// </summary>
 [Tool]
@@ -27,8 +27,9 @@ public partial class TextLevel : Level
 
     private string[] Rows => _layout.Split('\n').Select(r => r.TrimEnd()).Where(r => r.Length > 0).ToArray();
 
-    public override IReadOnlyList<Vector2> PlayerSpawns => _spawns ??= FindSpawns();
-    private List<Vector2> _spawns;
+    public override IReadOnlyList<Vector2> PlayerSpawns => _spawns ??= Find('S');
+    public override IReadOnlyList<Vector2> EnemySpawns => _hatches ??= Find('Z');
+    private List<Vector2> _spawns, _hatches;
 
     public override Rect2? Bounds
     {
@@ -51,13 +52,13 @@ public partial class TextLevel : Level
 
     protected override IEnumerable<Rect2> Walls() => WallRects();
 
-    private List<Vector2> FindSpawns()
+    private List<Vector2> Find(char mark)
     {
         var result = new List<Vector2>();
         string[] rows = Rows;
         for (int y = 0; y < rows.Length; y++)
             for (int x = 0; x < rows[y].Length; x++)
-                if (rows[y][x] == 'S') result.Add(new Vector2(x + 0.5f, y + 0.5f) * Cell);
+                if (rows[y][x] == mark) result.Add(new Vector2(x + 0.5f, y + 0.5f) * Cell);
         return result;
     }
 
@@ -92,7 +93,19 @@ public partial class TextLevel : Level
             for (int x = 0; x < rows[y].Length; x++)
                 if (rows[y][x] != '#' && Tiles != null)
                     DrawTextureRectRegion(Tiles, new Rect2(x * Cell, y * Cell, Cell, Cell), new Rect2(FloorTile * Cell, new Vector2(Cell, Cell)), FloorTint);
+        foreach (Vector2 hatch in EnemySpawns) DrawHatch(hatch);
         if (Engine.IsEditorHint()) DrawWalls(this);
+    }
+
+    private void DrawHatch(Vector2 center)
+    {
+        DrawCircle(center, 27, new Color(0.13f, 0.1f, 0.1f));
+        DrawArc(center, 27, 0, Mathf.Tau, 32, WallEdge.Darkened(0.45f), 4);
+        for (int x = -16; x <= 16; x += 8)
+        {
+            float half = Mathf.Sqrt(25 * 25 - x * x);
+            DrawLine(center + new Vector2(x, -half), center + new Vector2(x, half), WallEdge.Darkened(0.55f), 3);
+        }
     }
 
     private void DrawWalls(CanvasItem target)

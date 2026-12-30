@@ -99,6 +99,12 @@ public partial class GameStateManager : Node
     [Export] public bool RoundOver { get; set; }
     [Export] public string RoundWinner { get; set; } = "";
 
+    // --- Zombies ---
+
+    [Export] public int Wave { get; set; }
+    /// <summary>Entre una oleada y la siguiente.</summary>
+    [Export] public bool Resting { get; set; }
+
     private Node _worldNode;
 
     // Called by SessionSystem to inject dependencies

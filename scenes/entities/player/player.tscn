@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://d0j2f7wylnxqe"]
+[gd_scene load_steps=12 format=3 uid="uid://d0j2f7wylnxqe"]
 
 [ext_resource type="Script" uid="uid://cxesdjnn247ut" path="res://scripts/Entities/Player.cs" id="1_gx2j3"]
 [ext_resource type="Script" uid="uid://cyb7hxdrvv15n" path="res://scripts/Components/PlayerInput.cs" id="3_input"]
@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://resources/weapons/machine_gun.tres" id="12_mg"]
 [ext_resource type="Resource" path="res://resources/weapons/shotgun.tres" id="13_shotgun"]
 [ext_resource type="Resource" path="res://resources/weapons/rifle.tres" id="14_rifle"]
+[ext_resource type="Resource" path="res://resources/weapons/spit.tres" id="15_spit"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 20.0
@@ -36,7 +37,7 @@ script = ExtResource("3_input")
 
 [node name="WeaponHolder" type="Node" parent="."]
 script = ExtResource("10_weapons")
-Weapons = [ExtResource("11_pistol"), ExtResource("12_mg"), ExtResource("13_shotgun"), ExtResource("14_rifle")]
+Weapons = [ExtResource("11_pistol"), ExtResource("12_mg"), ExtResource("13_shotgun"), ExtResource("14_rifle"), ExtResource("15_spit")]
 
 [node name="PlayerVisuals" type="Node" parent="." node_paths=PackedStringArray("PlayerRef", "VisualRoot", "Sprite")]
 script = ExtResource("7_visuals")

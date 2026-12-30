@@ -51,6 +51,9 @@ public partial class IntegrationProbe : Node
                 case "no-server": await NoServer(); break;
                 case "screens": await Screens(); break;
                 case "single": await SinglePlayer(); break;
+                case "z-server": await WavesServer(); break;
+                case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
+                case "screens-zombies": await ZombieScreens(); break;
                 case "measure": await Measure(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
             }
@@ -93,6 +96,57 @@ public partial class IntegrationProbe : Node
 
         await Until("desaparece quien se va", () => Session.Players.Count() == 1);
         await Until("ve el segundo final", () => State == GameState.GameOver, ZombiesEndTimeout);
+    }
+
+    /// <summary>Cuatro que se defienden. Se juega hasta que caen o hasta superar unas cuantas oleadas.</summary>
+    private async Task WavesServer()
+    {
+        await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+        int first = 0, kinds = 0, most = 0;
+        double until = Time.GetTicksMsec() / 1000.0 + (LaunchOptions.MatchSeconds ?? 60);
+        await Until("se juegan oleadas", () =>
+        {
+            if (first == 0) first = Session.GameState.Wave;
+            foreach (Enemy e in Session.Enemies.All) kinds |= 1 << Array.IndexOf(EnemyKind.All, e.Kind);
+            most = Math.Max(most, Session.Enemies.All.Count());
+            return State == GameState.GameOver || Time.GetTicksMsec() / 1000.0 > until;
+        }, 180);
+        GD.Print($"RESULT server {Session.Netcode.Stats}");
+        GD.Print($"OLEADAS de {first} a {Session.GameState.Wave}, hasta {most} a la vez, tipos {Convert.ToString(kinds, 2)}, bajas {string.Join(" ", Session.Players.Select(p => $"{p.Kills}/{p.Deaths}/{p.Points}"))}");
+        Check("caen enemigos y dan puntos", Session.Players.Sum(p => p.Kills) > 0 && Session.Players.All(p => p.Points >= p.Kills * 60));
+        await Until("se van todos", () => State == GameState.WaitingToStart, 60);
+    }
+
+    private async Task WavesClient()
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
+        await Until("veo la oleada", () => Session.GameState.Wave > 0);
+        await Until("veo enemigos", () => Session.Enemies.All.Any(e => e.Visible));
+        bool hidden = false, inside = false;
+        double until = Time.GetTicksMsec() / 1000.0 + LaunchOptions.Seconds;
+        await Until("juego un rato", () =>
+        {
+            hidden |= Session.Enemies.All.Any(e => !e.Visible);
+            inside |= Session.Enemies.All.Any(e => e.Visible && Session.Level.Visibility.IsInsideWall(e.Position));
+            return State == GameState.GameOver || Time.GetTicksMsec() / 1000.0 > until;
+        }, 120);
+        GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
+        Check("no recibo a ningún enemigo oculto", hidden && Session.Netcode.Stats.Leaks == 0);
+        Check("ninguno atraviesa paredes", !inside);
+    }
+
+    /// <summary>Lo que se ve en Zombies.</summary>
+    private async Task ZombieScreens()
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
+        await Seconds(1.5);
+        await Shot("zombies-inicio");
+        await Until("me rodean", () => Session.Enemies.All.Count(e => e.Visible && e.Modulate.A > 0.8f && e.Position.DistanceTo(Me.Position) < 500) >= 4, 60);
+        await Shot("zombies-oleada");
+        await Until("acaba", () => State == GameState.GameOver, 180);
+        await Seconds(0.5);
+        await Shot("zombies-final");
     }
 
     private async Task MovesAndSeesOther()
@@ -480,7 +534,7 @@ public partial class IntegrationProbe : Node
         Vector2 start = Me.GlobalPosition;
         await Until("me muevo", () => Me.GlobalPosition.DistanceTo(start) > 100);
         await Until("disparo y mato", () => Me.Kills > 0);
-        await Until("cambio de arma", () => { ((BotControls)Me.Input.Controls).SwitchWeapon = Me.Weapons.Index == 0; return Me.Weapons.Index == 1; });
+        Check("gano puntos", Me.Points > 0);
     }
 
     private async Task Until(string what, Func<bool> condition, double timeout = StepTimeout)

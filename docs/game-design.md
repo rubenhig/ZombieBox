@@ -323,7 +323,7 @@ El momento: el portador se asusta, sale corriendo, y deja a los demás a ciegas 
 
 ### 6.9 Entre Oleadas
 
-Pausa de 3-5 segundos. Los jugadores pueden reposicionarse, comprar en wall buys y perk machines, y prepararse para la siguiente oleada. De momento no hay mecánica activa entre oleadas. En el futuro se contempla añadir votación de suministros o elección de mejoras.
+Pausa de 6 segundos. Quien sigue en pie recupera un corazón y quien había muerto vuelve. Los jugadores pueden reposicionarse, comprar en wall buys y perk machines, y prepararse para la siguiente oleada. De momento no hay mecánica activa entre oleadas. En el futuro se contempla añadir votación de suministros o elección de mejoras.
 
 ### 6.10 Enemigos
 
@@ -339,7 +339,19 @@ Los enemigos son experimentos fallidos liberados en la caja. Cada tipo tiene un 
 | **Demonio** | Mantiene distancia y dispara proyectiles | 2 golpes | Te obliga a moverte, no puedes campear |
 | **Explosivo** | Carga directo hacia ti y explota al llegar | 1 golpe | Daño masivo de área. Si lo matas cerca, también explota |
 
-> *Pendiente de definir en implementación: puntos que otorga cada tipo de enemigo, cantidad de enemigos por oleada, fórmula de escalado.*
+| Enemigo | Vida | Velocidad (jugador: 240) | Mordisco | Puntos |
+|---|---|---|---|---|
+| Zombi | 26 | 115 | 1 corazón | 60 |
+| Corredor | 26 | 225 | 1 corazón | 80 |
+| Tanque | 340 | 80 | 2 corazones | 250 |
+| Demonio | 68 | 130 | 1 corazón, a distancia | 130 |
+| Explosivo | 26 | 170 | Hasta 2 corazones, en 150 px | 100 |
+
+**Salen del suelo** por trampillas a la vista, lejos de los jugadores y solo donde se pueda llegar a alguien. Tardan un momento en moverse. **Rodean las paredes** y no muerden dos a la vez al mismo jugador: estar rodeado es grave, pero deja medio segundo para salir. Estorban el paso.
+
+**Cuántos**: `(4 + 2,5 × oleada) × (0,5 + 0,5 × jugadores)`, con 40 a la vez como mucho. Los números están en `scripts/Zombies/EnemyKind.cs` y `WavePlan.cs`.
+
+**Niebla**: como en los demás modos, y se comparte lo que ven los compañeros. A los que vienen por detrás no se les ve, pero se les oye. El servidor no envía a los que nadie ve.
 
 #### Curva de aparición
 

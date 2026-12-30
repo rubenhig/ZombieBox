@@ -27,7 +27,6 @@ public partial class HUD : CanvasLayer
     private int _lastHealth;
     private string _killer;
     private double _deadFor;
-    private int _wave;
 
     public void Bind(SessionSystem session) => _session = session;
 
@@ -102,8 +101,6 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     public void ShowHit() => _crosshair.Hit();
 
-    public void OnWaveChanged(int wave) => _wave = wave;
-
     public void ShowKill(string killer, string victim, string weapon, bool isMe)
     {
         if (isMe) _killer = killer;
@@ -135,7 +132,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         int tick = _session.Netcode.Tick;
 
         int seconds = _session.GameState.SecondsLeft;
-        _time.Text = seconds >= 0 ? $"{seconds / 60}:{seconds % 60:00}" : $"Oleada {_wave}";
+        _time.Text = seconds >= 0 ? $"{seconds / 60}:{seconds % 60:00}" : _session.GameState.Wave > 0 ? $"Oleada {_session.GameState.Wave}" : "";
         _time.Modulate = seconds is >= 0 and <= 30 && mode.CanShoot(tick) ? Ui.Danger : Colors.White;
         // La carta, en grande mientras se puede leer con calma y después solo su nombre.
         bool reading = !mode.CanShoot(tick);
@@ -150,7 +147,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             ? $"Tu equipo {mode.TeamScore(me.Team)}  ·  Rivales {mode.TeamScore(3 - me.Team)}   a {_session.ScoreLimit} {mode.ScoreName}"
             : versus
             ? $"{ranking.IndexOf(me) + 1}.º de {ranking.Count}   {mode.Score(me)}{(_session.ScoreLimit > 0 ? $" / {_session.ScoreLimit}" : "")} {mode.ScoreName}"
-            : $"{me.Kills} bajas";
+            : $"{me.Points} puntos";
 
         // La mirilla sustituye al cursor, salvo encima de botones o paneles.
         bool aiming = playing && me.IsAlive && !_pause.Visible && GetViewport().GuiGetHoveredControl() == null;
@@ -194,7 +191,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             _next.Text = nextIn >= 0 ? $"Siguiente partida ({nextIn})" : "Revancha";
             bool tie = ranking.Count > 1 && mode.Score(ranking[0]) == mode.Score(ranking[1]) && ranking[0].Deaths == ranking[1].Deaths;
             int ahead = mode.HasTeams && me.Team != 0 ? mode.TeamScore(me.Team) - mode.TeamScore(3 - me.Team) : 0;
-            _resultsTitle.Text = mode.HasTeams ? ahead == 0 ? "Empate" : ahead > 0 ? "¡Gana tu equipo!" : "Gana el equipo rival" : !versus ? $"Habéis llegado a la oleada {_wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
+            _resultsTitle.Text = mode.HasTeams ? ahead == 0 ? "Empate" : ahead > 0 ? "¡Gana tu equipo!" : "Gana el equipo rival" : !versus ? $"Habéis llegado a la oleada {_session.GameState.Wave}" : tie ? "Empate" : ranking[0] == me ? "¡Has ganado!" : $"Gana {ranking[0].DisplayName}";
         }
     }
 

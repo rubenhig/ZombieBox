@@ -60,6 +60,9 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Rondas ganadas, en los modos que las tienen.</summary>
     [Export] public int Wins { get => _wins; set { _wins = value; EmitSignal(SignalName.ScoreChanged); } }
 
+    /// <summary>Lo que tiene para gastar en la partida, en los modos con compras.</summary>
+    [Export] public int Points { get; set; }
+
     /// <summary>Objetos que lleva y cuántos le quedan.</summary>
     public Pockets Pockets { get; set; }
     [Export] public int PackedPockets { get => Pockets.Pack(); set => Pockets = Pockets.Unpack(value); }
@@ -105,6 +108,7 @@ public partial class Player : CharacterBody2D, IDamageable
         Kills = 0;
         Deaths = 0;
         Wins = 0;
+        Points = 0;
         Weapons.Carried = NextLoadout;
         Weapons.Reset();
         Respawn(position, 0);

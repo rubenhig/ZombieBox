@@ -35,6 +35,9 @@ public partial class WeaponData : Resource
     public float Range => BulletSpeed * RangeSeconds;
     /// <summary>Si explota, hasta dónde alcanza.</summary>
     [Export] public float BlastRadius { get; set; }
+    /// <summary>Si su explosión alcanza también a los compañeros, aunque el modo no permita dañarlos.</summary>
+    [Export] public bool HurtsMates { get; set; }
+    [Export] public Color BulletColor { get; set; } = new(1f, 0.9f, 0.35f);
     public int CooldownTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / ShotsPerSecond);
     public int ReloadTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * ReloadSeconds);
     public int LifetimeTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * RangeSeconds);
