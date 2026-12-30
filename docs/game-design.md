@@ -169,6 +169,20 @@ Armas repartidas por el mapa, equipos, progresión y matchmaking.
 | **Empate** | Si caen a la vez, nadie puntúa |
 | **Al caer** | Sigues la ronda con la vista de alguien vivo, y una ventana repite sin niebla cómo te han eliminado, tal como lo vio quien lo hizo. Se quita con un clic |
 
+#### Cartas
+
+La primera ronda es normal. En cada una de las siguientes hay un 50 % de que salga una carta, que cambia una regla para todos y se anuncia durante la preparación. No sale dos veces seguidas la misma.
+
+| Carta | Qué cambia |
+|---|---|
+| **Solo pistolas**, **Escopetas**, **Duelo a distancia** | Todos con esa arma (pistola, escopeta o rifle) |
+| **A oscuras** | Solo se ve a 420 px. El servidor no envía a quien está más lejos |
+| **Manos vacías** / **Doble ración** | Sin objetos, o el doble |
+| **Con prisa** | La caja tarda un 40 % menos en cerrarse |
+| **De cristal** | Todos empiezan con la mitad de vida |
+
+Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo. `--card dark` la fija para probarla.
+
 ### 5.5 Objetos
 
 **Cada uno lleva dos**, elegidos en «Personalizar» igual que las armas. Todos se usan igual: una tecla (1 o 2) enseña dónde quedará y un clic lo coloca. Se reponen en cada ronda.

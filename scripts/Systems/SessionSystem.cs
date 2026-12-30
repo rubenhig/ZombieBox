@@ -192,6 +192,7 @@ public partial class SessionSystem : Node
         Setup = MatchSetup.Parse(setup);
         Mode = GameMode.Create(Setup.Mode, this);
         Netcode.IsRival = Mode.CanHit;
+        Netcode.SightRange = _fog.SightRange = () => Mode.Card.SightRange;
         _projectiles.CanHit = LaunchOptions.Sandbox ? (_, _) => true : Mode.CanHit;
         Level?.QueueFree();
         Level = GD.Load<PackedScene>(MapInfo.Get(Setup.Map).Path).Instantiate<Level>();
@@ -401,6 +402,7 @@ public partial class SessionSystem : Node
         Decoys.Clear();
         Alarms.Clear();
         Log.Start(Netcode.Tick);
+        Mode.Prepare();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
         FillWithBots();
@@ -427,8 +429,10 @@ public partial class SessionSystem : Node
         foreach (Player player in players)
         {
             Log.Born(player, Netcode.Tick);
+            ChooseLoadout(player);
             player.Respawn(Mode.SpawnPosition(player), 0);
             FillPockets(player);
+            player.Health = Mode.Card.Health;
         }
     }
 
@@ -498,11 +502,15 @@ public partial class SessionSystem : Node
             player.Input.Controls = controls;
             Netcode.AddBot((int)id, controls);
         }
-        player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(id, out var choice) ? choice.Loadout : _bots.ContainsKey(id) ? RandomLoadout() : Loadout.Default);
+        ChooseLoadout(player);
         Log.Born(player, Netcode.Tick);
         player.ResetForMatch(Mode.SpawnPosition(player));
         FillPockets(player);
+        player.Health = Mode.Card.Health;
     }
+
+    private void ChooseLoadout(Player player) =>
+        player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(player.PeerId, out var choice) ? choice.Loadout : _bots.ContainsKey(player.PeerId) ? RandomLoadout() : Loadout.Default);
 
     private void FillPockets(Player player)
     {
@@ -630,7 +638,7 @@ public partial class SessionSystem : Node
         float best = 0;
         foreach (Player w in Watching)
         {
-            float clarity = w == Viewed ? _fog.ClarityAt(at) : Gaze.Clarity(w.Position, w.Rotation, at);
+            float clarity = w == Viewed ? _fog.ClarityAt(at) : Gaze.Clarity(w.Position, w.Rotation, at, Mode.Card.SightRange);
             if (clarity > best && (margin is not { } m || Level.Visibility.CanSee(w.Position, at, 0, m))) best = clarity;
         }
         return best;

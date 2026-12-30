@@ -29,6 +29,8 @@ public static class LaunchOptions
     public static int? KillLimit => Whole("--kill-limit");
     /// <summary>Último en pie: rondas para ganar y segundos que tarda la caja en cerrarse.</summary>
     public static int? Rounds => Whole("--rounds");
+    /// <summary>Carta fija para todas las rondas, para probarla (ver RoundCard).</summary>
+    public static string Card => Value("--card");
     public static int? RoundSeconds => Whole("--round-seconds");
     public static int? MatchSeconds => Whole("--match-seconds");
     public static int? MinPlayers => Whole("--min-players");

@@ -24,6 +24,8 @@ public abstract class GameMode
     public abstract string Summary { get; }
     public virtual string DefaultMap => MapInfo.Warehouse;
     public abstract bool CanHit(int shooter, Player victim);
+    /// <summary>Justo antes de colocar a los jugadores al empezar una partida.</summary>
+    public virtual void Prepare() { }
     public abstract void Begin();
     public abstract bool IsOver { get; }
 
@@ -49,6 +51,8 @@ public abstract class GameMode
     public virtual Player Spectated(Player dead) => dead;
     /// <summary>Zona en la que no se pierde vida, o null si es todo el mapa.</summary>
     public virtual Rect2? SafeArea(int tick) => null;
+    /// <summary>La regla especial de esta ronda, en los modos que las tienen.</summary>
+    public virtual RoundCard Card => RoundCard.None;
     /// <summary>Cuántas veces se llenan los bolsillos en cada ronda. 0 si el modo no usa objetos.</summary>
     public virtual int ItemRefills => 0;
     /// <summary>Con qué se empieza si aquí no vale lo que cada uno haya elegido.</summary>

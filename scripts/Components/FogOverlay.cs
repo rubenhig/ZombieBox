@@ -22,6 +22,8 @@ uniform float half_angle;
 uniform float side;
 uniform float near;
 uniform float near_share;
+uniform float range;
+uniform float range_share;
 varying vec2 place;
 void vertex() { place = VERTEX; }
 void fragment() {
@@ -29,11 +31,15 @@ void fragment() {
     float far = length(offset);
     float angle = acos(clamp(dot(offset / max(far, 0.001), forward), -1.0, 1.0));
     float unseen = smoothstep(half_angle - side, half_angle, angle) * smoothstep(near * near_share, near, far);
+    if (range > 0.0) unseen = max(unseen, smoothstep(range * range_share, range, far));
     COLOR = vec4(darkness.rgb, darkness.a * max(COLOR.a, unseen));
 }";
 
     public VisibilityMap Map { get; set; }
     public Func<Player> Viewed { get; set; } = () => null;
+
+    /// <summary>Hasta dónde se ve, o 0 sin límite.</summary>
+    public Func<float> SightRange { get; set; } = () => 0;
 
     // Godot dibuja al personaje entre dos ticks; la niebla debe salir de ese mismo punto.
     private Vector2 _previous, _current;
@@ -45,7 +51,7 @@ void fragment() {
     private bool Active => Map is { HasWalls: true } && Viewed() != null;
 
     /// <summary>Con qué claridad se ve ese punto según hacia dónde se mira, sin contar paredes.</summary>
-    public float ClarityAt(Vector2 position) => Active ? Gaze.Clarity(Eyes, _facing, position) : 1;
+    public float ClarityAt(Vector2 position) => Active ? Gaze.Clarity(Eyes, _facing, position, SightRange()) : 1;
 
     public override void _Ready()
     {
@@ -57,6 +63,7 @@ void fragment() {
         _gaze.SetShaderParameter("darkness", Darkness);
         _gaze.SetShaderParameter("side", Mathf.DegToRad(Gaze.SideDegrees));
         _gaze.SetShaderParameter("near_share", Gaze.NearShare);
+        _gaze.SetShaderParameter("range_share", Gaze.RangeShare);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -83,6 +90,7 @@ void fragment() {
         _gaze.SetShaderParameter("eyes", Eyes);
         _gaze.SetShaderParameter("forward", Vector2.FromAngle(_facing));
         _gaze.SetShaderParameter("half_angle", degrees >= 360 ? 100 : Mathf.DegToRad(degrees / 2));
+        _gaze.SetShaderParameter("range", SightRange());
         _gaze.SetShaderParameter("near", GameSettings.Current.VisionNear);
 
         List<Vector2> edge = Map.Polygon(Eyes);

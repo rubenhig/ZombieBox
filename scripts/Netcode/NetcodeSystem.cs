@@ -73,6 +73,8 @@ namespace ZombieBox.Netcode
         /// lo que llegara antes se perdería al cargar el mapa.
         /// </summary>
         public bool Loaded { get; set; }
+        /// <summary>Hasta dónde se ve en esta ronda, o 0 sin límite.</summary>
+        public Func<float> SightRange { get; set; } = () => 0;
 
         public int Tick { get => _clock.Tick; private set => _clock.Tick = value; }
         private readonly ClientClock _clock = new();
@@ -554,6 +556,7 @@ namespace ZombieBox.Netcode
                 List<Player> eyes = Eyes(peer);
                 Player viewer = eyes.FirstOrDefault();
                 w.Write(viewer?.PeerId ?? 0);
+                w.Write((byte)_gameState.Card);
                 var seen = players.Where(p => eyes.Contains(p) || AnyCanSee(eyes, p.Position)).ToList();
                 w.Write((byte)seen.Count);
                 foreach (Player p in seen)
@@ -576,7 +579,7 @@ namespace ZombieBox.Netcode
 
         /// <summary>Ni paredes de por medio ni a la espalda. En un mapa sin paredes no hay niebla.</summary>
         private bool Sees(Vector2 eyes, float facing, Vector2 target, float viewerMargin, float targetMargin) =>
-            !Visibility.HasWalls || Gaze.Reaches(eyes, facing, target) && Visibility.CanSee(eyes, target, viewerMargin, targetMargin);
+            !Visibility.HasWalls || Gaze.Reaches(eyes, facing, target, SightRange()) && Visibility.CanSee(eyes, target, viewerMargin, targetMargin);
 
         // Los enemigos se envían todos: el mapa de Zombies aún no tiene paredes (M5).
         private List<byte[]> WriteEnemies()
@@ -661,6 +664,7 @@ namespace ZombieBox.Netcode
             _latestSnapshot = tick;
             _margin = r.ReadInt16();
             ViewedId = r.ReadInt32();
+            bool sameCard = r.ReadByte() == _gameState.Card;
             Stats.Snapshots++;
 
             var received = new Dictionary<int, Vector2>();
@@ -687,11 +691,11 @@ namespace ZombieBox.Netcode
                 if (player != null) player.Visuals.RemoteReloading = (state & ReloadingFlag) != 0;
                 History(_remotePlayers, id).Record(tick, position, rotation);
             }
-            RecordHidden(tick, received, eyes);
+            RecordHidden(tick, received, eyes, sameCard);
         }
 
         /// <summary>Quien no viene en el snapshot está oculto. Comprueba de paso que el servidor no enseña de más.</summary>
-        private void RecordHidden(int tick, Dictionary<int, Vector2> received, List<(Vector2 Position, float Facing)> eyes)
+        private void RecordHidden(int tick, Dictionary<int, Vector2> received, List<(Vector2 Position, float Facing)> eyes, bool sameCard)
         {
             int me = Multiplayer.GetUniqueId();
             foreach (Player player in _players.GetChildren().OfType<Player>())
@@ -703,7 +707,8 @@ namespace ZombieBox.Netcode
             // Con las barricadas de ese tick, que es con las que decidió el servidor.
             Barricades.SetTick(tick);
             // En el sorteo el mapa ya es otro y las posiciones que llegan son las de la partida anterior.
-            if (Playing && received.ContainsKey(ViewedId))
+            // Ni se puede juzgar con las reglas de otra ronda: la carta llega por separado.
+            if (Playing && sameCard && received.ContainsKey(ViewedId))
             {
                 int leaks = received.Count(r => !eyes.Any(e => e.Position == r.Value || CanSee(e.Position, e.Facing, r.Value)));
                 if (leaks > 0) GD.Print($"FUGA tick={tick} ronda={_gameState.RoundStart} estado={_gameState.CurrentState} partida={_gameState.Setup} ojos={string.Join(" ", eyes)} otros={string.Join(" ", received.Values)}");

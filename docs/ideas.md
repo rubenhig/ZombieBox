@@ -30,7 +30,7 @@ Si hay varios objetos: barra de 3 huecos (teclas 1, 2 y 3) y el mismo gesto para
 | **La caja se encoge** al final de la ronda, para que nadie se esconda siempre | Núcleo |
 | **Jaulas** que cualquiera puede abrir para soltar zombis | Segunda tanda |
 | **Repetición de la muerte** desde arriba y sin niebla | Hecha, en Último en pie: a quien reaparece le diría dónde buscar a su rival |
-| **Carta por ronda**: «a oscuras», «doble de zombis», «solo pistola» | Más adelante |
+| **Carta por ronda**: «a oscuras», «solo pistola» | Hecha en Último en pie. Para Zombies, pendiente |
 | **Traidor** e **Infección** ([GDD 7.2](./game-design.md)) | Más adelante |
 | Rondas a una vida, zona central que controlar, botín en el centro, cebo para la horda, zombi dormido, fantasma que hace un ruido, el que pierde la ronda elige el cambio del mapa | Sin priorizar |
 
