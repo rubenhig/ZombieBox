@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponData.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Rifle"
+Description = "Dos tiros bastan, pero hay que pararse a apuntar"
+Damage = 70
+ShotsPerSecond = 0.9
+BulletSpeed = 1700.0
+MovingSpreadDegrees = 14.0
+MagazineSize = 4
+ReloadSeconds = 2.3
+Pose = "machine"
+Sound = "rifle"
+BarrelLength = 17.0
+BarrelWidth = 4.0
+BarrelColor = Color(0.16, 0.18, 0.2, 1)

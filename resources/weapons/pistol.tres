@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Pistola"
+Description = "Fiable y precisa, sin sorpresas"
 Damage = 34
 ShotsPerSecond = 4.0
 BulletSpeed = 900.0

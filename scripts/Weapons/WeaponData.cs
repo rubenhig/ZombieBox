@@ -5,7 +5,13 @@ using Godot;
 public partial class WeaponData : Resource
 {
     [Export] public string DisplayName { get; set; } = "";
+    [Export] public string Description { get; set; } = "";
+    /// <summary>Si se puede llevar de casa. Las demás solo se consiguen en la partida.</summary>
+    [Export] public bool Selectable { get; set; } = true;
+    /// <summary>El daño de cada proyectil.</summary>
     [Export] public int Damage { get; set; } = 10;
+    /// <summary>Proyectiles por disparo, repartidos por el ángulo de dispersión.</summary>
+    [Export] public int Pellets { get; set; } = 1;
     [Export] public float ShotsPerSecond { get; set; } = 4;
     [Export] public float BulletSpeed { get; set; } = 900;
     /// <summary>Desvío máximo a cada lado, en grados.</summary>
@@ -20,6 +26,13 @@ public partial class WeaponData : Resource
     [Export] public string Sound { get; set; } = "pistol";
     [Export] public string Pose { get; set; } = "gun";
 
+    // Cañón añadido al dibujo, para distinguir de lejos qué arma lleva cada uno.
+    [Export] public float BarrelLength { get; set; }
+    [Export] public float BarrelWidth { get; set; }
+    [Export] public Color BarrelColor { get; set; } = Colors.Black;
+
+    /// <summary>Hasta dónde llega, en píxeles.</summary>
+    public float Range => BulletSpeed * RangeSeconds;
     public int CooldownTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / ShotsPerSecond);
     public int ReloadTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * ReloadSeconds);
     public int LifetimeTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * RangeSeconds);

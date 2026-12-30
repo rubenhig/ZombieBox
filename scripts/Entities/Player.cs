@@ -34,7 +34,9 @@ public partial class Player : CharacterBody2D, IDamageable
         set
         {
             if (_health == value) return;
+            bool reborn = _health <= 0;
             _health = value;
+            if (reborn && IsAlive) Weapons?.Refill(); // también en su dueño, que lleva su propia cuenta
             Visible = IsAlive;
             Solid = IsAlive; // un muerto no estorba
             EmitSignal(SignalName.HealthChanged, _health);
@@ -58,6 +60,17 @@ public partial class Player : CharacterBody2D, IDamageable
     [Export] public int Barricades { get; set; }
     [Export] public int Decoys { get; set; }
     public int Stock(Item item) => item switch { Item.Barricade => Barricades, Item.Decoy => Decoys, _ => 0 };
+
+    /// <summary>Las armas que lleva, en un número (ver Loadout).</summary>
+    [Export]
+    public int PackedLoadout
+    {
+        get => Weapons?.Carried.Pack() ?? 0;
+        set { if (Weapons != null) Weapons.Carried = Loadout.Unpack(value); }
+    }
+
+    /// <summary>Servidor: lo que ha elegido llevar. Se aplica al aparecer, no en mitad de una vida.</summary>
+    public Loadout NextLoadout { get; set; } = Loadout.Default;
 
     public bool IsAlive => _health > 0;
 
@@ -89,6 +102,7 @@ public partial class Player : CharacterBody2D, IDamageable
         Kills = 0;
         Deaths = 0;
         Wins = 0;
+        Weapons.Carried = NextLoadout;
         Weapons.Reset();
         Respawn(position, 0);
     }
@@ -97,6 +111,7 @@ public partial class Player : CharacterBody2D, IDamageable
     {
         Position = position;
         Velocity = Vector2.Zero;
+        Weapons.Carried = NextLoadout;
         Weapons.Refill();
         _invulnerableTicks = invulnerableTicks;
         Invulnerable = invulnerableTicks > 0;

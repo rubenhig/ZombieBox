@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponData.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Escopeta"
+Description = "Letal de cerca, inútil de lejos"
+Damage = 13
+Pellets = 8
+ShotsPerSecond = 1.1
+BulletSpeed = 850.0
+SpreadDegrees = 9.0
+MovingSpreadDegrees = 3.0
+MagazineSize = 5
+ReloadSeconds = 2.2
+RangeSeconds = 0.42
+Pose = "machine"
+Sound = "shotgun"
+BarrelLength = 7.0
+BarrelWidth = 7.0
+BarrelColor = Color(0.42, 0.26, 0.14, 1)

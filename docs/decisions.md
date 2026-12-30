@@ -162,6 +162,8 @@ La vida pasa a una escala de **100**. Con 3 puntos no se puede diferenciar armas
 |------|------|----------|------|------------|----------|---------|---------|
 | Pistola | 34 | 4 por segundo | 900 px/s | 0 / 3 grados | 8 | 1,1 s | 3 impactos, 0,5 s |
 | Metralleta | 13 | 9 por segundo, automática | 800 px/s | 2 / 11 grados | 24 | 1,9 s | 8 impactos, 0,8 s |
+| Escopeta | 13 × 8 | 1,1 por segundo | 850 px/s, llega a 357 px | 9 / 12 grados | 5 | 2,2 s | 1 disparo a quemarropa, 2 a media distancia |
+| Rifle | 70 | 0,9 por segundo | 1700 px/s | 0 / 14 grados | 4 | 2,3 s | 2 impactos, 1,1 s |
 
 La pistola premia la puntería; la metralleta perdona fallos. La munición total es infinita, pero hay cargador y recarga, y moverse abre la dispersión.
 

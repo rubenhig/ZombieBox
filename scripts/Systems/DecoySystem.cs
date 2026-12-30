@@ -8,6 +8,8 @@ public class Decoy
 {
     public int Id, StartTick;
     public Vector2 Position;
+    /// <summary>Servidor: el arma que imita, la que llevaba en la mano quien lo lanzó.</summary>
+    public int Weapon;
     /// <summary>Servidor: quién lo ve o lo ha visto, y sabe que es falso.</summary>
     public readonly HashSet<int> KnownBy = new();
 }
@@ -59,7 +61,9 @@ public partial class DecoySystem : Node2D
     public Decoy Throw(Player player, int tick)
     {
         Thrown++;
-        return Set(++_nextId, Landing(player), tick + LandTicks);
+        Decoy decoy = Set(++_nextId, Landing(player), tick + LandTicks);
+        decoy.Weapon = player.Weapons.Index;
+        return decoy;
     }
 
     /// <summary>Servidor: ruidos de este tick, con su sitio y si son un disparo.</summary>

@@ -43,6 +43,8 @@ public partial class SessionSystem : Node
     private bool UsesRaffle => !IsOffline && LaunchOptions.Mode == null;
     private readonly System.Random _random = new();
     private RaffleScreen _raffle;
+    /// <summary>Servidor: armas y personaje que prefiere cada uno.</summary>
+    private readonly Dictionary<long, (Loadout Loadout, int Skin)> _choices = new();
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
     public MatchLog Log { get; } = new();
@@ -65,6 +67,8 @@ public partial class SessionSystem : Node
         _hud = GetNode<HUD>("UI/HUD");
         _hud.Bind(this);
         _lobbyScreen = GetNode<LobbyScreen>("UI/LobbyScreen");
+        _lobbyScreen.Changed = SendChoicesIfOnline;
+        _hud.LoadoutChanged = SendChoicesIfOnline;
         _raffle = new RaffleScreen { Name = "RaffleScreen" };
         _raffle.Bind(this);
         GetNode("UI").AddChild(_raffle);
@@ -180,6 +184,7 @@ public partial class SessionSystem : Node
         {
             _greeted = true;
             RpcId(1, nameof(ServerSetName), MyName);
+            SendChoices();
             Tuning.AskForValues();
         }
         GD.Print($"SessionSystem: Setup {Setup}");
@@ -204,6 +209,42 @@ public partial class SessionSystem : Node
         UpdateLobby();
     }
 
+    /// <summary>Cuenta al servidor qué personaje y armas quiero. Los bots de prueba las eligen al azar.</summary>
+    public void SendChoices()
+    {
+        (Loadout loadout, int skin) = LaunchOptions.Bot ? (RandomLoadout(), 0) : (PlayerSettings.Loadout, PlayerSettings.Skin);
+        RpcId(1, nameof(ServerSetChoices), loadout.Pack(), skin);
+    }
+
+    /// <summary>Si aún se está conectando no hace falta: se envía al entrar.</summary>
+    private void SendChoicesIfOnline()
+    {
+        if (_greeted || NetworkUtils.IsServer()) SendChoices();
+    }
+
+    private Loadout RandomLoadout()
+    {
+        int[] two = Enumerable.Range(0, LoadoutScreen.Catalog.Length).Where(i => LoadoutScreen.Catalog[i].Selectable).OrderBy(_ => _random.Next()).Take(2).ToArray();
+        return new Loadout(two[0], two[1]);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+    private void ServerSetChoices(int packed, int skin)
+    {
+        if (!NetworkUtils.IsServer()) return;
+        long id = Multiplayer.GetRemoteSenderId();
+        Loadout loadout = Loadout.Unpack(packed);
+        if (!_connectedPeerIds.Contains(id) || !loadout.IsValid(LoadoutScreen.Catalog)) return;
+        bool first = !_choices.ContainsKey(id);
+        _choices[id] = (loadout, Mathf.PosMod(skin, CharacterSkins.Count));
+        if (FindPlayer(id) is not { } player) return;
+        player.NextLoadout = Mode.FixedLoadout ?? loadout;
+        // Quien entra con la partida empezada aparece antes de decir qué quiere.
+        if (!first) return;
+        player.Weapons.Carried = player.NextLoadout;
+        if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
+    }
+
     [Rpc(MultiplayerApi.RpcMode.Authority)]
     private void ClientLobby(string[] names, int needed) => _lobbyScreen.ShowPlayers(names, needed);
 
@@ -219,7 +260,11 @@ public partial class SessionSystem : Node
         if (!NetworkUtils.IsServer()) return;
 
         _connectedPeerIds.Add(id);
-        if (id == 1) _names[id] = MyName == "" ? "Jugador" : MyName;
+        if (id == 1)
+        {
+            _names[id] = MyName == "" ? "Jugador" : MyName;
+            _choices[id] = (PlayerSettings.Loadout, PlayerSettings.Skin);
+        }
         if (_gameState.CurrentState == global::GameState.Playing)
         {
             // Si espera a la siguiente ronda, el bot le cede el sitio entonces.
@@ -235,6 +280,7 @@ public partial class SessionSystem : Node
 
         _projectiles.ForgetPlayer((int)id);
         _names.Remove(id);
+        _choices.Remove(id);
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } gone)
         {
             Log.Left(gone);
@@ -403,7 +449,9 @@ public partial class SessionSystem : Node
     {
         var used = Players.Select(p => p.Skin).ToHashSet();
         Player player = SpawnSystem.SpawnPlayer(id);
-        player.Skin = Enumerable.Range(0, CharacterSkins.Count).FirstOrDefault(s => !used.Contains(s));
+        // Los bots, por el final, para dejar libres los que la gente suele elegir.
+        var free = Enumerable.Range(0, CharacterSkins.Count).Where(s => !used.Contains(s)).ToList();
+        player.Skin = _choices.TryGetValue(id, out var choice) && free.Contains(choice.Skin) ? choice.Skin : _bots.ContainsKey(id) ? free.LastOrDefault() : free.FirstOrDefault();
         return player;
     }
 
@@ -417,6 +465,7 @@ public partial class SessionSystem : Node
             player.Input.Controls = controls;
             Netcode.AddBot((int)id, controls);
         }
+        player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(id, out var choice) ? choice.Loadout : _bots.ContainsKey(id) ? RandomLoadout() : Loadout.Default);
         Log.Born(player, Netcode.Tick);
         player.ResetForMatch(Mode.SpawnPosition(player));
         (player.Barricades, player.Decoys) = (Mode.Barricades, Mode.Decoys);

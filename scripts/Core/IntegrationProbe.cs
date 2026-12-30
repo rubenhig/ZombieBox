@@ -147,7 +147,7 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         GD.Print("SONIDOS " + string.Join(" ", Session.Sound.Played.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
-        Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start", "match_end" }.All(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(k => k is "pistol" or "machine_gun"));
+        Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start", "match_end" }.All(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(SoundSystem.IsShot));
         if (asksRematch)
         {
             await Seconds(1);
@@ -319,6 +319,12 @@ public partial class IntegrationProbe : Node
     {
         await Until("veo el menú", () => Menu != null);
         await Shot("menu");
+        var custom = new LoadoutScreen();
+        Menu.AddChild(custom);
+        custom.Pick(2);
+        await Shot("personalizar");
+        custom.Close();
+        Check("recuerda las armas elegidas", PlayerSettings.Loadout.Has(2));
         Menu.Join("Ana", "127.0.0.1", LaunchOptions.Port.ToString());
         await Until("estoy en la sala", () => Session != null);
         await Seconds(1);

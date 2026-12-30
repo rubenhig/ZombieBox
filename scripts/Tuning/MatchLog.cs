@@ -51,9 +51,11 @@ public class MatchLog
     public void Shot(Player player, int tick)
     {
         Stats s = Of(player);
-        s.Shots++;
+        // Con varios proyectiles por disparo, cada uno puede dar.
+        s.Shots += player.Weapons.Current.Pellets;
         s.LastShotTick = tick;
-        Count(s.ShotsBy, player.Weapons.Current.DisplayName);
+        string weapon = player.Weapons.Current.DisplayName;
+        s.ShotsBy[weapon] = s.ShotsBy.GetValueOrDefault(weapon) + player.Weapons.Current.Pellets;
     }
 
     public void Hit(Player attacker, Player victim, WeaponData weapon, int tick)

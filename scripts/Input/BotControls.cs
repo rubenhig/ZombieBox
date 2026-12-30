@@ -131,14 +131,16 @@ public class BotControls : IControlSource
 
         Vector2 lead = offset + target.Velocity * (distance / player.Weapons.Current.BulletSpeed);
         state.Aim = lead.Rotated(_aimError);
+        // Cada arma tiene su distancia: con una escopeta hay que acercarse.
+        float reach = player.Weapons.Current.Range, far = Mathf.Min(FarDistance, reach * 0.6f), near = Mathf.Min(NearDistance, far * 0.4f);
         // Recargando se aleja; si no, mantiene la distancia.
-        float approach = player.Weapons.Reloading ? -1.2f : distance > FarDistance ? 0.9f : distance < NearDistance ? -0.9f : 0;
+        float approach = player.Weapons.Reloading ? -1.2f : distance > far ? 0.9f : distance < near ? -0.9f : 0;
         state.Move = (_strafe * 0.8f + offset.Normalized() * approach).LimitLength(1);
 
         if (_tick - _seenSince >= ReactionTicks && _tick >= _pauseUntil)
         {
             if (_tick >= _burstUntil + 1 && _burstUntil <= _pauseUntil) _burstUntil = _tick + _rng.Next(15, 40);
-            if (_tick < _burstUntil) state.Fire = player.Weapons.Current.Automatic || _tick % 20 < 3;
+            if (_tick < _burstUntil) state.Fire = distance < reach && (player.Weapons.Current.Automatic || _tick % 20 < 3);
             else _pauseUntil = _tick + _rng.Next(12, 35);
         }
         return state;
