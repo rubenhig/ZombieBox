@@ -6,11 +6,11 @@ using System.Linq;
 /// <summary>
 /// Efectos de lo que ocurre: fogonazos, impactos, muertes, apariciones y nombres. Solo
 /// dibuja. Nada de lo que hay aquí puede delatar a quien no se ve: cada efecto comprueba la
-/// línea de visión al crearse.
+/// línea de visión al crearse y, al dibujarse, hacia dónde se mira.
 /// </summary>
 public partial class EffectsSystem : Node2D
 {
-    private enum Kind { Muzzle, WallHit, BodyHit, Spawn }
+    private enum Kind { Muzzle, WallHit, BodyHit, Spawn, Wound }
     private record struct Effect(Kind Kind, Vector2 Position, float Angle, double Born, float Life, uint Seed);
     private record struct Corpse(Vector2 Position, float Angle, Texture2D Texture, double Born);
 
@@ -28,6 +28,11 @@ public partial class EffectsSystem : Node2D
     /// <summary>A quién sigue la cámara: uno mismo, salvo al caer.</summary>
     public Func<Player> Viewed { get; set; } = () => null;
     public VisibilityMap Visibility { get; set; } = new(Array.Empty<Rect2>());
+
+    /// <summary>Dónde se dibuja en este frame a quien mira.</summary>
+    public Func<Vector2> Eyes { get; set; } = () => default;
+    /// <summary>Con qué claridad se ve un punto, según hacia dónde se mira.</summary>
+    public Func<Vector2, float> Clarity { get; set; } = _ => 1;
 
     public override void _Ready()
     {
@@ -57,6 +62,9 @@ public partial class EffectsSystem : Node2D
 
     public void Impact(Vector2 position, Vector2 direction, bool body) =>
         Add(body ? Kind.BodyHit : Kind.WallHit, position, direction.Angle(), body ? 0.3f : 0.22f);
+
+    /// <summary>De dónde viene el disparo que acaba de recibir el jugador local.</summary>
+    public void Wounded(float angle) => _effects.Add(new Effect(Kind.Wound, default, angle, _now, 1.2f, 0));
 
     /// <summary>Vigila la vida de un jugador para mostrar golpes, muertes y apariciones.</summary>
     public void Watch(Player player)
@@ -112,22 +120,27 @@ public partial class EffectsSystem : Node2D
     {
         foreach (Effect e in _effects)
         {
-            float t = (float)(_now - e.Born) / e.Life;
+            float t = (float)(_now - e.Born) / e.Life, clarity = e.Kind == Kind.Wound ? 1 : Clarity(e.Position);
+            if (clarity <= 0) continue;
             switch (e.Kind)
             {
                 case Kind.Muzzle:
                     Vector2 forward = Vector2.FromAngle(e.Angle), side = forward.Orthogonal() * 9 * (1 - t);
-                    DrawColoredPolygon(new[] { e.Position + side, e.Position + forward * (30 - 14 * t), e.Position - side, e.Position - forward * 8 }, new Color(1, 0.85f, 0.4f, 0.95f));
-                    DrawCircle(e.Position, 7 * (1 - t) + 1, Colors.White);
+                    DrawColoredPolygon(new[] { e.Position + side, e.Position + forward * (30 - 14 * t), e.Position - side, e.Position - forward * 8 }, new Color(1, 0.85f, 0.4f, 0.95f * clarity));
+                    DrawCircle(e.Position, 7 * (1 - t) + 1, new Color(Colors.White, clarity));
                     break;
                 case Kind.WallHit:
-                    Burst(e, t, 6, e.Angle + Mathf.Pi, 1.1f, 34, 3, Spark);
+                    Burst(e, t, 6, e.Angle + Mathf.Pi, 1.1f, 34, 3, new Color(Spark, clarity));
                     break;
                 case Kind.BodyHit:
-                    Burst(e, t, 9, e.Angle, 0.9f, 48, 5, new Color("c8302b"));
+                    Burst(e, t, 9, e.Angle, 0.9f, 48, 5, new Color(new Color("c8302b"), clarity));
                     break;
                 case Kind.Spawn:
                     DrawArc(e.Position, 24 + 50 * t, 0, Mathf.Tau, 40, new Color(Ui.Accent, 1 - t), 5);
+                    break;
+                case Kind.Wound:
+                    if (LocalPlayer() is not { IsAlive: true }) break;
+                    DrawArc(Eyes(), 62, e.Angle - 0.38f, e.Angle + 0.38f, 16, new Color(Ui.Danger, 1 - t * t), 7, true);
                     break;
             }
         }
@@ -142,7 +155,7 @@ public partial class EffectsSystem : Node2D
         {
             Vector2 direction = Vector2.FromAngle(angle + (float)(rng.NextDouble() * 2 - 1) * spread);
             float distance = reach * (0.4f + 0.6f * (float)rng.NextDouble()) * Mathf.Sqrt(t);
-            DrawLine(e.Position + direction * distance * 0.6f, e.Position + direction * distance, new Color(color, 1 - t), width * (1 - t * 0.6f));
+            DrawLine(e.Position + direction * distance * 0.6f, e.Position + direction * distance, new Color(color, color.A * (1 - t)), width * (1 - t * 0.6f));
         }
     }
 
@@ -153,9 +166,11 @@ public partial class EffectsSystem : Node2D
         foreach (Player player in Players())
         {
             if (player == me || !player.Visible || !player.IsAlive) continue;
+            float clarity = player.Visuals.Clarity;
+            if (clarity <= 0) continue;
             Vector2 position = player.GlobalPosition + new Vector2(-100, -36);
-            DrawStringOutline(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, 6, new Color(0, 0, 0, 0.8f));
-            DrawString(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, Ui.Text);
+            DrawStringOutline(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, 6, new Color(0, 0, 0, 0.8f * clarity));
+            DrawString(font, position, player.DisplayName, HorizontalAlignment.Center, 200, 17, new Color(Ui.Text, clarity));
         }
     }
 }

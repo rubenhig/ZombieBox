@@ -71,7 +71,8 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 
 - El terreno oscurecido se reconoce.
 - Los enemigos que hay en él no se muestran.
-- La visión es de 360 grados, no un cono.
+- Se ve como con los ojos: nítido delante, menos a los lados y nada a la espalda, salvo lo que está muy cerca. Se puede sorprender a alguien por detrás, pero sus pasos se oyen si no camina despacio.
+- Un arco rojo indica de dónde viene cada disparo que recibes.
 
 La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
 

@@ -8,10 +8,10 @@ Para el MVP. El estilo definitivo se decide en M9. Para ver el resultado: `tools
 |---|---|
 | Suelo | Madera apagada: es fondo y no debe competir |
 | Paredes | Azul grisáceo con borde claro, siempre visibles, por encima de la niebla |
-| Zona sin visión | Oscura; el suelo se intuye |
+| Zona sin visión | Oscura; el suelo se intuye. El borde es nítido tras una pared y difuminado a los lados de la mirada |
 | Jugadores | Un personaje distinto cada uno, con sombra. Los rivales llevan su nombre: no se depende solo del color |
 | Balas | Amarillo con borde oscuro |
-| Daño y muerte | Rojo: destello, salpicadura, bordes de la pantalla y cuerpo en el suelo 10 s |
+| Daño y muerte | Rojo: destello, salpicadura, bordes de la pantalla, arco hacia el origen del disparo y cuerpo en el suelo 10 s |
 | Interfaz | Oscura, con amarillo para lo principal y rojo para el peligro (`scripts/UI/Ui.cs`) |
 
 **Mirilla**: su abertura es la dispersión real del arma, así que se ve que correr hace fallar.

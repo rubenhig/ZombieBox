@@ -151,6 +151,8 @@ namespace ZombieBox.Netcode
 
         /// <summary>Cliente: desde dónde mira el jugador local. Las balas ajenas que no ve no se dibujan.</summary>
         public Func<Vector2?> Viewpoint { get; set; } = () => null;
+        /// <summary>Cliente: con qué claridad se ve un punto, según hacia dónde se mira.</summary>
+        public Func<Vector2, float> Clarity { get; set; } = _ => 1;
 
         /// <summary>
         /// Las balas propias desaparecen al tocar a un rival en pantalla. Las ajenas, cuando
@@ -227,9 +229,11 @@ namespace ZombieBox.Netcode
             foreach (Bullet b in _bullets)
             {
                 if (viewer is { } v && !Visibility.LineOfSight(v, b.Position)) continue;
+                float clarity = Clarity(b.Position);
+                if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);
-                DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f), 7);
-                DrawLine(tail, b.Position, new Color(1f, 0.9f, 0.35f), 4);
+                DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f, clarity), 7);
+                DrawLine(tail, b.Position, new Color(1f, 0.9f, 0.35f, clarity), 4);
             }
         }
     }

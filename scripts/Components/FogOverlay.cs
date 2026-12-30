@@ -3,8 +3,9 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// Oscurece lo que el jugador local no ve. El suelo se sigue reconociendo; las paredes se
-/// dibujan por encima. Ocultar a los rivales no es cosa suya: el servidor no los envía.
+/// Oscurece lo que el jugador local no ve: lo que tapan las paredes y lo que le queda a la
+/// espalda. El suelo se sigue reconociendo; las paredes se dibujan por encima. A quien está tras
+/// una pared el servidor ni lo envía; a quien está detrás lo ocultan los clientes, con ClarityAt.
 /// </summary>
 public partial class FogOverlay : Node2D
 {
@@ -12,50 +13,99 @@ public partial class FogOverlay : Node2D
     private static readonly Color Darkness = new(0.05f, 0.06f, 0.1f, 0.72f);
     private const float Far = 6000;
 
+    // La opacidad de cada vértice dice si una pared lo tapa. La mirada es la misma cuenta que Gaze.Clarity.
+    private const string GazeShader = @"shader_type canvas_item;
+uniform vec4 darkness;
+uniform vec2 eyes;
+uniform vec2 forward;
+uniform float half_angle;
+uniform float side;
+uniform float near;
+uniform float near_share;
+varying vec2 place;
+void vertex() { place = VERTEX; }
+void fragment() {
+    vec2 offset = place - eyes;
+    float far = length(offset);
+    float angle = acos(clamp(dot(offset / max(far, 0.001), forward), -1.0, 1.0));
+    float unseen = smoothstep(half_angle - side, half_angle, angle) * smoothstep(near * near_share, near, far);
+    COLOR = vec4(darkness.rgb, darkness.a * max(COLOR.a, unseen));
+}";
+
     public VisibilityMap Map { get; set; }
     public Func<Player> Viewed { get; set; } = () => null;
+
+    // Godot dibuja al personaje entre dos ticks; la niebla debe salir de ese mismo punto.
+    private Vector2 _previous, _current;
+    /// <summary>Dónde se dibuja en este frame a quien mira.</summary>
+    public Vector2 Eyes { get; private set; }
+    private float _previousFacing, _currentFacing, _facing;
+    private readonly ShaderMaterial _gaze = new() { Shader = new Shader { Code = GazeShader } };
+
+    private bool Active => Map is { HasWalls: true } && Viewed() != null;
+
+    /// <summary>Con qué claridad se ve ese punto según hacia dónde se mira, sin contar paredes.</summary>
+    public float ClarityAt(Vector2 position) => Active ? Gaze.Clarity(Eyes, _facing, position) : 1;
 
     public override void _Ready()
     {
         ZIndex = Layer;
+        Material = _gaze;
+        ProcessPriority = -1; // los demás dibujan según lo que se calcula aquí
         ProcessPhysicsPriority = 101; // después de NetcodeSystem, que mueve al personaje
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+        _gaze.SetShaderParameter("darkness", Darkness);
+        _gaze.SetShaderParameter("side", Mathf.DegToRad(Gaze.SideDegrees));
+        _gaze.SetShaderParameter("near_share", Gaze.NearShare);
     }
-
-    // Godot dibuja al personaje entre dos ticks; la niebla debe salir de ese mismo punto.
-    private Vector2 _previous, _current;
 
     public override void _PhysicsProcess(double delta)
     {
         if (Viewed() is not { } me) return;
         bool jumped = me.Position.DistanceTo(_current) > 100;
-        _previous = jumped ? me.Position : _current;
-        _current = me.Position;
+        (_previous, _previousFacing) = jumped ? (me.Position, me.Rotation) : (_current, _currentFacing);
+        (_current, _currentFacing) = (me.Position, me.Rotation);
     }
 
-    public override void _Process(double delta) => QueueRedraw();
+    public override void _Process(double delta)
+    {
+        float t = (float)Engine.GetPhysicsInterpolationFraction();
+        Eyes = _previous.Lerp(_current, t);
+        _facing = Mathf.LerpAngle(_previousFacing, _currentFacing, t);
+        QueueRedraw();
+    }
 
     public override void _Draw()
     {
-        if (Map is not { HasWalls: true } || Viewed() == null) return;
+        if (!Active) return;
 
-        Vector2 origin = _previous.Lerp(_current, (float)Engine.GetPhysicsInterpolationFraction());
-        List<Vector2> edge = Map.Polygon(origin);
+        float degrees = GameSettings.Current.VisionDegrees;
+        _gaze.SetShaderParameter("eyes", Eyes);
+        _gaze.SetShaderParameter("forward", Vector2.FromAngle(_facing));
+        _gaze.SetShaderParameter("half_angle", degrees >= 360 ? 100 : Mathf.DegToRad(degrees / 2));
+        _gaze.SetShaderParameter("near", GameSettings.Current.VisionNear);
+
+        List<Vector2> edge = Map.Polygon(Eyes);
         int n = edge.Count;
 
-        // Cada par de puntos seguidos del contorno proyecta su sombra hacia fuera. Los
-        // sectores no se pisan, así que la oscuridad es uniforme.
-        var points = new Vector2[n * 2];
-        var colors = new Color[n * 2];
-        var indices = new int[n * 6];
+        // Cada par de puntos seguidos del contorno proyecta su sombra hacia fuera y, hacia dentro,
+        // cierra un triángulo con los ojos. Nada se pisa, así que la oscuridad es uniforme.
+        var points = new Vector2[n * 3 + 1];
+        var colors = new Color[n * 3 + 1];
+        var indices = new int[n * 9];
+        points[n * 3] = Eyes;
+        colors[n * 3] = Colors.Transparent;
         for (int i = 0; i < n; i++)
         {
-            points[i * 2] = edge[i];
-            points[i * 2 + 1] = origin + (edge[i] - origin).Normalized() * Far * 1.5f;
-            colors[i * 2] = colors[i * 2 + 1] = Darkness;
-            int a = i * 2, b = (i + 1) % n * 2, k = i * 6;
-            (indices[k], indices[k + 1], indices[k + 2]) = (a, a + 1, b);
-            (indices[k + 3], indices[k + 4], indices[k + 5]) = (b, a + 1, b + 1);
+            int next = (i + 1) % n;
+            points[i] = points[n + i] = edge[i];
+            points[n * 2 + i] = Eyes + (edge[i] - Eyes).Normalized() * Far * 1.5f;
+            colors[i] = Colors.Transparent;
+            colors[n + i] = colors[n * 2 + i] = Colors.White;
+            int k = i * 9, a = n + i, b = n + next, farA = n * 2 + i, farB = n * 2 + next;
+            (indices[k], indices[k + 1], indices[k + 2]) = (a, farA, b);
+            (indices[k + 3], indices[k + 4], indices[k + 5]) = (b, farA, farB);
+            (indices[k + 6], indices[k + 7], indices[k + 8]) = (n * 3, i, next);
         }
         RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), indices, points, colors);
     }

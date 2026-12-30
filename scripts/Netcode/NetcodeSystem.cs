@@ -49,6 +49,8 @@ namespace ZombieBox.Netcode
         public int ViewedId { get; private set; }
         /// <summary>Cliente: algo que se oye pero no se ve, y con qué sonido.</summary>
         public event Action<Vector2, string> NoiseHeard;
+        /// <summary>Cliente: me han dado, y desde qué ángulo.</summary>
+        public event Action<float> Wounded;
         /// <summary>Cliente: una barricada que se monta o se rompe a la vista.</summary>
         public event Action<Vector2, string> BarricadeChanged;
         public BarricadeSystem Barricades { get; set; }
@@ -340,9 +342,12 @@ namespace ZombieBox.Netcode
                 _walked[player.PeerId] = walked;
                 if (!step) continue;
                 foreach (int peer in Listeners)
-                    if (Viewer(peer) is { } viewer && viewer != player &&
-                        viewer.Position.DistanceTo(player.Position) < SoundSystem.StepRange && !CanSee(viewer.Position, player.Position))
-                        SendNoise(peer, player.Position, StepNoiseCell, StepNoise);
+                {
+                    if (Viewer(peer) is not { } viewer || viewer == player || viewer.Position.DistanceTo(player.Position) >= SoundSystem.StepRange) continue;
+                    if (!CanSee(viewer.Position, player.Position)) SendNoise(peer, player.Position, StepNoiseCell, StepNoise);
+                    // Lo que tiene a la espalda lo oye en su pantalla. Un bot del servidor no tiene.
+                    else if (_bots.TryGetValue(peer, out BotControls bot)) bot.Hear(player.Position);
+                }
             }
         }
 
@@ -365,12 +370,18 @@ namespace ZombieBox.Netcode
             foreach (int peer in Listeners)
             {
                 if (!hit.KnownBy.Contains(peer) && (hit.Target as Player)?.PeerId != peer) continue;
+                // A quien lo recibe se le dice de dónde viene, aunque no viera al tirador.
+                bool victim = (hit.Target as Player)?.PeerId == peer;
+                Vector2 back = hit.From - hit.Position;
+                if (victim && _bots.TryGetValue(peer, out BotControls bot)) bot.Hear(hit.Position + back.Normalized() * 300);
                 Send(peer, Message.Hit, w =>
                 {
                     w.Write(hit.Shooter);
                     w.Write(hit.ShotTick);
                     w.Write(hit.Position.X);
                     w.Write(hit.Position.Y);
+                    w.Write(victim);
+                    if (victim) w.Write(back.Angle());
                 });
             }
         }
@@ -481,6 +492,7 @@ namespace ZombieBox.Netcode
                         break;
                     case Message.Hit:
                         _projectiles.ConfirmHit(reader.ReadInt32(), reader.ReadInt32(), new Vector2(reader.ReadSingle(), reader.ReadSingle()), Multiplayer.GetUniqueId());
+                        if (reader.ReadBoolean()) Wounded?.Invoke(reader.ReadSingle());
                         break;
                 }
             }

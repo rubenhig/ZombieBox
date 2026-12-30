@@ -1,0 +1,41 @@
+using GdUnit4;
+using Godot;
+using static GdUnit4.Assertions;
+
+namespace ZombieBox.Test
+{
+    [TestSuite]
+    [RequireGodotRuntime]
+    public class GazeTest
+    {
+        private static float At(float degrees, float distance, float facing = 0) =>
+            Gaze.Clarity(new Vector2(50, 80), facing, new Vector2(50, 80) + Vector2.FromAngle(facing + Mathf.DegToRad(degrees)) * distance);
+
+        [TestCase]
+        public void SharpInFrontAndNothingBehind()
+        {
+            AssertThat(At(0, 800)).IsEqual(1f);
+            AssertThat(At(60, 800)).IsEqual(1f);
+            AssertThat(At(180, 800)).IsEqual(0f);
+            AssertThat(At(-120, 800)).IsEqual(0f);
+        }
+
+        [TestCase]
+        public void FadesAtTheSides()
+        {
+            float half = GameSettings.Current.VisionDegrees / 2;
+            float nearer = At(half - 25, 800), farther = At(-(half - 10), 800);
+            AssertThat(nearer < 1 && nearer > farther && farther > 0).IsTrue();
+        }
+
+        [TestCase]
+        public void AlwaysNoticesWhoIsVeryClose() => AssertThat(At(180, 60)).IsEqual(1f);
+
+        [TestCase]
+        public void WorksWhereTheAngleWrapsAround()
+        {
+            AssertThat(At(10, 800, facing: Mathf.Pi - 0.05f)).IsEqual(1f);
+            AssertThat(At(180, 800, facing: -Mathf.Pi + 0.05f)).IsEqual(0f);
+        }
+    }
+}

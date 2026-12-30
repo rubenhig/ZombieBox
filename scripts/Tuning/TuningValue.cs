@@ -12,6 +12,8 @@ public record TuningValue(string Key, string Group, string Label, float Min, flo
             new("speed", "General", "Velocidad (px/s)", 100, 450, 10, () => s.PlayerSpeed, v => s.PlayerSpeed = v),
             new("respawn", "General", "Reaparición (s)", 0.5f, 10, 0.5f, () => s.RespawnSeconds, v => s.RespawnSeconds = v),
             new("zoom", "General", "Zoom de cámara", 0.6f, 2, 0.05f, () => s.CameraZoom, v => s.CameraZoom = v),
+            new("vision", "General", "Campo de visión (°)", 90, 360, 10, () => s.VisionDegrees, v => s.VisionDegrees = v),
+            new("near", "General", "Se nota detrás hasta (px)", 0, 500, 10, () => s.VisionNear, v => s.VisionNear = v),
         };
         for (int i = 0; i < weapons.Length; i++)
         {
