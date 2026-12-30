@@ -149,6 +149,9 @@ public partial class SessionSystem : Node
         if (!NetworkUtils.IsServer()) enemies.ChildEnteredTree += node => ((Enemy)node).Visible = false;
         _projectiles.Configure(_playersContainer, enemies);
         _projectiles.Hit += OnBulletHit;
+        if (NetworkUtils.IsServer()) _projectiles.Burst += (at, weapon, shooter) => Explode(at, FindPlayer(shooter), weapon);
+        Netcode.Interacted += player => Mode.Interact(player);
+        _gameState.DoorsChanged += () => Level?.SetDoors(_gameState.Doors);
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
         Netcode.ServerTicked += OnServerTick;
         Netcode.Spectated = dead => Mode.Spectated(dead);
@@ -207,6 +210,8 @@ public partial class SessionSystem : Node
         Level?.QueueFree();
         Level = GD.Load<PackedScene>(MapInfo.Get(Setup.Map).Path).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
+        Level.SetDoors(_gameState.Doors);
+        Mode.Dress(Level);
         Netcode.Visibility = _fog.Map = Decoys.Visibility = Alarms.Visibility = Level.Visibility;
         Barricades.Configure(Level);
         Enemies.Configure(Level);
@@ -533,12 +538,24 @@ public partial class SessionSystem : Node
 
     private void OnBulletHit(ProjectileSystem.HitEvent hit)
     {
-        if (!Mode.AllowsDamage) return;
+        // Lo que explota hace el daño al explotar.
+        if (!Mode.AllowsDamage || hit.Weapon.BlastRadius > 0) return;
         Node2D target = hit.Target;
         var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
         if (target is Player { IsAlive: true, Invulnerable: false } victim && attacker != null) Log.Hit(attacker, victim, hit.Weapon, Netcode.Tick);
-        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(hit.Weapon.Damage, attacker, hit.Position, hit.Weapon));
+        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(Mode.DamageOf(hit.Weapon, attacker, target), attacker, hit.Position, hit.Weapon));
     }
+
+    /// <summary>Servidor: un aviso para un jugador, o para todos si es null.</summary>
+    public void Tell(Player player, string text)
+    {
+        if (player != null && _bots.ContainsKey(player.PeerId)) return;
+        if (player != null) RpcId(player.PeerId, nameof(ClientTell), text);
+        else Rpc(nameof(ClientTell), text);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+    private void ClientTell(string text) => _hud.ShowMessage(text);
 
     /// <summary>Servidor: hace salir a un enemigo (ver EnemyKind).</summary>
     public void SpawnEnemy(Vector2 at, int kind)
@@ -560,7 +577,7 @@ public partial class SessionSystem : Node
         int DamageTo(Vector2 target) => Level.Visibility.LineOfSight(at, target) ? Blast.Damage(weapon, at.DistanceTo(target)) : 0;
         foreach (Player p in Players.Where(p => p.IsAlive).ToList())
             if (DamageTo(p.Position) is > 0 and var damage && (attacker == null || p == attacker || weapon.HurtsMates || Mode.CanHit(attacker.PeerId, p)))
-                p.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
+                p.TakeDamage(new DamageInfo(Mathf.Min(damage, weapon.MaxPlayerDamage), attacker, at, weapon));
         foreach (Enemy e in Enemies.All.ToList())
             if (DamageTo(e.Position) is > 0 and var damage) e.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
         Netcode.DamageBarricadesAround(at, weapon, attacker?.PeerId ?? 0);

@@ -1,5 +1,8 @@
-/// <summary>Objetos que se colocan. Todos con el mismo gesto: una tecla para elegirlo y un clic.</summary>
-public enum Item { None, Barricade, Decoy, Barrel, Alarm }
+/// <summary>
+/// Objetos que se colocan. Todos con el mismo gesto: una tecla para elegirlo y un clic. Interact no
+/// es un objeto: es usar lo que se tiene delante, que viaja en el mismo hueco del comando.
+/// </summary>
+public enum Item { None, Barricade, Decoy, Barrel, Alarm, Interact = 7 }
 
 /// <summary>Lo que hay que saber de cada objeto para elegirlo.</summary>
 public static class ItemInfo

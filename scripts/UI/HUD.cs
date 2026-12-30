@@ -24,6 +24,8 @@ public partial class HUD : CanvasLayer
     private ColorRect _hurt;
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
+    private Label _prompt, _message, _perks;
+    private double _messageFor;
     private int _lastHealth;
     private string _killer;
     private double _deadFor;
@@ -49,6 +51,7 @@ public partial class HUD : CanvasLayer
         topRight.AddChild(_killFeed);
 
         VBoxContainer bottomLeft = Corner(Control.LayoutPreset.BottomLeft);
+        _perks = Ui.Label(bottomLeft, "", 20, Ui.Accent).Outlined();
         _healthNumber = Ui.Label(bottomLeft, "", 34).Outlined();
         _health = Bar(bottomLeft, Player.MaxHealth, 300, 16);
         _healthFill = Ui.Box(Ui.Good, 6, 0);
@@ -60,6 +63,11 @@ public partial class HUD : CanvasLayer
         _ammo = Ui.Label(bottomRight, "", 40, null, HorizontalAlignment.Right).Outlined();
         _reload = Bar(bottomRight, 1, 240, 10);
         _reload.AddThemeStyleboxOverride("fill", Ui.Box(Ui.Accent, 6, 0));
+
+        VBoxContainer bottom = Corner(Control.LayoutPreset.CenterBottom);
+        _message = Ui.Label(bottom, "", 30, Ui.Accent, HorizontalAlignment.Center).Outlined();
+        _prompt = Ui.Label(bottom, "", 26, null, HorizontalAlignment.Center).Outlined();
+        Ui.Label(bottom, "", 60); // que no tape al personaje cuando está pegado al borde de abajo
 
         _death = Ui.Full(_root, new CenterContainer());
         var deathColumn = new VBoxContainer();
@@ -98,6 +106,11 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public override void _ExitTree() => Input.MouseMode = Input.MouseModeEnum.Visible;
 
     // --- Avisos de la sesión ---
+
+    private const double MessageSeconds = 3.5;
+
+    /// <summary>Algo que acaba de pasar y no se ve en otro sitio.</summary>
+    public void ShowMessage(string text) => (_message.Text, _messageFor) = (text, MessageSeconds);
 
     public void ShowHit() => _crosshair.Hit();
 
@@ -151,6 +164,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
         // La mirilla sustituye al cursor, salvo encima de botones o paneles.
         bool aiming = playing && me.IsAlive && !_pause.Visible && GetViewport().GuiGetHoveredControl() == null;
+        _prompt.Text = playing && me.IsAlive ? mode.Prompt(me) : "";
+        _messageFor -= delta;
+        _message.Visible = _messageFor > 0;
         _crosshair.Player = me;
         _crosshair.Visible = aiming;
         if (DisplayServer.GetName() != "headless") Input.MouseMode = aiming ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
@@ -160,6 +176,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _lastHealth = me.Health;
 
         _healthNumber.Text = me.Health.ToString();
+        _perks.Text = string.Join("  ·  ", PerkInfo.All.Where(p => me.Has(p.Perk)).Select(p => p.Title));
+        _health.MaxValue = me.FullHealth;
         _health.Value = me.Health;
         _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
 
@@ -248,8 +266,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         column.SetAnchorsAndOffsetsPreset(preset, Control.LayoutPresetMode.Minsize, 28);
         // Que crezca hacia dentro de la pantalla al cambiar el texto.
         bool right = preset is Control.LayoutPreset.TopRight or Control.LayoutPreset.BottomRight;
-        bool bottom = preset is Control.LayoutPreset.BottomLeft or Control.LayoutPreset.BottomRight;
-        column.GrowHorizontal = right ? Control.GrowDirection.Begin : preset == Control.LayoutPreset.CenterTop ? Control.GrowDirection.Both : Control.GrowDirection.End;
+        bool bottom = preset is Control.LayoutPreset.BottomLeft or Control.LayoutPreset.BottomRight or Control.LayoutPreset.CenterBottom;
+        column.GrowHorizontal = right ? Control.GrowDirection.Begin : preset is Control.LayoutPreset.CenterTop or Control.LayoutPreset.CenterBottom ? Control.GrowDirection.Both : Control.GrowDirection.End;
         column.GrowVertical = bottom ? Control.GrowDirection.Begin : Control.GrowDirection.End;
         return column;
     }

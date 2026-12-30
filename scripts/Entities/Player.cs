@@ -63,6 +63,23 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Lo que tiene para gastar en la partida, en los modos con compras.</summary>
     [Export] public int Points { get; set; }
 
+    /// <summary>Ventajas compradas (ver Perk).</summary>
+    [Export]
+    public int Perks
+    {
+        get => _perks;
+        set
+        {
+            _perks = value;
+            if (Weapons != null) Weapons.ReloadShare = Has(Perk.Hands) ? PerkInfo.ReloadShare : 1;
+        }
+    }
+    private int _perks;
+    public bool Has(Perk perk) => ((Perk)_perks & perk) != 0;
+    /// <summary>Toda la vida que puede tener.</summary>
+    public int FullHealth => MaxHealth + (Has(Perk.Armor) ? PerkInfo.ArmorHealth : 0);
+    public float SpeedShare => Has(Perk.Boots) ? PerkInfo.SpeedShare : 1;
+
     /// <summary>Objetos que lleva y cuántos le quedan.</summary>
     public Pockets Pockets { get; set; }
     [Export] public int PackedPockets { get => Pockets.Pack(); set => Pockets = Pockets.Unpack(value); }
@@ -118,6 +135,7 @@ public partial class Player : CharacterBody2D, IDamageable
     {
         Position = position;
         Velocity = Vector2.Zero;
+        Perks = 0;
         Weapons.Carried = NextLoadout;
         Weapons.Refill();
         _invulnerableTicks = invulnerableTicks;

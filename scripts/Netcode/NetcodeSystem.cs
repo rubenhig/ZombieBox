@@ -75,6 +75,8 @@ namespace ZombieBox.Netcode
         /// lo que llegara antes se perdería al cargar el mapa.
         /// </summary>
         public bool Loaded { get; set; }
+        /// <summary>Servidor: en este tick alguien tiene pulsado el botón de usar.</summary>
+        public event Action<Player> Interacted;
         /// <summary>Si los compañeros se estorban el paso.</summary>
         public bool MatesBlock { get; set; }
         /// <summary>Hasta dónde se ve en esta ronda, o 0 sin límite.</summary>
@@ -210,7 +212,8 @@ namespace ZombieBox.Netcode
                     else continue;
                     player.Controller.RivalsAt = view => _projectiles.RivalsAt(id, view, Tick);
                     if (player.Controller.Simulate(command)) FireOnServer(player, command);
-                    if (command.Use != Item.None && player.IsAlive && player.Pockets.Left(command.Use) > 0) UseItem(player, command.Use);
+                    if (command.Use == Item.Interact && player.IsAlive) Interacted?.Invoke(player);
+                    else if (command.Use != Item.None && player.IsAlive && player.Pockets.Left(command.Use) > 0) UseItem(player, command.Use);
                 }
                 _projectiles.RecordHistory(Tick);
                 foreach (Player p in _players.GetChildren().OfType<Player>()) if (p.IsAlive) _recorder.Record(Tick, p.PeerId, p.Position, p.Rotation);
@@ -565,6 +568,9 @@ namespace ZombieBox.Netcode
             queue.Receive(_readBuffer, Tick);
         }
 
+        /// <summary>Lo que cambia hasta dónde se ve y llega por otro lado: la carta y las puertas.</summary>
+        private ushort Rules => (ushort)(_gameState.Card | _gameState.Doors << 8);
+
         private void SendSnapshots()
         {
             // Los muertos no se envían: quien no aparece en el snapshot no se dibuja.
@@ -582,7 +588,7 @@ namespace ZombieBox.Netcode
                 List<Player> eyes = Eyes(peer);
                 Player viewer = eyes.FirstOrDefault();
                 w.Write(viewer?.PeerId ?? 0);
-                w.Write((byte)_gameState.Card);
+                w.Write(Rules);
                 var seen = players.Where(p => eyes.Contains(p) || AnyCanSee(eyes, p.Position)).ToList();
                 w.Write((byte)seen.Count);
                 foreach (Player p in seen)
@@ -692,7 +698,7 @@ namespace ZombieBox.Netcode
             _latestSnapshot = tick;
             _margin = r.ReadInt16();
             ViewedId = r.ReadInt32();
-            bool sameCard = r.ReadByte() == _gameState.Card;
+            bool sameCard = r.ReadUInt16() == Rules;
             Stats.Snapshots++;
 
             var received = new Dictionary<int, Vector2>();

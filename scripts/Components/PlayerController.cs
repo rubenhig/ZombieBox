@@ -29,7 +29,7 @@ public partial class PlayerController : Node
     public void Move(PlayerCommand command)
     {
         _player.Rotation = command.Aim;
-        _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed;
+        _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare;
         _player.MoveAndSlide();
 
         foreach ((Vector2 rival, float radius) in RivalsAt(command.ViewTick))

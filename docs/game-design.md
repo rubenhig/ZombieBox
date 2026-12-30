@@ -253,7 +253,7 @@ Matar zombies da puntos. Los puntos son individuales — cada jugador tiene los 
 
 Esto es el motor de tensión social del juego. Cada punto que gastas es un punto que no tienes para otra cosa. ¿Compras la metralleta para ti o abres la puerta para que el equipo avance? El juego no te dice qué hacer — te obliga a elegir.
 
-> *Pendiente de definir en implementación: puntos por tipo de enemigo, precios de armas/puertas/perks, curva económica por oleada.*
+Una baja da entre 60 y 250 puntos ([tabla](#610-enemigos)). En la primera oleada, entre dos, salen unos 300 por persona: la primera compra llega en la segunda o la tercera. Se compra con `E` y el precio siempre está a la vista.
 
 ### 6.4 Cómo se consiguen las armas
 
@@ -263,6 +263,19 @@ Se empieza con la pistola. Las armas se obtienen de dos formas:
 
 **Mystery Box**: una caja que aparece en una ubicación del mapa. Pagas un precio fijo y te da un arma aleatoria — puede ser mejor o peor que lo que tienes. Es más cara que una wall buy, pero es la única forma de conseguir ciertas armas. La Mystery Box puede cambiar de ubicación tras cierto uso.
 
+Se llevan **dos armas** como mucho: una tercera sustituye a la que se tiene en la mano.
+
+| Dónde | Qué | Precio |
+|---|---|---|
+| Sala inicial | Escopeta | 600 |
+| Izquierda | Metralleta | 700 |
+| Derecha | Rifle | 900 |
+| Caja misteriosa | Metralleta, escopeta, rifle o **lanzacohetes**, que solo sale aquí | 600 |
+
+La caja tiene tres sitios. A partir del tercer uso, la mitad de las veces se va a otro.
+
+**Lanzacohetes**: 170 de daño en 150 px, dos cohetes y 2,6 s de recarga. A quien dispara y a sus compañeros les quita hasta dos corazones.
+
 Cualquier jugador puede comprar la misma arma de una wall buy — no es exclusiva. El conflicto social no viene de "te la quito" sino de "¿gasto mis puntos en esto o en otra cosa?".
 
 ### 6.5 Perks
@@ -271,7 +284,15 @@ Máquinas repartidas por el mapa que venden mejoras permanentes (duran toda la p
 
 **Principio de diseño**: los perks mejoran tu capacidad individual pero comprarlos requiere puntos que podrían usarse en beneficio del equipo (abrir puertas). Un jugador con todos los perks pero que no ha abierto ninguna puerta ha elegido su supervivencia sobre la del grupo.
 
-> *Pendiente de definir en implementación: catálogo de perks concretos (tipo Juggernog/Speed Cola), precios, ubicaciones, límite de perks activos simultáneos.*
+| Ventaja | Qué hace | Precio | Dónde |
+|---|---|---|---|
+| **Blindaje** | Dos corazones más | 1500 | Arriba |
+| **Munición pesada** | 50 % más de daño | 1500 | Arriba |
+| **Manos rápidas** | Recarga en poco más de la mitad de tiempo | 1000 | Derecha |
+| **Zapatillas** | Un 15 % más de velocidad | 1000 | Izquierda |
+| **Botiquín** | Reanima el doble de rápido y sin perder un corazón | 800 | Sala inicial |
+
+**Tres a la vez** como mucho. Son datos: `scripts/Zombies/Perks.cs`.
 
 ### 6.6 Puertas y Progresión del Mapa
 
@@ -279,7 +300,7 @@ El mapa empieza parcialmente cerrado. Los jugadores comienzan en una zona inicia
 
 Abrir una puerta cuesta puntos del jugador que la compra, pero el beneficio es para todos. Esta es la decisión social más recurrente del juego: cada puerta es una negociación implícita. "¿La abres tú o la abro yo?" "Yo ya abrí la última." "Pues yo me voy a comprar Juggernog."
 
-> *Pendiente de definir en implementación: layout del mapa, número de puertas, precios por puerta, qué contiene cada zona.*
+**Laboratorio**: sala inicial, izquierda, derecha y arriba, con cinco puertas. Las dos laterales cuestan 750, la de arriba 1000 y las que unen los lados con arriba, 500: abrirlas todas crea un circuito para escapar. De las salas cerradas no salen enemigos, así que abrir también trae más frentes. El mapa entero, con sus tiendas, es un texto (`scenes/modes/Laboratorio.tscn`).
 
 ### 6.7 Mecánicas Sociales Permanentes
 

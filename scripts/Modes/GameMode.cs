@@ -31,6 +31,13 @@ public abstract class GameMode
 
     public virtual void Tick() { }
     public virtual void End() { }
+    /// <summary>Alguien tiene pulsado el botón de usar. Se llama en cada tick.</summary>
+    public virtual void Interact(Player player) { }
+    /// <summary>Añade al mapa lo que sea propio del modo. También en los clientes.</summary>
+    public virtual void Dress(Level level) { }
+    /// <summary>Lo que se puede hacer donde está, o vacío.</summary>
+    public virtual string Prompt(Player me) => "";
+    public virtual int DamageOf(WeaponData weapon, Player attacker, Node2D target) => weapon.Damage;
     public virtual void PlayerDied(Player victim, DamageInfo damage) { }
     public virtual void EnemyKilled(Player attacker, Enemy enemy) { }
     /// <summary>Puntos para ganar, o 0 si no se gana así.</summary>

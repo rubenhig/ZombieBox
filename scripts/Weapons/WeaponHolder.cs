@@ -22,6 +22,10 @@ public partial class WeaponHolder : Node
     public int Ammo => _ammo[Index];
     public bool Reloading => _reloadEndTick >= 0;
 
+    /// <summary>Lo que tarda en recargar respecto a lo normal.</summary>
+    public float ReloadShare { get; set; } = 1;
+    private int ReloadTicks => Mathf.RoundToInt(Current.ReloadTicks * ReloadShare);
+
     private int[] _ammo = Array.Empty<int>();
     private int _readyTick, _triggerUntilTick = -1, _reloadEndTick = -1;
     private bool _wasFiring;
@@ -33,8 +37,10 @@ public partial class WeaponHolder : Node
         get => _carried;
         set
         {
+            // Al comprar una, se pone la primera: es la que se quiere en la mano.
+            bool renewed = value.First != _carried.First;
             _carried = value;
-            if (!value.Has(Index)) Select(value.First);
+            if (renewed || !value.Has(Index)) Select(value.First);
         }
     }
 
@@ -96,13 +102,13 @@ public partial class WeaponHolder : Node
 
     /// <summary>De 0 a 1, o 0 si no está recargando.</summary>
     public float ReloadProgress(int tick) =>
-        Reloading ? Mathf.Clamp(1 - (_reloadEndTick - tick) / (float)Math.Max(1, Current.ReloadTicks), 0, 1) : 0;
+        Reloading ? Mathf.Clamp(1 - (_reloadEndTick - tick) / (float)Math.Max(1, ReloadTicks), 0, 1) : 0;
 
     private bool CanFire(int tick) => !Reloading && Ammo > 0 && tick >= _readyTick;
 
     private void StartReload(int tick)
     {
-        if (!Reloading && Ammo < Current.MagazineSize) _reloadEndTick = tick + Current.ReloadTicks;
+        if (!Reloading && Ammo < Current.MagazineSize) _reloadEndTick = tick + ReloadTicks;
     }
 
     private void FinishReload()

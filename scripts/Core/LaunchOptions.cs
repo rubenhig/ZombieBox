@@ -33,6 +33,8 @@ public static class LaunchOptions
     public static string Card => Value("--card");
     /// <summary>Oleada por la que se empieza, para probar las difíciles.</summary>
     public static int Wave => Math.Max(1, Whole("--wave") ?? 1);
+    /// <summary>Puntos con los que se empieza en Zombies.</summary>
+    public static int Points => Whole("--points") ?? 0;
     public static int? RoundSeconds => Whole("--round-seconds");
     public static int? MatchSeconds => Whole("--match-seconds");
     public static int? MinPlayers => Whole("--min-players");

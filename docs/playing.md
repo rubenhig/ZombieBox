@@ -18,6 +18,7 @@ Escribe tu nombre, la dirección y el puerto (7777 si no te dicen otro) y pulsa 
 | WASD | Moverse |
 | Ratón y click | Apuntar y disparar |
 | R | Recargar |
+| E | Zombies: comprar, abrir puertas y reanimar (mantener) |
 | Q | Cambiar de arma |
 | Shift | Caminar sin hacer ruido |
 | 1 o 2, y clic | Colocar uno de tus dos objetos (en Último en pie) |

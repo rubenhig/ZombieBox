@@ -72,6 +72,7 @@ public class BotControls : IControlSource
             if (player.Pockets.Left(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
         }
         if (_peaceful) return state;
+        if (_seenSince < 0 && session?.Mode is ZombiesMode zombies) RunErrand(player, zombies, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
         if (state.Fire && session?.Barricades.All.FirstOrDefault(b => b.Kind == Item.Barrel && !b.Broken && b.Rect.GetCenter().DistanceTo(_lastSeen) < 110) is { } barrel
             && barrel.Rect.GetCenter().DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Rect.GetCenter() - player.Position;
@@ -84,6 +85,28 @@ public class BotControls : IControlSource
         _goingInside = outside;
         if (outside) state.Move = Patrol(player, session.GameState.BoxCenter);
         return state;
+    }
+
+    private Station _errand;
+
+    /// <summary>En Zombies, sin nadie a la vista: va a gastar sus puntos.</summary>
+    private void RunErrand(Player player, ZombiesMode mode, ref ControlState state)
+    {
+        if (_tick % 60 == 0)
+        {
+            Station next = mode.Errand(player);
+            if (next != _errand) _path.Clear();
+            _errand = next;
+        }
+        if (_errand == null) return;
+        if (_errand.DistanceTo(player.Position) < Shop.Reach - 15) (state.Move, state.Interact) = (Vector2.Zero, _tick % 30 < 5);
+        else
+        {
+            // A una puerta se llega por el lado en que está uno: su casilla es pared.
+            Vector2 goal = _errand.Center;
+            if (_errand.Kind == StationKind.Door) goal += (_errand.Area.Size.X < _errand.Area.Size.Y ? new Vector2(Mathf.Sign(player.Position.X - goal.X), 0) : new Vector2(0, Mathf.Sign(player.Position.Y - goal.Y))) * TextLevel.Cell;
+            state.Move = Patrol(player, goal);
+        }
     }
 
     private bool _goingInside;

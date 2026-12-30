@@ -113,7 +113,9 @@ public partial class IntegrationProbe : Node
         }, 180);
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         GD.Print($"OLEADAS de {first} a {Session.GameState.Wave}, hasta {most} a la vez, tipos {Convert.ToString(kinds, 2)}, bajas {string.Join(" ", Session.Players.Select(p => $"{p.Kills}/{p.Deaths}/{p.Points}"))}");
-        Check("caen enemigos y dan puntos", Session.Players.Sum(p => p.Kills) > 0 && Session.Players.All(p => p.Points >= p.Kills * 60));
+        GD.Print($"COMPRAS puertas {Convert.ToString(Session.GameState.Doors, 2)}, armas {string.Join(" ", Session.Players.Select(p => p.Weapons.Carried))}, ventajas {string.Join(" ", Session.Players.Select(p => (Perk)p.Perks))}");
+        Check("caen enemigos y dan puntos", Session.Players.Sum(p => p.Kills) > 0 && (LaunchOptions.Points > 0 || Session.Players.Any(p => p.Points > 0 || p.Weapons.Carried.Count == 2)));
+        if (LaunchOptions.Points > 0) Check("se compra y se abre camino", Session.GameState.Doors != 0 && Session.Players.Any(p => p.Weapons.Carried.Count == 2) && Session.Players.All(p => p.Points >= 0));
         await Until("se van todos", () => State == GameState.WaitingToStart, 60);
     }
 
@@ -142,6 +144,8 @@ public partial class IntegrationProbe : Node
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         await Seconds(1.5);
         await Shot("zombies-inicio");
+        await Until("compran", () => Session.GameState.Doors != 0, 40);
+        await Shot("zombies-compras");
         await Until("me rodean", () => Session.Enemies.All.Count(e => e.Visible && e.Modulate.A > 0.8f && e.Position.DistanceTo(Me.Position) < 500) >= 4, 60);
         await Shot("zombies-oleada");
         await Until("acaba", () => State == GameState.GameOver, 180);
