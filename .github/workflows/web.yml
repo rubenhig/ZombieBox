@@ -2,8 +2,7 @@ name: Web
 
 # La página de descarga (web/). La versión que anuncia es la última publicada.
 on:
-  workflow_dispatch:
-  workflow_call:
+  workflow_dispatch: # también la lanza builds.yml al publicar una versión
   push:
     branches: [develop]
     paths: ["web/**", .github/workflows/web.yml]
