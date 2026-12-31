@@ -1,6 +1,6 @@
 # Jugar a ZombieBox
 
-Descarga la versión para tu sistema en **https://rubenhig.github.io/ZombieBox/**.
+Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 
 ## Windows
 1. Descomprime el zip en una carpeta y abre `ZombieBox.exe`. No lo saques de su carpeta.
