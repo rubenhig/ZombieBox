@@ -2,7 +2,7 @@ using Godot;
 
 /// <summary>
 /// Versión del juego (application/config/version en project.godot). Cliente y servidor deben
-/// tener la misma: si no, los mensajes no se entenderían. Hay que subirla al publicar.
+/// tener la misma: si no, los mensajes no se entenderían. Al subirla en develop se publica sola (ver builds.yml).
 /// </summary>
 public static class GameVersion
 {

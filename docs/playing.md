@@ -1,6 +1,6 @@
 # Jugar a ZombieBox
 
-Necesitas la versión para tu sistema. Os la pasa quien organiza la partida.
+Descarga la versión para tu sistema en **https://rubenhig.github.io/ZombieBox/**.
 
 ## Windows
 1. Descomprime el zip en una carpeta y abre `ZombieBox.exe`. No lo saques de su carpeta.
@@ -27,4 +27,4 @@ Necesitas la versión para tu sistema. Os la pasa quien organiza la partida.
 | Tab | Marcador |
 | Esc | Volumen y salir |
 
-Si dice que las versiones no coinciden, pide la última. Si el servidor no responde, pregunta a quien lo organiza si está encendido.
+Si hay una versión nueva, el juego avisa y lleva a la web: con versiones distintas no se puede jugar juntos. Si el servidor no responde, pregunta a quien lo organiza si está encendido.

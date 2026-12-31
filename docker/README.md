@@ -21,6 +21,10 @@ set -a; source ../ZombieBox-backend/.env; set +a
 BACKEND=http://192.168.1.10:7350 PUBLIC_ADDRESS=192.168.1.10 docker compose -f docker/docker-compose.rooms.yml up -d --build
 ```
 
+## Publicar una versión
+
+Sube `config/version` en `project.godot` y fusiona en `develop`. GitHub genera las versiones de Windows y macOS, juega con ellas y, si van bien, publica las descargas, la [web](https://rubenhig.github.io/ZombieBox/) y la imagen del servidor. El VPS la recoge cuando no hay partidas (`scripts/update-rooms.sh` del backend).
+
 ## Que entren amigos por internet
 
 El servidor y el juego deben ser de la **misma versión**. Quien juega nunca escribe direcciones: la del backend va dentro de la versión que se reparte (`application/config/backend`) y la de cada partida se la da la sala. Hacen falta accesibles desde fuera el backend (con HTTPS) y los puertos **7800 a 7803/UDP**.

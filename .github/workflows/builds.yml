@@ -1,6 +1,7 @@
 name: Builds
 
 # Genera las versiones de Windows y macOS y comprueba que arrancan y juegan en cada sistema.
+# En develop, si config/version (project.godot) es nueva, además la publica: descargas, web y servidor.
 on:
   workflow_dispatch:
   push:
@@ -10,7 +11,7 @@ on:
 
 concurrency:
   group: builds-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   export:
@@ -76,3 +77,45 @@ jobs:
       # Esta es la que se reparte: la misma que se acaba de probar.
       - uses: actions/upload-artifact@v4
         with: { name: ZombieBox-macos, path: entrega }
+
+  release:
+    name: Publicar
+    needs: [windows, macos]
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)"
+          echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "La $version ya está publicada."; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.version.outputs.new
+        uses: actions/download-artifact@v4
+        with: { name: ZombieBox-windows, path: artifacts/ZombieBox }
+      - if: steps.version.outputs.new
+        uses: actions/download-artifact@v4
+        with: { name: ZombieBox-macos, path: artifacts/macos }
+      - if: steps.version.outputs.new
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mv artifacts "$RUNNER_TEMP/a" && out="$RUNNER_TEMP/out" && mkdir "$out"
+          (cd "$RUNNER_TEMP/a" && zip -qr "$out/ZombieBox-windows.zip" ZombieBox)
+          mv "$RUNNER_TEMP/a/macos/ZombieBox.zip" "$out/ZombieBox-macos.zip"
+          # El servidor de la misma versión: el VPS lo recoge de aquí (scripts/update-rooms.sh del backend).
+          docker build -q -f docker/Dockerfile -t "zombiebox-server:$VERSION" .
+          docker save "zombiebox-server:$VERSION" | gzip > "$out/zombiebox-server.tar.gz"
+          ls -la "$out"
+          gh release create "v$VERSION" "$out"/* --target "$GITHUB_SHA" --title "ZombieBox $VERSION" --generate-notes
+
+  web:
+    name: Web
+    needs: release
+    uses: ./.github/workflows/web.yml
+    permissions: { contents: read, pages: write, id-token: write }

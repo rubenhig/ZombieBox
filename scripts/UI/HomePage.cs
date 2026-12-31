@@ -25,6 +25,7 @@ public partial class HomePage : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         VBoxContainer page = Ui.Screen(this, 36);
+        page.AddChild(new UpdateNotice());
 
         HBoxContainer top = Ui.Row(page, 18);
         top.AddChild(new Logo(9));
