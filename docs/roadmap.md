@@ -52,8 +52,9 @@ Claude avanza de forma autónoma, issue a issue, hasta completar el MVP.
 
 1. Se coge la siguiente issue de **Lista**. Si es demasiado grande o ambigua, se divide o se concreta antes de empezar.
 2. Una rama y una PR a `develop` por issue, con `Closes #N` y la prueba de que cada criterio se cumple. Si varias issues tocan el mismo código y se comprueban con la misma prueba, comparten PR.
-3. Se fusiona solo si la CI pasa y se ha comprobado ejecutando el juego, con servidor y clientes cuando afecte a la red.
+3. La PR se deja con fusión automática (`gh pr merge --auto --merge`): entra sola si la CI pasa. Antes se ha comprobado ejecutando el juego, con servidor y clientes cuando afecte a la red.
 4. Las decisiones se toman según el GDD y se escriben en él o en la arquitectura, con el motivo.
 5. Los fallos que aparezcan por el camino se arreglan o se registran como issue.
+6. Para que un cambio llegue a los jugadores se sube `config/version` en la misma PR: al entrar en `develop` se publica solo (ver docker/README.md).
 
-**Se consulta antes de**: gastar dinero o crear cuentas, cambiar de motor, cambiar la visión del GDD o el alcance del MVP, publicar una versión y borrar algo que no se pueda recuperar.
+**Se consulta antes de**: gastar dinero o crear cuentas, cambiar de motor, cambiar la visión del GDD o el alcance del MVP y borrar algo que no se pueda recuperar.
