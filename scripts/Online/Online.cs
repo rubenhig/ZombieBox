@@ -167,7 +167,8 @@ public partial class Online : Node
 
     private async Task Connect()
     {
-        ISocket socket = Nakama.Socket.From(_client);
+        // El de serie no completa la conexión con HTTPS; este usa la de .NET, que comprueba el certificado.
+        ISocket socket = Nakama.Socket.From(_client, new WebSocketStdlibAdapter());
         socket.ReceivedMatchState += m => _pending.Enqueue(() => { if (m.MatchId == Room?.Id) Receive(m.OpCode, Encoding.UTF8.GetString(m.State)); });
         socket.ReceivedNotification += n => _pending.Enqueue(() => Receive(n));
         socket.Closed += reason => _pending.Enqueue(() => { if (_socket == socket) _ = Reconnect(); });

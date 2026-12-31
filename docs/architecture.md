@@ -14,7 +14,7 @@ Clientes (Godot)  <-- ENet/UDP -->  Servidor dedicado (Godot headless)
          \------ HTTP ---> Backend <-------/      repositorio aparte
 ```
 
-El [backend](https://github.com/rubenhig/ZombieBox-backend) (Nakama) lleva cuentas, amigos, salas y estadísticas. Quien juega solo entra desde una sala; a un servidor suelto se entra con `--connect`, para desarrollar y probar. La dirección del backend va con cada versión (`application/config/backend` en `project.godot`).
+El [backend](https://github.com/rubenhig/ZombieBox-backend) (Nakama) lleva cuentas, amigos, salas y estadísticas. Quien juega solo entra desde una sala; a un servidor suelto se entra con `--connect`, para desarrollar y probar. La dirección del backend va con cada versión (`application/config/backend` en `project.godot`: la local al desarrollar y `backend.template` en las exportadas).
 
 **De la sala a la partida** (`scripts/Online/`)
 

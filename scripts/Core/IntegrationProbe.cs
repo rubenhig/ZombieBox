@@ -758,6 +758,7 @@ public partial class IntegrationProbe : Node
 
     private async Task SinglePlayer()
     {
+        if (OS.HasFeature("template")) Check("esta versión sabe dónde está su servidor", PlayerSettings.Backend.StartsWith("https://"));
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
         Vector2 start = Me.GlobalPosition;
         await Until("me muevo", () => Me.GlobalPosition.DistanceTo(start) > 100);

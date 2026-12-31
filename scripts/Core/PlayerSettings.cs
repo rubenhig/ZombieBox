@@ -23,7 +23,7 @@ public static class PlayerSettings
     public static int Badge { get; set; }
 
     /// <summary>Dónde están las cuentas y las salas. No se elige en el juego: va con cada versión.</summary>
-    public static string Backend => LaunchOptions.Backend ?? ProjectSettings.GetSetting("application/config/backend", "http://127.0.0.1:7350").AsString();
+    public static string Backend => LaunchOptions.Backend ?? ProjectSettings.GetSettingWithOverride("application/config/backend").AsString();
 
     static PlayerSettings() => Load();
 
