@@ -84,7 +84,7 @@ jobs:
     if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions: { contents: write }
+    permissions: { contents: write, actions: write }
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -113,9 +113,5 @@ jobs:
           docker save "zombiebox-server:$VERSION" | gzip > "$out/zombiebox-server.tar.gz"
           ls -la "$out"
           gh release create "v$VERSION" "$out"/* --target "$GITHUB_SHA" --title "ZombieBox $VERSION" --generate-notes
-
-  web:
-    name: Web
-    needs: release
-    uses: ./.github/workflows/web.yml
-    permissions: { contents: read, pages: write, id-token: write }
+          # Como tarea aparte: llamada desde aquí, deploy-pages no encuentra su paquete.
+          gh workflow run web.yml --ref develop
