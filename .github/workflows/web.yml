@@ -1,0 +1,31 @@
+name: Web
+
+# La página de descarga (web/). La versión que anuncia es la última publicada.
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [develop]
+    paths: ["web/**", .github/workflows/web.yml]
+
+permissions: { contents: read, pages: write, id-token: write }
+
+concurrency: { group: web }
+
+jobs:
+  web:
+    name: Publicar la web
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag="$(gh release view --json tagName -q .tagName || true)"
+          [ -z "$tag" ] || echo "${tag#v}" > web/version.txt
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
+      - id: deploy
+        uses: actions/deploy-pages@v4

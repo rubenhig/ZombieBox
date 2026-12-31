@@ -17,6 +17,8 @@ public static class LaunchOptions
     public static string Backend => Value("--backend");
     /// <summary>La dirección con la que los jugadores llegan a este servidor.</summary>
     public static string PublicAddress => Value("--public-address") ?? "127.0.0.1";
+    /// <summary>Dónde está la web, para probar el aviso de versión nueva.</summary>
+    public static string Web => Value("--web");
     public static bool SinglePlayer => Has("--single-player");
     /// <summary>Se conecta sin pasar por el menú: --connect 127.0.0.1 (o --client-test).</summary>
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);

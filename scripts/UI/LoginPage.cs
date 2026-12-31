@@ -17,6 +17,7 @@ public partial class LoginPage : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         VBoxContainer page = Ui.Screen(this, 36);
+        page.AddChild(new UpdateNotice());
         Ui.Spring(page);
         page.AddChild(new Logo(13));
         VBoxContainer column = Ui.Card(page, "", 680);

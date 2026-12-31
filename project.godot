@@ -11,9 +11,10 @@ config_version=5
 [application]
 
 config/name="ZombieBox"
-config/version="0.3.0"
+config/version="0.3.1"
 config/backend="http://127.0.0.1:7350"
-config/backend.template="https://zombiebox.rubenhig.com"
+config/backend.template="https://zombiebox-api.rubenhig.com"
+config/web="https://zombiebox.rubenhig.com/"
 config/google_client_id="134371439681-7ofvhh51stut5s3scosporknqf5b66rm.apps.googleusercontent.com"
 run/main_scene="res://scenes/Master.tscn"
 config/features=PackedStringArray("4.5", "C#", "Mobile")
