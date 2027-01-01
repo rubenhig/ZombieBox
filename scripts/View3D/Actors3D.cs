@@ -324,7 +324,7 @@ public partial class Actors3D : Node3D
             NearestTo(t.Place, FuseFar, out float gap);
             float threat = 1 - Mathf.SmoothStep(FuseNear, FuseFar, gap);
             t.Beat += delta * Mathf.Lerp(1.2f, 8, threat);
-            t.Body.Glow(0.6f + Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t.Beat * Mathf.Tau), 3) * Mathf.Lerp(0.8f, 3.2f, threat));
+            t.Body.Fuse(Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t.Beat * Mathf.Tau), 2), threat);
         }
 
         // El mordisco no viaja por la red: se ve a quien está pegado a alguien a la vista.

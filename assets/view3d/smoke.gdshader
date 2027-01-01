@@ -35,8 +35,8 @@ void vertex() {
 // Cuánto humo hay en un punto, con el suelo en y = 0 y el centro en el origen. Más alto en medio.
 float thick(vec3 at, float tall) {
 	float dome = 1.0 - dot(at.xz, at.xz) / (r * r);
-	float lump = texture(puffs, at / 300.0 + vec3(seed * 7.0 + clock * 0.006, seed * 3.0 - clock * 0.022, seed * 5.0)).r;
-	return sqrt(max(dome, 0.0)) * 0.95 - at.y / tall + (lump - 0.5) * 1.35 - faded * 0.35;
+	float lump = texture(puffs, at / 265.0 + vec3(seed * 7.0 + clock * 0.006, seed * 3.0 - clock * 0.022, seed * 5.0)).r;
+	return sqrt(max(dome, 0.0)) * 0.95 - at.y / tall + (lump - 0.5) * 1.6 - faded * 0.35;
 }
 
 void fragment() {
@@ -61,21 +61,24 @@ void fragment() {
 		float d = thick(spot, tall);
 		if (d <= 0.0) continue;
 		// Cuánto más humo hay hacia la luz: con eso basta para saber si le da.
-		float lit = 0.34 + (d - thick(spot + SUN * r * 0.22, tall)) * 1.0 + side * 0.22 + 0.3 * (high / tall - 0.5);
-		vec3 here = mix(vec3(0.42, 0.385, 0.385), vec3(0.97, 0.92, 0.84), smoothstep(-0.1, 1.05, lit));
+		float lit = 0.3 + (d - thick(spot + SUN * r * 0.22, tall)) * 1.0 + side * 0.16 + 0.3 * (high / tall - 0.5);
+		vec3 here = mix(vec3(0.37, 0.325, 0.31), vec3(0.95, 0.87, 0.76), smoothstep(-0.12, 1.1, lit));
 		float a = 1.0 - exp(-d * 2.6);
 		color += here * a * seen_through;
 		seen_through *= 1.0 - a;
 		if (seen_through < 0.03) break;
 	}
-	vec3 low = mix(vec3(0.5, 0.465, 0.45), vec3(0.72, 0.67, 0.62), 0.5 + side * 0.5); // lo que queda pegado al suelo
+	vec3 low = mix(vec3(0.46, 0.41, 0.385), vec3(0.68, 0.61, 0.55), 0.5 + side * 0.5); // lo que queda pegado al suelo
 	color += low * seen_through;
 	// Hasta dónde llega de verdad.
 	float rim = smoothstep(r - 3.2, r - 2.0, far) * (1.0 - smoothstep(r - 0.8, r, far));
 	color = mix(color, vec3(0.97, 0.92, 0.84), rim * 0.45);
 	cover = max(cover, rim * 0.45);
 
-	float unlit = (on_walls ? shade_above(at, false) : shade(at)) * (1.0 - within);
+	// Encima de una pared, la misma luz que le da a la nube por el lado de quien mira: si no, saldría partida en dos.
+	vec2 toward = view3d_eyes.xy - center;
+	float unlit = on_walls ? min(shade_above(at, false), shade(center + normalize(toward) * min(length(toward), r * 0.92))) : shade(at);
+	unlit *= 1.0 - within;
 	color = color * (0.86 + lamps(at) * 0.22) * mix(vec3(1.0), cold_tone * 0.56, unlit);
 
 	// De cerca se ve a través.

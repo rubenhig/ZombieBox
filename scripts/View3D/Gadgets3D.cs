@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>Los aparatos en 3D: la ayuda para apuntar, lo que va por el aire y el humo. Solo lee de GadgetSystem.</summary>
@@ -116,7 +117,9 @@ public partial class Gadgets3D : Node3D
             _shadows.Add(Basis.Identity, Space3D.At(at, -40), Colors.Black);
             _grenades.Add(Basis.Identity, Space3D.At(at, -40), Colors.White);
         }
-        foreach (CloudView c in View.Replay.On ? View.Replay.Clouds : Session.Gadgets.Clouds) DrawCloud(c);
+        IEnumerable<CloudView> clouds = View.Replay.On ? View.Replay.Clouds : Session.Gadgets.Clouds;
+        foreach (CloudView c in clouds) DrawCloud(c);
+        TellWalls(clouds);
         if (!View.Replay.On)
         {
             foreach (FlightView f in Session.Gadgets.Flights) DrawFlight(f);
@@ -126,6 +129,24 @@ public partial class Gadgets3D : Node3D
         _landings.End();
         foreach (Batch3D batch in _batches) batch.End();
     }
+
+    /// <summary>Las más cercanas, para los costados de las paredes (ver smoked.gdshaderinc).</summary>
+    private void TellWalls(IEnumerable<CloudView> clouds)
+    {
+        int count = 0;
+        foreach (CloudView c in clouds)
+            if (count < _onWalls.Length) _onWalls[count++] = new Vector4(c.Position.X, c.Position.Y, c.Radius, 1 - c.Faded * 0.3f);
+        if (count == 0 && _told == 0) return;
+        _told = count;
+        foreach (ShaderMaterial material in View.MapMaterials)
+        {
+            material.SetShaderParameter(CloudCount, count);
+            if (count > 0) material.SetShaderParameter(CloudList, _onWalls);
+        }
+    }
+    private readonly Vector4[] _onWalls = new Vector4[8];
+    private int _told;
+    private static readonly StringName CloudCount = "cloud_count", CloudList = "clouds";
 
     private void DrawCloud(CloudView c, float depth = 0)
     {

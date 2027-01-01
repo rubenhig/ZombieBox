@@ -103,6 +103,7 @@ public class GadgetFilm
         Cloud(at, age);
         await Shot(name);
         Session.Gadgets.ViewTick = () => Session.Netcode.ViewTick;
+        _held.Clear();
         Session.Gadgets.Clear();
     }
 
@@ -123,8 +124,14 @@ public class GadgetFilm
     private void Cloud(Vector2 at, int age)
     {
         int pop = (int)Session.Netcode.ViewTick - age;
-        Session.Gadgets.Add(new Smoke { Id = ++_nextId, Owner = -1, From = Me.Position, StartTick = pop - GadgetRules.FlightTicks, Position = at, PopTick = pop });
+        var smoke = new Smoke { Id = ++_nextId, Owner = -1, From = Me.Position, StartTick = pop - GadgetRules.FlightTicks, Position = at, PopTick = pop };
+        _held.Add(smoke);
+        Session.Gadgets.Add(smoke);
     }
+
+    /// <summary>Con el tiempo parado en la imagen, la partida sigue y las daría por acabadas.</summary>
+    private void Keep() { foreach (Smoke s in _held) if (!Session.Gadgets.Smokes.Contains(s)) Session.Gadgets.Add(s); }
+    private readonly List<Smoke> _held = new();
 
     private IEnumerable<Player> Rivals(float reach) => Session.Players.Where(p => p != Me && p.Visible && p.IsAlive && p.Visuals.Clarity > 0.9f && p.Position.DistanceTo(Me.Position) < reach).OrderBy(p => p.Position.DistanceTo(Me.Position));
 
@@ -139,7 +146,7 @@ public class GadgetFilm
         return null;
     }
 
-    private async Task Frames(int count) { for (int i = 0; i < count; i++) await _host.ToSignal(_host.GetTree(), SceneTree.SignalName.ProcessFrame); }
+    private async Task Frames(int count) { for (int i = 0; i < count; i++, Keep()) await _host.ToSignal(_host.GetTree(), SceneTree.SignalName.ProcessFrame); }
     private async Task Seconds(double time) => await _host.ToSignal(_host.GetTree().CreateTimer(time), SceneTreeTimer.SignalName.Timeout);
     private async Task Until(Func<bool> done, double limit)
     {

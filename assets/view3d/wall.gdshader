@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "gaze.gdshaderinc"
+#include "smoked.gdshaderinc"
 
 uniform vec3 side : source_color = vec3(0.3);
 uniform vec3 top : source_color = vec3(0.35);
@@ -98,6 +99,11 @@ void fragment() {
 	hidden = unlit;
 	ALBEDO = toned(color, unlit, crate ? 0.3 : 1.0) * (crate ? mix(vec3(1.0, 0.97, 0.94), vec3(1.05, 1.0, 0.92), unlit) * (above ? 0.9 : 1.0) : vec3(1.0));
 	EMISSION = ALBEDO * (near * mix(0.7, 0.5, unlit) + glance(at, unlit) * (above ? 0.65 : 0.8) + 0.04);
+	if (!above && cloud_count > 0) {
+		vec2 smoke = smoked(at + facing.xz * 2.0);
+		ALBEDO *= 1.0 - smoke.x;
+		EMISSION = mix(EMISSION, smoke_tone(at, up, smoke.y), smoke.x);
+	}
 	ROUGHNESS = rough;
 }
 #include "lit.gdshaderinc"

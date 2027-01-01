@@ -23,6 +23,7 @@ public partial class HUD : CanvasLayer
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
     private GadgetBar _gadgets;
+    private Label _help;
     private ColorRect _hurt;
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
@@ -75,6 +76,7 @@ public partial class HUD : CanvasLayer
         _achievement = Ui.Label(bottom, "", 30, Ui.Good, HorizontalAlignment.Center).Outlined();
         _message = Ui.Label(bottom, "", 30, Ui.Accent, HorizontalAlignment.Center).Outlined();
         _prompt = Ui.Label(bottom, "", 26, null, HorizontalAlignment.Center).Outlined();
+        _help = Ui.Label(bottom, "", 24, null, HorizontalAlignment.Center).Outlined();
         Ui.Label(bottom, "", 60); // que no tape al personaje cuando está pegado al borde de abajo
 
         _death = Ui.Full(_root, new CenterContainer());
@@ -130,10 +132,18 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public void ShowHit() => _crosshair.Hit();
     public void ShowMyKill() => _crosshair.Kill();
 
-    public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause)
+    public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause, Color? killerColor = null, Color? victimColor = null)
     {
         if (isMe) (_killer, _cause) = (killer, cause);
-        Label line = Ui.Label(_killFeed, killer == "" ? $"{victim} ha muerto" : $"{killer}  ›  {victim}   {weapon}", 20, isMe ? Ui.Danger : null, HorizontalAlignment.Right).Outlined();
+        HBoxContainer line = Ui.Row(_killFeed, 0);
+        line.Alignment = BoxContainer.AlignmentMode.End;
+        line.MouseFilter = Control.MouseFilterEnum.Ignore;
+        void Part(string text, Color? color) => Ui.Label(line, text, 20, color).Outlined();
+        Color? rest = isMe ? Ui.Danger : null;
+        if (killer != "") Part(killer, killerColor ?? rest);
+        if (killer != "") Part("  ›  ", rest);
+        Part(victim, victimColor ?? rest);
+        Part(killer == "" ? " ha muerto" : $"   {weapon}", rest);
         // Sin tapar la partida: solo las últimas, y cada una se apaga.
         while (_killFeed.GetChildCount() > MaxKills)
         {
@@ -219,6 +229,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
         WeaponHolder weapons = me.Weapons;
         _gadgets.Show(me);
+        _help.Text = _gadgets.Help;
         _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint($"weapon_{(weapons.Index == weapons.Carried.First ? 2 : 1)}")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";

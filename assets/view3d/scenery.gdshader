@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "gaze.gdshaderinc"
+#include "smoked.gdshaderinc"
 // El decorado: puestos, contenedores, estanterías, mesas... Todo el de un mapa es una sola malla.
 // De qué es cada pieza (Stuff, en SceneryMesh.cs) va en la opacidad del color.
 
@@ -80,6 +81,11 @@ void fragment() {
 	ALBEDO = toned(tone, unlit, 0.5);
 	EMISSION = ALBEDO * (near * mix(0.7, 0.5, unlit) + glance(at, unlit) * (open > 0.5 ? 0.8 : 0.65) + 0.04);
 	if (stuff == 6) EMISSION += color.rgb * mix(0.75, 0.3, unlit);
+	if (open > 0.5 && cloud_count > 0) {
+		vec2 smoke = smoked(at + facing.xz * 2.0);
+		ALBEDO *= 1.0 - smoke.x;
+		EMISSION = mix(EMISSION, smoke_tone(at, up, smoke.y), smoke.x);
+	}
 	ROUGHNESS = rough;
 }
 #include "lit.gdshaderinc"

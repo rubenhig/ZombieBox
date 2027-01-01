@@ -315,11 +315,14 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
     private void ClientKill(string killer, string victim, string weapon, int killerId, int victimId, DeathCause cause)
     {
-        _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId(), cause);
+        _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId(), cause, TeamColor(killerId), TeamColor(victimId));
         if (killerId != Multiplayer.GetUniqueId() || killerId == victimId) return;
         Sound.Play("kill");
         _hud.ShowMyKill();
     }
+
+    /// <summary>De compañero o de rival, como en los letreros, o null si no se juega por equipos.</summary>
+    private Color? TeamColor(int id) => FindPlayer(id) is not { Team: not 0 } p || LocalPlayer == null ? null : p == LocalPlayer || LocalPlayer.IsMate(p) ? Ui.Mate : Ui.Rival;
 
     private void OnPeerConnected(long id)
     {

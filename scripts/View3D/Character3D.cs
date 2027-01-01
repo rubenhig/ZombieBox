@@ -180,8 +180,14 @@ public partial class Character3D : Node3D
         Fire("throw");
     }
 
-    /// <summary>Cuánto le brillan los ojos, con 1 lo normal.</summary>
-    public void Glow(float power) => _eyes?.SetShaderParameter(GlowName, Model.Eyes * 2.5f * power);
+    /// <summary>La mecha del que explota, de 0 a 1: se le encienden los bultos, se pone al rojo y se hincha.</summary>
+    /// <param name="threat">De 0 a 1, lo cerca que está de estallar.</param>
+    public void Fuse(float beat, float threat)
+    {
+        _eyes?.SetShaderParameter(GlowName, Model.Eyes * Mathf.Lerp(0.15f, 2.5f, beat));
+        _fuse = beat * threat;
+    }
+    private float _fuse;
 
     public void Hold(WeaponData weapon)
     {
@@ -242,6 +248,7 @@ public partial class Character3D : Node3D
     {
         Fallen(0);
         _dead = false;
+        _fuse = 0;
         (_flash, _kick, _down, _help, _busy, _reloading, _placed, _stride) = (0, 0, 0, 0, 0, false, false, Vector2.Zero);
         _clips.Stop();
         _tree.Active = true;
@@ -257,7 +264,7 @@ public partial class Character3D : Node3D
     {
         Position = Space3D.At(at);
         Rotation = new Vector3(0, Space3D.Yaw(angle), 0);
-        Scale = Vector3.One * Model.Scale * Size;
+        Scale = Vector3.One * Model.Scale * Size * (1 + 0.1f * _fuse);
         float speed = velocity.Length();
         if (_enemy)
         {
@@ -315,13 +322,14 @@ public partial class Character3D : Node3D
             foreach (MeshInstance3D mesh in _meshes) mesh.CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
         }
         float fog = fogged ? 1 : 0;
-        if (clarity == _shown && fog == _fogged && _flash == _flashed) return;
-        (_shown, _fogged, _flashed) = (clarity, fog, _flash);
+        float heat = Mathf.Max(_flash * 0.75f, _fuse * 0.6f);
+        if (clarity == _shown && fog == _fogged && heat == _flashed) return;
+        (_shown, _fogged, _flashed) = (clarity, fog, heat);
         foreach (ShaderMaterial material in _materials)
         {
             material.SetShaderParameter(ClarityName, clarity >= 1 ? 2 : clarity);
             material.SetShaderParameter(UnderFog, fog);
-            material.SetShaderParameter(FlashName, new Color(Hurt, _flash * 0.75f));
+            material.SetShaderParameter(FlashName, new Color(Hurt, heat));
         }
     }
 }

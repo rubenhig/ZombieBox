@@ -197,6 +197,8 @@ public partial class View3D : Node3D
         material.SetShaderParameter("map_area", AsVector(_map.Area));
     }
 
+    public IEnumerable<ShaderMaterial> MapMaterials => _map?.Materials ?? Enumerable.Empty<ShaderMaterial>();
+
     public void Forget(ShaderMaterial material) => _shared.Remove(material);
 
     /// <summary>Un material que ya conoce la niebla y la luz.</summary>
@@ -275,6 +277,19 @@ public partial class View3D : Node3D
 
     private void Lay(SubViewport sheet, float scale) => sheet.CanvasTransform = new Transform2D(0, Vector2.One * scale, 0, -_covered.Position * scale);
 
+    /// <summary>
+    /// Junto al borde del mapa, la cámara se pasa de él lo justo para que quien juega no quede bajo lo escrito en
+    /// pantalla. Por ese lado solo aparece lo de fuera, y nadie se dibuja más allá de Frame: no se ve más que antes.
+    /// </summary>
+    private void StepAside()
+    {
+        Vector2 eyes = Session.Fog.Eyes, screen = GetViewport().GetVisibleRect().Size;
+        Vector2 at = OnScreen(eyes, Space3D.GunHeight), free = at.Clamp(HudTopLeft, screen - HudBottomRight);
+        if (at != free) Camera.Position += Space3D.At(eyes - Under(free, Space3D.GunHeight), 0);
+    }
+    /// <summary>Lo que ocupa lo escrito en cada lado: la lista de bajas a la derecha, la vida y los aparatos abajo.</summary>
+    private static readonly Vector2 HudTopLeft = new(150, 250), HudBottomRight = new(420, 260);
+
     /// <summary>La cámara mira a donde miraría la de 2D, con sus mismos límites y sacudidas.</summary>
     private void Follow()
     {
@@ -303,6 +318,7 @@ public partial class View3D : Node3D
 
         Camera.Position = Space3D.At(center + Vector2.Down * (ground / 2 - GroundShift + height * near), height);
         Camera.Rotation = new Vector3(-Mathf.DegToRad(Pitch), 0, 0);
+        if (_viewed != null && !Replay.On) StepAside();
 
         Lay(_fog, _sheets * 0.5f * zoom);
         Lay(_flat, _sheets * zoom);
