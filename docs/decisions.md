@@ -251,7 +251,7 @@ Los números de Zombies se fijan en [#7](https://github.com/rubenhig/ZombieBox/i
 **Decisión** ([#146](https://github.com/rubenhig/ZombieBox/issues/146)): se juega con WASD, y cada uno puede mover todas las teclas en bloque, usar la disposición de zurdos o cambiarlas una a una.
 
 - **Teclas físicas**: cuenta el sitio, no la letra. Lo que se enseña es lo que pone en el teclado de cada uno, así que en uno español sale la Ñ.
-- **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano.
+- **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano. La de marcar no pone límite: si no cabe, va a la tecla libre más cercana de su fila y las demás no se mueven.
 - **Zurdos**: en espejo, no desplazadas. Al desplazarlas, recargar y caminar le tocan al meñique.
 - **Caminar y el marcador** están en la orilla. Con la mano a la derecha pasan de Shift a la tecla siguiente a la L, y de Tab a Borrar. Shift derecho no sirve: mantenerlo ocho segundos abre un aviso de Windows.
 - **Esc y las F** no se mueven ni se pueden cambiar. Espacio queda libre: solo se dispara con el ratón.

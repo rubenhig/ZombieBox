@@ -45,11 +45,29 @@ namespace ZombieBox.Test
             {
                 Keyboard.IsEuropean = european;
                 AssertThat(Same(KeyMap.Default.Moved(-1), KeyMap.Default)).IsTrue();
-                // Mandan la T o la F, según la forma del teclado.
-                AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(7);
+                // Manda la F. La de marcar no pone límite.
+                AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(european ? 8 : 7);
                 AssertThat(KeyMap.LeftHanded.Moved(99).Offset).IsEqual(european ? 3 : 2);
-                AssertThat(KeyMap.LeftHanded.Moved(-99).Offset).IsEqual(-4);
+                AssertThat(KeyMap.LeftHanded.Moved(-99).Offset).IsEqual(-5);
             }
+        }
+
+        [TestCase]
+        public void OnlyTheMarkKeyGivesWayAtTheEdge()
+        {
+            Keyboard.IsEuropean = true;
+            // Como lo guardó quien tenía el bloque en el extremo antes de que se pudiera marcar.
+            var old = new ConfigFile();
+            old.SetValue("keys", "mirrored", false);
+            old.SetValue("keys", "offset", 8);
+            KeyMap map = KeyMap.Load(old);
+            AssertThat(Keys(map, "move_up", "move_left", "move_down", "move_right", "gadget_1", "interact", "reload", "gadget_2")).IsEqual("P L Semicolon Apostrophe O Bracketleft Bracketright Backslash");
+            AssertThat(Keys(map, "mark")).IsEqual("I");
+            // Al apartarse del borde vuelve a su sitio, de una vez o paso a paso.
+            AssertThat(Same(map.Moved(-8), KeyMap.Default)).IsTrue();
+            AssertThat(Same(map.Moved(-1).Moved(-4), KeyMap.Default.Moved(3))).IsTrue();
+            AssertThat(Keys(KeyMap.LeftHanded.Moved(-5), "reload", "mark")).IsEqual("Q T");
+            AssertThat(Same(KeyMap.LeftHanded.Moved(-5).Moved(5), KeyMap.LeftHanded)).IsTrue();
         }
 
         [TestCase]
