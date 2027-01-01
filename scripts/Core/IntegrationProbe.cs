@@ -235,13 +235,13 @@ public partial class IntegrationProbe : Node
             GD.Print($"MEDIDA {wave} | {all.Count} | {all.Count(w => w.Lost)} | {all.Average(w => w.Seconds):0} s | {all.Average(w => w.Falls):0.0} | {all.Average(w => w.Empty):0.0} s | {all.Average(w => w.Calm):0.0} s | {all.Average(w => w.Near):0}");
     }
 
-    /// <summary>Servidor: apunta si alguien usa un aparato antes de que le toque, muera o no por el camino.</summary>
-    private Func<bool> WatchRecharge()
+    /// <summary>Servidor: apunta si alguien tiene otra vez un aparato antes de que le toque, muera o lo cambie de hueco. Devuelve quiénes, para mirarlo al acabar.</summary>
+    private Func<string> WatchRecharge()
     {
         // Cuándo le toca a cada uno.
         var due = new System.Collections.Generic.Dictionary<(int, Gadget), int>();
         var left = new System.Collections.Generic.Dictionary<Player, GadgetSlots>();
-        bool early = false;
+        var early = new System.Collections.Generic.List<string>();
         // Antes del primer uso se guarda lo que llevaba: así se sabe cuál ha gastado.
         void Look()
         {
@@ -251,8 +251,10 @@ public partial class IntegrationProbe : Node
                 GadgetSlots before = left.GetValueOrDefault(p), now = left[p] = p.Gadgets;
                 foreach (int slot in new[] { 1, 2 })
                 {
-                    if (now[slot] == Gadget.None || now[slot] != before[slot] || now.Left(slot) <= before.Left(slot)) continue;
-                    if (due.TryGetValue((p.PeerId, now[slot]), out int at) && at != GadgetSlots.NextTurn && Session.Netcode.Tick + 1 < at) early = true;
+                    Gadget gadget = now[slot];
+                    if (gadget == Gadget.None || now.Left(slot) == 0 || new[] { 1, 2 }.Any(s => before[s] == gadget && before.Left(s) > 0)) continue;
+                    if (due.TryGetValue((p.PeerId, gadget), out int at) && at != GadgetSlots.NextTurn && Session.Netcode.Tick + 1 < at)
+                        early.Add($"{p.DisplayName} ({p.PeerId}) tiene {GadgetInfo.Title(gadget)} en el tick {Session.Netcode.Tick} y le tocaba en el {at}: {before} -> {now}");
                 }
             }
         }
@@ -260,7 +262,7 @@ public partial class IntegrationProbe : Node
         Session.Netcode.GadgetUsed += (p, gadget) => due[(p.PeerId, gadget)] = Session.Mode.BackAt(gadget, Session.Netcode.Tick);
         // Si se la rompen, la espera empieza entonces.
         Session.Cameras.Broke += camera => due[(camera.Owner, Gadget.Camera)] = Session.Mode.BackIfEnds(Gadget.Camera, Session.Netcode.Tick);
-        return () => !early;
+        return () => string.Join("; ", early);
     }
 
     /// <summary>Partidas enteras de bots a toda velocidad: cuántos aparatos se lanzan y cuánto humo hay. Lo usa tools/gadgets-measure.sh.</summary>
@@ -272,11 +274,11 @@ public partial class IntegrationProbe : Node
             foreach (string path in new[] { "World/Fog", "World/Effects", "UI/HUD", "Sound" }) Session.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
             if (Me.Input.Controls is not BotControls) Me.Input.Controls = new BotControls(peaceful: false, plansGadgets: true);
             int start = Session.Netcode.Tick;
-            Func<bool> fair = WatchRecharge();
+            Func<string> early = WatchRecharge();
             while (State == GameState.Playing && Session.Netcode.Tick - start < 30 * 60 * 60) await Seconds(1);
             string score = Session.Mode.HasTeams ? $"{Session.GameState.TeamScores}" : $"{Session.Mode.Score(Session.Ranking.First())}";
             GD.Print($"MEDIDA {GameMode.TitleOf(Session.Setup.Mode)} en {Session.Setup.Map}, {score}: {Session.Log.Pace(Session.Netcode.Tick)}");
-            Check("nadie recupera un aparato antes de tiempo", fair());
+            Check($"nadie recupera un aparato antes de tiempo {early()}".Trim(), early() == "");
             Session.RequestRestart();
         }
     }
@@ -1022,9 +1024,9 @@ public partial class IntegrationProbe : Node
     private async Task ObjectiveServer()
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
-        Func<bool> fair = WatchRecharge();
+        Func<string> early = WatchRecharge();
         await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
-        Check("nadie recupera un aparato antes de tiempo", fair());
+        Check($"nadie recupera un aparato antes de tiempo {early()}".Trim(), early() == "");
         GD.Print($"RESULT aparatos {Session.Log.Pace(Session.Netcode.Tick)}");
         int total = Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2);
         GD.Print($"RESULT {Session.Setup} {Session.GameState.TeamScores} con {Session.Players.Sum(p => p.Kills)} bajas: {Session.Netcode.Stats}");

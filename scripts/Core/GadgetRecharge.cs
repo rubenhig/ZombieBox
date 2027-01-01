@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 /// <summary>Los tiempos de un aparato, para saber cuándo vuelve.</summary>
 /// <param name="EffectTicks">Desde que se lanza hasta que deja de hacer algo.</param>
@@ -47,22 +48,35 @@ public readonly partial record struct GadgetSlots
         GadgetSlots slots = this;
         if (FirstBack != 0 && tick >= FirstBack) slots = slots with { FirstLeft = First == Gadget.None ? 0 : uses, FirstBack = 0 };
         if (SecondBack != 0 && tick >= SecondBack) slots = slots with { SecondLeft = Second == Gadget.None ? 0 : uses, SecondBack = 0 };
+        if (Dropped?.Values.All(back => tick >= back) == true) slots = slots with { Dropped = null };
         return slots;
     }
 
+    /// <summary>Servidor: cuándo les toca a los que ha dejado de llevar sin que hubieran vuelto, o null. No viaja.</summary>
+    private IReadOnlyDictionary<Gadget, int> Dropped { get; init; }
+
     /// <summary>
-    /// Pasa a llevar otros, sin perder ninguna espera. Cada hueco se queda con la suya, salvo que un aparato
-    /// cambie de hueco: entonces se la lleva, o bastaría con cruzarlos para tenerlo otra vez.
+    /// Pasa a llevar otros, sin perder ninguna espera. Cada hueco se queda con la suya y cada aparato, con la
+    /// suya: si cambia de hueco se la lleva, y si se deja y se vuelve a coger, sigue donde estaba. Si no,
+    /// bastaría con cambiarlos para tenerlos otra vez.
     /// </summary>
     public GadgetSlots Change(GadgetSlots full)
     {
         bool crossed = full.First != Gadget.None && full.First == Second || full.Second != Gadget.None && full.Second == First;
         GadgetSlots old = crossed ? new(Second, SecondLeft, First, FirstLeft) { FirstBack = SecondBack, SecondBack = FirstBack } : this;
-        return full with
+        var waits = Dropped == null ? new Dictionary<Gadget, int>() : new Dictionary<Gadget, int>(Dropped);
+        foreach (int slot in new[] { 1, 2 }) if (Back(slot) != 0) waits[this[slot]] = Back(slot);
+
+        (int Left, int Back) Keep(int slot)
         {
-            FirstLeft = old.FirstBack == 0 ? full.FirstLeft : Math.Min(old.FirstLeft, full.FirstLeft), FirstBack = old.FirstBack,
-            SecondLeft = old.SecondBack == 0 ? full.SecondLeft : Math.Min(old.SecondLeft, full.SecondLeft), SecondBack = old.SecondBack,
-        };
+            // Uno que no llevaba puede estar aún a medias de cuando lo llevó.
+            int mine = old[slot] == full[slot] ? 0 : waits.GetValueOrDefault(full[slot]), back = Math.Max(old.Back(slot), mine);
+            return (back == 0 ? full.Left(slot) : mine > 0 ? 0 : Math.Min(old.Left(slot), full.Left(slot)), back);
+        }
+        ((int firstLeft, int firstBack), (int secondLeft, int secondBack)) = (Keep(1), Keep(2));
+        waits.Remove(full.First);
+        waits.Remove(full.Second);
+        return full with { FirstLeft = firstLeft, FirstBack = firstBack, SecondLeft = secondLeft, SecondBack = secondBack, Dropped = waits.Count == 0 ? null : waits };
     }
 
     /// <summary>Su efecto ha acabado antes de tiempo (una cámara rota): la espera empieza ya.</summary>
@@ -71,7 +85,10 @@ public readonly partial record struct GadgetSlots
     {
         if (gadget != Gadget.None && First == gadget && FirstBack != NextTurn) return this with { FirstBack = Math.Min(FirstBack, back) };
         if (gadget != Gadget.None && Second == gadget && SecondBack != NextTurn) return this with { SecondBack = Math.Min(SecondBack, back) };
-        return this;
+        if (Dropped == null || !Dropped.TryGetValue(gadget, out int wait) || wait == NextTurn) return this;
+        // Ya no la lleva: se adelantan su espera y la del hueco que la heredó.
+        int Sooner(int slot) => slot == wait ? Math.Min(slot, back) : slot;
+        return this with { FirstBack = Sooner(FirstBack), SecondBack = Sooner(SecondBack), Dropped = new Dictionary<Gadget, int>(Dropped) { [gadget] = Math.Min(wait, back) } };
     }
 
     /// <summary>Lo que se lee bajo el icono mientras falta: «18 s», o lo que diga el modo.</summary>

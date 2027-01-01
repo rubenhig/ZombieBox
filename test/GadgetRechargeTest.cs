@@ -80,14 +80,39 @@ namespace ZombieBox.Test
             GadgetSlots[] choices = (from a in all from b in all where a != b select GadgetSlots.Full(a, b)).ToArray();
             static int[] Waits(GadgetSlots s) => new[] { s.FirstBack, s.SecondBack }.OrderBy(b => b).ToArray();
             foreach (GadgetSlots start in choices)
-                foreach (GadgetSlots spent in new[] { start.Spend(1, 500), start.Spend(2, 500), start.Spend(1, 500).Spend(2, 600), start.Spend(1, GadgetSlots.NextTurn) })
+                foreach (GadgetSlots spent in new[] { start.Spend(1, 500), start.Spend(2, 500), start.Spend(1, 500).Spend(2, 600), start.Spend(1, 600).Spend(2, 500), start.Spend(1, GadgetSlots.NextTurn) })
                     foreach (GadgetSlots first in choices)
                         foreach (GadgetSlots second in choices)
-                        {
-                            GadgetSlots after = spent.Change(first).Change(second);
-                            AssertThat(Waits(after).SequenceEqual(Waits(spent)) && after.FirstLeft + after.SecondLeft == spent.FirstLeft + spent.SecondLeft).IsTrue();
-                            AssertThat((after.FirstBack == 0) == (after.FirstLeft == 1) && (after.SecondBack == 0) == (after.SecondLeft == 1)).IsTrue();
-                        }
+                            foreach (GadgetSlots third in choices)
+                            {
+                                GadgetSlots after = spent.Change(first).Change(second).Change(third);
+                                // Ni los huecos esperan menos ni ningún aparato gastado llega antes de lo que le tocaba.
+                                AssertThat(Waits(after).Zip(Waits(spent)).All(w => w.First >= w.Second)).IsTrue();
+                                foreach (int used in new[] { 1, 2 })
+                                    foreach (int slot in new[] { 1, 2 })
+                                        if (after[slot] == spent[used]) AssertThat(after.Back(slot) >= spent.Back(used)).IsTrue();
+                                AssertThat((after.FirstBack == 0) == (after.FirstLeft == 1) && (after.SecondBack == 0) == (after.SecondLeft == 1)).IsTrue();
+                            }
+        }
+
+        [TestCase]
+        public void DroppingAGadgetAndTakingItAgainDoesNotSkipIt()
+        {
+            // Visto en una partida: el humo gastado se dejaba y volvía en el otro hueco, que no esperaba nada.
+            GadgetSlots spent = GadgetSlots.Full(Flash, Gadget.Smoke).Spend(2, 2642);
+            GadgetSlots back = spent.Change(GadgetSlots.Full(Flash, Camera)).Change(GadgetSlots.Full(Camera, Gadget.Smoke));
+            AssertThat(back.Left(2) == 0 && back.Back(2) == 2642).IsTrue();
+            // O en uno que esperaba menos.
+            back = Two.Spend(1, 2634).Spend(2, 2431).Change(GadgetSlots.Full(Camera, Flash)).Change(GadgetSlots.Full(Camera, Gadget.Smoke));
+            AssertThat(back.Refill(2431, 1).Left(2)).IsEqual(0);
+            AssertThat(back.Refill(2634, 1)).IsEqual(GadgetSlots.Full(Camera, Gadget.Smoke));
+            // Tampoco saliendo y volviendo por el camino.
+            var pockets = new GadgetPockets();
+            pockets.Leave("ana", spent.Change(GadgetSlots.Full(Flash, Camera)));
+            AssertThat(pockets.Enter("ana", GadgetSlots.Full(Flash, Gadget.Smoke), true, Back).Back(2)).IsEqual(2642);
+            // Una cámara que se rompe sin llevarla ya, también adelanta la suya.
+            back = GadgetSlots.Full(Camera, Flash).Spend(1, 4800).Change(Two).EndEffect(Camera, 3000).Change(GadgetSlots.Full(Flash, Camera));
+            AssertThat(back.Back(2)).IsEqual(3000);
         }
 
         [TestCase]

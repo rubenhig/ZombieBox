@@ -211,7 +211,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Cada modo dice qué aparatos tiene, cuántos usos y cuándo vuelven** (`GameMode.Gadgets`, `GadgetUses` y `RechargeSeconds`). Lo que dura el efecto de cada aparato y lo que tarda en volver es un dato suyo (`GadgetTiming`).
 
-**La espera es del hueco y la lleva el servidor** (`GadgetSlots`): viaja el tick en que vuelve, así que el cliente cuenta solo. Morir no la toca. Al cambiar de aparato el hueco conserva su espera, y si los dos se cruzan, cada uno se lleva la suya. Quien se va y vuelve con la misma cuenta la recupera; quien entra sin cuenta a una partida empezada espera como si los hubiera gastado, porque no se sabe si es el mismo. Lo que le queda a alguien y cuándo vuelve se envía solo a él y a su equipo.
+**La espera es del hueco y la lleva el servidor** (`GadgetSlots`): viaja el tick en que vuelve, así que el cliente cuenta solo. Morir no la toca. Al cambiar de aparato esperan los dos, el hueco y el que se deja: si se vuelve a coger sigue donde estaba, y si cambia de hueco se lleva su espera. Quien se va y vuelve con la misma cuenta la recupera; quien entra sin cuenta a una partida empezada espera como si los hubiera gastado, porque no se sabe si es el mismo. Lo que le queda a alguien y cuándo vuelve se envía solo a él y a su equipo.
 
 **Humo en los puntos de aparición**: nadie aparece dentro de uno si hay otro sitio. No hace falta más: el humo tapa igual a quien espera fuera, y la protección de 2 s sigue. Prohibir lanzarlo ahí diría dónde se aparece.
 
