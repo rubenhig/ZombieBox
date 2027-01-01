@@ -62,6 +62,30 @@ namespace ZombieBox.Test
             }
         }
 
+        /// <summary>Los mapas pensados para equipos: los dos lados iguales, y nadie ve a un rival al aparecer.</summary>
+        [TestCase]
+        public void TacticalMapsAreFairAndTheirPlacesHaveNames()
+        {
+            foreach (string id in new[] { "street", "station" })
+            {
+                var level = GD.Load<PackedScene>(MapInfo.Get(id).Path).Instantiate<TextLevel>();
+                string cells = string.Concat(level.Layout.Split('\n').Select(r => r.Trim()));
+                AssertThat(new string(cells.Reverse().ToArray())).IsEqual(cells);
+
+                Vector2[] bases = ObjectiveMode.Bases(level.PlayerSpawns);
+                var sides = level.PlayerSpawns.ToLookup(s => s.DistanceTo(bases[0]) < s.DistanceTo(bases[1]));
+                AssertThat(sides[true].Count()).IsEqual(4);
+                AssertThat(sides[true].Any(a => sides[false].Any(b => level.Visibility.CanSee(a, b, VisibilityMap.PeekMargin, 30)))).IsFalse();
+
+                var places = level.NamedPlaces;
+                AssertThat(places.Select(p => p.Name).Distinct().Count()).IsEqual(places.Count);
+                AssertThat(places.Any(a => places.Any(b => a != b && a.Area.Intersects(b.Area)))).IsFalse();
+                AssertThat(places.All(p => level.Bounds.Value.Encloses(p.Area))).IsTrue();
+                AssertThat(bases.All(b => level.PlaceAt(b) != null)).IsTrue();
+                level.Free();
+            }
+        }
+
         [TestCase]
         public void TheWarehouseAndTheMarketHaveBarrels()
         {
