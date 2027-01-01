@@ -17,7 +17,8 @@ public partial class Menu : Control
     private PanelContainer _messageBox, _invitation;
     private Label _invitationText;
     private double _messageFor;
-    private bool _offline;
+    // De una partida sin cuenta se vuelve a donde se estaba, no a la pantalla de entrar.
+    private static bool _offline;
 
     private NetworkSystem Network => GetNode<NetworkSystem>("/root/NetworkSystem");
     private Online Online => GetNode<Online>("/root/Online");
@@ -67,10 +68,10 @@ public partial class Menu : Control
         _content = page switch
         {
             Page.Room => new RoomPage { Say = Say, Try = Try, Dressed = _backdrop.Dress },
-            Page.Home => new HomePage { Say = Say, Try = Try, SinglePlayer = SinglePlayer, Dressed = _backdrop.Dress },
+            Page.Home => new HomePage { Say = Say, Try = Try, SinglePlayer = SinglePlayer, Practice = Network.StartSinglePlayer, Dressed = _backdrop.Dress },
             Page.Name => new NamePage { Say = Say },
             Page.Login => new LoginPage { Say = Say, Offline = () => { _offline = true; Refresh(); } },
-            Page.Offline => new OfflinePage { SinglePlayer = SinglePlayer, Back = () => { _offline = false; Refresh(); } },
+            Page.Offline => new OfflinePage { SinglePlayer = SinglePlayer, Practice = Network.StartSinglePlayer, Back = () => { _offline = false; Refresh(); } },
             _ => new Control { MouseFilter = MouseFilterEnum.Ignore },
         };
         _root.AddChild(_content);

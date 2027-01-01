@@ -571,7 +571,7 @@ public partial class SessionSystem : Node
         if (!Mode.HasTeams) player.Team = Mode.TeamOf(player);
         else if (player.Team == 0 && TicketOf(id) is { Team: > 0 } ticket) player.Team = ticket.Team;
         else if (player.Team == 0) player.Team = Players.Count(p => p.Team == 1) <= Players.Count(p => p.Team == 2) ? 1 : 2;
-        if (_bots.ContainsKey(id) && player.Input.Controls is not BotControls)
+        if (_bots.ContainsKey(id) && !Netcode.IsBot((int)id))
         {
             var controls = new BotControls(peaceful: false, plansGadgets: true);
             player.Input.Controls = controls;
@@ -616,7 +616,7 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
     private void ClientEarned(int index)
     {
-        if (index < 0 || index >= Achievement.All.Length || !Profile.Earn(Achievement.All[index].Id)) return;
+        if (LaunchOptions.Practice || index < 0 || index >= Achievement.All.Length || !Profile.Earn(Achievement.All[index].Id)) return;
         string title = Achievement.All[index].Title;
         EarnedNow.Add(title);
         _hud.ShowAchievement(title);
@@ -633,7 +633,10 @@ public partial class SessionSystem : Node
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
-    private void ClientRescue(string mate, bool byMe) => Profile.Rescue(mate, byMe);
+    private void ClientRescue(string mate, bool byMe)
+    {
+        if (!LaunchOptions.Practice) Profile.Rescue(mate, byMe);
+    }
 
     private readonly GadgetPockets _pockets = new();
     /// <summary>Lo que lleva cada bot, para que entre todos se vean los tres.</summary>
@@ -738,7 +741,7 @@ public partial class SessionSystem : Node
             _effects.Clear();
             EarnedNow.Clear();
         }
-        if (state == global::GameState.GameOver && LocalPlayer is { } me)
+        if (state == global::GameState.GameOver && !LaunchOptions.Practice && LocalPlayer is { } me)
             Profile.Finished(me, Mode is ZombiesMode, HasWon(me), _gameState.Wave);
         if (state is global::GameState.Playing or global::GameState.GameOver) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
         if (state == global::GameState.Drawing) _raffle.Start();
