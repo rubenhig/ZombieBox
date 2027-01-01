@@ -6,13 +6,13 @@ Ideas recogidas para decidir el diseño. **Nada de aquí está comprometido**: l
 
 ## 0. Propuesta de enero de 2027
 
-Los objetos actuales (barricada, señuelo, bidón y alarma) no gustan. Esta es la propuesta para sustituirlos, **pendiente de elegir** ([#137](https://github.com/rubenhig/ZombieBox/issues/137)). Fuentes en [research-2027.md](./research-2027.md).
+La barricada, el señuelo, el bidón y la alarma no gustaban, y los han sustituido los aparatos ([D7](./decisions.md)). El **humo** ya está; el resto de esta propuesta está por hacer ([#137](https://github.com/rubenhig/ZombieBox/issues/137)). Fuentes en [research-2027.md](./research-2027.md).
 
 **Cómo se usan todos**: mantener la tecla enseña el alcance y soltar lanza hacia el cursor. Dos huecos, con una carga que vuelve a los 25-40 s; en Último en pie, un uso por ronda.
 
 | Aparato | Qué hace | Cómo se responde | Opinión |
 |---|---|---|---|
-| **Humo** | Tapa la vista, no las balas. 130 px durante 8 s | Disparar a ciegas, rodear, esperar a la salida | Primera tanda |
+| **Humo** | Tapa la vista, no las balas. 130 px durante 8 s | Disparar a ciegas, rodear, esperar a la salida | Hecho |
 | **Cegadora** | Un segundo viendo solo lo que tienes al lado. Puedes moverte y disparar | Darse la vuelta o cubrirse | Primera tanda, en lugar de aturdir |
 | **Cámara** | El *ward*: ves lo que ve ella. Una por jugador | Pita de cerca y se rompe de un disparo | Primera tanda |
 | **Sonda** | Tres pulsos que marcan a quien se mueve, no a quien camina | Pararse o salir del círculo | Segunda tanda |
@@ -42,18 +42,15 @@ Piezas que sirven para los dos modos.
 
 | Idea | Prioridad |
 |---|---|
-| **Barricada**: tapa la vista y las balas, y se rompe a tiros. Una tecla enseña la silueta delante de ti, clic y se monta; se alinea sola | Núcleo |
-| **Señuelo**: imita pasos o disparos en otro sitio | Núcleo |
+| **Humo**: corta la vista, no las balas | Hecho |
+| **Barricada**, **señuelo** y **alarma** | Se hicieron y se quitaron en favor de los aparatos que se lanzan ([D7](./decisions.md)) |
 | **Zombis atraídos por el ruido** | Solo en el modo Zombies |
 | **Caminar en silencio**: más lento, pero no se te oye | Segunda tanda |
-| **Alarma**: suena si alguien pasa cerca | Hecha |
-| **Bidón explosivo**: cobertura hasta que alguien le dispara | Hecho |
+| **Bidón explosivo**: cobertura hasta que alguien le dispara | Hecho, fijo en algunos mapas |
 | **Puertas** que se abren, se atrancan y chirrían | Más adelante |
 | **Paredes finas** que se pueden reventar | Más adelante |
-| Humo, maniquí que parece un jugador, apagar las luces de una zona | Sin priorizar |
+| Maniquí que parece un jugador, apagar las luces de una zona | Sin priorizar |
 | La caja cambia: se mueven paredes entre rondas | Sin priorizar |
-
-Si hay varios objetos: barra de 3 huecos (teclas 1, 2 y 3) y el mismo gesto para todos.
 
 ## 2. Multijugador
 

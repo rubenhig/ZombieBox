@@ -5,12 +5,13 @@ Son propios, sin licencias de terceros. Para cambiar uno, se edita aquí y se vu
 """
 import os
 import wave
+import zlib
 
 import numpy as np
 
 RATE = 44100
 OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "sounds")
-rng = np.random.default_rng(7)
+rng = None  # cada sonido tiene la suya, para que tocar uno no cambie los demás
 
 
 def t(seconds):
@@ -65,40 +66,40 @@ def notes(*frequencies, each=0.12, length=0.35):
 
 
 SOUNDS = {
-    "pistol": (0.95, shot(9000, 190, 0.55, 13)),
-    "machine_gun": (0.8, shot(6500, 150, 0.4, 20)),
-    "reload": (0.5, mix(0.5, (0, 0.8, click(3000)), (0.05, 0.5, click(1800)), (0.33, 1, click(4200)), (0.37, 0.7, click(2200)))),
-    "step": (0.35, mix(0.1, (0, 1, noise(0.1, 60, 420) * decay(0.1, 55)), (0.012, 0.25, noise(0.05, 900, 2600) * decay(0.05, 110)))),
-    "wall_hit": (0.5, mix(0.18, (0, 1, noise(0.12, 700, 5000) * decay(0.12, 60)), (0, 0.4, tone(0.15, 900, 350) * decay(0.15, 45)))),
-    "body_hit": (0.7, mix(0.2, (0, 1, noise(0.15, 80, 900) * decay(0.15, 35)), (0, 0.8, tone(0.12, 160, 70) * decay(0.12, 30)))),
-    "hit_marker": (0.45, tone(0.07, 1500, 1250) * decay(0.07, 55)),
-    "hurt": (0.8, mix(0.3, (0, 1, tone(0.25, 130, 55) * decay(0.25, 14)), (0, 0.5, noise(0.2, 100, 700) * decay(0.2, 22)))),
-    "death": (0.8, mix(0.8, (0, 0.9, tone(0.6, 220, 50) * decay(0.6, 6)), (0, 0.4, noise(0.5, 60, 600) * decay(0.5, 10)))),
-    "kill": (0.55, notes(660, 990, each=0.08, length=0.25)),
-    "respawn": (0.5, notes(330, 440, 550, each=0.07, length=0.25)),
-    "match_start": (0.6, notes(440, 440, 660, each=0.16)),
-    "match_end": (0.6, notes(660, 550, 440, 330, each=0.17, length=0.6)),
-    # Los nuevos, al final: el ruido sale de una misma serie y cambiaría los demás.
-    "build": (0.7, mix(0.7, *[(at, 1, noise(0.12, 150, 1600) * decay(0.12, 40)) for at in (0, 0.2, 0.4)], *[(at, 0.7, tone(0.1, 260, 140) * decay(0.1, 35)) for at in (0, 0.2, 0.4)])),
-    "break": (0.85, mix(0.7, (0, 1, noise(0.25, 200, 4000) * decay(0.25, 18)), (0.07, 0.7, noise(0.2, 300, 2500) * decay(0.2, 25)), (0.18, 0.6, noise(0.3, 150, 1800) * decay(0.3, 16)), (0, 0.6, tone(0.2, 180, 70) * decay(0.2, 18)))),
-    "shotgun": (0.98, np.tanh(1.6 * mix(0.6, (0, 1, noise(0.12, 300, 7000) * decay(0.12, 32)), (0, 1, tone(0.22, 120, 38) * decay(0.22, 15)), (0, 0.8, noise(0.6, 60, 1100) * decay(0.6, 9))))),
-    "rifle": (0.98, mix(0.8, (0, 1, shot(14000, 240, 0.7, 8)), (0.09, 0.35, noise(0.6, 200, 2200) * decay(0.6, 7)))),
-    "explosion": (1, np.tanh(2 * mix(1.4, (0, 1, noise(0.3, 80, 5000) * decay(0.3, 12)), (0, 1.2, tone(0.7, 90, 24) * decay(0.7, 5)), (0.03, 0.9, noise(1.3, 30, 700) * decay(1.3, 4))))),
-    "alarm": (0.7, mix(1.1, *[(i * 0.18, 0.7, (tone(0.15, 1180 if i % 2 else 1480) + 0.4 * tone(0.15, 2960)) * decay(0.15, 6)) for i in range(6)])),
-    "groan": (0.6, mix(0.9, (0, 1, np.tanh(3 * tone(0.85, 95, 62) * (1 + 0.6 * np.sin(2 * np.pi * 23 * t(0.85))) * np.sin(np.pi * t(0.85) / 0.85))), (0, 0.35, noise(0.85, 200, 900) * np.sin(np.pi * t(0.85) / 0.85)))),
-    "spit": (0.6, mix(0.3, (0, 1, noise(0.2, 300, 2200) * decay(0.2, 22)), (0, 0.8, tone(0.22, 420, 130) * decay(0.22, 16)))),
-    "buy": (0.55, mix(0.5, (0, 0.5, click(3600)), (0.06, 0.7, tone(0.3, 1320) * decay(0.3, 12)), (0.13, 0.7, tone(0.35, 1760) * decay(0.35, 11)))),
-    "door": (0.8, mix(1.0, (0, 1, noise(0.15, 100, 1500) * decay(0.15, 25)), (0.08, 0.6, noise(0.8, 120, 900) * np.sin(np.pi * t(0.8) / 0.8) * (1 + 0.5 * np.sin(2 * np.pi * 17 * t(0.8)))), (0.85, 1, tone(0.14, 140, 60) * decay(0.14, 25)))),
-    "box": (0.5, notes(880, 660, 990, 740, each=0.07, length=0.3)),
-    "fallen": (0.65, notes(440, 311, each=0.18, length=0.5)),
-    "revive": (0.55, notes(392, 523, 784, each=0.09, length=0.4)),
-    "wave": (0.7, mix(1.7, (0, 1, np.tanh(2 * tone(1.6, 73, 65)) * np.sin(np.pi * t(1.6) / 1.6)), (0, 0.5, tone(1.6, 110, 98) * np.sin(np.pi * t(1.6) / 1.6)))),
-    "event": (0.65, notes(523, 622, 740, 1047, each=0.1, length=0.45)),
-    "achievement": (0.55, notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
+    "pistol": (0.95, lambda: shot(9000, 190, 0.55, 13)),
+    "machine_gun": (0.8, lambda: shot(6500, 150, 0.4, 20)),
+    "reload": (0.5, lambda: mix(0.5, (0, 0.8, click(3000)), (0.05, 0.5, click(1800)), (0.33, 1, click(4200)), (0.37, 0.7, click(2200)))),
+    "step": (0.35, lambda: mix(0.1, (0, 1, noise(0.1, 60, 420) * decay(0.1, 55)), (0.012, 0.25, noise(0.05, 900, 2600) * decay(0.05, 110)))),
+    "wall_hit": (0.5, lambda: mix(0.18, (0, 1, noise(0.12, 700, 5000) * decay(0.12, 60)), (0, 0.4, tone(0.15, 900, 350) * decay(0.15, 45)))),
+    "body_hit": (0.7, lambda: mix(0.2, (0, 1, noise(0.15, 80, 900) * decay(0.15, 35)), (0, 0.8, tone(0.12, 160, 70) * decay(0.12, 30)))),
+    "hit_marker": (0.45, lambda: tone(0.07, 1500, 1250) * decay(0.07, 55)),
+    "hurt": (0.8, lambda: mix(0.3, (0, 1, tone(0.25, 130, 55) * decay(0.25, 14)), (0, 0.5, noise(0.2, 100, 700) * decay(0.2, 22)))),
+    "death": (0.8, lambda: mix(0.8, (0, 0.9, tone(0.6, 220, 50) * decay(0.6, 6)), (0, 0.4, noise(0.5, 60, 600) * decay(0.5, 10)))),
+    "kill": (0.55, lambda: notes(660, 990, each=0.08, length=0.25)),
+    "respawn": (0.5, lambda: notes(330, 440, 550, each=0.07, length=0.25)),
+    "match_start": (0.6, lambda: notes(440, 440, 660, each=0.16)),
+    "match_end": (0.6, lambda: notes(660, 550, 440, 330, each=0.17, length=0.6)),
+    "shotgun": (0.98, lambda: np.tanh(1.6 * mix(0.6, (0, 1, noise(0.12, 300, 7000) * decay(0.12, 32)), (0, 1, tone(0.22, 120, 38) * decay(0.22, 15)), (0, 0.8, noise(0.6, 60, 1100) * decay(0.6, 9))))),
+    "rifle": (0.98, lambda: mix(0.8, (0, 1, shot(14000, 240, 0.7, 8)), (0.09, 0.35, noise(0.6, 200, 2200) * decay(0.6, 7)))),
+    "explosion": (1, lambda: np.tanh(2 * mix(1.4, (0, 1, noise(0.3, 80, 5000) * decay(0.3, 12)), (0, 1.2, tone(0.7, 90, 24) * decay(0.7, 5)), (0.03, 0.9, noise(1.3, 30, 700) * decay(1.3, 4))))),
+    "groan": (0.6, lambda: mix(0.9, (0, 1, np.tanh(3 * tone(0.85, 95, 62) * (1 + 0.6 * np.sin(2 * np.pi * 23 * t(0.85))) * np.sin(np.pi * t(0.85) / 0.85))), (0, 0.35, noise(0.85, 200, 900) * np.sin(np.pi * t(0.85) / 0.85)))),
+    "spit": (0.6, lambda: mix(0.3, (0, 1, noise(0.2, 300, 2200) * decay(0.2, 22)), (0, 0.8, tone(0.22, 420, 130) * decay(0.22, 16)))),
+    "buy": (0.55, lambda: mix(0.5, (0, 0.5, click(3600)), (0.06, 0.7, tone(0.3, 1320) * decay(0.3, 12)), (0.13, 0.7, tone(0.35, 1760) * decay(0.35, 11)))),
+    "door": (0.8, lambda: mix(1.0, (0, 1, noise(0.15, 100, 1500) * decay(0.15, 25)), (0.08, 0.6, noise(0.8, 120, 900) * np.sin(np.pi * t(0.8) / 0.8) * (1 + 0.5 * np.sin(2 * np.pi * 17 * t(0.8)))), (0.85, 1, tone(0.14, 140, 60) * decay(0.14, 25)))),
+    "box": (0.5, lambda: notes(880, 660, 990, 740, each=0.07, length=0.3)),
+    "fallen": (0.65, lambda: notes(440, 311, each=0.18, length=0.5)),
+    "revive": (0.55, lambda: notes(392, 523, 784, each=0.09, length=0.4)),
+    "wave": (0.7, lambda: mix(1.7, (0, 1, np.tanh(2 * tone(1.6, 73, 65)) * np.sin(np.pi * t(1.6) / 1.6)), (0, 0.5, tone(1.6, 110, 98) * np.sin(np.pi * t(1.6) / 1.6)))),
+    "event": (0.65, lambda: notes(523, 622, 740, 1047, each=0.1, length=0.45)),
+    "achievement": (0.55, lambda: notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
+    "smoke_throw": (0.5, lambda: mix(0.35, (0, 0.7, click(3400)), (0.05, 1, noise(0.28, 350, 2400) * np.sin(np.pi * t(0.28) / 0.28) ** 2))),
+    "smoke_pop": (0.75, lambda: mix(2.2, (0, 1, tone(0.16, 150, 55) * decay(0.16, 22)), (0, 0.6, noise(0.12, 200, 2600) * decay(0.12, 35)), (0.04, 0.75, noise(2.1, 900, 5200) * np.minimum(1, t(2.1) / 0.08) * decay(2.1, 2.1)))),
 }
 
 os.makedirs(OUT, exist_ok=True)
-for name, (peak, x) in SOUNDS.items():
+for name, (peak, make) in SOUNDS.items():
+    rng = np.random.default_rng(zlib.crc32(name.encode()))
+    x = make()
     fade = np.minimum(1, np.arange(len(x))[::-1] / (0.01 * RATE))  # sin chasquido al acabar
     x = x * fade
     x = x / np.abs(x).max() * peak

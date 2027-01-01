@@ -27,11 +27,12 @@ namespace ZombieBox.Test
         [TestCase]
         public void EveryMapCanBeFlankedAndHasRoomForItsPlayers()
         {
+            WeaponData blast = Blast.Barrel;
             foreach (MapInfo map in MapInfo.Versus)
             {
                 var level = GD.Load<PackedScene>(map.Path).Instantiate<TextLevel>();
                 string[] rows = level.Layout.Split('\n').Select(r => r.TrimEnd()).Where(r => r.Length > 0).ToArray();
-                Vector2[] spawns = level.PlayerSpawns.ToArray();
+                Vector2[] spawns = level.PlayerSpawns.ToArray(), barrels = level.Barrels.ToArray();
                 level.Free();
 
                 AssertThat(rows.All(r => r.Length == rows[0].Length)).OverrideFailureMessage($"{map.Title}: filas desiguales").IsTrue();
@@ -46,9 +47,31 @@ namespace ZombieBox.Test
                 Vector2I[] only = free.Where(c => Reachable(free, c) != free.Count - 1).ToArray();
                 AssertThat(only.Length).OverrideFailureMessage($"{map.Title}: ruta única por {string.Join(" ", only)}").IsEqual(0);
 
+                // Se cumple haya bidones o los hayan reventado. Ninguno cierra un paso ni está donde alguien aparece.
+                var standing = free.Where(c => rows[c.Y][c.X] != 'X').ToHashSet();
+                AssertThat(Reachable(standing, null)).OverrideFailureMessage($"{map.Title}: un bidón aísla algo").IsEqual(standing.Count);
+                foreach (Vector2 barrel in barrels)
+                {
+                    bool roomy = Enumerable.Range(0, 9).All(i => free.Contains((Vector2I)(barrel / TextLevel.Cell).Floor() + new Vector2I(i % 3 - 1, i / 3 - 1)));
+                    AssertThat(roomy).OverrideFailureMessage($"{map.Title}: el bidón de {barrel} está pegado a una pared").IsTrue();
+                    AssertThat(spawns.All(s => s.DistanceTo(barrel) > blast.BlastRadius + 60)).OverrideFailureMessage($"{map.Title}: se aparece al lado del bidón de {barrel}").IsTrue();
+                }
+
                 AssertThat(spawns.Length >= map.MaxPlayers).OverrideFailureMessage($"{map.Title}: faltan apariciones").IsTrue();
                 float closest = spawns.SelectMany((a, i) => spawns.Skip(i + 1).Select(b => a.DistanceTo(b))).Min();
                 AssertThat(closest > 380).OverrideFailureMessage($"{map.Title}: dos apariciones a {closest} px").IsTrue();
+            }
+        }
+
+        [TestCase]
+        public void TheWarehouseAndTheMarketHaveBarrels()
+        {
+            foreach (string id in new[] { MapInfo.Warehouse, "market" })
+            {
+                var level = GD.Load<PackedScene>(MapInfo.Get(id).Path).Instantiate<TextLevel>();
+                int barrels = level.Barrels.Count;
+                level.Free();
+                AssertThat(barrels).IsBetween(2, 4);
             }
         }
     }

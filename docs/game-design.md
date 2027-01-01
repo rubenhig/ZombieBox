@@ -101,12 +101,11 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | WASD | Moverse | Todos |
 | Ratón | Apuntar | Todos |
 | Click izquierdo | Disparar (mantener en automáticas) | Todos |
-| Q | Cambiar arma | Todos |
+| 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| 1 o 2, y clic | Colocar uno de tus dos objetos (clic derecho cancela) | Último en pie |
-| E cerca de un aliado caído | Revivir | Zombies |
-| F | Comprar arma o perk, abrir puerta | Zombies |
+| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Último en pie |
+| E | Comprar, abrir puertas y reanimar | Zombies |
 
 Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
 
@@ -118,7 +117,7 @@ Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./
 |------|-----------|--------|-------|
 | **Deathmatch** | 2-8 | Todos contra todos | 1º, en versión mínima |
 | **Zombies** (Endless) | 2-4 | Cooperativo por oleadas | 4º |
-| **Último en pie** | 2-8 | Rondas a una vida con barricadas y señuelos | 2º |
+| **Último en pie** | 2-8 | Rondas a una vida, con aparatos | 2º |
 | **Duelo por equipos** | 2 contra 2 a 4 contra 4 | Deathmatch en dos equipos que comparten lo que ven | 3º |
 | **Híbridos** | Por definir | Infección, Traidor | Futuro |
 
@@ -175,7 +174,7 @@ Armas repartidas por el mapa, equipos, progresión y matchmaking.
 | | |
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
-| **Preparación** | 8 segundos para moverse y colocar objetos, sin disparos ni daño |
+| **Preparación** | 5 segundos para moverse, sin disparos, aparatos ni daño. Siempre los mismos, sea cual sea la carta |
 | **Ronda** | Una vida. La caja empieza a cerrarse a los 40 segundos y termina a los 100 |
 | **Fuera de la caja** | Se pierde vida poco a poco |
 | **Victoria** | Un punto por ronda para el último en pie. Gana quien llegue a 5 |
@@ -190,22 +189,23 @@ La primera ronda es normal. En cada una de las siguientes hay un 50 % de que sal
 |---|---|
 | **Solo pistolas**, **Escopetas**, **Duelo a distancia** | Todos con esa arma (pistola, escopeta o rifle) |
 | **A oscuras** | Solo se ve a 420 px. El servidor no envía a quien está más lejos |
-| **Manos vacías** / **Doble ración** | Sin objetos, o el doble |
+| **Manos vacías** / **Doble ración** | Sin aparatos, o dos usos de cada uno |
 | **Con prisa** | La caja tarda un 40 % menos en cerrarse |
 | **De cristal** | Todos empiezan con la mitad de vida |
 
 Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo. `--card dark` la fija para probarla.
 
-### 5.5 Objetos
+### 5.5 Aparatos
 
-**Cada uno lleva dos**, elegidos en «Personalizar» igual que las armas. Todos se usan igual: una tecla (1 o 2) enseña dónde quedará y un clic lo coloca. Se reponen en cada ronda.
+Se llevan en dos huecos, como las armas, y se reponen en cada ronda. Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
 
-| Objeto | Por ronda | Qué hace |
+| Aparato | Por ronda | Qué hace |
 |---|---|---|
-| **Barricada** | 2 | Tapa la vista y las balas. Se rompe a tiros (150 de vida, unos 5 de pistola). Montarla hace ruido. No puede cerrar un paso del todo |
-| **Señuelo** | 1 | Se lanza, y unos segundos suena como pasos y disparos |
-| **Bidón** | 1 | Cubre de las balas, pero deja ver. Con 40 de daño explota: hasta 110 en 170 px, también a quien lo puso, y hace estallar a otros. Una pared o barricada protege |
-| **Alarma** | 1 | Salta una vez si un rival pasa a menos de 130 px. Su dueño lo sabe esté donde esté; los demás solo lo oyen de cerca |
+| **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+
+El segundo hueco va vacío hasta que llegue otro. Cada modo decide qué aparatos tiene.
+
+**Bidones**: cuatro fijos en Almacén y en Mercado, que vuelven en cada ronda. Cubren de las balas, pero dejan ver. Con 40 de daño explotan: hasta 110 en 170 px, también a quien disparó, y hacen estallar a otros. Una pared protege.
 
 Los valores son de partida y se ajustan jugando.
 

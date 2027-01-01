@@ -82,8 +82,14 @@ public abstract class GameMode
     public virtual Rect2? SafeArea(int tick) => null;
     /// <summary>La regla especial de esta ronda, en los modos que las tienen.</summary>
     public virtual RoundCard Card => RoundCard.None;
-    /// <summary>Cuántas veces se llenan los bolsillos en cada ronda. 0 si el modo no usa objetos.</summary>
-    public virtual int ItemRefills => 0;
+    /// <summary>Los aparatos que hay en este modo. Cada uno tiene los suyos, o ninguno.</summary>
+    public virtual Gadget[] Gadgets { get; } = System.Array.Empty<Gadget>();
+    /// <summary>Usos de cada aparato en cada vida.</summary>
+    public virtual int GadgetUses => 1;
+    /// <summary>Con qué aparatos se empieza aquí cada vida, según lo que haya elegido cada uno.</summary>
+    public GadgetSlots Equip(GadgetSlots chosen) => chosen.Fit(LaunchOptions.Gadgets == null ? Gadgets : GadgetInfo.All, LaunchOptions.Gadgets ?? GadgetUses);
+    /// <summary>Si ya se puede usar un aparato. También en la preparación, los que sirvan para prepararse.</summary>
+    public virtual bool CanUse(Gadget gadget, int tick) => CanShoot(tick);
     /// <summary>Con qué se empieza si aquí no vale lo que cada uno haya elegido.</summary>
     public virtual Loadout? FixedLoadout => null;
     /// <summary>Si quien cae espera a la siguiente ronda. Entonces se le enseña cómo ha sido.</summary>

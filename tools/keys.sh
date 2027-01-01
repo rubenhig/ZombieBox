@@ -8,7 +8,7 @@ out="${1:-$(mktemp -d)}"; port="${PORT:-7796}"
 mkdir -p "$out"
 [ -n "${NO_BUILD:-}" ] || dotnet build --nologo -v quiet
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
-"$GODOT" --headless --path . -- --server --mode deathmatch --map patio --sandbox --bots 1 --min-players 1 --port "$port" >"$out/server.txt" 2>&1 &
+"$GODOT" --headless --path . -- --server --mode deathmatch --map patio --sandbox --gadgets 15 --bots 1 --min-players 1 --port "$port" >"$out/server.txt" 2>&1 &
 sleep 1.5
 code=0
 "$GODOT" --audio-driver Dummy --path . --windowed --resolution 1280x720 ${EXTRA:-} -- --connect 127.0.0.1 --port "$port" --probe keys --playtest-dir "$out" >"$out/log.txt" 2>&1 || code=$?

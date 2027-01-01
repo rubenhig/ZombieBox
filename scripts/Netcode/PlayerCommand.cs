@@ -5,6 +5,9 @@ using System.IO;
 
 namespace ZombieBox.Netcode
 {
+    /// <summary>Lo que se usa en un tick: el aparato de uno de los dos huecos o lo que se tiene delante.</summary>
+    public enum Use : byte { Nothing, FirstGadget, SecondGadget, Interact }
+
     /// <summary>Lo que un jugador quiere hacer en un tick. Es lo único que el cliente envía.</summary>
     public struct PlayerCommand
     {
@@ -17,8 +20,9 @@ namespace ZombieBox.Netcode
         public bool Fire;
         /// <summary>Está recargando. Se repite cada tick, para que perder un paquete no importe.</summary>
         public bool Reload;
-        /// <summary>Objeto que coloca en este tick.</summary>
-        public Item Use;
+        public Use Use;
+        /// <summary>A qué distancia lanza el aparato. La dirección es la de apuntar.</summary>
+        public float Distance;
         public int Weapon;
         /// <summary>Tick de los rivales que el jugador tenía en pantalla.</summary>
         public int ViewTick;
@@ -31,8 +35,15 @@ namespace ZombieBox.Netcode
         {
             var c = this;
             c.Move = new Vector2(Pack(Move.X) / 127f, Pack(Move.Y) / 127f);
+            c.Distance = PackDistance(Distance) * DistanceStep;
             return c;
         }
+
+        /// <summary>El hueco del aparato que lanza, 1 o 2, o 0.</summary>
+        public readonly int Slot => Use is Use.FirstGadget or Use.SecondGadget ? (int)Use : 0;
+
+        private const float DistanceStep = 2;
+        private static byte PackDistance(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp(v / DistanceStep, 0, 255));
 
         private static sbyte Pack(float v) => (sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f);
 
@@ -48,6 +59,7 @@ namespace ZombieBox.Netcode
                 w.Write(c.Aim);
                 w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | (int)c.Use << 2 | c.Weapon << 5));
                 w.Write((byte)Math.Clamp(c.Tick - c.ViewTick, 0, 255));
+                if (c.Slot > 0) w.Write(PackDistance(c.Distance));
             }
         }
 
@@ -68,10 +80,11 @@ namespace ZombieBox.Netcode
                     byte flags = r.ReadByte();
                     c.Fire = (flags & 1) != 0;
                     c.Reload = (flags & 2) != 0;
-                    c.Use = (Item)(flags >> 2 & 7);
+                    c.Use = (Use)(flags >> 2 & 7);
                     c.Weapon = flags >> 5;
                     c.ViewTick = c.Tick - r.ReadByte();
-                    if (!float.IsFinite(c.Aim)) return false;
+                    if (c.Slot > 0) c.Distance = r.ReadByte() * DistanceStep;
+                    if (!float.IsFinite(c.Aim) || c.Use > Use.Interact) return false;
                     result.Add(c);
                 }
                 return true;

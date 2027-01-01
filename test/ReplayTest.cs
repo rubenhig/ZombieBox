@@ -26,6 +26,7 @@ namespace ZombieBox.Test
             recorder.RecordShot(295, 1, Vector2.Zero, 1, 2, viewDelay: 12);
             Replay replay = recorder.Build(300, killer: 1, victim: 2);
 
+            AssertThat(replay.Delay).IsEqual(12); // el humo se retrasa lo mismo
             AssertThat(replay.Killer[^1].Value.Position).IsEqual(new Vector2(300, 0));
             AssertThat(replay.Victim[^1].Value.Position).IsEqual(new Vector2(0, 288));
             // Los disparos de la víctima llevan el mismo retraso; los de otros no aparecen.
@@ -39,7 +40,8 @@ namespace ZombieBox.Test
             replay.Killer[^2] = (new Vector2(10, 0), 0);
             replay.Killer[^1] = (new Vector2(20, 0), 1);
             replay.Shots.Add(new ReplayShot(150, true, new Vector2(1, 2), 3, 3));
-            replay.Blocks.Add(new ReplayBlock(new Rect2(1, 2, 48, 48), true, 0, 255));
+            replay.Barrels.Add(new ReplayBarrel(new Vector2(1, 2), 255));
+            replay.Smokes.Add(new ReplaySmoke(new Vector2(-30, 40), -400));
             using var stream = new MemoryStream();
             replay.Write(new BinaryWriter(stream));
             stream.Position = 0;
@@ -47,7 +49,8 @@ namespace ZombieBox.Test
 
             AssertThat(read.KillerId).IsEqual(-3);
             AssertThat(read.Shots[0].ByKiller && read.Shots[0].Weapon == 3 && read.Shots[0].Tick == 150).IsTrue();
-            AssertThat(read.Blocks[0]).IsEqual(replay.Blocks[0]);
+            AssertThat(read.Barrels[0]).IsEqual(replay.Barrels[0]);
+            AssertThat(read.Smokes[0]).IsEqual(replay.Smokes[0]);
             AssertThat(read.BlastRadius).IsEqual(170f);
             AssertThat(Replay.At(read.Killer, 0) == null).IsTrue();
             AssertThat(Replay.At(read.Killer, Replay.Ticks - 1.5f).Value.Position).IsEqual(new Vector2(15, 0));

@@ -15,12 +15,13 @@ public partial class HUD : CanvasLayer
 
     private SessionSystem _session;
     private Control _root, _death, _scoreboard, _pause, _results;
-    private Label _time, _card, _cardRule, _notice, _standing, _healthNumber, _weapon, _ammo, _items, _deathText, _deathHint, _resultsTitle;
+    private Label _time, _card, _cardRule, _notice, _standing, _healthNumber, _weapon, _ammo, _deathText, _deathCause, _deathHint, _resultsTitle;
     private ProgressBar _health, _reload;
     private VBoxContainer _killFeed;
     private GridContainer _scoreboardTable, _resultsTable;
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
+    private GadgetBar _gadgets;
     private ColorRect _hurt;
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
@@ -31,6 +32,7 @@ public partial class HUD : CanvasLayer
     private double _messageFor;
     private int _lastHealth;
     private string _killer;
+    private DeathCause _cause;
     private double _deadFor;
 
     public void Bind(SessionSystem session) => _session = session;
@@ -62,7 +64,7 @@ public partial class HUD : CanvasLayer
         _health.AddThemeStyleboxOverride("fill", _healthFill);
 
         VBoxContainer bottomRight = Corner(Control.LayoutPreset.BottomRight);
-        _items = Ui.Label(bottomRight, "", 22, null, HorizontalAlignment.Right).Outlined();
+        bottomRight.AddChild(_gadgets = new GadgetBar());
         _weapon = Ui.Label(bottomRight, "", 22, null, HorizontalAlignment.Right).Outlined();
         _ammo = Ui.Label(bottomRight, "", 40, null, HorizontalAlignment.Right).Outlined();
         _reload = Bar(bottomRight, 1, 240, 10);
@@ -78,6 +80,7 @@ public partial class HUD : CanvasLayer
         var deathColumn = new VBoxContainer();
         _death.AddChild(deathColumn);
         _deathText = Ui.Title(deathColumn, "", 48, Ui.Danger, HorizontalAlignment.Center).Outlined();
+        _deathCause = Ui.Label(deathColumn, "", 30, Ui.Accent, HorizontalAlignment.Center).Outlined();
         _deathHint = Ui.Label(deathColumn, "", 28, null, HorizontalAlignment.Center).Outlined();
 
         _scoreboard = Ui.Full(_root, new CenterContainer());
@@ -94,7 +97,7 @@ public partial class HUD : CanvasLayer
         Ui.Label(pause, "La partida sigue en marcha", 20, Ui.Muted, HorizontalAlignment.Center);
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
-        _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas y los objetos cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
+        _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
         Ui.Button(pause, "Ajustes", () => _pause.AddChild(new SettingsScreen()));
         Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
@@ -125,9 +128,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     public void ShowHit() => _crosshair.Hit();
 
-    public void ShowKill(string killer, string victim, string weapon, bool isMe)
+    public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause)
     {
-        if (isMe) _killer = killer;
+        if (isMe) (_killer, _cause) = (killer, cause);
         Label line = Ui.Label(_killFeed, killer == "" ? $"{victim} ha muerto" : $"{killer}  ›  {victim}   {weapon}", 20, isMe ? Ui.Danger : null, HorizontalAlignment.Right).Outlined();
         GetTree().CreateTimer(KillFeedSeconds).Timeout += () => { if (IsInstanceValid(line)) line.QueueFree(); };
     }
@@ -203,9 +206,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
 
         WeaponHolder weapons = me.Weapons;
-        _items.Text = mode.ItemRefills == 0 ? "" : me.Input.Holding != Item.None ? $"{KeyMap.ShootClick} para colocar · {KeyMap.CancelClick} cancela" : $"{KeyMap.Hint("item_1")} {ItemInfo.Title(me.Pockets.First)}: {me.Pockets.FirstLeft}    {KeyMap.Hint("item_2")} {ItemInfo.Title(me.Pockets.Second)}: {me.Pockets.SecondLeft}";
-        _items.Modulate = me.Pockets.FirstLeft + me.Pockets.SecondLeft > 0 ? Colors.White : Ui.Muted;
-        _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint("switch_weapon")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
+        _gadgets.Show(me);
+        _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint($"weapon_{(weapons.Index == weapons.Carried.First ? 2 : 1)}")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";
         _ammo.Modulate = !weapons.Reloading && weapons.Ammo <= weapons.Current.MagazineSize / 4 ? Ui.Danger : Colors.White;
@@ -214,12 +216,14 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _reload.Modulate = weapons.Reloading ? Colors.White : Colors.Transparent;
 
         _deadFor = me.IsAlive ? 0 : _deadFor + delta;
-        if (me.IsAlive) _killer = null;
+        if (me.IsAlive) (_killer, _cause) = (null, DeathCause.None);
         _scoreboard.Visible = playing && Input.IsActionPressed("scoreboard");
         _death.Visible = playing && !me.IsAlive && !_scoreboard.Visible;
         // Si se sigue a otro, el aviso deja verlo enseguida.
-        _deathText.Modulate = _session.Viewed != me && _deadFor > 2 ? Colors.Transparent : Colors.White;
+        _deathText.Modulate = _deathCause.Modulate = _session.Viewed != me && _deadFor > 2 ? Colors.Transparent : Colors.White;
         _deathText.Text = string.IsNullOrEmpty(_killer) ? "Has muerto" : $"Te ha matado {_killer}";
+        _deathCause.Text = DeathCauseInfo.Text(_cause);
+        _deathCause.Visible = _deathCause.Text != "";
         _deathHint.Text = _session.Viewed != me ? $"Sigues a {_session.Viewed.DisplayName}" : mode is DeathmatchMode ? $"Vuelves en {Mathf.CeilToInt(Mathf.Max(0, GameSettings.Current.RespawnSeconds - _deadFor))}" : "";
 
         if (_scoreboard.Visible) Fill(_scoreboardTable, mode, ranking, me);

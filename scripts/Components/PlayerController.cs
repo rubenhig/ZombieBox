@@ -21,6 +21,8 @@ public partial class PlayerController : Node
 
     /// <summary>Si las reglas dejan disparar en ese tick. Igual en el servidor y en su dueño.</summary>
     public Func<int, bool> CanShoot { get; set; } = _ => true;
+    /// <summary>Y si dejan usar ese aparato.</summary>
+    public Func<Gadget, int, bool> CanUse { get; set; } = (_, _) => true;
 
     /// <summary>
     /// Movimiento y giro. Lo usan igual el servidor y la predicción del cliente:

@@ -18,9 +18,14 @@ public static class PlayerSettings
     /// <summary>La tecla de caminar se pulsa una vez para empezar y otra para dejarlo.</summary>
     public static bool WalkToggles { get; set; }
 
+    /// <summary>Sube cuando cambian las teclas normales, para avisar a quien ya jugaba.</summary>
+    private const int KeysVersion = 2;
+    /// <summary>Jugó cuando las teclas eran otras y aún no ha leído el aviso. Hasta que se ponga en false se sigue recordando.</summary>
+    public static bool KeysChanged { get; set; }
+
     public static Loadout Loadout { get; set; } = Loadout.Default;
-    /// <summary>Los dos objetos que lleva.</summary>
-    public static Pockets Items { get; set; } = Pockets.Default;
+    /// <summary>Los aparatos que lleva.</summary>
+    public static GadgetSlots Gadgets { get; set; } = GadgetSlots.Default;
     /// <summary>El personaje que prefiere. Si otro ya lo tiene, el servidor le da uno libre.</summary>
     public static int Skin { get; set; }
 
@@ -36,12 +41,20 @@ public static class PlayerSettings
     public static void Load()
     {
         var file = new ConfigFile();
-        if (file.Load(Path) != Error.Ok) return;
+        if (file.Load(Path) != Error.Ok)
+        {
+            // Quien nunca tocó un ajuste no tiene este archivo, pero puede llevar tiempo jugando. Al nuevo se le
+            // guarda ya, para no confundirlo con él la próxima vez.
+            if (LaunchOptions.Probe != null || LaunchOptions.Server || LaunchOptions.Bot) return;
+            KeysChanged = FileAccess.FileExists("user://session.cfg") || FileAccess.FileExists("user://profile.cfg");
+            if (!KeysChanged) Save();
+            return;
+        }
         Name = file.GetValue(Section, "name", Name).AsString();
         Loadout = Loadout.Unpack(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32());
         if (!Loadout.IsValid(LoadoutScreen.Catalog)) Loadout = Loadout.Default;
-        Items = Pockets.Unpack(file.GetValue("player", "items", Items.Pack()).AsInt32());
-        if (!Items.IsValid) Items = Pockets.Default;
+        Gadgets = GadgetSlots.Unpack(file.GetValue("player", "gadgets", Gadgets.Pack()).AsInt32());
+        if (!Gadgets.IsValid) Gadgets = GadgetSlots.Default;
         Skin = Mathf.PosMod(file.GetValue("player", "skin", Skin).AsInt32(), CharacterSkins.Count);
         Trail = Mathf.Clamp(file.GetValue("player", "trail", 0).AsInt32(), 0, global::Trail.All.Length - 1);
         Badge = Mathf.Clamp(file.GetValue("player", "badge", 0).AsInt32(), 0, Achievement.All.Length);
@@ -50,6 +63,7 @@ public static class PlayerSettings
         Keys = KeyMap.Load(file);
         WalkToggles = file.GetValue("controls", "walk_toggles", WalkToggles).AsBool();
         SwapMouse = file.GetValue("controls", "swap_mouse", SwapMouse).AsBool();
+        KeysChanged = file.GetValue("controls", "version", 1).AsInt32() < KeysVersion;
     }
 
     public static void Save()
@@ -57,7 +71,7 @@ public static class PlayerSettings
         var file = new ConfigFile();
         file.SetValue(Section, "name", Name);
         file.SetValue("player", "loadout", Loadout.Pack());
-        file.SetValue("player", "items", Items.Pack());
+        file.SetValue("player", "gadgets", Gadgets.Pack());
         file.SetValue("player", "skin", Skin);
         file.SetValue("player", "trail", Trail);
         file.SetValue("player", "badge", Badge);
@@ -66,6 +80,7 @@ public static class PlayerSettings
         Keys.Save(file);
         file.SetValue("controls", "walk_toggles", WalkToggles);
         file.SetValue("controls", "swap_mouse", SwapMouse);
+        file.SetValue("controls", "version", KeysChanged ? 1 : KeysVersion);
         file.Save(Path);
     }
 
