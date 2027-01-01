@@ -2,7 +2,8 @@
 # Zombies con 4 clientes que se defienden, 100 ms y 2 % de pérdida. Falla si hay errores, si alguien
 # recibe a un enemigo que no ve o si la predicción se desvía.
 # Uso: tools/zombies4.sh [oleada inicial, 1] [segundos, 45]. POINTS=n da puntos para comprar
-# y EVENT=potato|zone|magnet|dark pone ese evento en todas las oleadas.
+# y EVENT=potato|zone|magnet|dark pone ese evento en todas las oleadas,
+# y EVENT=pack|move|fireworks, ese tema.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/godot-path.sh

@@ -26,13 +26,16 @@ public record EnemyKind(string Title, int Health, float Speed, int Damage, int P
     public Color Tint { get; init; } = Colors.White;
     public float Radius => BaseRadius * Scale;
 
+    // Posiciones en All.
+    public const int Walker = 0, Runner = 1, Tank = 2, Demon = 3, Bomber = 4;
+
     public static readonly EnemyKind[] All =
     {
         new("Zombi", 26, 115, 34, 60, 1, 10),
-        new("Corredor", 26, 225, 34, 80, 6, 5) { Scale = 0.9f, Tint = new Color(1f, 0.85f, 0.45f) },
+        new("Corredor", 26, 225, 34, 80, 2, 5) { Scale = 0.9f, Tint = new Color(1f, 0.85f, 0.45f) },
         // No pasa de 28 de radio: tiene que caber por un hueco de una casilla.
-        new("Tanque", 340, 80, 67, 250, 11, 2) { Scale = 1.4f, Tint = new Color(0.65f, 0.75f, 1f) },
-        new("Demonio", 68, 130, 34, 130, 16, 3) { Behaviour = EnemyBehaviour.Shooter, Tint = new Color(1f, 0.45f, 0.45f) },
-        new("Explosivo", 26, 170, 0, 100, 21, 3) { Behaviour = EnemyBehaviour.Bomber, Tint = new Color(0.55f, 1f, 0.5f) },
+        new("Tanque", 340, 80, 67, 250, 4, 2) { Scale = 1.4f, Tint = new Color(0.65f, 0.75f, 1f) },
+        new("Demonio", 68, 130, 34, 130, 5, 3) { Behaviour = EnemyBehaviour.Shooter, Tint = new Color(1f, 0.45f, 0.45f) },
+        new("Explosivo", 26, 170, 0, 100, 7, 3) { Behaviour = EnemyBehaviour.Bomber, Tint = new Color(0.55f, 1f, 0.5f) },
     };
 }

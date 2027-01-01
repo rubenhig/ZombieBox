@@ -67,8 +67,11 @@ tools/rounds8.sh
 tools/teams8.sh
 
 # Zombies with 4 clients on a bad network, from a given wave (~50 s). POINTS=4000 to test buying,
-# EVENT=potato|zone|magnet|dark to force an event
+# EVENT=potato|zone|magnet|dark to force an event, EVENT=pack|move|fireworks a theme
 tools/zombies4.sh 21
+
+# How far bots get in Zombies and what each wave is like, to compare before and after a change: players, matches (~1 min)
+tools/zombies-measure.sh 2 3
 
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
