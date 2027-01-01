@@ -27,6 +27,7 @@ Para el MVP. El estilo definitivo se decide en M9. Para ver el resultado: `tools
 | Retratos grandes | Los mismos personajes, sacados de su versión vectorial | CC0 |
 | Sonidos | Generados con `tools/make_sounds.py` | Propios |
 | Efectos, mirilla e interfaz | Dibujados por código | Propios |
+| Armas de la vista 3D | Modelos propios, hechos con Blender (`assets/models/weapons/`) | Propios |
 | Personajes de la vista 3D | Modelos y colores propios, hechos con Blender. Esqueleto y animaciones de [KayKit Adventurers y Skeletons, de Kay Lousberg](https://kaylousberg.com) (`assets/models/characters/`, aligerados con `tools/slim_glb.py`) | Propios y CC0 |
 | Texturas de suelo y pared de la vista 3D | [ambientCG](https://ambientcg.com) (`assets/textures/surfaces/`) | CC0 |
 
@@ -38,7 +39,8 @@ Es como se ve el juego en todos los modos. F3 pasa a la de antes, en 2D, y vuelv
 - **La vista es luz**: lo que se ve está iluminado, como si la mirada fuera la lámpara. Lo que no, es el mismo sitio más apagado y algo más frío, nunca negro. La luz cae con la distancia, pero a los personajes no los apaga: un rival visible al fondo se ve bien.
 - **No enseña nada nuevo**: la sombra es la niebla de 2D, proyectada, y nadie se dibuja, ni da sombra ni luz, fuera de lo que cabría en la pantalla 2D.
 - **Apuntar**: las balas se dibujan a la altura del arma y el ratón se busca en ese mismo plano. La bala pasa por la mirilla.
-- **Personajes**: qué modelo y qué colores lleva cada aspecto están solo en `CharacterModels.cs`. Vale cualquiera con el esqueleto de KayKit y los mismos nombres de animación.
+- **Personajes**: qué modelo y qué colores lleva cada aspecto están solo en `CharacterModels.cs`. Vale cualquiera con el esqueleto de KayKit y los mismos nombres de animación. Un solo `survivor.glb` sirve para todos: cambian la cabeza y la imagen con sus colores, y lleva la marca de compañero o de rival.
+- **Armas**: `Guns3D.cs` carga el modelo con el nombre del recurso. Al añadir una, hay que poner dónde tiene la boca y cuántas manos pide.
 
 ### Rendimiento
 

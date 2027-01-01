@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://655rluh5w0qc"
-path="res://.godot/imported/paint_blue.jpg-93d57a9cb8fbd59d2e290d0b21ebce38.ctex"
+uid="uid://dey1ktlka7anl"
+path="res://.godot/imported/survivor_color_5.jpg-f7e86b7d2a073d3a036c937ff3a94136.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/characters/paint_blue.jpg"
-dest_files=["res://.godot/imported/paint_blue.jpg-93d57a9cb8fbd59d2e290d0b21ebce38.ctex"]
+source_file="res://assets/models/characters/survivor_color_5.jpg"
+dest_files=["res://.godot/imported/survivor_color_5.jpg-f7e86b7d2a073d3a036c937ff3a94136.ctex"]
 
 [params]
 

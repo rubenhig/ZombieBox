@@ -42,6 +42,7 @@ public partial class Character3D : Node3D
         _body = GD.Load<PackedScene>(Model.Path).Instantiate<Node3D>();
         AddChild(_body);
         foreach (string name in Model.Hidden) if (_body.FindChild(name, true, false) is Node3D part) part.Visible = false;
+        if (Model.Head != null) foreach (Node3D head in _body.FindChildren("Cabeza_*", "Node3D", true, false).Cast<Node3D>()) head.Visible = head.Name == "Cabeza_" + Model.Head;
         if (Model.Trim is { } trim && _body.FindChild(trim.Mesh, true, false) is Node3D big) big.Scale *= trim.Scale;
         CharacterMeshes.Join(Model, _body);
         foreach (MeshInstance3D mesh in _body.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) Dress(mesh);
@@ -67,7 +68,13 @@ public partial class Character3D : Node3D
 
     private void Dress(MeshInstance3D mesh)
     {
-        _meshes.Add(mesh);
+        if (CharacterMeshes.IsMark(mesh))
+        {
+            mesh.Visible = false;
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            if (mesh.Name == "Equipo_companero") _mate = mesh; else _rival = mesh;
+        }
+        else _meshes.Add(mesh);
         mesh.LodBias = _enemy ? 0.12f : 0.5f; // se ven pequeños, y los enemigos son muchos
         if (_enemy) mesh.Layers = Crowd;
         if (CharacterMeshes.Glows(mesh))
@@ -122,6 +129,14 @@ public partial class Character3D : Node3D
     private void Fire(string shot) => Set(shot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Fire);
 
     // --- Lo que le pasa ---
+
+    /// <summary>La marca que lleva puesta: de compañero, de rival o ninguna.</summary>
+    public void Mark(bool mate, bool rival)
+    {
+        if (_mate != null && _mate.Visible != mate) _mate.Visible = mate;
+        if (_rival != null && _rival.Visible != rival) _rival.Visible = rival;
+    }
+    private MeshInstance3D _mate, _rival;
 
     public void Hold(WeaponData weapon)
     {

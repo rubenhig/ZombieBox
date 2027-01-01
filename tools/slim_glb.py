@@ -2,7 +2,7 @@
 """Aligera un personaje GLB: deja solo las animaciones y mallas que se usan.
 
 Los de KayKit traen 75 animaciones cada uno (unos 4 MB). Uso:
-  tools/slim_glb.py entrada.glb salida.glb [--animations A,B,...] [--drop MallaA,MallaB] [--bare] [--lean]
+  tools/slim_glb.py entrada.glb salida.glb [--animations A,B,...] [--drop MallaA,MallaB] [--bare | --flat] [--lean]
 Sin --animations se quedan sin ninguna: las toman de otro modelo con el mismo esqueleto.
 """
 import argparse, json, struct
@@ -83,6 +83,7 @@ def main():
     parser.add_argument("source"); parser.add_argument("target")
     parser.add_argument("--animations", default=""); parser.add_argument("--drop", default="")
     parser.add_argument("--bare", action="store_true", help="sin texturas: se dan aparte")
+    parser.add_argument("--flat", action="store_true", help="solo la textura de color")
     parser.add_argument("--lean", action="store_true", help="sin huesos de control ni pistas que no se mueven: animar cuesta la cuarta parte")
     args = parser.parse_args()
     doc, blob = load(args.source)
@@ -97,6 +98,13 @@ def main():
     if args.bare:
         for key in ("images", "textures", "samplers"): doc.pop(key, None)
         for m in doc["materials"]: m["pbrMetallicRoughness"] = {k: v for k, v in m.get("pbrMetallicRoughness", {}).items() if not k.endswith("Texture")}
+    if args.flat:
+        for m in doc["materials"]: m.get("pbrMetallicRoughness", {}).pop("metallicRoughnessTexture", None)
+        colors = [m["pbrMetallicRoughness"]["baseColorTexture"] for m in doc["materials"] if "baseColorTexture" in m.get("pbrMetallicRoughness", {})]
+        images = sorted({doc["textures"][c["index"]]["source"] for c in colors})
+        for c in colors: c["index"] = images.index(doc["textures"][c["index"]]["source"])
+        doc["images"], doc["textures"] = [doc["images"][i] for i in images], [{"source": i} for i in range(len(images))]
+        doc.pop("samplers", None)
     if args.lean: blob = lean(doc, blob)
     # Las mallas que ya nadie usa, y los números de las que quedan.
     used = sorted({n["mesh"] for n in doc["nodes"] if "mesh" in n})

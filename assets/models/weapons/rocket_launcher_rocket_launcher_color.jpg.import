@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cid1merapphpa"
-path="res://.godot/imported/paint_yellow.jpg-f1a0848c570723b3ce042fcc347fc634.ctex"
+uid="uid://b3p53840s8ixe"
+path="res://.godot/imported/rocket_launcher_rocket_launcher_color.jpg-c7e6052c954db2106bddc68f68ada989.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "df93a56b9f8b477bb6c1ebe14ee0a854"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/paint_yellow.jpg"
-dest_files=["res://.godot/imported/paint_yellow.jpg-f1a0848c570723b3ce042fcc347fc634.ctex"]
+source_file="res://assets/models/weapons/rocket_launcher_rocket_launcher_color.jpg"
+dest_files=["res://.godot/imported/rocket_launcher_rocket_launcher_color.jpg-c7e6052c954db2106bddc68f68ada989.ctex"]
 
 [params]
 
@@ -37,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

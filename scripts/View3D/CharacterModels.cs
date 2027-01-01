@@ -9,6 +9,8 @@ public record CharacterModel(string Path)
     public string Paint { get; init; }
     /// <summary>Mallas que no se enseñan.</summary>
     public string[] Hidden { get; init; } = System.Array.Empty<string>();
+    /// <summary>De las mallas que empiezan por Cabeza_, la única que se enseña.</summary>
+    public string Head { get; init; }
     /// <summary>Tono de la ropa, de 0 a 1, o -1 para dejar la suya; cuánto se satura y cuánto se aclara.</summary>
     public float Hue { get; init; } = -1;
     public Vector2 Garment { get; init; } = Vector2.One;
@@ -34,28 +36,26 @@ public static class CharacterModels
     /// <summary>De dónde salen las animaciones de los que no las traen.</summary>
     public const string Animations = Survivor, EnemyAnimations = Zombie;
 
-    private static CharacterModel Painted(string color) => new(Survivor) { Paint = Folder + $"paint_{color}.jpg", Tint = new("dedede") }; // algo menos: la luz de la mirada los quemaba
+    private static CharacterModel Person(int color, string head) =>
+        new(Survivor) { Paint = Folder + $"survivor_color_{color}.jpg", Head = head, Tint = new("dedede") }; // algo menos: la luz de la mirada los quemaba
 
-    /// <summary>En el mismo orden que CharacterSkins. Del quinto en adelante, teñidos hasta que lleguen sus pinturas.</summary>
+    /// <summary>En el mismo orden que CharacterSkins.</summary>
     private static readonly CharacterModel[] Skins =
     {
-        Painted("blue"), Painted("green"), Painted("orange"), Painted("yellow"),
-        Painted("blue") with { Hue = 0.985f },
-        Painted("blue") with { Hue = 0.78f, Garment = new(0.8f, 1) },
-        Painted("blue") with { Hue = 0.5f, Garment = new(0.9f, 0.95f) },
-        Painted("blue") with { Hue = 0.1f, Garment = new(0.12f, 1.1f) },
+        Person(1, "casco"), Person(2, "coleta"), Person(3, "electrodos"), Person(4, "cubo"),
+        Person(5, "visera"), Person(6, "ala"), Person(7, "ala"), Person(8, "casco"),
     };
 
-    private static CharacterModel Rotten(string tint) => new(Zombie) { Paint = Folder + "paint_zombie.jpg", Tint = new(tint) };
+    private static CharacterModel Rotten(string file) => new(Folder + file) { Tint = new("e2e2e2") };
 
     /// <summary>En el mismo orden que EnemyKind.All.</summary>
     private static readonly CharacterModel[] Enemies =
     {
-        Rotten("e2e2e2"),
-        Rotten("ecca80") with { Eyes = new("ffe14d") },
-        Rotten("a8b8e4") with { Eyes = new("59b4ff") },
-        Rotten("e6968c") with { Eyes = new("ff3a2a") },
-        Rotten("9ce890") with { Eyes = new("b6ff3a") },
+        Rotten("zombie.glb"),
+        Rotten("zombie_corredor.glb") with { Eyes = new("ffe14d") },
+        Rotten("zombie_tanque.glb") with { Eyes = new("59b4ff") },
+        Rotten("zombie_demonio.glb") with { Eyes = new("ff3a2a") },
+        Rotten("zombie_explosivo.glb") with { Eyes = new("b6ff3a") },
     };
 
     public static CharacterModel Skin(int skin) => Skins[Mathf.PosMod(skin, Skins.Length)];

@@ -184,7 +184,8 @@ public partial class SessionSystem : Node
         if (NetworkUtils.IsServer()) _gameState.Setup = FirstSetup().ToString();
         else if (_gameState.Setup != "") LoadSetup(_gameState.Setup);
 
-        if (LaunchOptions.View3D && DisplayServer.GetName() != "headless" && !GetNode<NetworkSystem>("/root/NetworkSystem").IsDedicatedServer) AddChild(new View3D { Name = "View3D", Session = this });
+        // Sin pantalla solo se crea para medir lo que trabaja el procesador (--crowd).
+        if (LaunchOptions.View3D && (DisplayServer.GetName() != "headless" || LaunchOptions.Crowd > 0) && !GetNode<NetworkSystem>("/root/NetworkSystem").IsDedicatedServer) AddChild(new View3D { Name = "View3D", Session = this });
 
         _gameState.Initialize(GetNode("World"));
         OnGameStateChanged((long)_gameState.CurrentState);

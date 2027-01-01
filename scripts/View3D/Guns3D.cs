@@ -1,7 +1,11 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 
-/// <summary>Armas hechas de cajas, con el cañón hacia +Z y la empuñadura en el origen. Cada una se reconoce por su silueta.</summary>
+/// <summary>
+/// Armas, con el cañón hacia +Z y la empuñadura en el origen. Salen de assets/models/weapons, con el nombre
+/// de su recurso; la que no tenga modelo se hace de cajas. Cada una se reconoce por su silueta.
+/// </summary>
 public static class Guns3D
 {
     private static readonly Color Steel = new("66707d"), Dark = new("454c56"), Wood = new("8a5530"), Light = new("b4bec9"), Olive = new("7f9457"), Warn = new("e08a2e");
@@ -14,8 +18,65 @@ public static class Guns3D
     public static Gun For(WeaponData weapon)
     {
         string key = weapon.ResourcePath.GetFile().GetBaseName();
-        if (!Built.TryGetValue(key, out Gun gun)) Built[key] = gun = Build(key);
+        if (!Built.TryGetValue(key, out Gun gun)) Built[key] = gun = Load(key) ?? Build(key);
         return gun;
+    }
+
+    /// <summary>Dónde está la boca de cada modelo y cuántas manos pide.</summary>
+    private static readonly Dictionary<string, (float Muzzle, bool TwoHands)> Models = new()
+    {
+        ["pistol"] = (0.483f, false),
+        ["machine_gun"] = (0.724f, true),
+        ["shotgun"] = (0.966f, true),
+        ["rifle"] = (1.368f, true),
+        ["silenced"] = (0.989f, true),
+        ["heavy"] = (1.219f, true),
+        ["rocket_launcher"] = (1.219f, true),
+    };
+
+    /// <summary>
+    /// El modelo, con el color pintado en los vértices: cada cara lleva uno, así que no hace falta la
+    /// textura y sirve el mismo material para todo.
+    /// </summary>
+    private static Gun Load(string key)
+    {
+        if (!Models.TryGetValue(key, out var info)) return null;
+        Node scene = GD.Load<PackedScene>($"res://assets/models/weapons/{key}.glb").Instantiate();
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (MeshInstance3D part in scene.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
+            for (int s = 0; s < part.Mesh.GetSurfaceCount(); s++) Paint(tool, part.Mesh, s, part.Transform);
+        scene.Free();
+        return new Gun(tool.Commit(), info.Muzzle, info.TwoHands);
+    }
+
+    private static void Paint(SurfaceTool tool, Mesh mesh, int surface, Transform3D place)
+    {
+        var source = mesh.SurfaceGetMaterial(surface) as BaseMaterial3D;
+        Image picture = source?.AlbedoTexture?.GetImage();
+        if (picture?.IsCompressed() == true) picture.Decompress();
+        Godot.Collections.Array arrays = mesh.SurfaceGetArrays(surface);
+        var points = (Vector3[])arrays[(int)Mesh.ArrayType.Vertex];
+        var normals = (Vector3[])arrays[(int)Mesh.ArrayType.Normal];
+        var spots = arrays[(int)Mesh.ArrayType.TexUV].Obj as Vector2[];
+        var indices = (int[])arrays[(int)Mesh.ArrayType.Index];
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            Color color = source?.AlbedoColor ?? Colors.White;
+            if (picture != null && spots != null)
+            {
+                Vector2 spot = (spots[indices[i]] + spots[indices[i + 1]] + spots[indices[i + 2]]) / 3 * picture.GetSize();
+                color = picture.GetPixel(Mathf.Clamp((int)spot.X, 0, picture.GetWidth() - 1), Mathf.Clamp((int)spot.Y, 0, picture.GetHeight() - 1));
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                // En el archivo el cañón va hacia +X.
+                Vector3 p = place * points[indices[i + k]], n = place.Basis * normals[indices[i + k]];
+                tool.SetColor(color);
+                tool.SetNormal(new Vector3(-n.Z, n.Y, n.X).Normalized());
+                tool.AddVertex(new Vector3(-p.Z, p.Y, p.X));
+            }
+        }
     }
 
     private static Gun Build(string key)

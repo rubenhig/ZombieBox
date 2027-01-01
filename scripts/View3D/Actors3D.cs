@@ -254,6 +254,8 @@ public partial class Actors3D : Node3D
         // La niebla no tapa a uno mismo, a los compañeros ni a quien solo ven ellos.
         t.Body.Shade(t.Clarity * blink, !me && p.ZIndex == 0, delta);
 
+        bool teams = !me && p.Team != 0 && _viewed != null, mate = teams && _viewed.IsMate(p);
+        t.Body.Mark(mate, teams && !mate);
         Color ring = me ? Self : p.Team == 0 ? new Color(0, 0, 0, 0) : _viewed?.IsMate(p) == true ? Ui.Mate : Ui.Rival;
         t.Ring.Visible &= ring.A > 0;
         if (!t.Ring.Visible) return;

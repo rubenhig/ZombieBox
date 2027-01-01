@@ -14,7 +14,7 @@ public partial class Offscreen : Node
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        ProcessPriority = int.MaxValue; // dibuja cuando los demás ya se han movido
+        ProcessPriority = int.MinValue; // lo primero: el frame anterior ya está entero. Al final faltarían las posiciones, que Godot reparte después
         RenderingServer.RenderLoopEnabled = false;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         if (Engine.MaxFps == 0) Engine.MaxFps = 60; // nada más lo frena

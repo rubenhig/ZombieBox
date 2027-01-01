@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b57t6gx2iqm47"
-path="res://.godot/imported/paint_zombie.jpg-a58993577716b93ed2c02d6d39d992e9.ctex"
+uid="uid://b5qm32taty54o"
+path="res://.godot/imported/survivor_color_1.jpg-55e3362913c8b9cc3e8daf501bf326a1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/characters/paint_zombie.jpg"
-dest_files=["res://.godot/imported/paint_zombie.jpg-a58993577716b93ed2c02d6d39d992e9.ctex"]
+source_file="res://assets/models/characters/survivor_color_1.jpg"
+dest_files=["res://.godot/imported/survivor_color_1.jpg-55e3362913c8b9cc3e8daf501bf326a1.ctex"]
 
 [params]
 

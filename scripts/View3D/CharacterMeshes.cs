@@ -13,7 +13,7 @@ public static class CharacterMeshes
     /// <summary>Cambia las piezas que se doblan con el esqueleto por una sola, y los ojos que brillan por otra.</summary>
     public static void Join(CharacterModel model, Node3D body)
     {
-        var parts = body.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.Skin != null && m.Mesh.GetSurfaceCount() == 1).ToList();
+        var parts = body.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.Skin != null && m.Mesh.GetSurfaceCount() == 1 && !IsMark(m)).ToList();
         foreach (var group in parts.Where(m => m.Visible).GroupBy(Glows))
         {
             List<MeshInstance3D> pieces = group.ToList();
@@ -24,6 +24,8 @@ public static class CharacterMeshes
         foreach (MeshInstance3D hidden in parts.Where(m => GodotObject.IsInstanceValid(m) && !m.Visible)) hidden.Free();
     }
 
+    /// <summary>La de su equipo: va aparte, porque depende de quién mire.</summary>
+    public static bool IsMark(Node part) => part.Name.ToString().StartsWith("Equipo_");
     public static bool Glows(MeshInstance3D part) => part.Mesh.SurfaceGetMaterial(0) is BaseMaterial3D { EmissionEnabled: true };
 
     private static Mesh Build(List<MeshInstance3D> pieces)

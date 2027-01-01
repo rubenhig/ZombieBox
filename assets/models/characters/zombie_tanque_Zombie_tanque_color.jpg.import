@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd0le8bush0cp"
-path="res://.godot/imported/paint_orange.jpg-77f379078179db9def4161050edcc689.ctex"
+uid="uid://cumnn8fjvfeag"
+path="res://.godot/imported/zombie_tanque_Zombie_tanque_color.jpg-98b37c62cfc2bd330376cb30fafe811d.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "6c166a309e2a2f88443e7ef8da02423b"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/paint_orange.jpg"
-dest_files=["res://.godot/imported/paint_orange.jpg-77f379078179db9def4161050edcc689.ctex"]
+source_file="res://assets/models/characters/zombie_tanque_Zombie_tanque_color.jpg"
+dest_files=["res://.godot/imported/zombie_tanque_Zombie_tanque_color.jpg-98b37c62cfc2bd330376cb30fafe811d.ctex"]
 
 [params]
 
