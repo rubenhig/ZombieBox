@@ -247,7 +247,7 @@ public partial class IntegrationProbe : Node
                 foreach (int slot in new[] { 1, 2 })
                 {
                     if (now[slot] == Gadget.None || now[slot] != before[slot] || now.Left(slot) <= before.Left(slot)) continue;
-                    if (used.TryGetValue((p.PeerId, now[slot]), out int at) && Session.Netcode.Tick + 1 < Session.Mode.BackAt(now[slot], at)) early = true;
+                    if (used.TryGetValue((p.PeerId, now[slot]), out int at) && Session.Mode.RechargeSeconds(now[slot]) != null && Session.Netcode.Tick + 1 < Session.Mode.BackAt(now[slot], at)) early = true;
                 }
             }
         }
