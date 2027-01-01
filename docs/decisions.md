@@ -215,7 +215,7 @@ Cada principal gana en una distancia y flojea en otra. Segundos hasta eliminar a
 - **Escopeta**, de 13 a 15 por perdigón y de 1,1 a 1,5 disparos por segundo: su único disparo bueno fallaba con un perdigón desviado. No mata de uno a 170 px, lo que quedará a la vista con la futura cegadora.
 - **Rifle**, igual.
 
-**La pesada frena al disparar**: al 35 % de la velocidad, desde cada disparo hasta medio segundo después. Es un dato del arma (`FiringSpeedShare`, `SlowSeconds`) y vale para cualquiera. Lo calculan servidor y cliente con los ticks de los disparos, dentro del mismo movimiento que se repite al corregir, así que no se envía nada nuevo.
+**La pesada frena al disparar**: al 35 % de la velocidad, desde cada disparo hasta medio segundo después. Es un dato del arma (`FiringSpeedShare`, `SlowSeconds`) y vale para cualquiera. Lo calculan servidor y cliente con los ticks de los disparos, dentro del mismo movimiento que se repite al corregir. El snapshot propio lleva además el último disparo que frena según el servidor (2 bytes): si se pierde uno, se corrige una vez. Sin eso había una corrección por snapshot hasta el siguiente disparo, ocho en la prueba.
 
 **Duelos entre bots** (`tools/weapons-measure.sh 20`): % que gana cada una contra todas las demás. Margen de ±5 a ±6; en cada pareja, de ±10 a ±11.
 

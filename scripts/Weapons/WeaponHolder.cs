@@ -94,19 +94,43 @@ public partial class WeaponHolder : Node
         _triggerUntilTick = -1;
         // La espera la fija el arma que disparó: cambiar de arma no se la salta.
         _readyTick = command.Tick + Current.CooldownTicks;
-        if (Current.FiringSpeedShare < 1)
-            for (int i = 1; i <= Current.SlowTicks; i++) _speedShares.Add((uint)(command.Tick + i), Current.FiringSpeedShare);
+        if (Current.FiringSpeedShare < 1) _slowing.Add((uint)command.Tick, Current);
         return true;
     }
 
     /// <summary>
-    /// Lo que frenan los disparos en cada tick. Se guarda por tick, y no como "hasta cuándo", porque el cliente
-    /// repite movimientos pasados al corregirse. No se borra al reaparecer: pasaría en ticks distintos a cada lado.
+    /// Disparos que frenan, por tick. Se guardan así, y no como "hasta cuándo", porque el cliente repite
+    /// movimientos pasados al corregirse. No se borran al reaparecer: pasaría en ticks distintos a cada lado.
     /// </summary>
-    private readonly CircularBuffer<float> _speedShares = new(256);
+    private readonly CircularBuffer<WeaponData> _slowing = new(256);
+    /// <summary>Lo más que puede frenar un disparo.</summary>
+    private const int LongestSlow = 120;
 
     /// <summary>Parte de la velocidad que deja el arma en ese tick. Sale solo de los disparos anteriores.</summary>
-    public float SpeedShareAt(int tick) => tick >= 0 && _speedShares.TryGet((uint)tick, out float share) ? share : 1;
+    public float SpeedShareAt(int tick)
+    {
+        (int weapon, int ago) = LastSlowing(tick - 1);
+        return weapon >= 0 && ago < Weapons[weapon].SlowTicks ? Weapons[weapon].FiringSpeedShare : 1;
+    }
+
+    /// <summary>El último disparo que frena hasta ese tick, incluido, y cuántos ticks hace. Arma -1 si no hay.</summary>
+    public (int Weapon, int Ago) LastSlowing(int tick)
+    {
+        for (int ago = 0; ago < LongestSlow && ago <= tick; ago++)
+            if (_slowing.TryGet((uint)(tick - ago), out WeaponData weapon) && weapon != null) return (Array.IndexOf(Weapons, weapon), ago);
+        return (-1, 0);
+    }
+
+    /// <summary>
+    /// Dueño: el que tiene el servidor en ese tick. Si se perdió un disparo, sin esto cada lado frenaría en
+    /// ticks distintos y habría una corrección por snapshot hasta que acabara.
+    /// </summary>
+    public void CorrectSlowing(int tick, int weapon, int ago)
+    {
+        if (LastSlowing(tick) == (weapon, ago)) return;
+        for (int i = 0; i < LongestSlow && i <= tick; i++) _slowing.Add((uint)(tick - i), null);
+        if (weapon >= 0 && weapon < Weapons.Length && ago <= tick) _slowing.Add((uint)(tick - ago), Weapons[weapon]);
+    }
 
     /// <summary>De 0 a 1, o 0 si no está recargando.</summary>
     public float ReloadProgress(int tick) =>

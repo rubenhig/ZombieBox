@@ -594,6 +594,10 @@ namespace ZombieBox.Netcode
                     w.Write(p.Rotation);
                     w.Write((byte)(p.Weapons.Index | (p.Invulnerable ? InvulnerableFlag : 0) | (p.Weapons.Reloading ? ReloadingFlag : 0) | (p != viewer && watchers.Contains(p) ? MateFlag : 0)));
                     w.Write((byte)Math.Min(p.Health, 255));
+                    if (p.PeerId != peer) continue;
+                    (int slowing, int ago) = p.Weapons.LastSlowing(Tick);
+                    w.Write((sbyte)slowing);
+                    w.Write((byte)ago);
                 }
                 _link.Send(peer, stream.ToArray(), reliable: false);
                 if (Tick % EnemySendInterval != 0) continue;
@@ -716,6 +720,8 @@ namespace ZombieBox.Netcode
                 if (player is { IsAlive: true }) player.Health = health; // que ha muerto o reaparece llega por otro lado
                 if (id == Multiplayer.GetUniqueId())
                 {
+                    int slowing = r.ReadSByte(), ago = r.ReadByte();
+                    me?.Weapons.CorrectSlowing(tick, slowing, ago);
                     if (me != null) Reconcile(me, tick, position); // su arma la elige él: no se corrige
                     continue;
                 }

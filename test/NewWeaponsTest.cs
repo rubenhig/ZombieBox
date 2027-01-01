@@ -3,6 +3,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using ZombieBox.Netcode;
 using static GdUnit4.Assertions;
 
@@ -82,6 +83,47 @@ namespace ZombieBox.Test
             AssertThat(end).IsEqual(track[^1]);
             AssertThat(replayed.DistanceTo(track[^1]) < 0.01f).IsTrue();
             AssertThat(slowed > 50).IsTrue(); // y que se haya frenado de verdad
+        }
+
+        /// <summary>Al servidor no le llega el primer disparo de una ráfaga, así que empieza a frenar más tarde.</summary>
+        [TestCase]
+        public async Task ALostShotCostsOneCorrectionAndNotOnePerSnapshot()
+        {
+            // Fuera de la física, el movimiento usaría lo que dure el frame.
+            var tree = (SceneTree)Engine.GetMainLoop();
+            await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+            const int Delay = 10;
+            Player client = With("heavy"), server = With("heavy");
+            var predictor = new Predictor();
+            var snapshots = new List<(int Tick, Vector2 Position, int Weapon, int Ago)>();
+            int corrections = 0;
+            for (int tick = 100; tick < 220; tick++)
+            {
+                var command = new PlayerCommand { Tick = tick, Move = Vector2.Right, Fire = tick >= 120 && tick % 8 == 0, Weapon = client.Weapons.Index };
+                client.Controller.Simulate(command);
+                predictor.Record(command, client.Position);
+                if (tick == 120) command.Fire = false;
+                server.Controller.Simulate(command);
+                (int weapon, int ago) = server.Weapons.LastSlowing(tick);
+                snapshots.Add((tick, server.Position, weapon, ago));
+                if (snapshots.Count <= Delay) continue;
+                var old = snapshots[^(Delay + 1)];
+                client.Weapons.CorrectSlowing(old.Tick, old.Weapon, old.Ago);
+                float error = predictor.Reconcile(old.Tick, old.Position, tick, (from, c) =>
+                {
+                    client.Position = from;
+                    client.Controller.Move(c);
+                    return client.Position;
+                }, out Vector2 corrected);
+                if (error == 0) continue;
+                corrections++;
+                client.Position = corrected;
+            }
+            float apart = client.Position.DistanceTo(server.Position);
+            client.Free();
+            server.Free();
+            AssertThat(corrections).IsEqual(1);
+            AssertThat(apart < 0.01f).IsTrue();
         }
 
         [TestCase]
