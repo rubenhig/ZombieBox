@@ -75,7 +75,7 @@ public partial class Labels3D : Node2D
     private void Arrange(float delta)
     {
         Player me = Session.LocalPlayer;
-        Vector2 aim = Crosshair.Fixed ?? GetViewport().GetMousePosition();
+        Vector2 aim = Crosshair.Fixed ?? View.Mouse;
         bool aiming = me is { IsAlive: true };
         Vector2 muzzle = aiming ? View.OnScreen(View.Actors.PlaceOf(me), Space3D.GunHeight) : aim;
         Font font = ThemeDB.FallbackFont;

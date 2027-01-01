@@ -96,6 +96,7 @@ void fragment() {
     {
         ZIndex = Layer;
         Material = _gaze;
+        _item = GetCanvasItem();
         ProcessPriority = -1; // los demás dibujan según lo que se calcula aquí
         ProcessPhysicsPriority = 101; // después de NetcodeSystem, que mueve al personaje
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
@@ -125,6 +126,7 @@ void fragment() {
 
     // Los mismos de un frame a otro, para no dar trabajo al recolector.
     private readonly List<Vector2> _edge = new();
+    private Rid _item;
     private Vector2[] _points = Array.Empty<Vector2>();
     private Color[] _colors;
     private int[] _indices;
@@ -165,6 +167,6 @@ void fragment() {
             (indices[k + 3], indices[k + 4], indices[k + 5]) = (b, farA, farB);
             (indices[k + 6], indices[k + 7], indices[k + 8]) = (n * 3, i, next);
         }
-        RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), indices, points, colors);
+        RenderingServer.CanvasItemAddTriangleArray(_item, indices, points, colors);
     }
 }

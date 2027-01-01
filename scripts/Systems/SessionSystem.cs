@@ -801,8 +801,11 @@ public partial class SessionSystem : Node
     /// <param name="margin">Lo que sobresale lo que hay en ese punto, o null para no contar las paredes.</param>
     private float ClarityAt(Vector2 at, float? margin)
     {
-        if (Viewed == null || Level == null) return 1; // aún cargando
-        return Watching.Max(w => Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(w), at, margin));
+        if (Viewed is not { } me || Level == null) return 1; // aún cargando
+        float tick = Netcode.ViewTick, best = Netcode.Sight.Clarity(tick, EyesOf(me), at, margin);
+        if (me.Team == 0) return best;
+        foreach (Player p in Watching) if (best < 1 && p != me) best = Mathf.Max(best, Netcode.Sight.Clarity(tick, EyesOf(p), at, margin));
+        return best;
     }
 
     private AimView? Aiming()

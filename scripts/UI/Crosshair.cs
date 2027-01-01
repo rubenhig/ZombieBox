@@ -31,7 +31,7 @@ public partial class Crosshair : Control
 
     public override void _Draw()
     {
-        Vector2 center = Fixed ?? GetLocalMousePosition();
+        Vector2 center = Fixed ?? View3D.Current?.Mouse ?? GetLocalMousePosition();
         foreach (var (color, width, extra) in new[] { (new Color(0, 0, 0, 0.7f), 6f, 1.5f), (Colors.White, 3f, 0f) })
         {
             for (int i = 0; i < 4; i++)
