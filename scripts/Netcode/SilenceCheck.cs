@@ -13,7 +13,7 @@ namespace ZombieBox.Netcode
         /// <summary>Lo que se espera a que lleguen el disparo y el snapshot de su mismo tick, que van por separado.</summary>
         private const int SettleTicks = 30;
 
-        private readonly CircularBuffer<HashSet<int>> _shown = new(128);
+        private readonly CircularBuffer<(HashSet<int> Players, HashSet<int> Eyes)> _shown = new(128);
         private readonly Queue<(int Shooter, int Tick)> _pending = new();
 
         /// <summary>Balas de alguien a la vista, y las que han entrado en ella sin decir de quién son.</summary>
@@ -44,17 +44,21 @@ namespace ZombieBox.Netcode
             }
         }
 
-        /// <param name="players">Quiénes venían en él. Si el tirador no está, no se le veía y no debió llegar que era suya.</param>
-        /// <param name="alive">Si alguien sigue vivo. Quien asoma, dispara y cae en el mismo tick sí se veía, pero ya no viene en el snapshot.</param>
-        public void Snapshot(int tick, IEnumerable<int> players, Func<int, bool> alive)
+        /// <summary>
+        /// Juzga los disparos de hace un rato: quien dispara tiene que venir en el snapshot de ese tick. El servidor
+        /// cuenta los disparos antes de mover las balas y envía el snapshot después, así que si en medio cayó él, o
+        /// alguien por cuyos ojos se veía, no se puede saber. Tampoco si se perdió un snapshot.
+        /// </summary>
+        /// <param name="players">Quiénes vienen en él.</param>
+        /// <param name="eyes">Por los ojos de quiénes se ve: a quien se sigue y los compañeros.</param>
+        public void Snapshot(int tick, IEnumerable<int> players, IEnumerable<int> eyes, Func<int, bool> alive)
         {
-            _shown.Add((uint)tick, players.ToHashSet());
+            _shown.Add((uint)tick, (players.ToHashSet(), eyes.ToHashSet()));
             while (_pending.TryPeek(out var shot) && shot.Tick < tick - SettleTicks)
             {
                 _pending.Dequeue();
-                if (!alive(shot.Shooter)) continue;
-                // También el tick anterior: pudo caer quien mira, que pasa a ver por los ojos de otro. Si alguno se perdió, no se puede juzgar.
-                if (_shown.TryGet((uint)shot.Tick, out var then) && _shown.TryGet((uint)shot.Tick - 1, out var before) && !then.Contains(shot.Shooter) && !before.Contains(shot.Shooter))
+                if (!alive(shot.Shooter) || !_shown.TryGet((uint)shot.Tick, out var then) || !_shown.TryGet((uint)shot.Tick - 1, out var before)) continue;
+                if (before.Eyes.IsSubsetOf(then.Eyes) && !then.Players.Contains(shot.Shooter))
                     Leaked?.Invoke($"llega el disparo de {shot.Shooter}, a quien no veo, en el tick {shot.Tick}");
             }
         }

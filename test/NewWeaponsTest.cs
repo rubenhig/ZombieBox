@@ -159,19 +159,21 @@ namespace ZombieBox.Test
         public void TheSilenceCheckCatchesEveryLeak()
         {
             WeaponData silenced = LoadoutScreen.Catalog[Weapon("silenced")], rifle = LoadoutScreen.Catalog[Weapon("rifle")];
-            int Leaks(Action<SilenceCheck> does, bool alive = true)
+            int Leaks(Action<SilenceCheck> does, bool alive = true, int mateFallsAt = 1000)
             {
                 int leaks = 0;
                 var check = new SilenceCheck();
                 check.Leaked += _ => leaks++;
                 does(check);
-                for (int t = 90; t < 150; t++) check.Snapshot(t, new[] { 1, 2 }, _ => alive);
+                for (int t = 90; t < 150; t++) check.Snapshot(t, new[] { 1, 2 }, t < mateFallsAt ? new[] { 1, 2 } : new[] { 1 }, _ => alive);
                 return leaks;
             }
             AssertThat(Leaks(c => c.Noise(silenced))).IsEqual(1);
             AssertThat(Leaks(c => c.Noise(rifle))).IsEqual(0);
             AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50))).IsEqual(1); // el 3 no estaba a la vista
             AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50), alive: false)).IsEqual(0); // asomó y cayó en el mismo tick
+            AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50), mateFallsAt: 100)).IsEqual(0); // cae el compañero que lo veía
+            AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50), mateFallsAt: 99)).IsEqual(1);
             AssertThat(Leaks(c => c.Shot(silenced, 2, 100, 50))).IsEqual(0);
             AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100, silenced.LifetimeTicks))).IsEqual(0);
             AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100, 50))).IsEqual(1);

@@ -711,6 +711,7 @@ namespace ZombieBox.Netcode
             var received = new Dictionary<int, Vector2>();
             // Por los ojos de quién ha decidido el servidor: los de a quien sigo y los de los compañeros.
             var eyes = new List<Eyes>();
+            var watchers = new List<int>();
             int count = r.ReadByte();
             for (int i = 0; i < count; i++)
             {
@@ -719,7 +720,11 @@ namespace ZombieBox.Netcode
                 received[id] = position;
                 float rotation = r.ReadSingle();
                 byte state = r.ReadByte(), health = r.ReadByte();
-                if (id == ViewedId || (state & MateFlag) != 0) eyes.Add(new Eyes(position, rotation, SightRange(FindPlayer(id)), id == ViewedId ? ahead : default));
+                if (id == ViewedId || (state & MateFlag) != 0)
+                {
+                    eyes.Add(new Eyes(position, rotation, SightRange(FindPlayer(id)), id == ViewedId ? ahead : default));
+                    watchers.Add(id);
+                }
                 int weapon = state & 15;
                 Player player = FindPlayer(id);
                 if (player != null && (state & InvulnerableFlag) != 0 != player.Invulnerable) player.Invulnerable = !player.Invulnerable;
@@ -735,7 +740,7 @@ namespace ZombieBox.Netcode
                 if (player != null) player.Visuals.RemoteReloading = (state & ReloadingFlag) != 0;
                 History(_remotePlayers, id).Record(tick, position, rotation);
             }
-            if (Playing) Silence.Snapshot(tick, received.Keys, id => FindPlayer(id) is { IsAlive: true });
+            if (Playing) Silence.Snapshot(tick, received.Keys, watchers, id => FindPlayer(id) is { IsAlive: true });
             (_eyes, _eyesTick) = (eyes, Playing && sameRules && eyes.Count > 0 ? tick : -1);
             RecordHidden(tick, received, eyes, sameRules);
         }
