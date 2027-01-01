@@ -2,7 +2,8 @@ using Godot;
 
 /// <summary>
 /// Mirilla: su abertura es la dispersión real del arma a la distancia del ratón. Así se ve
-/// que correr hace fallar. También avisa cuando un disparo propio da a alguien.
+/// que correr hace fallar y cuánto falta para apuntar bien al pararse. También avisa cuando un
+/// disparo propio da a alguien.
 /// </summary>
 public partial class Crosshair : Control
 {
@@ -17,11 +18,8 @@ public partial class Crosshair : Control
         _hit = Mathf.MoveToward(_hit, 0, (float)delta * 5);
         if (Player is { } p && IsInstanceValid(p))
         {
-            WeaponData weapon = p.Weapons.Current;
-            float moving = Mathf.Min(1, p.Velocity.Length() / GameSettings.Current.PlayerSpeed);
-            float degrees = weapon.SpreadDegrees + weapon.MovingSpreadDegrees * moving;
             float distance = p.GetGlobalTransformWithCanvas().Origin.DistanceTo(GetViewport().GetMousePosition());
-            _gap = Mathf.Lerp(_gap, 7 + distance * Mathf.Tan(Mathf.DegToRad(degrees)), 1 - Mathf.Exp(-18 * (float)delta));
+            _gap = 7 + distance * Mathf.Tan(Mathf.DegToRad(p.Weapons.Spread));
         }
         QueueRedraw();
     }

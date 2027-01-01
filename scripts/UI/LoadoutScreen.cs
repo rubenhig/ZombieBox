@@ -46,11 +46,11 @@ public partial class LoadoutScreen : Control
 
         VBoxContainer right = Ui.Column(columns, 20);
         right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        VBoxContainer guns = Ui.Card(right, "Dos armas  ·  se cambia con Q");
+        VBoxContainer guns = Ui.Card(right, $"Dos armas  ·  se cambia con {KeyMap.Label("switch_weapon")}");
         ((Control)guns.GetParent()).SizeFlagsStretchRatio = 1.7f;
         GridContainer grid = Grid(guns);
         _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon.DisplayName, weapon.Description, () => Pick(i), weapon) : null).ToArray();
-        grid = Grid(Ui.Card(right, "Dos objetos  ·  se colocan con 1 y 2, en los modos que los usan"));
+        grid = Grid(Ui.Card(right, $"Dos objetos  ·  se colocan con {KeyMap.Label("item_1")} y {KeyMap.Label("item_2")}, en los modos que los usan"));
         _items = ItemInfo.All.Select(item => Choice(grid, ItemInfo.Title(item), ItemInfo.Description(item), () => Pick(item))).ToArray();
 
         if (Note != "") Ui.Label(page, Note, 20, Ui.Muted, HorizontalAlignment.Center);

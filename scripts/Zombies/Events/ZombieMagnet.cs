@@ -40,7 +40,7 @@ public class ZombieMagnet : WaveEvent
 
     public override EventGoal? GoalFor(Player bot) => State.EventHolder == 0 && bot.Health > ZombiesMode.Heart && IsNearest(bot, State.EventSpot) ? new EventGoal(State.EventSpot, PickUp - 15, true) : null;
 
-    public override string Prompt(Player me) => CanTake(me) ? "[E] Coger el imán" : "";
+    public override string Prompt(Player me) => CanTake(me) ? $"{KeyMap.Hint("interact")} Coger el imán" : "";
 
     public override string Status(Player me) => Holder is not { } holder ? "El imán está en el suelo"
         : holder == me ? $"¡Van todos a por ti! {State.EventValue}" : $"Van todos detrás de {holder.DisplayName}: {State.EventValue}";

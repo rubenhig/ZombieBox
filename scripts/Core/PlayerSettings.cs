@@ -12,6 +12,12 @@ public static class PlayerSettings
     public static float Volume { get; set; } = 0.7f;
     public static bool Fullscreen { get; set; } = true;
 
+    /// <summary>Las teclas y, para zurdos, disparar con el botón derecho. Tras cambiarlos hay que aplicarlos (ver KeyMap).</summary>
+    public static KeyMap Keys { get; set; } = KeyMap.Default;
+    public static bool SwapMouse { get; set; }
+    /// <summary>La tecla de caminar se pulsa una vez para empezar y otra para dejarlo.</summary>
+    public static bool WalkToggles { get; set; }
+
     public static Loadout Loadout { get; set; } = Loadout.Default;
     /// <summary>Los dos objetos que lleva.</summary>
     public static Pockets Items { get; set; } = Pockets.Default;
@@ -41,6 +47,9 @@ public static class PlayerSettings
         Badge = Mathf.Clamp(file.GetValue("player", "badge", 0).AsInt32(), 0, Achievement.All.Length);
         Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
         Fullscreen = file.GetValue("video", "fullscreen", Fullscreen).AsBool();
+        Keys = KeyMap.Load(file);
+        WalkToggles = file.GetValue("controls", "walk_toggles", WalkToggles).AsBool();
+        SwapMouse = file.GetValue("controls", "swap_mouse", SwapMouse).AsBool();
     }
 
     public static void Save()
@@ -54,6 +63,9 @@ public static class PlayerSettings
         file.SetValue("player", "badge", Badge);
         file.SetValue("audio", "volume", Volume);
         file.SetValue("video", "fullscreen", Fullscreen);
+        Keys.Save(file);
+        file.SetValue("controls", "walk_toggles", WalkToggles);
+        file.SetValue("controls", "swap_mouse", SwapMouse);
         file.Save(Path);
     }
 
