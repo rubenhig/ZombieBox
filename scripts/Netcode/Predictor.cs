@@ -22,6 +22,9 @@ namespace ZombieBox.Netcode
             _positions.Add((uint)command.Tick, position);
         }
 
+        /// <summary>Dónde acabé en un tick, o null si ya no se recuerda.</summary>
+        public Vector2? PositionAt(int tick) => tick >= 0 && _positions.TryGet((uint)tick, out Vector2 position) ? position : null;
+
         /// <summary>Los últimos comandos, del más nuevo al más antiguo, para repetirlos en el envío.</summary>
         public List<PlayerCommand> Latest(int newestTick, int count)
         {

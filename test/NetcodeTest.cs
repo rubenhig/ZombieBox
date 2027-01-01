@@ -226,5 +226,34 @@ namespace ZombieBox.Test
             history.Sample(11, out Vector2 position, out _);
             AssertThat(position.X).IsEqual(900f);
         }
+
+        // --- Balas que vienen hacia mí ---
+
+        [TestCase(0)] // un bot del servidor
+        [TestCase(12)] // alguien con retraso
+        public void AnIncomingBulletReachesMyInstantAndKeepsPace(int rewind)
+        {
+            const int shot = 100, lead = 7;
+            int age = 0, tick = shot + lead, ticks = 0;
+            while (age != tick - shot + 1 + rewind)
+            {
+                int steps = ProjectileSystem.CatchUpSteps(tick, shot, rewind, age);
+                AssertThat(steps).IsBetween(1, 4);
+                age += steps;
+                if (age != tick - shot + 1 + rewind) tick++;
+                AssertThat(++ticks).IsLess(10);
+            }
+            AssertThat(ProjectileSystem.CatchUpSteps(tick + 1, shot, rewind, age)).IsEqual(1);
+            AssertThat(ProjectileSystem.CatchUpSteps(tick, shot, rewind, age)).IsEqual(0); // el reloj se ha parado un tick
+        }
+
+        [TestCase]
+        public void RemembersWhereIWas()
+        {
+            Predictor predictor = PredictUntil(10, out Vector2 last);
+            AssertThat(predictor.PositionAt(10)).IsEqual(last);
+            AssertThat(predictor.PositionAt(4)).IsEqual(new Vector2(20, 0));
+            AssertThat(predictor.PositionAt(11) == null && predictor.PositionAt(-1) == null).IsTrue();
+        }
     }
 }

@@ -39,6 +39,12 @@ namespace ZombieBox.Netcode
             public Vector2 From, Position, Direction;
             /// <summary>Servidor: quién sabe ya que existe esta bala.</summary>
             public HashSet<int> KnownBy;
+            /// <summary>Cliente: lo que ha recorrido en este tick, para dibujar la estela.</summary>
+            public float Streak;
+            /// <summary>Cliente: viene hacia mí, así que se dibuja en mi mismo instante.</summary>
+            public bool Toward;
+            /// <summary>Cliente: tick en que me ha alcanzado. Ya no se dibuja; falta que lo confirme el servidor.</summary>
+            public int StoppedAt;
         }
 
         /// <summary>Servidor: una bala ha dado a alguien. SeenAt es dónde lo veía quien disparó.</summary>
@@ -62,6 +68,8 @@ namespace ZombieBox.Netcode
         private readonly EnemyTracks _enemyTracks = new();
         // Cliente: disparos propios por tick, si se vio el impacto y si el servidor lo confirmó.
         private readonly Dictionary<(int Tick, int Pellet), (bool Seen, bool Confirmed)> _ownShots = new();
+        // Cliente: balas ajenas que pueden darme, si han tocado mi personaje en pantalla y si me han dado.
+        private readonly Dictionary<(int Shooter, int Tick, int Pellet), (bool Touched, bool Hit)> _incoming = new();
         private Node _players, _enemies;
 
         public void Configure(Node players, Node enemies) => (_players, _enemies) = (players, enemies);
@@ -121,7 +129,7 @@ namespace ZombieBox.Netcode
 
         public void ServerStep(int tick)
         {
-            Advance(bullet =>
+            Advance(null, bullet =>
             {
                 Node2D best = null;
                 Vector2 seenAt = default;
@@ -153,13 +161,13 @@ namespace ZombieBox.Netcode
         /// Avisa de cada bala a un jugador cuando la tiene a la vista, no antes: su origen
         /// delataría a quien dispara escondido.
         /// </summary>
-        public void Reveal(int peer, Func<Vector2, bool> sees, Action<int, int, int, Vector2, float, WeaponData, int> send)
+        public void Reveal(int peer, Func<Vector2, bool> sees, Action<int, int, int, Vector2, float, WeaponData, int, int> send)
         {
             foreach (Bullet b in _bullets)
             {
                 if (b.KnownBy.Contains(peer) || !sees(b.Position)) continue;
                 b.KnownBy.Add(peer);
-                send(b.Shooter, b.ShotTick, b.Pellet, b.Position, b.Direction.Angle(), b.Weapon, b.Age);
+                send(b.Shooter, b.ShotTick, b.Pellet, b.Position, b.Direction.Angle(), b.Weapon, b.Age, b.Rewind);
             }
         }
 
@@ -173,12 +181,39 @@ namespace ZombieBox.Netcode
         public Func<Vector2, float> Clarity { get; set; } = _ => 1;
 
         /// <summary>
-        /// Las balas propias desaparecen al tocar a un rival en pantalla. Las ajenas, cuando
-        /// el servidor dice que han dado: no se adivina si una bala te alcanza.
+        /// Las balas propias desaparecen al tocar a un rival en pantalla. Las que me alcanzan, al hacer la
+        /// misma cuenta que el servidor con mis posiciones; el daño lo sigue diciendo él. Las demás, cuando
+        /// avisa de que han dado.
         /// </summary>
-        public void ClientStep(int me)
+        /// <param name="myPositionAt">Dónde estaba yo en un tick, o null si no se sabe.</param>
+        public void ClientStep(int me, int tick, Func<int, Vector2?> myPositionAt)
         {
-            Advance(bullet =>
+            Player mine = _players.GetNodeOrNull<Player>(me.ToString());
+            if (mine is not { IsAlive: true }) mine = null;
+            _bullets.RemoveAll(b => b.StoppedAt > 0 && tick - b.StoppedAt > ConfirmTicks);
+
+            int Steps(ref Bullet b)
+            {
+                if (b.StoppedAt > 0) return 0; // ya dibujada en mí; espera
+                if (b.Shooter == me || mine == null) return 1;
+                b.Toward |= CanHit(b.Shooter, mine) && ComesTo(b, mine.Position);
+                return b.Toward ? CatchUpSteps(tick, b.ShotTick, b.Rewind, b.Age) : 1;
+            }
+
+            bool Reaches(ref Bullet b)
+            {
+                if (b.Shooter == me || mine == null || !CanHit(b.Shooter, mine)) return false;
+                if (Touches(b, mine.Position, PlayerRadius, out _)) Incoming(b.Shooter, b.ShotTick, b.Pellet, touched: true);
+                // El tick en que el servidor mueve esta bala hasta aquí, menos lo que rebobina.
+                if (myPositionAt(b.ShotTick + b.Age - 1 - b.Rewind) is not { } at || !Touches(b, at, PlayerRadius, out _)) return false;
+                // De cerca, el servidor ya lo había decidido al llegar el disparo y yo he seguido andando: el último trazo acaba en mí.
+                b.Position = mine.Position - b.Direction * PlayerRadius;
+                b.StoppedAt = tick;
+                Incoming(b.Shooter, b.ShotTick, b.Pellet, touched: true);
+                return true;
+            }
+
+            Advance(Steps, bullet =>
             {
                 if (bullet.Shooter != me) return false;
                 bool hit =
@@ -188,18 +223,58 @@ namespace ZombieBox.Netcode
                 if (_ownShots.TryGetValue((bullet.ShotTick, bullet.Pellet), out var shot)) _ownShots[(bullet.ShotTick, bullet.Pellet)] = (true, shot.Confirmed);
                 ImpactShown?.Invoke(bullet.Position, bullet.Direction, true, true);
                 return true;
-            });
+            }, Reaches);
         }
 
-        public void ConfirmHit(int shooter, int shotTick, int pellet, Vector2 position, int me)
+        /// <summary>Lo que se espera a que el servidor confirme una bala que me ha alcanzado.</summary>
+        private const int ConfirmTicks = 90;
+        /// <summary>Cuántos pasos de más da por tick una bala que va retrasada: se ve como un trazo rápido al salir.</summary>
+        private const int CatchUp = 3;
+        /// <summary>A qué distancia de mí tiene que pasar una bala para que importe. Más de lo que se anda mientras llega.</summary>
+        private const float ComesNear = 200;
+
+        /// <summary>
+        /// Pasos que da en este tick una bala ajena para ponerse en mi instante. Llega tarde por la red, y el
+        /// servidor la compara con donde yo estaba "rewind" ticks antes: dibujada tal como llega, cruza por
+        /// donde para él yo aún no estaba.
+        /// </summary>
+        public static int CatchUpSteps(int tick, int shotTick, int rewind, int age) => Math.Clamp(tick - shotTick + 1 + rewind - age, 0, 1 + CatchUp);
+
+        private static bool ComesTo(Bullet b, Vector2 me)
+        {
+            Vector2 to = me - b.Position;
+            return to.Dot(b.Direction) > 0 && Math.Abs(to.Cross(b.Direction)) < ComesNear;
+        }
+
+        /// <param name="wounded">Me ha dado a mí: el golpe se enseña donde estoy, no donde estaba.</param>
+        public void ConfirmHit(int shooter, int shotTick, int pellet, Vector2 position, int me, bool wounded)
         {
             if (shooter == me && _ownShots.TryGetValue((shotTick, pellet), out var shot)) _ownShots[(shotTick, pellet)] = (shot.Seen, true);
             Vector2 direction = _bullets.Find(b => b.Shooter == shooter && b.ShotTick == shotTick && b.Pellet == pellet).Direction;
             int removed = _bullets.RemoveAll(b => b.Shooter == shooter && b.ShotTick == shotTick && b.Pellet == pellet);
+            if (wounded && removed > 0 && _players.GetNodeOrNull<Player>(me.ToString()) is { } mine) position = mine.Position - direction * PlayerRadius;
             if (shooter != me || removed > 0) ImpactShown?.Invoke(position, direction, true, shooter == me);
         }
 
-        public void ResetStats() => _ownShots.Clear();
+        public void ResetStats()
+        {
+            _ownShots.Clear();
+            _incoming.Clear();
+        }
+
+        /// <summary>Cliente: apunta que una bala ajena me ha tocado en pantalla o que el servidor dice que me ha dado.</summary>
+        public void Incoming(int shooter, int shotTick, int pellet, bool touched = false, bool hit = false)
+        {
+            var before = _incoming.GetValueOrDefault((shooter, shotTick, pellet));
+            _incoming[(shooter, shotTick, pellet)] = (before.Touched || touched, before.Hit || hit);
+        }
+
+        /// <summary>Balas ajenas: las que me han dado, las que me cruzan en pantalla sin dar y las que dan sin tocarme en pantalla.</summary>
+        public (int Hits, int Crossed, int Untouched) IncomingStats(int currentTick)
+        {
+            var old = _incoming.Where(s => s.Key.Tick < currentTick - StatsSettleTicks).Select(s => s.Value).ToList();
+            return (old.Count(s => s.Hit), old.Count(s => s.Touched && !s.Hit), old.Count(s => s.Hit && !s.Touched));
+        }
 
         /// <summary>Impactos vistos, cuántos confirmó el servidor y cuántos dio sin verse en pantalla.</summary>
         public (int Shots, int Seen, int Confirmed, int Unseen) HitStats(int currentTick)
@@ -210,32 +285,56 @@ namespace ZombieBox.Netcode
 
         // ------------------------------------------------------------ Común
 
-        private void Advance(Func<Bullet, bool> hitsSomeone)
+        private delegate int StepsOf(ref Bullet bullet);
+        private delegate bool Stops(ref Bullet bullet);
+
+        /// <param name="steps">Cuántos pasos da cada bala en este tick. Uno si es null.</param>
+        /// <param name="stops">Si se queda quieta a la espera del servidor.</param>
+        private void Advance(StepsOf steps, Func<Bullet, bool> hitsSomeone, Stops stops = null)
         {
             var space = GetWorld2D().DirectSpaceState;
             for (int i = _bullets.Count - 1; i >= 0; i--)
             {
                 Bullet b = _bullets[i];
-                b.From = b.Position;
-                b.Position += b.Direction * b.Weapon.BulletSpeed / Engine.PhysicsTicksPerSecond;
-                b.Age++;
-
-                var wall = space.IntersectRay(PhysicsRayQueryParameters2D.Create(b.From, b.Position, WorldLayer));
-                if (wall.Count > 0) b.Position = (Vector2)wall["position"]; // nadie recibe una bala a través de la pared
-
-                bool ends = hitsSomeone(b) || b.Age >= b.Weapon.LifetimeTicks;
-                // Un paso atrás, para que no estalle dentro de la pared.
-                if (b.Weapon.BlastRadius > 0 && (ends || wall.Count > 0)) Burst?.Invoke(b.Position - b.Direction * 8, b.Weapon, b.Shooter);
-                if (ends) _bullets.RemoveAt(i);
-                else if (wall.Count > 0)
-                {
-                    _bullets.RemoveAt(i);
-                    ImpactShown?.Invoke(b.Position, b.Direction, false, false);
-                    WallHit?.Invoke((GodotObject)wall["collider"], b.Weapon, b.Shooter);
-                }
-                else _bullets[i] = b;
+                int count = steps?.Invoke(ref b) ?? 1;
+                b.Streak = 0;
+                _bullets[i] = b;
+                while (count-- > 0 && StepOne(i, space, hitsSomeone, stops)) { }
             }
             QueueRedraw();
+        }
+
+        /// <summary>Un paso de una bala. False si ya no sigue.</summary>
+        private bool StepOne(int i, PhysicsDirectSpaceState2D space, Func<Bullet, bool> hitsSomeone, Stops stops)
+        {
+            Bullet b = _bullets[i];
+            b.From = b.Position;
+            b.Position += b.Direction * b.Weapon.BulletSpeed / Engine.PhysicsTicksPerSecond;
+            b.Age++;
+
+            var wall = space.IntersectRay(PhysicsRayQueryParameters2D.Create(b.From, b.Position, WorldLayer));
+            if (wall.Count > 0) b.Position = (Vector2)wall["position"]; // nadie recibe una bala a través de la pared
+
+            b.Streak += b.From.DistanceTo(b.Position);
+
+            if (stops?.Invoke(ref b) == true)
+            {
+                _bullets[i] = b;
+                return false;
+            }
+            bool ends = hitsSomeone(b) || b.Age >= b.Weapon.LifetimeTicks;
+            // Un paso atrás, para que no estalle dentro de la pared.
+            if (b.Weapon.BlastRadius > 0 && (ends || wall.Count > 0)) Burst?.Invoke(b.Position - b.Direction * 8, b.Weapon, b.Shooter);
+            if (!ends && wall.Count == 0)
+            {
+                _bullets[i] = b;
+                return true;
+            }
+            _bullets.RemoveAt(i);
+            if (ends) return false;
+            ImpactShown?.Invoke(b.Position, b.Direction, false, false);
+            WallHit?.Invoke((GodotObject)wall["collider"], b.Weapon, b.Shooter);
+            return false;
         }
 
         private static bool Touches(Bullet b, Vector2 target, float radius, out float distance)
@@ -248,9 +347,10 @@ namespace ZombieBox.Netcode
         {
             foreach (Bullet b in _bullets)
             {
+                if (b.StoppedAt > 0 && b.Streak == 0) continue;
                 float clarity = Clarity(b.Position);
                 if (clarity <= 0) continue;
-                Vector2 tail = b.Position - b.Direction * Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age);
+                Vector2 tail = b.Position - b.Direction * Math.Max(b.Streak, Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age));
                 DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f, clarity), 7);
                 DrawLine(tail, b.Position, new Color(TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity), 4);
             }
