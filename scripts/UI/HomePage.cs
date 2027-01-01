@@ -58,7 +58,7 @@ public partial class HomePage : Control
         Ui.Button(join, "Unirse", () => Join(code.Text));
         Play(left, new ModeIcon(GameMode.Zombies), "Zombies en solitario", "Aguanta todas las oleadas que puedas", () => SinglePlayer());
         Play(left, new ModeIcon(GameMode.LastStanding), "Practicar con bots", "Cualquier modo y mapa, sin conexión", () => AddChild(new PracticeScreen { Start = Practice }));
-        Play(left, null, "Personalizar", "Tu personaje, tus armas y tus aparatos", () => AddChild(new LoadoutScreen { Closed = () => { Refresh(); Dressed(); } }));
+        Play(left, null, "Personalizar", "Tu personaje, tu arma y tus aparatos", () => AddChild(new LoadoutScreen { Closed = () => { Refresh(); Dressed(); } }));
         _achievements = Play(left, null, "Logros", "", () => AddChild(new AchievementsScreen()));
         Ui.Spring(left);
         HBoxContainer numbers = Ui.Row(left, 34);

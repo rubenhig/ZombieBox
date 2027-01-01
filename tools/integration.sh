@@ -33,9 +33,7 @@ run ls-server --server --mode last-standing --port "$((port + 3))" --min-players
 run raffle-server --server --port "$((port + 4))" --min-players 2 --rounds 1 --round-seconds 12 --match-seconds 10 --results-seconds 2 "${bad_net[@]}"
 run bots-server --server --mode last-standing --map patio --bots 4 --port "$((port + 5))" --rounds 9 --round-seconds 15 "${bad_net[@]}"
 run tdm-server --server --mode teams --port "$((port + 6))" --min-players 4 --kill-limit 6 --match-seconds 40 "${bad_net[@]}"
-run return-server --server --mode teams --map patio --bots 4 --port "$((port + 7))" --match-seconds 20 "${bad_net[@]}"
 run single --single-player --bot
-run practice --kill-limit 3 --match-seconds 40
 sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 run leaves --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
@@ -45,7 +43,6 @@ for c in tdm-1 tdm-2 tdm-3 tdm-4; do run "$c" --connect 127.0.0.1 --port "$((por
 for c in raffle-1 raffle-2; do run "$c" --connect 127.0.0.1 --port "$((port + 4))" --bot "${bad_net[@]}"; done
 run bots-1 --connect 127.0.0.1 --port "$((port + 5))" --bot "${bad_net[@]}"
 
-run return-client --port "$((port + 7))" "${bad_net[@]}"
 run dm-full --port "$((port + 1))"
 run old-version --port "$((port + 1))" --fake-version 0.0.1
 run no-server --port "$((port + 2))"
@@ -53,6 +50,13 @@ sleep 6
 run raffle-late --connect 127.0.0.1 --port "$((port + 4))" --bot "${bad_net[@]}"
 run bots-2 --connect 127.0.0.1 --port "$((port + 5))" --bot "${bad_net[@]}"
 run ls-late --connect 127.0.0.1 --port "$((port + 3))" --bot --round-seconds 20 "${bad_net[@]}"
+
+# Lo que no comparte partida con nadie, al acabar lo demás: las máquinas de GitHub no dan para todo a la vez.
+for p in "${pids[@]}"; do while kill -0 "$p" 2>/dev/null; do sleep 0.5; done; done
+run return-server --server --mode teams --map patio --bots 4 --port "$((port + 7))" --match-seconds 20 "${bad_net[@]}"
+run practice --kill-limit 3 --match-seconds 40
+sleep 2
+run return-client --port "$((port + 7))" "${bad_net[@]}"
 
 failed=0
 for i in "${!pids[@]}"; do

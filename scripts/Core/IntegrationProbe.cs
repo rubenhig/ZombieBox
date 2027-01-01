@@ -67,6 +67,8 @@ public partial class IntegrationProbe : Node
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "z-measure": await MeasureWaves(); break;
+                case "ttk-measure": await MeasureTimeToKill(); break;
+                case "duel-measure": await MeasureDuels(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "g-measure": await MeasureGadgets(); break;
                 case "measure": await Measure(); break;
@@ -387,6 +389,14 @@ public partial class IntegrationProbe : Node
         await Seconds(1);
     }
 
+    /// <summary>Con una bala silenciada sin dueño a la vista, saber quién la lleva sería saber quién dispara.</summary>
+    private void CheckLoadouts()
+    {
+        var known = Session.Netcode.KnownLoadouts;
+        Check("sé qué armas llevamos yo y los míos", Session.Players.Where(p => p == Me || p.IsMate(Me)).All(p => known.ContainsKey(p.PeerId) && known[p.PeerId] == p.Weapons.Carried));
+        Check("no sé cuáles llevan mis rivales", Session.Players.Where(p => p != Me && !p.IsMate(Me)).All(p => !known.ContainsKey(p.PeerId) && p.Weapons.Carried == Loadout.Default));
+    }
+
     private async Task TeamServer()
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
@@ -402,8 +412,9 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
+        if (Session.Players.Any(p => p.Weapons.Weapons[p.Weapons.Carried.First].Silent)) Check("hay disparos de silenciada que no se han contado a quien no los veía", Session.Netcode.Stats.SilentUntold > 0);
         PrintFlashes();
-        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 5);
+        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 0); // cuántos la llevan es al azar
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
 
@@ -448,6 +459,8 @@ public partial class IntegrationProbe : Node
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        CheckLoadouts();
+        GD.Print($"SILENCIADAS vistas={Session.Netcode.Silence.Seen} de paso={Session.Netcode.Silence.Passing}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
@@ -544,10 +557,8 @@ public partial class IntegrationProbe : Node
             return false;
         });
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
-        // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie, y un comando se pierde si el reloj aún se ajusta.
+        // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie.
         int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera));
-        GD.Print($"PROBE ls-server: llevan cámara {carrying}, puestas en la preparación {Session.Cameras.Thrown}");
-        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || Session.Cameras.Thrown > 0);
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
         int played = 0;
@@ -562,7 +573,9 @@ public partial class IntegrationProbe : Node
         }
         GD.Print($"PROBE ls-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
-        GD.Print($"PROBE ls-server: cámaras {Session.Cameras.Thrown}, rotas {_broken}, bajas que explican {_spied}");
+        GD.Print($"PROBE ls-server: cámaras {Session.Cameras.Thrown}, rotas {_broken}, bajas que explican {_spied}, puestas en la preparación {_early}");
+        // En todas las rondas: en la primera, con los relojes aún ajustándose, se pierden comandos.
+        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || _early > 0);
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
         PrintFlashes();
         Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || Session.Gadgets.Flashes.Thrown > 0);
@@ -578,11 +591,12 @@ public partial class IntegrationProbe : Node
         GD.Print($"PROBE {LaunchOptions.Probe}: cegadoras {flashes.Thrown}, cegaron {flashes.BlindedCount} veces, humos deshechos {flashes.SmokesCleared}, cámaras apagadas {flashes.CamerasBlinded}");
     }
 
-    private int _broken, _spied;
+    private int _broken, _spied, _early;
     /// <summary>Servidor: cuántas cámaras se rompen y cuántas bajas han ayudado a hacer.</summary>
     private void CountCameras()
     {
         Session.Cameras.Broke += _ => _broken++;
+        Session.Cameras.Launched += _ => { if (!Session.Mode.CanShoot(Session.Netcode.Tick)) _early++; };
         foreach (Player p in Session.Players) p.Died += (victim, damage) => { if (damage.Attacker is { } killer && Session.Netcode.WasSpied(killer, victim)) _spied++; };
     }
 
@@ -618,6 +632,7 @@ public partial class IntegrationProbe : Node
         Check("he visto cerrarse la caja", late || closed);
         Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
+        CheckLoadouts();
         CheckGadgetsAreSecret();
         CheckCameras();
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
@@ -748,7 +763,7 @@ public partial class IntegrationProbe : Node
         custom.Pick(2);
         await Shot("personalizar");
         custom.Close();
-        Check("recuerda las armas elegidas", PlayerSettings.Loadout.Has(2));
+        Check("recuerda el arma elegida", PlayerSettings.Loadout == Loadout.WithPistol(2));
         Profile.Clear();
         foreach (string id in new[] { "first_blood", "rescue", "zone", "wave5" }) Profile.Earn(id);
         Profile.Rescue("Jaime", byMe: false);

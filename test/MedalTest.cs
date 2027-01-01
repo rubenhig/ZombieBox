@@ -131,10 +131,10 @@ namespace ZombieBox.Test
         public void RevengeIsForAMateAndSoon()
         {
             Kill(_x, _b);
-            Pass(4.9);
+            Pass(2.9);
             Won("revenge", Kill(_a, _x));
             Kill(_x, _b);
-            Pass(5.1);
+            Pass(3.1);
             NotWon("revenge", Kill(_a, _x));
             Pass(10);
             Kill(_x, _a); // por uno mismo no vale

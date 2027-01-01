@@ -24,6 +24,8 @@ public partial class IntegrationProbe
             if (entered > 3) return;
             most = Mathf.Max(most, Session.Players.Count(p => p.PeerId > 0 && !p.IsQueuedForDeletion()));
             emptied |= State == GameState.WaitingToStart;
+            // Quieto entre bots, lo matarían antes de poder gastar los aparatos.
+            if (Session.Players.FirstOrDefault(p => p.PeerId > 0) is { IsAlive: true } person) person.Health = Player.MaxHealth;
         }
         GetTree().PhysicsFrame += Look;
         await Until("vuelve a entrar dos veces", () => entered >= 3, 90);
@@ -61,6 +63,7 @@ public partial class IntegrationProbe
             }
             Check($"gasto el hueco {slot}", Me.Gadgets.Left(slot) == 0 && Me.Gadgets.Back(slot) > 0);
         }
+        static IEnumerable<Loadout> Mains() => Enumerable.Range(0, LoadoutScreen.Catalog.Length).Where(i => LoadoutScreen.Catalog[i].Selectable).Select(Loadout.WithPistol);
         bool Playing() => Session != null && State == GameState.Playing && Me is { IsAlive: true };
 
         Enter();
@@ -81,14 +84,24 @@ public partial class IntegrationProbe
         foreach (bool twice in new[] { false, true })
         {
             int before = Me.PeerId;
+            // Con otra principal y otro aparato. Aparece antes de que el servidor lo sepa.
+            Loadout main = PlayerSettings.Loadout = Mains().First(l => l != Me.Weapons.Carried && l != Loadout.Default);
+            PlayerSettings.Gadgets = GadgetSlots.Full(twice ? Gadget.Smoke : Gadget.Camera, Gadget.Flash);
             Enter();
             if (twice)
             {
                 await Seconds(0.1);
                 Enter(); // esta vez, antes de haber acabado de entrar
             }
-            await Until("vuelvo a estar dentro", () => Session != null && State == GameState.Playing && Me != null && Me.PeerId != before && Me.Gadgets.Has(Gadget.Flash) && Me.Gadgets.Back(2) != 0);
+            await Until("vuelvo a estar dentro", () => Session != null && State == GameState.Playing && Me != null && Me.PeerId != before && Me.Gadgets.First == PlayerSettings.Gadgets.First && Me.Gadgets.Back(2) != 0);
             Check("sigo esperando lo que me faltaba", Me.Gadgets.Left(1) == 0 && Me.Gadgets.Left(2) == 0 && Me.Gadgets.Back(1) == first && Me.Gadgets.Back(2) == second);
+            await Until("entro con lo que he elegido", () => Me.Weapons.Carried == main, 2);
+            // Ya dentro, elegir otra espera a la siguiente vida.
+            int life = Me.Life;
+            PlayerSettings.Loadout = Mains().First(l => l != main);
+            Session.SendChoices();
+            await Seconds(0.7);
+            Check("no cambio de principal a mitad de vida", Me.Life != life || Me.Weapons.Carried == main);
             await Until("no he dejado a nadie atrás", () => Session.Players.Count() == everyone && Session.Players.Count(p => p.PeerId > 0) == 1, 5);
             await Seconds(1);
         }

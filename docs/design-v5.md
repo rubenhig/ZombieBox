@@ -12,7 +12,7 @@ Filtro para todo lo nuevo: entra si crea información, la quita o la convierte e
 
 ## 2. Lo que llevas
 
-Dos armas y dos aparatos, los mismos para todos desde la primera partida, en todos los modos. En Zombies las armas se compran.
+Un arma principal a elegir, la pistola y dos aparatos, los mismos para todos desde la primera partida, en todos los modos. En Zombies las armas se compran.
 
 | Modo | Cuándo vuelve un aparato |
 |---|---|
