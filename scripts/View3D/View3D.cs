@@ -19,7 +19,7 @@ public partial class View3D : Node3D
     /// Alto del suelo que entra en pantalla, en píxeles del juego, y cuánto más se ve hacia arriba.
     /// En 2D son 1080: aquí entra algo más de alto y algo menos de ancho, la misma superficie.
     /// </summary>
-    private const float GazeHeight = 175, GazeReach = 1250; // alta, para que las sombras sean cortas
+    private const float GazeHeight = 175; // alta, para que las sombras sean cortas
     private const float GroundHeight = 1150, GroundShift = 15;
     /// <summary>La niebla se lee un poco más allá de la pantalla 2D, para que el borde sea suave.</summary>
     private const float FogMargin = 80;
@@ -167,26 +167,10 @@ public partial class View3D : Node3D
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
 
         AddChild(Camera = new Camera3D { Fov = FieldOfView, Near = 30, Far = 110, Current = true });
-        AddChild(_gaze = new OmniLight3D
-        {
-            LightColor = new Color("fff6ea"), OmniRange = GazeReach / Space3D.PixelsPerUnit, OmniAttenuation = 0.6f, LightEnergy = 0.36f, ShadowEnabled = true, ShadowOpacity = 0.75f, ShadowBlur = 1.6f, LightSize = 0.3f,
-            OmniShadowMode = OmniLight3D.ShadowMode.Cube, ShadowCasterMask = ~Character3D.Crowd, Visible = false,
-        });
-        AddChild(_key = new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-52, -38, 0), LightColor = new Color("ffeeda"), LightEnergy = 0.48f, ShadowEnabled = true, ShadowBlur = 1.2f, ShadowOpacity = 0.8f,
-            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 82, DirectionalShadowFadeStart = 1,
-        });
-        AddChild(new WorldEnvironment
-        {
-            Environment = _air = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("020203"),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("8f96b0"), AmbientLightEnergy = 0.62f,
-                TonemapMode = Godot.Environment.ToneMapper.Linear, TonemapExposure = 1f,
-                GlowEnabled = true, GlowIntensity = 0.7f, GlowBloom = 0.02f, GlowHdrThreshold = 0.95f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
-            },
-        });
+        AddChild(_gaze = Stage3D.Gaze());
+        AddChild(_key = Stage3D.Key());
+        AddChild(new WorldEnvironment { Environment = _air = Stage3D.Air() });
+        _gaze.Visible = false;
     }
 
     /// <summary>Da a un material la niebla y la luz del mapa, ahora y en cada frame.</summary>
