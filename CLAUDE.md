@@ -73,6 +73,9 @@ tools/teams8.sh
 # EVENT=potato|zone|magnet|dark to force an event, EVENT=pack|move|fireworks a theme
 tools/zombies4.sh 21
 
+# Chain of explosions and musical doll among 40 zombies: what they cost per tick (~25 s)
+tools/chain.sh
+
 # How far bots get in Zombies and what each wave is like, to compare before and after a change: players, matches (~1 min)
 tools/zombies-measure.sh 2 3
 
@@ -123,6 +126,7 @@ tools/integration.sh
 | scripts/Core/Gaze.cs | Field of view: sharp ahead, fading at the sides, nothing behind (client and bots) |
 | scripts/Core/Gadgets.cs, Smoke.cs, scripts/Systems/GadgetSystem.cs | Gadgets: slots, throwing rules and smoke. Each mode lists its own in `GameMode.Gadgets` |
 | scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
+| scripts/Zombies/Chains.cs, scripts/Systems/DollSystem.cs | Chained explosions (staggered, owned by whoever started them) and the musical doll, a Zombies-only gadget |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 

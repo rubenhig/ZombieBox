@@ -104,7 +104,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Último en pie |
+| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Último en pie y Zombies |
 | E | Comprar, abrir puertas y reanimar | Zombies |
 
 Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
@@ -272,11 +272,17 @@ Se llevan **dos armas** como mucho: una tercera sustituye a la que se tiene en l
 | Sala inicial | Escopeta | 600 |
 | Izquierda | Metralleta | 700 |
 | Derecha | Rifle | 900 |
-| Caja misteriosa | Metralleta, escopeta, rifle o **lanzacohetes**, que solo sale aquí | 600 |
+| Caja misteriosa | Metralleta, escopeta, rifle, **lanzacohetes** o **lanzagranadas**; los dos últimos solo salen aquí | 600 |
 
 La caja tiene tres sitios. A partir del tercer uso, la mitad de las veces se va a otro.
 
 **Lanzacohetes**: 170 de daño en 150 px, dos cohetes y 2,6 s de recarga. A quien dispara y a sus compañeros les quita hasta dos corazones.
+
+**Lanzagranadas**: 120 de daño en 140 px, cuatro granadas y 2,8 s de recarga. Rebotan en las paredes, van frenando y revientan al dar a un zombie o al segundo y medio. Hieren a los compañeros igual que los cohetes.
+
+**Explosiones en cadena**: hay 17 bidones por el Laboratorio y vuelven con cada oleada. Lo que revienta por otra explosión, bidón o zombie explosivo, espera un momento, así que se ve correr la cadena. Toda ella es de quien la empezó: suyas son las bajas y, desde tres explosiones, 25 puntos por cada una. También hiere a los compañeros, pero como mucho dos corazones por cadena, y a quien le da se le dice de quién era.
+
+**Muñeco**: el aparato de Zombies, **uno por oleada** para cada uno, sin guardar los que no se usan. Se lanza como el humo. Su música atrae durante 5 segundos a los zombies que estén a menos de nueve casillas de camino, que no atacan mientras, y luego explota: 120 de daño en 160 px, también a compañeros. Si el evento tiene a todos detrás de alguien (imán, zona de sacrificio), no les hace efecto. Es gratis para que se pruebe desde la primera oleada y no compita con puertas, armas y ventajas; lo que se decide es cuándo gastarlo.
 
 Cualquier jugador puede comprar la misma arma de una wall buy — no es exclusiva. El conflicto social no viene de "te la quito" sino de "¿gasto mis puntos en esto o en otra cosa?".
 

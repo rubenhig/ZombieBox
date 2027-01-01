@@ -149,6 +149,8 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje.
 
+**Zombies más alocado**: `ChainReactions` (`scripts/Zombies/Chains.cs`) reparte en el tiempo las explosiones que provocan otras, como mucho una de un zombie cada 4 ticks, y recuerda de quién es cada cadena. `DollSystem` lleva los muñecos; para dibujarlos da `Flights` y `Playing`, y `ProjectileSystem.Grenades`, las granadas del lanzagranadas. Una granada frena según su edad y nada más: por eso quien la descubre a medio camino la mueve igual que el servidor.
+
 **Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición, `X` bidón) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 
 ---
