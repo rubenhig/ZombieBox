@@ -95,6 +95,7 @@ namespace ZombieBox.Netcode
         private readonly Dictionary<int, float> _walked = new();
         /// <summary>Lo que cada uno lleva ya andado en su pantalla respecto a este tick (ver Eyes.Ahead). En píxeles enteros, que es como se le envía.</summary>
         private readonly Dictionary<int, Vector2I> _ahead = new();
+        private readonly Dictionary<int, LookAhead> _lookAhead = new();
         /// <summary>A quién se envió en cada tick reciente: nadie choca con quien no sabe que está ahí.</summary>
         private readonly Dictionary<int, CircularBuffer<HashSet<int>>> _sent = new();
         /// <summary>Los aparatos que sabe cada conexión de cada jugador: los suyos y los de su equipo.</summary>
@@ -147,6 +148,8 @@ namespace ZombieBox.Netcode
             _queues.Remove((int)id);
             _walked.Remove((int)id);
             _ahead.Remove((int)id);
+            _lookAhead.Remove((int)id);
+            _link.Forget((int)id);
             _sent.Remove((int)id);
             foreach (var key in _toldGadgets.Keys.Where(k => k.Peer == id || k.Player == id).ToList()) _toldGadgets.Remove(key);
         }
@@ -238,7 +241,7 @@ namespace ZombieBox.Netcode
                     if (player.Controller.Simulate(command)) FireOnServer(player, command);
                     if (command.Use == Use.Interact && player.IsAlive) Interacted?.Invoke(player);
                     else if (command.Slot > 0) UseGadget(player, command);
-                    _ahead[id] = player.IsAlive ? (Vector2I)(player.Velocity / Engine.PhysicsTicksPerSecond * Math.Clamp(Tick - command.ViewTick, 0, ProjectileSystem.MaxRewindTicks)).Clamp(-MaxAhead, MaxAhead).Round() : default;
+                    if (_queues.ContainsKey(id)) LookAheadOf(player, command);
                 }
                 _projectiles.RecordHistory(Tick);
                 foreach (Player p in _players.GetChildren().OfType<Player>()) if (p.IsAlive) _recorder.Record(Tick, p.PeerId, p.Position, p.Rotation);
@@ -257,8 +260,17 @@ namespace ZombieBox.Netcode
             if (_queues.Count > 0) SendSnapshots();
         }
 
-        /// <summary>Lo que cabe en el byte con el que viaja Eyes.Ahead.</summary>
-        private static readonly Vector2 MaxAhead = new(127, 127);
+        private void LookAheadOf(Player player, PlayerCommand command)
+        {
+            int id = player.PeerId;
+            if (!_lookAhead.TryGetValue(id, out LookAhead look)) _lookAhead[id] = look = new LookAhead();
+            if (player.IsAlive) _ahead[id] = look.Advance(Tick, player.Position, player.Velocity, LookAhead.Delay(_link.RoundTripMs(id), Tick - command.ViewTick));
+            else
+            {
+                look.Clear();
+                _ahead.Remove(id);
+            }
+        }
 
         /// <summary>Servidor: dispara un enemigo.</summary>
         public void FireFromEnemy(Enemy enemy, float angle, WeaponData weapon) =>
