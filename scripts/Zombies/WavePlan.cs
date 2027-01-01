@@ -20,9 +20,6 @@ public static class WavePlan
     /// <summary>Si esa oleada trae un tema. Nunca a la vez que un evento.</summary>
     public static bool HasTheme(int wave) => wave >= 5 && wave % 3 == 2;
 
-    /// <summary>Ticks entre una aparición y la siguiente.</summary>
-    public static int Interval(int wave) => Math.Max(12, 60 - 3 * wave);
-
     /// <summary>Los enemigos de una oleada, por su posición en EnemyKind.All y en orden de aparición.</summary>
     public static List<int> Enemies(int wave, int players, Random random, WaveTheme theme = null)
     {

@@ -386,6 +386,8 @@ Los enemigos son experimentos fallidos liberados en la caja. Cada tipo tiene un 
 
 **Cuántos**: `(4 + 2,5 × oleada) × (0,5 + 0,5 × jugadores)`, con 40 a la vez como mucho. De la 2 a la 7 son menos (7,5, 9, 10, 11, 13 y 17 para uno solo, en vez de 9 a 21,5), porque casi todas estrenan un tipo. Los números están en `scripts/Zombies/EnemyKind.cs` y `WavePlan.cs`.
 
+**Cuándo**: a grupos, como en Left 4 Dead. Salen de 6 a 12 por una o dos trampillas, y otro grupo cada pocos segundos, hasta que alguien está apurado: pierde dos corazones, cae o mata a muchos muy de cerca. Entonces no sale nadie más hasta que se resuelve (12 segundos como mucho) y llegan **de 8 a 12 segundos de calma**. Si el equipo va sobrado no hay calma: viene el siguiente grupo. El total de la oleada no cambia. Lo decide `scripts/Zombies/WaveDirector.cs`, solo en el servidor.
+
 **Niebla**: como en los demás modos, y se comparte lo que ven los compañeros. A los que vienen por detrás no se les ve, pero se les oye. El servidor no envía a los que nadie ve.
 
 #### Curva de aparición
