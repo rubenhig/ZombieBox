@@ -20,6 +20,7 @@ public partial class WeaponHolder : Node
     public int Index { get; private set; }
     public WeaponData Current => Weapons[Index];
     public int Ammo => _ammo[Index];
+    public int AmmoOf(int weapon) => _ammo[weapon];
     public bool Reloading => _reloadEndTick >= 0;
 
     /// <summary>Lo que tarda en recargar respecto a lo normal.</summary>
@@ -97,14 +98,26 @@ public partial class WeaponHolder : Node
         _triggerUntilTick = -1;
         // La espera la fija el arma que disparó: cambiar de arma no se la salta.
         _readyTick = command.Tick + Current.CooldownTicks;
+        if (Current.FiringSpeedShare < 1)
+            for (int i = 1; i <= Current.SlowTicks; i++) _speedShares.Add((uint)(command.Tick + i), Current.FiringSpeedShare);
         return true;
     }
+
+    /// <summary>
+    /// Lo que frenan los disparos en cada tick. Se guarda por tick, y no como "hasta cuándo", porque el cliente
+    /// repite movimientos pasados al corregirse. No se borra al reaparecer: pasaría en ticks distintos a cada lado.
+    /// </summary>
+    private readonly CircularBuffer<float> _speedShares = new(256);
+
+    /// <summary>Parte de la velocidad que deja el arma en ese tick. Sale solo de los disparos anteriores.</summary>
+    public float SpeedShareAt(int tick) => tick >= 0 && _speedShares.TryGet((uint)tick, out float share) ? share : 1;
 
     /// <summary>De 0 a 1, o 0 si no está recargando.</summary>
     public float ReloadProgress(int tick) =>
         Reloading ? Mathf.Clamp(1 - (_reloadEndTick - tick) / (float)Math.Max(1, ReloadTicks), 0, 1) : 0;
 
-    private bool CanFire(int tick) => !Reloading && Ammo > 0 && tick >= _readyTick;
+    /// <summary>Si podrá disparar en ese tick, tal como está ahora.</summary>
+    public bool CanFire(int tick) => !Reloading && Ammo > 0 && tick >= _readyTick;
 
     private void StartReload(int tick)
     {

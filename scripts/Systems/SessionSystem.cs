@@ -123,7 +123,8 @@ public partial class SessionSystem : Node
             if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is not { } p) return;
             _effects.Shot(p, angle);
             // Si no se vio salir, el servidor ya mandó el ruido por su cuenta.
-            if (seen) Sound.PlayAt(weapon.Sound, p.Position);
+            // Una silenciada tampoco se oye en el instante en que el servidor ya lo cuenta y aún no ha asomado.
+            if (seen && (!weapon.Silent || p.Visible)) Sound.PlayAt(weapon.Sound, p.Position);
         };
         _projectiles.ImpactShown += (position, direction, body, mine) =>
         {
@@ -266,7 +267,7 @@ public partial class SessionSystem : Node
     /// <summary>Cuenta al servidor qué personaje y armas quiero. Los bots de prueba las eligen al azar.</summary>
     public void SendChoices()
     {
-        (Loadout loadout, Pockets items, int skin) = LaunchOptions.Bot ? (RandomLoadout(), LaunchOptions.Items, 0) : (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin);
+        (Loadout loadout, Pockets items, int skin) = LaunchOptions.Bot ? (RandomLoadout(Multiplayer.GetUniqueId()), LaunchOptions.Items, 0) : (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin);
         (int trail, int badge) = LaunchOptions.Bot ? (_random.Next(Trail.All.Length), _random.Next(Achievement.All.Length + 1)) : (PlayerSettings.Trail, PlayerSettings.Badge);
         RpcId(1, nameof(ServerSetChoices), loadout.Pack(), items.Pack(), skin, trail, badge);
     }
@@ -277,10 +278,13 @@ public partial class SessionSystem : Node
         if (_greeted || NetworkUtils.IsServer()) SendChoices();
     }
 
-    private Loadout RandomLoadout()
+    /// <summary>Para los bots: una principal al azar entre las que menos llevan los demás.</summary>
+    private Loadout RandomLoadout(long id)
     {
-        int[] two = Enumerable.Range(0, LoadoutScreen.Catalog.Length).Where(i => LoadoutScreen.Catalog[i].Selectable).OrderBy(_ => _random.Next()).Take(2).ToArray();
-        return new Loadout(two[0], two[1]);
+        WeaponData[] all = LoadoutScreen.Catalog;
+        int[] mains = Enumerable.Range(0, all.Length).Where(i => all[i].Selectable).ToArray();
+        return Loadout.WithPistol(mains.OrderBy(i => LaunchOptions.Main == null || all[i].Id == LaunchOptions.Main ? 0 : 1)
+            .ThenBy(i => Players.Count(p => p.PeerId != id && p.Weapons.Carried.Has(i))).ThenBy(_ => _random.Next()).First());
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
@@ -561,7 +565,7 @@ public partial class SessionSystem : Node
     }
 
     private void ChooseLoadout(Player player) =>
-        player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(player.PeerId, out var choice) ? choice.Loadout : _bots.ContainsKey(player.PeerId) ? RandomLoadout() : Loadout.Default);
+        player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(player.PeerId, out var choice) ? choice.Loadout : _bots.ContainsKey(player.PeerId) ? RandomLoadout(player.PeerId) : Loadout.Default);
 
     private void DressUp(Player player)
     {

@@ -38,8 +38,7 @@ public static class PlayerSettings
         var file = new ConfigFile();
         if (file.Load(Path) != Error.Ok) return;
         Name = file.GetValue(Section, "name", Name).AsString();
-        Loadout = Loadout.Unpack(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32());
-        if (!Loadout.IsValid(LoadoutScreen.Catalog)) Loadout = Loadout.Default;
+        Loadout = Loadout.FromSaved(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32(), LoadoutScreen.Catalog);
         Items = Pockets.Unpack(file.GetValue("player", "items", Items.Pack()).AsInt32());
         if (!Items.IsValid) Items = Pockets.Default;
         Skin = Mathf.PosMod(file.GetValue("player", "skin", Skin).AsInt32(), CharacterSkins.Count);

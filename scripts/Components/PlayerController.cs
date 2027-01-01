@@ -29,7 +29,7 @@ public partial class PlayerController : Node
     public void Move(PlayerCommand command)
     {
         _player.Rotation = command.Aim;
-        _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare;
+        _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare * _player.Weapons.SpeedShareAt(command.Tick);
         _player.MoveAndSlide();
 
         // A quien está en el suelo se le pasa por encima: con una horda encima no pararían de empujarlo.

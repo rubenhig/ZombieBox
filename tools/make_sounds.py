@@ -95,6 +95,10 @@ SOUNDS = {
     "wave": (0.7, mix(1.7, (0, 1, np.tanh(2 * tone(1.6, 73, 65)) * np.sin(np.pi * t(1.6) / 1.6)), (0, 0.5, tone(1.6, 110, 98) * np.sin(np.pi * t(1.6) / 1.6)))),
     "event": (0.65, notes(523, 622, 740, 1047, each=0.1, length=0.45)),
     "achievement": (0.55, notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
+    # Un soplido corto y el golpe del cerrojo, sin estampido.
+    "silenced": (0.4, mix(0.2, (0, 1, noise(0.1, 500, 3200) * decay(0.1, 48)), (0, 0.5, tone(0.06, 320, 170) * decay(0.06, 50)), (0.045, 0.35, click(5200)))),
+    # Más grave y seca que la metralleta, con un golpe metálico.
+    "heavy": (0.95, np.tanh(2.4 * mix(0.4, (0, 1, noise(0.1, 200, 4200) * decay(0.1, 38)), (0, 1.3, tone(0.2, 105, 42) * decay(0.2, 17)), (0, 0.5, noise(0.4, 60, 800) * decay(0.4, 14)), (0.03, 0.25, tone(0.08, 1150, 900) * decay(0.08, 45))))),
 }
 
 os.makedirs(OUT, exist_ok=True)

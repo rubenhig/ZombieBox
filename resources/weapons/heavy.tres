@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponData.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Ametralladora pesada"
+Description = "Cargador enorme para cortar un paso o barrer el humo"
+Weakness = "Te frena al disparar y tarda mucho en recargar"
+Damage = 20
+ShotsPerSecond = 8.0
+BulletSpeed = 900.0
+SpreadDegrees = 3.0
+MovingSpreadDegrees = 7.0
+MagazineSize = 60
+ReloadSeconds = 4.0
+Automatic = true
+BestDistance = 320.0
+FiringSpeedShare = 0.45
+SlowSeconds = 0.4
+Pose = "machine"
+Sound = "heavy"
+BarrelLength = 18.0
+BarrelWidth = 9.0
+BarrelColor = Color(0.2, 0.21, 0.2, 1)

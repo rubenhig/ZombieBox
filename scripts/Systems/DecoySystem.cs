@@ -63,7 +63,7 @@ public partial class DecoySystem : Node2D
     {
         Thrown++;
         Decoy decoy = Set(++_nextId, Landing(player), tick + LandTicks);
-        decoy.Weapon = player.Weapons.Index;
+        decoy.Weapon = player.Weapons.Current.Silent ? Loadout.Pistol : player.Weapons.Index; // un ruido de silenciada lo delataría
         return decoy;
     }
 
