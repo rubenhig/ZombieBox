@@ -50,6 +50,7 @@ public partial class IntegrationProbe : Node
                 case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
                 case "screens": await Screens(); break;
+                case "keys": await Keys(); break;
                 case "obj-server": await ObjectiveServer(); break;
                 case "obj-client": await ObjectiveClient(); break;
                 case "online-lead": await OnlineLead(); break;
@@ -349,6 +350,7 @@ public partial class IntegrationProbe : Node
         await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
         await Seconds(1);
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
+        await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
@@ -429,6 +431,7 @@ public partial class IntegrationProbe : Node
         Check("he visto alguna barricada", barricade || Session.Mode.Card.ItemRefills == 0);
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
+        await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);
@@ -631,6 +634,127 @@ public partial class IntegrationProbe : Node
         await Until("acaba la partida", () => State == GameState.GameOver, 240);
         await Seconds(0.5);
         await Shot("ronda-resultados");
+    }
+
+    /// <summary>Cambia las teclas desde la pausa, con ratón y teclado simulados, y juega con ellas. Lo usa tools/keys.sh.</summary>
+    private async Task Keys()
+    {
+        (PlayerSettings.Keys, PlayerSettings.SwapMouse, PlayerSettings.WalkToggles) = (KeyMap.Default, false, false); // puede quedar lo de otra vez
+        PlayerSettings.Keys.Apply();
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing, 60);
+        await Tap(Key.Escape);
+        T Find<T>(Func<T, bool> which) where T : Control => Session.GetNode("UI").FindChildren("*", "", true, false).OfType<T>().First(c => c.IsVisibleInTree() && which(c));
+        Button Named(string text) => Find<Button>(b => b.Text.StartsWith(text));
+        await Click(Named("Ajustes"));
+        await ShotIfVisible("teclas-normales");
+
+        var keyboard = Find<KeyboardView>(_ => true);
+        Vector2 s = keyboard.GlobalPosition + new Vector2(3.25f, 2.5f) * 76; // la S: fila 3, tras Bloq Mayús y la A
+        Point(s);
+        Button(MouseButton.Left, true);
+        for (int i = 1; i <= 12; i++)
+        {
+            Point(s + Vector2.Right * 38 * i);
+            await Seconds(0.03);
+        }
+        Button(MouseButton.Left, false);
+        await Until("arrastro el bloque seis columnas", () => PlayerSettings.Keys.Offset == 6);
+        Check("conserva la forma", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.P && PlayerSettings.Keys["walk"] == Key.Semicolon);
+        await ShotIfVisible("teclas-arrastradas");
+        await Click(Named("Zurdos"));
+        Check("la de zurdos va en espejo", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.Y && PlayerSettings.Keys["scoreboard"] == Key.Backspace);
+        await ShotIfVisible("teclas-zurdos");
+
+        // Con choque: recargar pasa a la de usar.
+        await Click(Find<Label>(l => l.Text == "Recargar").GetParent<Control>());
+        await ShotIfVisible("teclas-esperando");
+        await Tap(Key.U);
+        Check("si la tecla era de otra, se cambian", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["interact"] == Key.Y);
+        await ShotIfVisible("teclas-una-cambiada");
+        await Click(Find<Label>(l => l.Text == "Primer objeto").GetParent<Control>());
+        await Tap(Key.Up);
+        await ShotIfVisible("teclas-flecha");
+        await Click(Named("Disparar:"));
+        await Click(Named("Caminar:"));
+        PlayerSettings.Load();
+        Check("queda guardado", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["item_1"] == Key.Up && PlayerSettings.Keys.IsMirrored && PlayerSettings.SwapMouse && PlayerSettings.WalkToggles);
+        await Tap(Key.Escape);
+        await Tap(Key.Escape);
+
+        await Until("estoy vivo", () => Me.IsAlive);
+        Press(Key.D, true);
+        await Seconds(0.3);
+        Check("la D ya no me mueve", Me.Velocity == Vector2.Zero);
+        Press(Key.D, false);
+        foreach (var (key, way) in new[] { (Key.I, Vector2.Up), (Key.K, Vector2.Down), (Key.J, Vector2.Left), (Key.L, Vector2.Right) })
+        {
+            Vector2 from = Me.Position;
+            Press(key, true);
+            await Seconds(0.4);
+            Check($"la {key} me mueve hacia {way}", (Me.Position - from).Normalized().Dot(way) > 0.95f);
+            Press(key, false);
+        }
+        await Tap(Key.Semicolon);
+        Press(Key.K, true);
+        await Seconds(0.2);
+        Check("camino sin mantener la tecla", Mathf.IsEqualApprox(Me.Velocity.Length(), GameSettings.Current.PlayerSpeed * Footsteps.WalkShare, 3));
+        Press(Key.K, false);
+        await Tap(Key.Semicolon);
+        Point(new Vector2(500, 500));
+        await Seconds(0.2);
+        int ammo = Me.Weapons.Ammo;
+        await Hold(MouseButton.Left);
+        Check("el botón izquierdo ya no dispara", Me.Weapons.Ammo == ammo);
+        await Hold(MouseButton.Right);
+        Check("el derecho, sí", Me.Weapons.Ammo < ammo);
+        Press(Key.U, true);
+        await Until("recargo con la tecla nueva", () => Me.Weapons.Reloading);
+        Press(Key.U, false);
+        int weapon = Me.Weapons.Index;
+        await Tap(Key.O);
+        await Until("cambio de arma", () => Me.Weapons.Index != weapon);
+        bool Scoreboard() => Session.GetNode("UI").FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == "Jugador" && l.IsVisibleInTree());
+        Press(Key.Tab, true);
+        await Seconds(0.1);
+        Check("Tab ya no enseña el marcador", !Scoreboard());
+        Press(Key.Tab, false);
+        Press(Key.Backspace, true);
+        await Until("Borrar, sí", Scoreboard);
+        await ShotIfVisible("teclas-partida");
+        Press(Key.Backspace, false);
+    }
+
+    private async Task Tap(Key key)
+    {
+        Press(key, true);
+        await Seconds(0.1);
+        Press(key, false);
+        await Seconds(0.1);
+    }
+
+    private Vector2 _pointer;
+    private void Point(Vector2 at)
+    {
+        _pointer = GetViewport().GetFinalTransform() * at;
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = _pointer, GlobalPosition = _pointer });
+    }
+
+    private void Button(MouseButton button, bool pressed) =>
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = pressed, Position = _pointer, GlobalPosition = _pointer });
+
+    private async Task Hold(MouseButton button)
+    {
+        Button(button, true);
+        await Seconds(0.2);
+        Button(button, false);
+        await Seconds(0.1);
+    }
+
+    private async Task Click(Control control)
+    {
+        Point(control.GetGlobalRect().GetCenter());
+        await Seconds(0.1);
+        await Hold(MouseButton.Left);
     }
 
     private static void Press(Key key, bool pressed) =>

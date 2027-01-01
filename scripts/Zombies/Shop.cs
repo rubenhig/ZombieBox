@@ -64,7 +64,7 @@ public static class Shop
                 : ($"{info.Title}: {info.Description}", PerkInfo.Count(perks) >= PerkInfo.Limit ? $"no caben más de {PerkInfo.Limit}" : null),
         };
         if (no != null) return new Offer($"{text} ({no})", s.Price, false);
-        return player.Points >= s.Price ? new Offer($"[E] {text} · {s.Price}", s.Price, true) : new Offer($"{text} · {s.Price} (te faltan {s.Price - player.Points})", s.Price, false);
+        return player.Points >= s.Price ? new Offer($"{KeyMap.Hint("interact")} {text} · {s.Price}", s.Price, true) : new Offer($"{text} · {s.Price} (te faltan {s.Price - player.Points})", s.Price, false);
     }
 
     /// <summary>La nueva, en la mano. La otra se conserva: si llevaba dos, deja la que estaba usando.</summary>

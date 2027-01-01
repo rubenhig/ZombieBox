@@ -15,13 +15,13 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 | **Sin conexión** | Zombies en solitario, personalizar, logros y ajustes |
 | **Inicio** | Crear sala, unirse con código, salas abiertas, tu personaje y tus números, y los amigos |
 | **Sala** | Jugadores, equipos, ajustes que cambia quien la lleva, chat y amigos a los que invitar |
-| **Ajustes** | Volumen, pantalla completa, controles y cerrar sesión |
+| **Ajustes** | Volumen, pantalla completa, teclas y cerrar sesión. Se abre también desde la pausa |
 | **Personalizar** | Personaje, dos armas y dos objetos. Se abre desde el inicio, la sala y la pausa, y se recuerda |
 | **Espera** | "Entrando en la partida…" y después cuántos faltan y quién está. Cancelar |
 | **Partida** | Vida, arma y balas, tiempo, puesto y bajas, y las muertes de los últimos 5 s |
 | **Muerte** | Quién te ha matado y cuánto falta para volver |
 | **Marcador** (Tab) | Bajas y muertes de todos |
-| **Pausa** (Esc) | Seguir o salir. En línea la partida no se detiene |
+| **Pausa** (Esc) | Seguir, ajustes o salir. En línea la partida no se detiene |
 | **Resultados** | Ganador o empate, marcador, y Volver a la sala. En un servidor suelto, Revancha y Salir |
 
 ## Reglas

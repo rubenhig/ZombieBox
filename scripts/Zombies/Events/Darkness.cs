@@ -56,7 +56,7 @@ public class Darkness : WaveEvent
 
     public override EventGoal? GoalFor(Player bot) => State.EventHolder == 0 && IsNearest(bot, State.EventSpot) ? new EventGoal(State.EventSpot, PickUp - 15, true) : null;
 
-    public override string Prompt(Player me) => CanTake(me) ? "[E] Coger la luz" : CanDrop(me) ? "[E] Dejar la luz" : "";
+    public override string Prompt(Player me) => CanTake(me) ? $"{KeyMap.Hint("interact")} Coger la luz" : CanDrop(me) ? $"{KeyMap.Hint("interact")} Dejar la luz" : "";
 
     public override string Status(Player me) => Holder is not { } holder ? "La luz está en el suelo" : holder == me ? "Llevas la luz: no puedes disparar" : $"{holder.DisplayName} lleva la luz";
 

@@ -108,6 +108,8 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | E cerca de un aliado caído | Revivir | Zombies |
 | F | Comprar arma o perk, abrir puerta | Zombies |
 
+Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
+
 ---
 
 ## 4. Modos de Juego

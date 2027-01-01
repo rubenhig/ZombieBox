@@ -286,7 +286,7 @@ public class ZombiesMode : GameMode
     {
         if (me.Downed) return me.ReviveShare > 0 ? "Te están reanimando" : $"Has caído. Te quedan {me.BleedSeconds} segundos";
         if (Rescue.Near(me, Session.Players) is { } fallen)
-            return $"[E] Mantén para reanimar a {fallen.DisplayName}" + (me.Has(Perk.Medic) ? "" : me.Health > Heart ? " · te cuesta un corazón" : " · caerás tú en su lugar");
+            return $"{KeyMap.Hint("interact")} Mantén para reanimar a {fallen.DisplayName}" + (me.Has(Perk.Medic) ? "" : me.Health > Heart ? " · te cuesta un corazón" : " · caerás tú en su lugar");
         return Event?.Prompt(me) is { Length: > 0 } text ? text : StationPrompt(me);
     }
 

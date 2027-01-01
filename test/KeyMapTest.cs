@@ -1,0 +1,134 @@
+using GdUnit4;
+using Godot;
+using System;
+using System.Linq;
+using static GdUnit4.Assertions;
+
+namespace ZombieBox.Test
+{
+    /// <summary>Mover el bloque de teclas, cambiar una y guardarlo.</summary>
+    [TestSuite]
+    [RequireGodotRuntime]
+    public class KeyMapTest
+    {
+        private bool _wasEuropean;
+        [Before] public void Remember() => _wasEuropean = Keyboard.IsEuropean;
+        [After] public void Restore() => Keyboard.IsEuropean = _wasEuropean;
+
+        private static string Keys(KeyMap map, params string[] actions) => string.Join(" ", actions.Select(a => map[a]));
+        private static string Moving(KeyMap map) => Keys(map, "move_up", "move_left", "move_down", "move_right");
+        private static bool AreDifferent(KeyMap map) => KeyMap.All.Select(k => map[k.Action]).Distinct().Count() == KeyMap.All.Length;
+        private static bool Same(KeyMap a, KeyMap b) => a.Offset == b.Offset && a.IsMirrored == b.IsMirrored && KeyMap.All.All(k => a[k.Action] == b[k.Action]);
+
+        private static KeyMap SaveAndLoad(KeyMap map, out ConfigFile file)
+        {
+            file = new ConfigFile();
+            map.Save(file);
+            var read = new ConfigFile();
+            read.Parse(file.EncodeToText());
+            return KeyMap.Load(read);
+        }
+
+        [TestCase]
+        public void TheBlockMovesByColumnsAndComesBack()
+        {
+            KeyMap moved = KeyMap.Default.Moved(6);
+            AssertThat(Moving(moved)).IsEqual("I J K L");
+            AssertThat(Keys(moved, "switch_weapon", "interact", "reload", "item_1", "item_2")).IsEqual("U O P Key7 Key8");
+            AssertThat(Same(moved.Moved(-6), KeyMap.Default)).IsTrue();
+        }
+
+        [TestCase]
+        public void NoKeyFallsOffTheKeyboard()
+        {
+            foreach (bool european in new[] { true, false })
+            {
+                Keyboard.IsEuropean = european;
+                AssertThat(Same(KeyMap.Default.Moved(-1), KeyMap.Default)).IsTrue();
+                // Manda la D en un teclado americano, y la R en uno europeo.
+                AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(8);
+                AssertThat(KeyMap.LeftHanded.Moved(99).Offset).IsEqual(european ? 3 : 2);
+                AssertThat(KeyMap.LeftHanded.Moved(-99).Offset).IsEqual(-5);
+            }
+        }
+
+        [TestCase]
+        public void LeftHandedIsAMirror()
+        {
+            KeyMap map = KeyMap.LeftHanded;
+            AssertThat(Moving(map)).IsEqual("I J K L");
+            AssertThat(Keys(map, "switch_weapon", "interact", "reload", "item_1", "item_2")).IsEqual("O U Y Key9 Key8");
+            AssertThat(Keys(map, "walk", "scoreboard", "shoot")).IsEqual("Semicolon Backspace Space");
+            AssertThat(map.ActionOf(Key.H)).IsNull();
+        }
+
+        [TestCase]
+        public void TheEdgeKeysFollowTheHand()
+        {
+            AssertThat(Keys(KeyMap.Default.Moved(3), "walk", "scoreboard")).IsEqual("Shift Tab");
+            AssertThat(Keys(KeyMap.Default.Moved(4), "walk", "scoreboard")).IsEqual("Semicolon Backspace");
+            // Con el bloque encima de la Ñ, la siguiente libre.
+            AssertThat(Keys(KeyMap.Default.Moved(7), "walk")).IsEqual("Apostrophe");
+            AssertThat(Keys(KeyMap.Default.Moved(8), "walk")).IsEqual("Slash");
+            // Si la ha elegido el jugador, ni se busca otra ni se pierde.
+            AssertThat(KeyMap.Default.With("walk", Key.Ctrl, out _).Moved(6)["walk"]).IsEqual(Key.Ctrl);
+        }
+
+        [TestCase]
+        public void ATakenKeyIsSwapped()
+        {
+            KeyMap map = KeyMap.Default.With("reload", Key.E, out GameKey other);
+            AssertThat(other.Action).IsEqual("interact");
+            AssertThat(Keys(map, "reload", "interact")).IsEqual("E R");
+            AssertThat(Same(map.With("reload", Key.E, out other), map) && other == null).IsTrue();
+            foreach (Key reserved in new[] { Key.Escape, Key.F1, Key.F12, Key.Meta, Key.None })
+                AssertThat(Same(map.With("reload", reserved, out _), map)).IsTrue();
+        }
+
+        [TestCase]
+        public void AChangedKeyKeepsItsPlaceInTheShape()
+        {
+            KeyMap map = KeyMap.Default.With("reload", Key.C, out _).With("item_1", Key.Up, out _).Moved(2);
+            AssertThat(Keys(map, "reload", "item_1")).IsEqual("B Up"); // la que no está en las letras no se mueve
+            AssertThat(Same(map.Moved(-2), KeyMap.Default.With("reload", Key.C, out _).With("item_1", Key.Up, out _))).IsTrue();
+        }
+
+        [TestCase]
+        public void AnythingYouDoLeavesOneKeyForEachActionAndIsSaved()
+        {
+            var random = new Random(7);
+            Key[] any = Keyboard.Rows.SelectMany(r => r).Concat(new[] { Key.Shift, Key.Tab, Key.Space, Key.Backspace, Key.Enter, Key.Ctrl, Key.Up }).ToArray();
+            foreach (bool european in new[] { true, false })
+            {
+                Keyboard.IsEuropean = european;
+                KeyMap map = KeyMap.Default;
+                for (int i = 0; i < 3000; i++)
+                {
+                    map = random.Next(20) == 0 ? (random.Next(2) == 0 ? KeyMap.Default : KeyMap.LeftHanded)
+                        : random.Next(2) == 0 ? map.Moved(random.Next(-4, 5)) : map.With(KeyMap.All[random.Next(KeyMap.All.Length)].Action, any[random.Next(any.Length)], out _);
+                    if (!AreDifferent(map) || !Same(SaveAndLoad(map, out _), map)) AssertThat($"{i}: {Keys(map, KeyMap.All.Select(k => k.Action).ToArray())}").IsEqual("");
+                }
+            }
+        }
+
+        [TestCase]
+        public void OnlyWhatIsChangedIsSaved()
+        {
+            // Así, quien no ha tocado nada recibe las teclas normales de otra versión.
+            SaveAndLoad(KeyMap.LeftHanded.Moved(1), out ConfigFile file);
+            AssertThat(file.GetSectionKeys("keys").Length).IsEqual(2);
+            SaveAndLoad(KeyMap.Default.With("reload", Key.C, out _), out file);
+            AssertThat(file.GetSectionKeys("keys").Length).IsEqual(3);
+        }
+
+        [TestCase]
+        public void GodotGetsTheNewKeysAndForgetsTheOld()
+        {
+            static bool Is(Key key, string action) => InputMap.EventIsAction(new InputEventKey { PhysicalKeycode = key, Pressed = true }, action);
+            KeyMap.LeftHanded.Apply();
+            bool moved = Is(Key.I, "move_up") && !Is(Key.W, "move_up") && Is(Key.Y, "reload") && Is(Key.Space, "shoot");
+            KeyMap.Default.Apply();
+            AssertThat(moved && Is(Key.W, "move_up") && !Is(Key.I, "move_up")).IsTrue();
+        }
+    }
+}

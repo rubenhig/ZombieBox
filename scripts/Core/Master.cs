@@ -8,6 +8,7 @@ public partial class Master : Node
     public override void _Ready()
     {
         var network = GetNode<NetworkSystem>("/root/NetworkSystem");
+        PlayerSettings.Keys.Apply();
 
         if (LaunchOptions.Probe != null) AddChild(new IntegrationProbe { Name = "IntegrationProbe" });
 

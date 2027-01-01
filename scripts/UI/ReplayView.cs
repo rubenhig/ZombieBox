@@ -18,7 +18,7 @@ public partial class ReplayView : CanvasLayer
     private Texture2D _killer, _victim;
     private string _killerName;
     private float _tick, _held;
-    private Label _title;
+    private Label _title, _hint;
     private PanelContainer _panel;
     private Control _picture;
 
@@ -39,7 +39,7 @@ public partial class ReplayView : CanvasLayer
         _picture = new Control { CustomMinimumSize = WindowSize, ClipContents = true, MouseFilter = Control.MouseFilterEnum.Ignore };
         _picture.Draw += DrawPicture;
         column.AddChild(_picture);
-        Ui.Label(column, "Clic o Espacio para quitarla", 16, Ui.Muted, HorizontalAlignment.Center);
+        _hint = Ui.Label(column, "", 16, Ui.Muted, HorizontalAlignment.Center);
     }
 
     public void Play(Replay replay, Level level, Player killer, Player victim)
@@ -48,6 +48,7 @@ public partial class ReplayView : CanvasLayer
         (_replay, _level, _weapons, _tick, _held) = (replay, level, killer.Weapons.Weapons, 0, 0);
         (_killer, _victim) = (CharacterSkins.Get(killer.Skin, "gun"), CharacterSkins.Get(victim.Skin, "gun"));
         _killerName = killer.DisplayName;
+        _hint.Text = $"Clic o {KeyMap.Label("shoot")} para quitarla";
         _title.Text = $"Así lo vio {_killerName}";
         Visible = true;
     }
@@ -66,7 +67,7 @@ public partial class ReplayView : CanvasLayer
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (Visible && _tick > 10 && @event is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Space }) Stop();
+        if (Visible && _tick > 10 && (@event is InputEventMouseButton { Pressed: true } || @event.IsActionPressed("shoot"))) Stop();
     }
 
     private void DrawPicture()
