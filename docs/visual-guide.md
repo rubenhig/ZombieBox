@@ -47,7 +47,7 @@ Es como se ve el juego en todos los modos. F3 pasa a la de antes, en 2D, y vuelv
 
 ### Rendimiento
 
-- **Calidad** (`Quality.cs`): cuatro niveles, de alta a mínima. El 3D se dibuja como mucho a 1080 líneas aunque la pantalla tenga más; el texto va aparte y sale nítido. Si muchos frames llegan tarde, baja sola; si bajar del todo no ayuda, la devuelve. En Ajustes se puede dejar fija.
+- **Calidad** (`Quality.cs`): cuatro niveles, de alta a mínima. El 3D se dibuja como mucho a 1080 líneas aunque la pantalla tenga más; el texto va aparte y sale nítido. Si muchos frames llegan tarde por culpa de la gráfica, baja sola, y sube un punto en cada partida que va bien. Si lo que va justo es el procesador no toca nada. En Ajustes se puede dejar fija.
 - **F4** enseña los fps, el frame más lento del último segundo, lo que tarda la gráfica, el ping y la calidad en uso.
 - **Nada de basura en cada frame**: el recolector de C# para el juego unos 20 ms. Hay que guardar los `StringName` y `NodePath`, y no llamar a `Session.Players`, `Viewed` o `Enemies.All` por cada personaje. `PICTURES=0 tools/view3d.sh carpeta` dice cuánta se crea y los tirones.
 - **Muchos zombis**: los modelos van sin huesos de control ni pistas quietas (`slim_glb.py --lean`: de 123 pistas a 23 por animación), con menos triángulos de lejos y sin sombra de la mirada. `CLIENT_ARGS="--crowd 40"` en `tools/view3d.sh` pone zombis de mentira para medirlo.

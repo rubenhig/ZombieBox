@@ -96,16 +96,20 @@ public partial class View3D : Node3D
     private float _sheets = 1;
     private static Vector2 SheetSize => new Vector2(1920, 1080) + Vector2.One * FogMargin * 2;
 
-    /// <summary>Lo que tarda la tarjeta gráfica en un frame. Solo se mide mientras se mira.</summary>
+    /// <summary>Lo que tarda la tarjeta gráfica en un frame. Solo se mide mientras se mira, o mientras la calidad es automática.</summary>
     public void Measure(bool on)
     {
-        _measuring = on;
-        foreach (Viewport v in new[] { GetViewport(), _fog, _flat }) RenderingServer.ViewportSetMeasureRenderTime(v.GetViewportRid(), on);
+        _watched = on;
+        _measuring = on || Quality.Automatic;
+        foreach (Viewport v in new[] { GetViewport(), _fog, _flat }) RenderingServer.ViewportSetMeasureRenderTime(v.GetViewportRid(), _measuring);
     }
-    private bool _measuring;
-    public float GpuMilliseconds => !_measuring ? 0 : GpuParts().Sum();
+    /// <summary>Ha cambiado la calidad: puede que haya que empezar a medir, o dejarlo.</summary>
+    public void MeasureAgain() => Measure(_watched);
+    private bool _measuring, _watched;
+    public float GpuMilliseconds => !_measuring ? 0 : GpuOf(GetViewport()) + GpuOf(_fog) + GpuOf(_flat);
+    private static float GpuOf(Viewport v) => (float)RenderingServer.ViewportGetMeasuredRenderTimeGpu(v.GetViewportRid());
     /// <summary>Por separado: el 3D, la niebla y lo pintado en el suelo.</summary>
-    public float[] GpuParts() => new[] { GetViewport(), _fog, _flat }.Select(v => (float)RenderingServer.ViewportGetMeasuredRenderTimeGpu(v.GetViewportRid())).ToArray();
+    public float[] GpuParts() => new[] { GetViewport(), _fog, _flat }.Select(GpuOf).ToArray();
     /// <summary>Lo que ha tardado en levantarse el último mapa.</summary>
     public double LoadSeconds { get; private set; }
 
@@ -266,7 +270,7 @@ public partial class View3D : Node3D
         _map.Build(level, Session.Setup.Map);
         foreach (ShaderMaterial material in _map.Materials) _shared.Add(material);
         foreach (ShaderMaterial material in new List<ShaderMaterial>(_shared)) Share(material);
-        Quality.Restart();
+        Quality.Rest();
         _warmup.Start();
         LoadSeconds = (Time.GetTicksUsec() - began) / 1e6;
     }
