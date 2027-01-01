@@ -10,7 +10,7 @@ using ZombieBox.Netcode;
 public partial class Actors3D : Node3D
 {
     private const float CorpseSeconds = 10, BonesSeconds = 2.6f, EmergeSeconds = 0.7f;
-    private static readonly Color Self = new("ffd9a0");
+    private static readonly Color Self = new("fff3da", 0.9f);
 
     /// <summary>Alguien en pantalla, entre el tick anterior y el actual.</summary>
     private class Track
@@ -69,6 +69,15 @@ public partial class Actors3D : Node3D
 
     // --- Altas y bajas ---
 
+    /// <summary>Uno nuevo, guardado o no: lo usa Warmup para tenerlos hechos antes de que hagan falta.</summary>
+    public Character3D Make(CharacterModel model, bool enemy)
+    {
+        var body = new Character3D(model, enemy);
+        AddChild(body);
+        foreach (ShaderMaterial material in body.Materials) View.Share(material);
+        return body;
+    }
+
     private Character3D Take(CharacterModel model, bool enemy)
     {
         if (_spare.TryGetValue(model, out var stack) && stack.Count > 0)
@@ -77,13 +86,10 @@ public partial class Actors3D : Node3D
             used.Revive();
             return used;
         }
-        var body = new Character3D(model, enemy);
-        AddChild(body);
-        foreach (ShaderMaterial material in body.Materials) View.Share(material);
-        return body;
+        return Make(model, enemy);
     }
 
-    private void Return(Character3D body)
+    public void Return(Character3D body)
     {
         body.Visible = false;
         if (!_spare.TryGetValue(body.Model, out var stack)) _spare[body.Model] = stack = new Stack<Character3D>();
@@ -126,19 +132,8 @@ public partial class Actors3D : Node3D
         return track;
     }
 
+    /// <summary>Fino y con el canto oscuro, para que se lea también sobre el suelo iluminado.</summary>
     private static Texture2D RingTexture => _ring ??= new GradientTexture2D
-    {
-        Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = Vector2.One / 2, FillTo = new Vector2(1, 0.5f),
-        Gradient = new Gradient
-        {
-            Offsets = new[] { 0, 0.62f, 0.76f, 0.82f, 0.9f, 0.96f },
-            Colors = new[] { new Color(1, 1, 1, 0.1f), new Color(1, 1, 1, 0.14f), new Color(1, 1, 1, 0.3f), Colors.White, Colors.White, new Color(1, 1, 1, 0) },
-        },
-    };
-    private static Texture2D _ring;
-
-    /// <summary>El de la mezcla: fino y con el canto oscuro, para que se lea también sobre el suelo iluminado.</summary>
-    private static Texture2D EdgedRing => _edged ??= new GradientTexture2D
     {
         Width = 192, Height = 192, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = Vector2.One / 2, FillTo = new Vector2(1, 0.5f),
         Gradient = new Gradient
@@ -147,7 +142,7 @@ public partial class Actors3D : Node3D
             Colors = new[] { new Color(0, 0, 0, 0), new Color(0.1f, 0.06f, 0.03f, 0.55f), Colors.White, Colors.White, new Color(0.1f, 0.06f, 0.03f, 0.6f), new Color(0, 0, 0, 0) },
         },
     };
-    private static Texture2D _edged;
+    private static Texture2D _ring;
 
     private Track Meet(Enemy enemy)
     {
@@ -197,9 +192,8 @@ public partial class Actors3D : Node3D
             Show(enemy, track, dt);
         }
         _contact.Begin();
-        if (Look.Current.Mixed)
-            foreach (Track t in _players.Values.Concat(_enemies.Values))
-                if (t.Body != null && t.Clarity > 0.1f) _contact.Add(Space3D.Flat(0, Vector3.One * 92 * t.Body.Size), Space3D.At(t.Place, 0.8f), new Color(0, 0, 0, 0.85f * t.Clarity * t.Clarity));
+        foreach (Track t in _players.Values.Concat(_enemies.Values))
+            if (t.Body != null && t.Clarity > 0.1f) _contact.Add(Space3D.Flat(0, Vector3.One * 92 * t.Body.Size), Space3D.At(t.Place, 0.8f), new Color(0, 0, 0, 0.85f * t.Clarity * t.Clarity));
         _contact.End();
         for (int i = _corpses.Count - 1; i >= 0; i--)
         {
@@ -239,12 +233,10 @@ public partial class Actors3D : Node3D
         // La niebla no tapa a uno mismo, a los compañeros ni a quien solo ven ellos.
         t.Body.Shade(t.Clarity * blink, !me && p.ZIndex == 0, delta);
 
-        Color ring = me ? new Color(Self, 0.75f) : p.Team == 0 ? new Color(0, 0, 0, 0) : Session.Viewed?.IsMate(p) == true ? Ui.Mate : Ui.Rival;
+        Color ring = me ? Self : p.Team == 0 ? new Color(0, 0, 0, 0) : Session.Viewed?.IsMate(p) == true ? Ui.Mate : Ui.Rival;
         t.Ring.Visible &= ring.A > 0;
         var paint = (StandardMaterial3D)t.Ring.MaterialOverride;
-        bool mixed = Look.Current.Mixed;
-        paint.AlbedoTexture = mixed ? EdgedRing : RingTexture;
-        paint.AlbedoColor = new Color(mixed && me ? new Color("fff3da") : ring, (mixed && me ? 0.9f : ring.A) * t.Clarity);
+        paint.AlbedoColor = new Color(ring, ring.A * t.Clarity);
         t.Ring.Position = Space3D.At(t.Place, 1.5f);
     }
 

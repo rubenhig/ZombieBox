@@ -14,6 +14,8 @@ config/name="ZombieBox"
 config/version="0.3.2"
 config/backend="http://127.0.0.1:7350"
 config/backend.template="https://zombiebox-api.rubenhig.com"
+config/view3d=false
+config/view3d.template=true
 config/web="https://zombiebox.rubenhig.com/"
 config/google_client_id="134371439681-7ofvhh51stut5s3scosporknqf5b66rm.apps.googleusercontent.com"
 run/main_scene="res://scenes/Master.tscn"
@@ -118,3 +120,18 @@ common/physics_interpolation=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+view3d_fog_area={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+view3d_view_area={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+view3d_eyes={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

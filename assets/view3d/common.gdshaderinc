@@ -2,8 +2,8 @@
 const float PX = 32.0; // píxeles del juego por unidad (Space3D.PixelsPerUnit)
 
 uniform sampler2D fog_mask : filter_linear, repeat_disable; // FogOverlay, dibujada tal cual
-uniform vec4 fog_area; // qué trozo del mundo cubre, en píxeles: origen y tamaño
-uniform vec4 view_area; // lo que se ve en 2D: más allá no se enseña nada
+global uniform vec4 view3d_fog_area; // qué trozo del mundo cubre, en píxeles: origen y tamaño
+global uniform vec4 view3d_view_area; // lo que se ve en 2D: más allá no se enseña nada
 uniform sampler2D lamp_light : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D wall_distance : filter_linear, repeat_disable, hint_default_white; // 0.5 es el borde; más, hacia fuera
 uniform vec4 map_area;
@@ -14,11 +14,11 @@ const float LAMP_RANGE = 2.5;
 // De 0, se ve, a 1, no se ve.
 float unseen(vec2 at) {
 	// Cuatro lecturas algo separadas: sin ellas el borde tras una pared sale dentado.
-	vec2 uv = (at - fog_area.xy) / fog_area.zw, texel = 0.8 / vec2(textureSize(fog_mask, 0));
+	vec2 uv = (at - view3d_fog_area.xy) / view3d_fog_area.zw, texel = 0.8 / vec2(textureSize(fog_mask, 0));
 	float covered = texture(fog_mask, uv + texel * vec2(0.4, 1.0)).a + texture(fog_mask, uv + texel * vec2(-1.0, 0.4)).a
 		+ texture(fog_mask, uv + texel * vec2(-0.4, -1.0)).a + texture(fog_mask, uv + texel * vec2(1.0, -0.4)).a;
 	covered /= 4.0 * 0.72;
-	vec2 beyond = max(max(view_area.xy - at, at - view_area.xy - view_area.zw), 0.0);
+	vec2 beyond = max(max(view3d_view_area.xy - at, at - view3d_view_area.xy - view3d_view_area.zw), 0.0);
 	return clamp(max(covered, smoothstep(4.0, 70.0, length(beyond))), 0.0, 1.0);
 }
 

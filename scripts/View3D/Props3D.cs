@@ -7,6 +7,8 @@ public partial class Props3D : Node3D
 {
     private static readonly Color Wood = new("8a5a2b"), Plank = new("b98246"), Iron = new("3b434d"), Red = new("c4392f"), Violet = new("5a468f");
 
+    private static readonly StringName Base = "base", Clarity = "clarity", Flash = "flash", Glow = "glow";
+
     public View3D View { get; set; }
     private SessionSystem Session => View.Session;
 
@@ -79,9 +81,9 @@ public partial class Props3D : Node3D
             float standing = b.Broken ? Mathf.Clamp((b.GoneTick - tick) / (float)BarricadeSystem.CrumbleTicks, 0.05f, 1) : 1;
             piece.Node.Scale = new Vector3(1, b.Kind == Item.Barrel ? built : Mathf.Min(built, standing), 1);
             float damage = 1 - b.Health / (float)b.MaxHealth;
-            piece.Material.SetShaderParameter("base", Colors.White.Darkened(damage * 0.5f));
-            piece.Material.SetShaderParameter("clarity", b.Broken && b.Kind != Item.Barrel ? standing : 2);
-            piece.Material.SetShaderParameter("flash", new Color(1, 0.9f, 0.7f, b.Kind == Item.Barrel && b.Broken && tick / 3 % 2 == 0 ? 0.9f : 0));
+            piece.Material.SetShaderParameter(Base, Colors.White.Darkened(damage * 0.5f));
+            piece.Material.SetShaderParameter(Clarity, b.Broken && b.Kind != Item.Barrel ? standing : 2);
+            piece.Material.SetShaderParameter(Flash, new Color(1, 0.9f, 0.7f, b.Kind == Item.Barrel && b.Broken && tick / 3 % 2 == 0 ? 0.9f : 0));
         }
     }
 
@@ -160,8 +162,8 @@ public partial class Props3D : Node3D
             bool active = Shop.IsActive(s, state.Doors, state.BoxSpot);
             piece.Node.Visible = active;
             if (!active) continue;
-            if (s.Kind == StationKind.Perk) piece.Material.SetShaderParameter("glow", PerkInfo.All.First(p => (int)p.Perk == s.Value).Color.Darkened(0.55f));
-            if (s.Kind == StationKind.Box) piece.Material.SetShaderParameter("glow", Violet.Darkened(0.75f - 0.35f * beat));
+            if (s.Kind == StationKind.Perk) piece.Material.SetShaderParameter(Glow, PerkInfo.All.First(p => (int)p.Perk == s.Value).Color.Darkened(0.55f));
+            if (s.Kind == StationKind.Box) piece.Material.SetShaderParameter(Glow, Violet.Darkened(0.75f - 0.35f * beat));
             if (s.Kind != StationKind.Weapon) continue;
             if (piece.Node.GetChildCount() == 0)
             {

@@ -14,7 +14,7 @@ public partial class Effects3D : Node3D
 
     private enum Shape { Spark, Chunk, Puff }
     /// <summary>Un suceso: todos sus trozos se ven o no según dónde ocurrió.</summary>
-    private class Source { public Vector2 At; public float Clarity; }
+    private class Source { public Vector2 At; public float Clarity; public bool Hidden; }
     /// <summary>Un trozo que vuela. En píxeles, con Y hacia arriba.</summary>
     private struct Bit
     {
@@ -37,6 +37,7 @@ public partial class Effects3D : Node3D
     private readonly List<Flash> _flashes = new();
     private readonly HashSet<Source> _sources = new();
     private readonly Random _random = new();
+    private Batch3D[] _batches;
     private Batch3D _streaks, _dots, _rings, _chunks, _puffs, _splats;
 
     public override void _Ready()
@@ -57,6 +58,7 @@ public partial class Effects3D : Node3D
         _streaks = Batch(sheet, "glow", 0, MaxBits);
         _dots = Batch(sheet, "glow", 1, MaxBits);
         _rings = Batch(sheet, "glow", 2, 16);
+        _batches = new[] { _streaks, _dots, _rings, _chunks, _puffs, _splats };
         for (int i = 0; i < MaxFlashes; i++)
         {
             var light = new OmniLight3D { Visible = false, ShadowEnabled = false, OmniAttenuation = 1.4f };
@@ -106,6 +108,17 @@ public partial class Effects3D : Node3D
             Fly(Shape.Spark, muzzle, (way + side * Chance(-0.35f, 0.35f) + Vector3.Up * Chance(-0.1f, 0.4f)) * Chance(200, 520), 3, Chance(0.06f, 0.16f), 200, Fire, from);
         for (int i = 0; i < 2; i++) Fly(Shape.Puff, muzzle, way * Chance(20, 70) + Vector3.Up * Chance(10, 30), Chance(9, 16), Chance(0.25f, 0.5f), -20, new Color(Dust, 0.3f), from);
         Fly(Shape.Chunk, muzzle - way * 18, side * Chance(50, 100) + Vector3.Up * Chance(110, 170) - way * 20, 3.2f, 0.8f, 620, Brass, from);
+    }
+
+    /// <summary>Uno de cada, bajo el suelo: no se ven, pero así ya están listos (ver Warmup).</summary>
+    public void Warm(Vector2 at, bool lit)
+    {
+        var from = new Source { At = at, Clarity = 1, Hidden = true };
+        var place = new Vector3(at.X, -40, at.Y);
+        foreach (Shape shape in new[] { Shape.Spark, Shape.Chunk, Shape.Puff }) Fly(shape, place, Vector3.Right, 4, 0.05f, 0, Fire, from);
+        _flares.Add(new Flare(place, 0, 20, 0, 0.05f, from, false, Fire));
+        _flares.Add(new Flare(place, 0, 20, 0, 0.05f, from, true, Fire));
+        if (lit) Light(place, Fire, 0.001f, 160, 0.05f, from); // el suelo cambia de sombreador con la primera luz
     }
 
     private void Impact(Vector2 at, float angle, bool body)
@@ -191,19 +204,19 @@ public partial class Effects3D : Node3D
         foreach (Bit b in _bits) _sources.Add(b.From);
         foreach (Flare f in _flares) _sources.Add(f.From);
         foreach (Flash f in _flashes) if (f.Left > 0) _sources.Add(f.From);
-        foreach (Source s in _sources) s.Clarity = ClarityAt(s.At);
+        foreach (Source s in _sources) if (!s.Hidden) s.Clarity = ClarityAt(s.At);
 
-        foreach (Batch3D batch in new[] { _streaks, _dots, _rings, _chunks, _puffs, _splats }) batch.Begin();
+        foreach (Batch3D batch in _batches) batch.Begin();
         DrawBullets();
         DrawBits(dt);
         DrawFlares(dt);
         DrawStains(dt);
-        foreach (Batch3D batch in new[] { _streaks, _dots, _rings, _chunks, _puffs, _splats }) batch.End();
+        foreach (Batch3D batch in _batches) batch.End();
         foreach (Flash f in _flashes)
         {
             f.Left -= dt;
             f.Light.Visible = f.Left > 0 && f.From.Clarity > 0.02f;
-            if (f.Light.Visible) f.Light.LightEnergy = (Look.Current.Mixed ? 0.5f : 1) * f.Energy * Shine(f.From.Clarity) * (f.Left + dt) / f.Life;
+            if (f.Light.Visible) f.Light.LightEnergy = 0.5f * f.Energy * Shine(f.From.Clarity) * (f.Left + dt) / f.Life;
         }
     }
 

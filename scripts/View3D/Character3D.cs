@@ -104,6 +104,10 @@ public partial class Character3D : Node3D
         _materials.Add(_gunMaterial);
     }
 
+    // Cada frame: se guardan ya hechos, que crear nombres da trabajo al recolector y eso son tirones.
+    private static readonly StringName Move = "parameters/move/blend_position", Pace = "parameters/pace/scale", Down = "parameters/down/blend_amount";
+    private static readonly StringName ClarityName = "clarity", UnderFog = "under_fog", FlashName = "flash";
+
     private void Set(string parameter, Variant value) => _tree.Set("parameters/" + parameter, value);
     private void Fire(string shot) => Set(shot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Fire);
 
@@ -189,8 +193,8 @@ public partial class Character3D : Node3D
             _waited += delta;
             if (_waited < EnemyStep || !_tree.Active) return;
             _stride.X = Mathf.MoveToward(_stride.X, speed < 8 ? 0 : speed < 160 ? 1 : 2, _waited * 6);
-            Set("move/blend_position", _stride.X);
-            Set("pace/scale", speed < 8 ? 1 : speed < 160 ? Mathf.Clamp(speed / 62, 0.8f, 2.6f) : speed / 200);
+            _tree.Set(Move, _stride.X);
+            _tree.Set(Pace, speed < 8 ? 1 : speed < 160 ? Mathf.Clamp(speed / 62, 0.8f, 2.6f) : speed / 200);
             _tree.Advance(_waited);
             _waited = 0;
         }
@@ -199,10 +203,10 @@ public partial class Character3D : Node3D
             // Respecto a donde apunta: hacia delante, hacia atrás o de lado.
             Vector2 local = (velocity / RunSpeed).LimitLength(1).Rotated(-angle);
             _stride = _stride.Lerp(new Vector2(local.Y, local.X), 1 - Mathf.Exp(-14 * delta));
-            Set("move/blend_position", _stride);
-            Set("pace/scale", speed < 8 ? 1 : 1.15f + 0.45f * Mathf.Max(0, -_stride.Y));
+            _tree.Set(Move, _stride);
+            _tree.Set(Pace, speed < 8 ? 1 : 1.15f + 0.45f * Mathf.Max(0, -_stride.Y));
             _down = Mathf.MoveToward(_down, downed ? 1 : 0, delta * 4);
-            Set("down/blend_amount", _down);
+            _tree.Set(Down, _down);
             _kick = Mathf.MoveToward(_kick, 0, delta * 9);
             _gun.Position = new Vector3(0, 0, -0.16f * _kick);
             _gun.Visible = !downed;
@@ -232,9 +236,9 @@ public partial class Character3D : Node3D
         (_shown, _fogged, _flashed) = (clarity, fog, _flash);
         foreach (ShaderMaterial material in _materials)
         {
-            material.SetShaderParameter("clarity", clarity >= 1 ? 2 : clarity);
-            material.SetShaderParameter("under_fog", fog);
-            material.SetShaderParameter("flash", new Color(Hurt, _flash * 0.75f));
+            material.SetShaderParameter(ClarityName, clarity >= 1 ? 2 : clarity);
+            material.SetShaderParameter(UnderFog, fog);
+            material.SetShaderParameter(FlashName, new Color(Hurt, _flash * 0.75f));
         }
     }
 }

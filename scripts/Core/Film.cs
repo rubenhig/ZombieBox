@@ -38,6 +38,9 @@ public class Film
         bool measuring = encoder == null && LaunchOptions.PictureEvery <= 0;
         if (measuring) Engine.MaxFps = 0;
         var took = new List<double>();
+        var hitches = new List<string>();
+        long garbage = GC.GetTotalAllocatedBytes();
+        int collected = GC.CollectionCount(0);
         int enemies = 0, seen = 0;
         double last = start;
         while (Now() - start < LaunchOptions.Seconds)
@@ -46,6 +49,7 @@ public class Film
             await Frame();
             double at = Now() - start;
             took.Add(Now() - last);
+            if (Now() - last > 0.03) hitches.Add($"{(Now() - last) * 1000:0} a los {at:0.0} s [gc {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} pausa {GC.GetTotalPauseDuration().TotalMilliseconds:0} mem {GC.GetTotalAllocatedBytes() / 1000000}]");
             last = Now();
             enemies = Math.Max(enemies, Session.Enemies.All.Count());
             seen = Math.Max(seen, Session.Enemies.All.Count(e => e.Visible) + Session.Players.Count(p => p.Visible && p.IsAlive));
@@ -65,7 +69,6 @@ public class Film
             Save(Shot(), $"{pictures:00}");
             if (Session.Viewed is { } eye) GD.Print($"FILM {pictures:00}: en {eye.Position.Round()}, a {Mathf.RadToDeg(eye.Rotation):0} grados");
             if (View3D.Current is not { } view) continue;
-            if (LaunchOptions.Compare) { await Compare(view, $"{pictures:00}"); continue; }
             view.ShowFlat(true);
             for (int i = 0; i < 3; i++) await Frame();
             Save(Shot(), $"{pictures:00}-2d");
@@ -76,28 +79,11 @@ public class Film
         await Task.WhenAll(_saving);
         encoder?.StandardInput.Close();
         encoder?.WaitForExit();
+        if (measuring) GD.Print($"FILM basura: {(GC.GetTotalAllocatedBytes() - garbage) / frames / 1000} kB por frame, {GC.CollectionCount(0) - collected} recogidas");
+        if (measuring) GD.Print("FILM tirones de más de 30 ms: " + string.Join(", ", hitches));
         took.Sort();
         GD.Print($"FILM {frames / LaunchOptions.Seconds:0} fps{(measuring ? " sin límite" : "")}, el 1 % peor a {1 / took[(int)(took.Count * 0.99)]:0}, hasta {enemies} enemigos y {seen} personajes a la vista, " +
             $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} dibujos, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} triángulos");
-    }
-
-    /// <summary>El mismo instante con cada aspecto: el juego no avanza mientras tanto.</summary>
-    private async Task Compare(View3D view, string name)
-    {
-        // Parado del todo: ni ticks, ni efectos que se apagan. La vista sigue dibujando.
-        (Engine.TimeScale, _host.GetTree().Paused) = (0, true);
-        view.ProcessMode = Session.Fog.ProcessMode = _host.ProcessMode = Node.ProcessModeEnum.Always;
-        for (int i = 0; i < 4; i++) await Frame();
-        Look before = Look.Current;
-        for (int i = 0; i < Look.All.Length; i++)
-        {
-            view.Use(Look.All[i]);
-            for (int wait = 0; wait < 4; wait++) await Frame();
-            Save(Shot(), $"{name}-aspecto{i}");
-        }
-        view.Use(before);
-        view.ProcessMode = Session.Fog.ProcessMode = Node.ProcessModeEnum.Inherit;
-        (Engine.TimeScale, _host.GetTree().Paused) = (1, false);
     }
 
     /// <summary>La mirilla, donde apunta el bot.</summary>

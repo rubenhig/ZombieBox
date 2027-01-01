@@ -25,11 +25,10 @@ public static class LaunchOptions
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
     /// <summary>Dibuja la partida en 3D con la cámara inclinada. Solo cambia lo que se ve (ver View3D).</summary>
-    public static bool View3D => Has("--view3d");
-    /// <summary>Con --view3d, el aspecto con el que se empieza: 0, 1 o 2 (ver Look).</summary>
-    public static int Look => Whole("--look") ?? 1;
-    /// <summary>Prueba "film": en cada imagen para el juego y guarda ese mismo momento con todos los aspectos.</summary>
-    public static bool Compare => Has("--compare");
+    /// <remarks>Las versiones exportadas la traen puesta: application/config/view3d, en project.godot.</remarks>
+    public static bool View3D => Has("--view3d") || Probe == null && Godot.ProjectSettings.GetSettingWithOverride("application/config/view3d").AsBool();
+    /// <summary>Calidad fija de la vista 3D, de 0, la mejor, a 3 (ver Quality).</summary>
+    public static int? Quality => Whole("--quality");
     /// <summary>Prueba "film": vídeo que se graba, y cada cuántos segundos se guarda una imagen (ver Film).</summary>
     public static string Video => Value("--video");
     public static double PictureEvery => Number("--picture-every");

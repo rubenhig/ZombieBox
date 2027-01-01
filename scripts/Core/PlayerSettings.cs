@@ -11,6 +11,8 @@ public static class PlayerSettings
     /// <summary>De 0 a 1.</summary>
     public static float Volume { get; set; } = 0.7f;
     public static bool Fullscreen { get; set; } = true;
+    /// <summary>De la vista 3D, de 0, la mejor, a 3. Con -1 se ajusta sola (ver Quality).</summary>
+    public static int Quality { get; set; } = -1;
 
     public static Loadout Loadout { get; set; } = Loadout.Default;
     /// <summary>Los dos objetos que lleva.</summary>
@@ -41,6 +43,7 @@ public static class PlayerSettings
         Badge = Mathf.Clamp(file.GetValue("player", "badge", 0).AsInt32(), 0, Achievement.All.Length);
         Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
         Fullscreen = file.GetValue("video", "fullscreen", Fullscreen).AsBool();
+        Quality = Mathf.Clamp(file.GetValue("video", "quality", Quality).AsInt32(), -1, global::Quality.All.Length - 1);
     }
 
     public static void Save()
@@ -54,6 +57,7 @@ public static class PlayerSettings
         file.SetValue("player", "badge", Badge);
         file.SetValue("audio", "volume", Volume);
         file.SetValue("video", "fullscreen", Fullscreen);
+        file.SetValue("video", "quality", Quality);
         file.Save(Path);
     }
 

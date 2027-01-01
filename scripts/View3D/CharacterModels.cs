@@ -15,7 +15,7 @@ public record CharacterModel(string Path)
     public Color Tint { get; init; } = Colors.White;
     public Color Eyes { get; init; } = new("ffb030");
     public float Scale { get; init; } = 1.18f;
-    /// <summary>Su color visto desde arriba, en la mezcla. Negro, el que ya lleva.</summary>
+    /// <summary>Su color visto desde arriba. Negro, el que ya lleva.</summary>
     public Color Mark { get; init; } = Colors.Black;
     /// <summary>Adornos demasiado grandes: malla y tamaño.</summary>
     public (string Mesh, float Scale)? Trim { get; init; }
@@ -56,5 +56,6 @@ public static class CharacterModels
 
     public static CharacterModel Skin(int skin) => Skins[Mathf.PosMod(skin, Skins.Length)];
     public static CharacterModel Enemy(EnemyKind kind) => Enemies[Mathf.Clamp(System.Array.IndexOf(EnemyKind.All, kind), 0, Enemies.Length - 1)];
-    public static IEnumerable<CharacterModel> All { get { foreach (var s in Skins) yield return s; foreach (var e in Enemies) yield return e; } }
+    public static IReadOnlyList<CharacterModel> People => Skins;
+    public static IReadOnlyList<CharacterModel> Monsters => Enemies;
 }
