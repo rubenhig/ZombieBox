@@ -28,13 +28,23 @@ public partial class IntegrationProbe
         bool Blind() => flashes.Blindness.Strength > 0;
         bool Mine(Func<Flash, bool> which) => flashes.All.Any(f => f.IsMine && which(f));
         float Now() => Session.Netcode.Tick;
+        // Con el PC cargado, el servidor puede descartar el comando por llegar tarde: se repite.
+        async Task Throw()
+        {
+            ulong asked = 0;
+            await Until("la lanza", () =>
+            {
+                if (Mine(_ => true)) return true;
+                if (Time.GetTicksMsec() - asked > 1500) (state.Holding, state.Throw, asked) = (2, true, Time.GetTicksMsec());
+                return false;
+            }, 15);
+            state.Holding = 0;
+        }
 
         await Seconds(0.3);
         await Shot("cegadora-apuntar");
         await Seconds(0.5);
-        state.Throw = true;
-        await Until("la lanza", () => !state.Throw);
-        state.Holding = 0;
+        await Throw();
         state.Aim = -ahead;
         await Until("estalla a mi espalda", () => Mine(f => Now() >= f.PopTick));
         await Seconds(0.3);
@@ -43,9 +53,7 @@ public partial class IntegrationProbe
 
         (state.Aim, state.Holding) = (ahead, 2);
         await Seconds(0.3);
-        state.Throw = true;
-        await Until("lanzo otra", () => !state.Throw);
-        state.Holding = 0;
+        await Throw();
         await Until("está en el suelo", () => Mine(f => Now() >= f.LandTick + 8));
         await Shot("cegadora-suelo");
         await Until("de frente me ciega", Blind, 3);
