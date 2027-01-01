@@ -26,6 +26,8 @@ public class MatchLog
     private readonly List<(double Seconds, float Distance, bool Answered, bool AlreadyHurt, string Killer, string Victim, string Weapon)> _deaths = new();
     private readonly List<string> _left = new();
     private int _start;
+    /// <summary>Muertes que no son la baja de otro: por un bidón propio, por ejemplo.</summary>
+    public int OwnDeaths { get; private set; }
 
     private Stats Of(Player p) => _players.TryGetValue(p, out var s) ? s : _players[p] = new Stats();
     private static double Seconds(int ticks) => ticks / TicksPerSecond;
@@ -36,6 +38,7 @@ public class MatchLog
         _players.Clear();
         _deaths.Clear();
         _left.Clear();
+        OwnDeaths = 0;
         _start = tick;
     }
 
@@ -83,6 +86,7 @@ public class MatchLog
 
     public void Death(Player victim, Player killer, WeaponData weapon, int tick)
     {
+        if (killer == null || killer == victim) OwnDeaths++;
         Stats v = Of(victim);
         v.Lifetimes.Add(Seconds(tick - v.BornTick));
         if (killer == null || weapon == null) return;

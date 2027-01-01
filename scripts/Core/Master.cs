@@ -9,6 +9,7 @@ public partial class Master : Node
     {
         var network = GetNode<NetworkSystem>("/root/NetworkSystem");
         PlayerSettings.Keys.Apply();
+        WeaponData.KeepAll();
 
         if (LaunchOptions.Probe != null) AddChild(new IntegrationProbe { Name = "IntegrationProbe" });
 
