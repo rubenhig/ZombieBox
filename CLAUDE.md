@@ -126,6 +126,7 @@ tools/integration.sh
 | scripts/Core/Gaze.cs | Field of view: sharp ahead, fading at the sides, nothing behind (client and bots) |
 | scripts/Core/Gadgets.cs, Smoke.cs, Flash.cs, scripts/Systems/GadgetSystem.cs, FlashSystem.cs | Gadgets: slots, throwing rules, smoke and flash. Each mode lists its own in `GameMode.Gadgets` |
 | scripts/Core/GadgetRecharge.cs | When each gadget comes back: times per gadget, and how a slot keeps its wait through death, changes and reconnection |
+| scripts/Core/SpyCamera.cs, scripts/Systems/CameraSystem.cs, scripts/Netcode/NetcodeSystem.Cameras.cs | Camera gadget: rules, what to draw and warn about, and who is told what |
 | scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |

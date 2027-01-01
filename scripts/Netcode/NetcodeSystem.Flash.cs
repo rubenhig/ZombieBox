@@ -46,6 +46,7 @@ namespace ZombieBox.Netcode
             }
             foreach (Flash f in Flashes.All.Where(f => f.PopTick == Tick))
             {
+                if (!f.Drowning(Sight.Smokes).Any()) Flashes.CamerasBlinded += Cameras.Field.Blind(f.Position, Flash.Radius, Sight, Tick);
                 Player owner = FindPlayer(f.Owner);
                 foreach (Player p in alive.Where(p => owner?.IsMate(p) != true && Flashes.Blinds(f, p.PeerId)))
                 {

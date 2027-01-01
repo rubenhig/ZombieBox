@@ -10,7 +10,7 @@ namespace ZombieBox.Test
     [RequireGodotRuntime]
     public class GadgetRechargeTest
     {
-        private const Gadget Flash = Gadget.Flash, Camera = (Gadget)7;
+        private const Gadget Flash = Gadget.Flash, Camera = Gadget.Camera;
         private static int Back(Gadget gadget) => 1000;
         private static readonly GadgetSlots Two = GadgetSlots.Full(Gadget.Smoke, Flash);
 

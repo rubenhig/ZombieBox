@@ -101,6 +101,12 @@ public class DominationMode : ObjectiveMode
         return null;
     }
 
+    public override (Vector2 Center, float Radius)? ZoneAt(Vector2 at)
+    {
+        foreach (Vector2 spot in Spots) if (at.DistanceTo(spot) < Radius + Smoke.Radius) return (spot, Radius);
+        return null;
+    }
+
     public override Notice Notice(int tick, Player me)
     {
         if (me.Team == 0) return default;

@@ -238,7 +238,8 @@ public partial class IntegrationProbe : Node
     /// <summary>Servidor: apunta si alguien usa un aparato antes de que le toque, muera o no por el camino.</summary>
     private Func<bool> WatchRecharge()
     {
-        var used = new System.Collections.Generic.Dictionary<(int, Gadget), int>();
+        // Cuándo le toca a cada uno.
+        var due = new System.Collections.Generic.Dictionary<(int, Gadget), int>();
         var left = new System.Collections.Generic.Dictionary<Player, GadgetSlots>();
         bool early = false;
         // Antes del primer uso se guarda lo que llevaba: así se sabe cuál ha gastado.
@@ -251,16 +252,14 @@ public partial class IntegrationProbe : Node
                 foreach (int slot in new[] { 1, 2 })
                 {
                     if (now[slot] == Gadget.None || now[slot] != before[slot] || now.Left(slot) <= before.Left(slot)) continue;
-                    if (used.TryGetValue((p.PeerId, now[slot]), out int at) && Session.Mode.RechargeSeconds(now[slot]) != null && Session.Netcode.Tick + 1 < Session.Mode.BackAt(now[slot], at)) early = true;
+                    if (due.TryGetValue((p.PeerId, now[slot]), out int at) && at != GadgetSlots.NextTurn && Session.Netcode.Tick + 1 < at) early = true;
                 }
             }
         }
         GetTree().PhysicsFrame += Look;
-        Session.Netcode.GadgetUsed += p =>
-        {
-            GadgetSlots before = left.GetValueOrDefault(p);
-            foreach (int slot in new[] { 1, 2 }) if (p.Gadgets.Left(slot) < before.Left(slot)) used[(p.PeerId, p.Gadgets[slot])] = Session.Netcode.Tick;
-        };
+        Session.Netcode.GadgetUsed += (p, gadget) => due[(p.PeerId, gadget)] = Session.Mode.BackAt(gadget, Session.Netcode.Tick);
+        // Si se la rompen, la espera empieza entonces.
+        Session.Cameras.Broke += camera => due[(camera.Owner, Gadget.Camera)] = Session.Mode.BackIfEnds(Gadget.Camera, Session.Netcode.Tick);
         return () => !early;
     }
 
@@ -443,13 +442,15 @@ public partial class IntegrationProbe : Node
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
         round = Session.GameState;
         bool quiet = true;
+        CountCameras();
         await Until("acaba la preparación", () =>
         {
             if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
-            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
+            quiet &= Session.Gadgets.Thrown == 0 && Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
             return false;
         });
-        Check("nadie ha disparado ni recibido daño antes", quiet);
+        Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
+        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || Session.Cameras.Thrown > 0);
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
         int played = 0;
@@ -464,6 +465,7 @@ public partial class IntegrationProbe : Node
         }
         GD.Print($"PROBE ls-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
+        GD.Print($"PROBE ls-server: cámaras {Session.Cameras.Thrown}, rotas {_broken}, bajas que explican {_spied}");
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
         PrintFlashes();
         Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || Session.Gadgets.Flashes.Thrown > 0);
@@ -476,7 +478,22 @@ public partial class IntegrationProbe : Node
     private void PrintFlashes()
     {
         FlashSystem flashes = Session.Gadgets.Flashes;
-        GD.Print($"PROBE {LaunchOptions.Probe}: cegadoras {flashes.Thrown}, cegaron {flashes.BlindedCount} veces, humos deshechos {flashes.SmokesCleared}");
+        GD.Print($"PROBE {LaunchOptions.Probe}: cegadoras {flashes.Thrown}, cegaron {flashes.BlindedCount} veces, humos deshechos {flashes.SmokesCleared}, cámaras apagadas {flashes.CamerasBlinded}");
+    }
+
+    private int _broken, _spied;
+    /// <summary>Servidor: cuántas cámaras se rompen y cuántas bajas han ayudado a hacer.</summary>
+    private void CountCameras()
+    {
+        Session.Cameras.Broke += _ => _broken++;
+        foreach (Player p in Session.Players) p.Died += (victim, damage) => { if (damage.Attacker is { } killer && Session.Netcode.WasSpied(killer, victim)) _spied++; };
+    }
+
+    /// <summary>Lo que han visto las cámaras en este cliente, y que no se sepa más de las rivales.</summary>
+    private void CheckCameras()
+    {
+        GD.Print($"PROBE {LaunchOptions.Probe}: cámaras rivales comprobadas {Session.Netcode.CamerasJudged}, avisos {Session.Sound.Played.GetValueOrDefault("camera_alert")}, pitidos {Session.Sound.Played.GetValueOrDefault("camera_beep")}");
+        Check("no sé de quién son las cámaras rivales", Session.Cameras.Field.All.All(c => c.Owner == 0 || c.Owner == Session.Viewed.PeerId || Session.Players.Any(p => p.PeerId == c.Owner && Session.Viewed.IsMate(p))));
     }
 
     private async Task RoundsClient(bool late = false, bool leaves = false)
@@ -505,6 +522,7 @@ public partial class IntegrationProbe : Node
         Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
         CheckGadgetsAreSecret();
+        CheckCameras();
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
@@ -1022,7 +1040,7 @@ public partial class IntegrationProbe : Node
             {
                 Session.SendChoices();
                 await Seconds(1);
-                Check("decirlo tarde no me lo devuelve", Me.Gadgets.Left(1) == 0 && Me.Gadgets.Back(1) == back);
+                Check("decirlo tarde no me lo devuelve", new[] { 1, 2 }.Any(slot => Me.Gadgets.Left(slot) == 0 && Me.Gadgets.Back(slot) == back));
             }
         }
         bool visible = DisplayServer.GetName() != "headless";

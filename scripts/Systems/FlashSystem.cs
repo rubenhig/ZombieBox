@@ -49,6 +49,7 @@ public partial class FlashSystem : Node2D
     /// <summary>Servidor: a cuántos ha cegado, y humos deshechos.</summary>
     public int BlindedCount { get; set; }
     public int SmokesCleared { get; set; }
+    public int CamerasBlinded { get; set; }
 
     private readonly List<Flash> _all = new();
     /// <summary>Cliente: las que acaba de lanzar y el servidor aún no ha confirmado.</summary>

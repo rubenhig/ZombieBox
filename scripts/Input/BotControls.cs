@@ -29,7 +29,10 @@ public class BotControls : IControlSource
     public bool SwitchWeapon { get; set; }
 
     /// <param name="plansGadgets">Usa los aparatos cuando le convienen; si no, cada pocos segundos, para probarlos.</param>
-    public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets) = (peaceful, plansGadgets);
+    public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets, _cameras, _flashes) = (peaceful, plansGadgets, new BotCameras(_rng), new BotFlashes(_rng));
+
+    private readonly BotCameras _cameras;
+    private readonly BotFlashes _flashes;
 
     private readonly bool _plansGadgets;
     private int _heardTick = -10000, _seenTick = -10000;
@@ -48,8 +51,10 @@ public class BotControls : IControlSource
     private static bool IsCrowded(Player player, SessionSystem session, Vector2 at)
     {
         int tick = session.Netcode.SeenTick;
+        // En una zona que hay que tomar, con que la toque una ya basta: si no, se pelea siempre a oscuras.
+        (Vector2 center, float room) = session.Mode.ZoneAt(at) ?? (at, Smoke.Radius / 2);
         return session.Gadgets.Smokes.Any(s => (!NetworkUtils.IsServer() || s.KnownBy.Contains(player.PeerId)) && !s.IsOver(tick)
-            && (s.Position.DistanceTo(at) < Smoke.Radius * 1.5f || tick < s.PopTick + MateWaitTicks && (s.Owner == player.PeerId || session.FindPlayer(s.Owner)?.IsMate(player) == true)));
+            && (s.Position.DistanceTo(center) < room + Smoke.Radius || tick < s.PopTick + MateWaitTicks && (s.Owner == player.PeerId || session.FindPlayer(s.Owner)?.IsMate(player) == true)));
     }
     private const int MateWaitTicks = 240;
 
@@ -91,14 +96,25 @@ public class BotControls : IControlSource
         }
         int slot = SlotOf(player, Gadget.Flash);
         if (slot == 0 || _seenSince >= 0 || _tick - Math.Max(_heardTick, _seenTick) > RememberTicks || session?.Mode?.CanUse(Gadget.Flash, session.Netcode.Tick) != true) return false;
+        if (_rng.Next(40) != 0 || BotFlashes.Landing(session.Level.Visibility, player.Position, _lastSeen) is not { } landing) return false;
         Vector2 toRival = _lastSeen - player.Position;
-        if (toRival.Length() is < 200 or > 700 || _rng.Next(40) != 0) return false;
-        Vector2 landing = GadgetRules.Landing(session.Level.Visibility, player.Position, toRival.Angle(), toRival.Length());
-        if (landing.DistanceTo(player.Position) < 120 || landing.DistanceTo(_lastSeen) > Flash.Radius * 0.8f || !session.Level.Visibility.LineOfSight(landing, _lastSeen)) return false;
         (_flashAt, _flashUntil) = (landing, _tick + Flash.TotalTicks + 2);
         _path.Clear();
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, toRival.Length(), true, false);
         return true;
+    }
+
+    /// <summary>Ve caer una de un rival: le da la espalda y se aleja hasta que estalle. Con alguien encima, no: sería peor.</summary>
+    private void DodgeFlash(Player player, SessionSystem session, ref ControlState state)
+    {
+        if (session?.Level == null || !player.IsAlive) return;
+        IEnumerable<Flash> seen = session.Gadgets.Flashes.All.Where(f => f.Owner != player.PeerId && !f.IsMine && !f.IsMates
+            && (!NetworkUtils.IsServer() || f.KnownBy.Contains(player.PeerId)) && session.FindPlayer(f.Owner)?.IsMate(player) != true);
+        if (_flashes.Dodging(session.Netcode.Tick, seen, player.Position, session.Level.Visibility) is not { } flash) return;
+        if (_seenSince >= 0 && _lastSeen.DistanceTo(player.Position) < NearDistance) return;
+        Vector2 away = player.Position - flash.Position;
+        (state.Aim, state.Move, state.Fire, state.Throw, state.Holding) = (away, away.Normalized(), false, false, 0);
+        _lastSeenTick = _tick; // después vuelve a por quien fuera
     }
 
     /// <summary>Los lanza por turnos cada cuatro segundos, a una distancia distinta, para probarlos.</summary>
@@ -113,7 +129,17 @@ public class BotControls : IControlSource
     {
         ControlState state = Decide(player);
         var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
-        if (_plansGadgets) PlanGadget(player, session, ref state);
+        if (_seenSince < 0 && !_peaceful)
+        {
+            // Lo que ven sus cámaras lo sabe como si lo oyera; y las rivales, a veces las rompe.
+            if (player.IsAlive && session?.Cameras.SpottedBy(player, session.Netcode.SeenTick) is { } spotted) Hear(spotted.Position);
+            else if (player.IsAlive) _cameras.Shoot(player, session, _tick, ref state);
+        }
+        if (_plansGadgets)
+        {
+            PlanGadget(player, session, ref state);
+            if (_seenSince < 0 && !state.Throw && _tick >= _flashUntil) _cameras.Plan(player, session, ref state);
+        }
         else TestGadget(player, ref state);
         if (LaunchOptions.BotPush) return state;
         if (_peaceful) return state;
@@ -133,6 +159,7 @@ public class BotControls : IControlSource
         if (outside != _goingInside) _path.Clear();
         _goingInside = outside;
         if (outside) state.Move = Patrol(player, session.GameState.BoxCenter);
+        if (_plansGadgets) DodgeFlash(player, session, ref state);
         return state;
     }
 

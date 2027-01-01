@@ -213,6 +213,7 @@ Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, 
 |---|---|---|
 | **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
 | **Cegadora** | 1 | Cae y estalla medio segundo después. A quien la tuviera delante a menos de 350 px y sin nada en medio, le deja ver solo a 170 px durante 1,2 segundos. Se evita dándole la espalda o cubriéndose |
+| **Cámara** | 1 | Ve 320 px a la redonda durante 40 segundos, y lo que ve lo sabe todo el equipo. No atraviesa paredes ni humo, pita a los rivales cercanos y se rompe de un disparo. Una por jugador; se puede poner en la preparación ([D7](./decisions.md)) |
 
 **Cegadora y humo**: si cae dentro de una nube, la deshace y no ciega. Así el humo también tiene quien le gane. La cegadora no ciega a los compañeros de quien la lanza; a él, sí.
 

@@ -27,6 +27,7 @@ public class MatchLog
     private readonly List<string> _left = new();
     private int _start;
     // Muestras de cuánto humo hay: con alguno, cuántos en total y qué parte de la gente está a oscuras dentro de uno.
+    private readonly Dictionary<Gadget, int> _kinds = new();
     private int _samples, _smoky, _clouds, _alive, _inside;
 
     private Stats Of(Player p) => _players.TryGetValue(p, out var s) ? s : _players[p] = new Stats();
@@ -39,6 +40,7 @@ public class MatchLog
         _deaths.Clear();
         _left.Clear();
         _start = tick;
+        _kinds.Clear();
         _samples = _smoky = _clouds = _alive = _inside = 0;
     }
 
@@ -77,11 +79,16 @@ public class MatchLog
     public string Pace(int tick)
     {
         int uses = _players.Values.Sum(s => s.Gadgets), lives = _players.Values.Sum(s => s.Lives);
-        return $"{uses} en {N(Seconds(tick - _start), "0")} s ({N(uses * 60 / Math.Max(1, Seconds(tick - _start)))} por minuto, {N(uses / (double)Math.Max(1, lives), "0.00")} por vida), {Cuts} taparon a alguien; " +
+        string kinds = string.Join(", ", _kinds.OrderBy(k => k.Key).Select(k => $"{GadgetInfo.Title(k.Key).ToLower()} {k.Value}"));
+        return $"{uses} ({kinds}) en {N(Seconds(tick - _start), "0")} s ({N(uses * 60 / Math.Max(1, Seconds(tick - _start)))} por minuto, {N(uses / (double)Math.Max(1, lives), "0.00")} por vida), {Cuts} taparon a alguien; " +
             $"con humo el {Percent(_smoky, _samples)} del tiempo, {N(_clouds / (double)Math.Max(1, _samples), "0.00")} nubes de media, dentro de una el {Percent(_inside, _alive)} de la gente";
     }
 
-    public void GadgetUsed(Player player) => Of(player).Gadgets++;
+    public void GadgetUsed(Player player, Gadget gadget)
+    {
+        Of(player).Gadgets++;
+        _kinds[gadget] = _kinds.GetValueOrDefault(gadget) + 1;
+    }
     /// <summary>Un humo suyo ha tapado la vista a alguien.</summary>
     public void SmokeCut(Player owner) => Of(owner).Cuts++;
 

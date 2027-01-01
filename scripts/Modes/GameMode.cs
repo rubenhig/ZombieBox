@@ -95,10 +95,16 @@ public abstract class GameMode
     public virtual string NextTurn => "próxima ronda";
     /// <summary>Tick en que vuelve un aparato si se usa en este.</summary>
     public int BackAt(Gadget gadget, int tick) => RechargeSeconds(gadget) is { } seconds ? tick + GadgetTiming.Of(gadget).EffectTicks + seconds * 60 : GadgetSlots.NextTurn;
+    /// <summary>Tick en que vuelve si su efecto acaba en este, antes de tiempo.</summary>
+    public int BackIfEnds(Gadget gadget, int tick) => RechargeSeconds(gadget) is { } seconds ? tick + seconds * 60 : GadgetSlots.NextTurn;
     /// <summary>Para los bots: un sitio que ahora conviene tapar con humo, o null.</summary>
     public virtual Vector2? CoverFor(Player bot) => null;
+    /// <summary>La zona que hay que tomar que taparía un humo ahí, o null.</summary>
+    public virtual (Vector2 Center, float Radius)? ZoneAt(Vector2 at) => null;
     /// <summary>Si ya se puede usar un aparato. También en la preparación, los que sirvan para prepararse.</summary>
     public virtual bool CanUse(Gadget gadget, int tick) => CanShoot(tick);
+    /// <summary>Servidor: si la cámara de alguien sigue encendida. Por defecto, también mientras espera a volver.</summary>
+    public virtual bool KeepsCamera(Player owner) => true;
     /// <summary>Con qué se empieza si aquí no vale lo que cada uno haya elegido.</summary>
     public virtual Loadout? FixedLoadout => null;
     /// <summary>Si quien cae espera a la siguiente ronda. Entonces se le enseña cómo ha sido.</summary>

@@ -3,23 +3,24 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>Aparatos: lo que se lleva además de las armas. Los números del 1 al 4 eran los objetos de antes y no se reutilizan.</summary>
-public enum Gadget { None, Smoke = 5, Flash = 6 }
+public enum Gadget { None, Smoke = 5, Flash = 6, Camera = 7 }
 
 /// <summary>Lo que hay que saber de cada aparato para elegirlo.</summary>
 public static class GadgetInfo
 {
     /// <summary>Todos los que existen. Los que hay en cada modo los dice su GameMode.</summary>
-    public static readonly Gadget[] All = { Gadget.Smoke, Gadget.Flash };
+    public static readonly Gadget[] All = { Gadget.Smoke, Gadget.Flash, Gadget.Camera };
 
-    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Flash => "Cegadora", _ => "" };
+    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Flash => "Cegadora", Gadget.Camera => "Cámara", _ => "" };
     public static string Description(Gadget gadget) => gadget switch
     {
         Gadget.Smoke => "Corta la vista 8 segundos, pero no las balas",
         Gadget.Flash => "Quien la tenga delante solo ve lo que tiene al lado durante un momento. Dale la espalda",
+        Gadget.Camera => "Vigila un sitio 40 segundos: ves a quien pase cerca",
         _ => "",
     };
     /// <summary>Lo que ocupa o a lo que afecta, para enseñarlo al apuntar.</summary>
-    public static float Radius(Gadget gadget) => gadget == Gadget.Flash ? Flash.Radius : Smoke.Radius;
+    public static float Radius(Gadget gadget) => gadget switch { Gadget.Flash => Flash.Radius, Gadget.Camera => SpyCamera.Range, _ => Smoke.Radius };
 }
 
 /// <summary>Los dos huecos de un jugador y cuántos usos le quedan en cada uno. Viaja como un solo número.</summary>
@@ -44,9 +45,13 @@ public readonly partial record struct GadgetSlots(Gadget First, int FirstLeft, G
     public int Pack() => (int)First | FirstLeft << 4 | (int)Second << 8 | SecondLeft << 12;
     public static GadgetSlots Unpack(int packed) => new((Gadget)(packed & 15), packed >> 4 & 15, (Gadget)(packed >> 8 & 15), packed >> 12 & 15);
 
-    /// <summary>Si se puede llevar a una partida. Lo comprueba el servidor: lo elige cada cliente.</summary>
-    public bool IsValid => First != Second && IsKnown(First) && IsKnown(Second);
-    private static bool IsKnown(Gadget gadget) => gadget == Gadget.None || Array.IndexOf(GadgetInfo.All, gadget) >= 0;
+    public bool Has(Gadget gadget) => First == gadget || Second == gadget;
+
+    /// <summary>Si se puede elegir: dos distintos de los que hay. Lo comprueba el servidor, que no se fía de cada cliente.</summary>
+    public bool IsValid => First != Second && Array.IndexOf(GadgetInfo.All, First) >= 0 && Array.IndexOf(GadgetInfo.All, Second) >= 0;
+
+    /// <summary>Elige otro: sustituye al que se eligió hace más tiempo. Si ya lo lleva, cambian de tecla.</summary>
+    public GadgetSlots Pick(Gadget gadget) => Full(Second, Has(gadget) ? First : gadget);
 }
 
 /// <summary>Dónde cae lo que se lanza. Igual en el servidor, que decide, y en el cliente, que lo enseña antes.</summary>

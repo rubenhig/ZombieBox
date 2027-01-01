@@ -11,6 +11,7 @@ public readonly record struct GadgetTiming(int EffectTicks, int Seconds)
     {
         [Gadget.Smoke] = new(GadgetRules.FlightTicks + Smoke.GrowTicks + Smoke.FullTicks + Smoke.VanishTicks, 30),
         [Gadget.Flash] = new(Flash.TotalTicks + Flash.BlindTicks, 30),
+        [Gadget.Camera] = new(GadgetRules.FlightTicks + SpyCamera.LifeTicks, 40),
     };
 
     public static GadgetTiming Of(Gadget gadget) => All.TryGetValue(gadget, out GadgetTiming timing) ? timing : new(0, 30);

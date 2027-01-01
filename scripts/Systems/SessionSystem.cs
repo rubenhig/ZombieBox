@@ -106,7 +106,8 @@ public partial class SessionSystem : Node
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
         Netcode.GadgetBack = (gadget, tick) => Mode.BackAt(gadget, tick);
-        Netcode.GadgetUsed += player => Log.GadgetUsed(player);
+        SetUpCameras();
+        Netcode.GadgetUsed += (player, gadget) => Log.GadgetUsed(player, gadget);
         // Se guardan: si se cargan en cada uso, el recolector puede liberarlos a la vez y el servidor se cae.
         WeaponData barrelBlast = Blast.Barrel, spit = GD.Load<WeaponData>("res://resources/weapons/spit.tres");
         _enemyBurst = GD.Load<WeaponData>("res://resources/weapons/burst.tres");
@@ -138,7 +139,7 @@ public partial class SessionSystem : Node
         };
         _projectiles.Clarity = at => ClarityAt(at, 0);
         _effects.Clarity = at => ClarityAt(at, null);
-        _effects.InSight = at => Viewed == null || Level == null || Watching.Any(w => Netcode.Sight.IsOpen(Netcode.ViewTick, EyesOf(w), at, 4));
+        _effects.InSight = at => Viewed == null || Level == null || Cameras.Sees(Viewed, Netcode.ViewTick, at, 4) || Watching.Any(w => Netcode.Sight.IsOpen(Netcode.ViewTick, EyesOf(w), at, 4));
         Netcode.BlindHit += () =>
         {
             _hud.ShowHit();
@@ -240,6 +241,7 @@ public partial class SessionSystem : Node
         Netcode.MatesBlock = _projectiles.MatesBlock = Mode.MatesBlock;
         Netcode.Loaded = true;
         Gadgets.Clear();
+        Netcode.ClearCameras();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
@@ -276,7 +278,7 @@ public partial class SessionSystem : Node
     /// <summary>Cuenta al servidor qué personaje y armas quiero. Los bots de prueba las eligen al azar.</summary>
     public void SendChoices()
     {
-        (Loadout loadout, GadgetSlots gadgets, int skin) = LaunchOptions.Bot ? (RandomLoadout(), GadgetSlots.Default, 0) : (PlayerSettings.Loadout, PlayerSettings.Gadgets, PlayerSettings.Skin);
+        (Loadout loadout, GadgetSlots gadgets, int skin) = LaunchOptions.Bot ? (RandomLoadout(), RandomGadgets(), 0) : (PlayerSettings.Loadout, PlayerSettings.Gadgets, PlayerSettings.Skin);
         (int trail, int badge) = LaunchOptions.Bot ? (_random.Next(Trail.All.Length), _random.Next(Achievement.All.Length + 1)) : (PlayerSettings.Trail, PlayerSettings.Badge);
         RpcId(1, nameof(ServerSetChoices), loadout.Pack(), gadgets.Pack(), skin, trail, badge);
     }
@@ -291,6 +293,12 @@ public partial class SessionSystem : Node
     {
         int[] two = Enumerable.Range(0, LoadoutScreen.Catalog.Length).Where(i => LoadoutScreen.Catalog[i].Selectable).OrderBy(_ => _random.Next()).Take(2).ToArray();
         return new Loadout(two[0], two[1]);
+    }
+
+    private GadgetSlots RandomGadgets()
+    {
+        Gadget[] two = GadgetInfo.All.OrderBy(_ => _random.Next()).Take(2).ToArray();
+        return GadgetSlots.Full(two[0], two[1]);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
@@ -421,6 +429,7 @@ public partial class SessionSystem : Node
         {
             int i = Enumerable.Range(0, BotNames.Length).First(n => !_bots.ContainsKey(-n - 1));
             _bots[-i - 1] = $"Bot {BotNames[i]}";
+            _botGadgets[-i - 1] = RandomGadgets();
             JoinMatch(-i - 1);
         }
     }
@@ -457,6 +466,7 @@ public partial class SessionSystem : Node
         _projectiles.Clear();
         Barrels.Restore();
         Gadgets.Clear();
+        Netcode.ClearCameras();
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
         _pockets.Clear();
@@ -479,6 +489,7 @@ public partial class SessionSystem : Node
         _projectiles.Clear();
         Barrels.Restore();
         Gadgets.Clear();
+        Netcode.ClearCameras();
         FillWithBots();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         List<Player> players = Players.ToList();
@@ -622,7 +633,10 @@ public partial class SessionSystem : Node
     private void ClientRescue(string mate, bool byMe) => Profile.Rescue(mate, byMe);
 
     private readonly GadgetPockets _pockets = new();
-    private GadgetSlots ChosenGadgets(Player player) => _choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : GadgetSlots.Default;
+    /// <summary>Lo que lleva cada bot, para que entre todos se vean los tres.</summary>
+    private readonly Dictionary<long, GadgetSlots> _botGadgets = new();
+    private GadgetSlots ChosenGadgets(Player player) =>
+        _choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : _botGadgets.GetValueOrDefault(player.PeerId, GadgetSlots.Default);
 
     /// <summary>Servidor: le da lo que ha elegido, sin quitarle la espera a ningún hueco.</summary>
     public void EquipGadgets(Player player) => player.Gadgets = player.Gadgets.Change(Mode.Equip(ChosenGadgets(player)));
@@ -666,6 +680,7 @@ public partial class SessionSystem : Node
     {
         if (attacker == null) return DeathCause.None;
         if (hit.Target is Player victim && Netcode.Sight.Blind.IsBlind(victim.PeerId, Netcode.Tick)) return DeathCause.Flash;
+        if (hit.Target is Player seen && Netcode.WasSpied(attacker, seen)) return DeathCause.Camera;
         // Lo que tapaba a quien disparó en su pantalla, no lo que hay ahora.
         return Netcode.Sight.Smokes.IsClear(Netcode.Tick - hit.Rewind, attacker.Position, hit.SeenAt) ? DeathCause.None : DeathCause.Smoke;
     }
@@ -790,7 +805,7 @@ public partial class SessionSystem : Node
             bool mate = Viewed?.IsMate(p) == true;
             p.Visuals.Clarity = p == Viewed || mate && !ViewedBlind ? 1 : ClarityAt(p.Position, ProjectileSystem.PlayerRadius);
             // A los compañeros, y a lo que solo ven ellos, no los tapa la niebla.
-            p.ZIndex = mate || p.Team != 0 && p != Viewed && !SeenByMe(p.Position, ProjectileSystem.PlayerRadius) ? FogOverlay.Layer + 1 : 0;
+            p.ZIndex = mate || (p.Team != 0 || Cameras.Field.All.Count > 0) && p != Viewed && !SeenByMe(p.Position, ProjectileSystem.PlayerRadius) ? FogOverlay.Layer + 1 : 0;
         }
 
         foreach (Enemy e in Enemies.All)
@@ -827,6 +842,7 @@ public partial class SessionSystem : Node
     private float ClarityAt(Vector2 at, float? margin)
     {
         if (Viewed == null || Level == null) return 1; // aún cargando
+        if (Cameras.Sees(Viewed, Netcode.ViewTick, at, margin)) return 1;
         return Watching.Max(w => Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(w), at, margin));
     }
 
