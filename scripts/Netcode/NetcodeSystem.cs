@@ -306,7 +306,7 @@ namespace ZombieBox.Netcode
             int start = Tick - Replay.Ticks;
             Rect2 near = new Rect2(killer.Position, Vector2.Zero).Expand(victim.Position).Grow(400);
             foreach (Barrel b in Barrels.All.Where(b => b.GoneTick > start && near.Intersects(b.Rect))) replay.Barrels.Add(new ReplayBarrel(b.Position, Math.Clamp(b.GoneTick - start, 0, 255)));
-            foreach (Smoke s in Gadgets.Smokes.Where(s => s.PopTick < Tick && near.Intersects(new Rect2(s.Position, Vector2.Zero).Grow(Smoke.Radius)))) replay.Smokes.Add(new ReplaySmoke(s.Position, s.PopTick - start));
+            foreach (Smoke s in Gadgets.Smokes.Where(s => s.PopTick < Tick && near.Intersects(new Rect2(s.Position, Vector2.Zero).Grow(Smoke.Radius)))) replay.Smokes.Add(new ReplaySmoke(s.Position, s.PopTick - start + replay.Delay));
             if (damage.Weapon is { BlastRadius: > 0 } blast) (replay.BlastAt, replay.BlastRadius) = (damage.Position, blast.BlastRadius);
             Send(victim.PeerId, Message.Replay, replay.Write);
             ReplaysSent++;
@@ -357,9 +357,10 @@ namespace ZombieBox.Netcode
         /// </summary>
         private void TellSmokes()
         {
-            Gadgets.Forget(Tick);
+            Gadgets.Forget(Tick - Replay.Ticks - ProjectileSystem.MaxRewindTicks); // los que acaban de irse salen en la repetición
             foreach (Smoke s in Gadgets.Smokes)
             {
+                if (s.IsOver(Tick)) continue;
                 bool flying = Tick < s.PopTick;
                 // Una nube no se mueve: basta con mirar cada pocos ticks.
                 if (!flying && Tick != s.PopTick && (Tick + s.Id) % 4 != 0) continue;
@@ -556,7 +557,7 @@ namespace ZombieBox.Netcode
         {
             // Los muertos no se envían: quien no aparece en el snapshot no se dibuja.
             var players = _players.GetChildren().OfType<Player>().Where(p => p.IsAlive && !p.IsQueuedForDeletion()).ToList();
-            // Los compañeros ven lo mismo: se calcula una vez por bando.
+            // Los compañeros ven los mismos enemigos: se calcula una vez por bando. Con humo no, porque cada uno se adelanta a lo suyo (ver Eyes.Ahead).
             var packets = new Dictionary<int, List<byte[]>>();
 
             foreach (var (peer, queue) in _queues)
@@ -588,7 +589,7 @@ namespace ZombieBox.Netcode
                 }
                 _link.Send(peer, stream.ToArray(), reliable: false);
                 if (Tick % EnemySendInterval != 0) continue;
-                int side = viewer is { Team: > 0 } ? viewer.Team : -peer;
+                int side = viewer is { Team: > 0 } && Gadgets.Smokes.Count == 0 ? viewer.Team : -peer;
                 if (!packets.TryGetValue(side, out List<byte[]> enemies)) packets[side] = enemies = WriteEnemies(peer, watchers);
                 foreach (byte[] packet in enemies) _link.Send(peer, packet, reliable: false);
             }
@@ -643,7 +644,7 @@ namespace ZombieBox.Netcode
                             From = new Vector2(reader.ReadInt16(), reader.ReadInt16()), StartTick = reader.ReadInt32(), Owner = reader.ReadBoolean() ? Multiplayer.GetUniqueId() : 0,
                         };
                         // Un aviso retrasado de la ronda anterior dejaría uno que el servidor ya no tiene.
-                        if (smoke.PopTick - GadgetRules.FlightTicks >= _gameState.RoundStart) Gadgets.Add(smoke);
+                        if (!smoke.IsBefore(_gameState.RoundStart)) Gadgets.Add(smoke);
                         break;
                     case Message.Barrel: Barrels.Set(reader.ReadByte(), reader.ReadByte(), reader.ReadInt32()); break;
                     case Message.Gadgets: _gadgets[reader.ReadInt32()] = GadgetSlots.Unpack(reader.ReadUInt16()); break;
@@ -667,6 +668,7 @@ namespace ZombieBox.Netcode
             }
 
             foreach (Player p in _players.GetChildren().OfType<Player>()) p.Gadgets = p == me || me?.IsMate(p) == true ? _gadgets.GetValueOrDefault(p.PeerId) : default;
+            if (me != null) me.Gadgets = Gadgets.WithoutForeseen(me.Gadgets);
             Gadgets.Forget(_renderTick);
             PlaceRemotes(me);
             if (me != null) me.Controller.RivalsAt = RivalsSeenAt;
@@ -918,11 +920,16 @@ namespace ZombieBox.Netcode
             {
                 bool acts = Playing && me.IsAlive;
                 if (acts) command = me.Input.Read(Tick, _renderTick);
+                else me.Input.Release();
                 me.Weapons.Track(command);
                 if (acts && me.Controller.Simulate(command))
                     for (int i = 0; i < me.Weapons.Current.Pellets; i++)
                         _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId, i), me.Weapons.Current, rewind: 0, own: true, pellet: i);
-                if (command.Slot > 0) Gadgets.Foresee(me.Position, GadgetRules.Landing(Sight.Walls, me.Position, command.Aim, command.Distance), Tick, _renderTick);
+                if (command.Slot > 0)
+                {
+                    Gadgets.Foresee(command.Slot, me.Position, GadgetRules.Landing(Sight.Walls, me.Position, command.Aim, command.Distance), Tick, _renderTick);
+                    me.Gadgets = me.Gadgets.Spend(command.Slot);
+                }
                 position = me.Position;
             }
             _predictor.Record(command, position);

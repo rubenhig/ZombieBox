@@ -825,6 +825,28 @@ public partial class IntegrationProbe : Node
         await Seconds(0.3);
         Check("el segundo hueco está vacío y no hace nada", Me.Input.Holding == 0);
         Press(Key.H, false);
+
+        // Con un hueco vacío o un toque, la ráfaga no se corta.
+        if (!Me.Weapons.Current.Automatic) await Tap(PlayerSettings.Keys["weapon_2"]);
+        if (!Me.Weapons.Current.Automatic) await Tap(PlayerSettings.Keys["weapon_1"]);
+        Check("llevo una automática", Me.Weapons.Current.Automatic);
+        foreach (Key key in new[] { Key.H, Key.Up })
+        {
+            if (Me.Weapons.Ammo < 20)
+            {
+                await Tap(PlayerSettings.Keys["reload"]);
+                await Until("recargo", () => !Me.Weapons.Reloading && Me.Weapons.Ammo >= 20);
+            }
+            Button(MouseButton.Right, true);
+            await Seconds(0.2);
+            await Tap(key);
+            await Seconds(0.1);
+            int before = Me.Weapons.Ammo;
+            await Seconds(0.4);
+            Check($"la ráfaga sigue tras tocar {key}", Me.Weapons.Ammo < before);
+            Button(MouseButton.Right, false);
+            await Seconds(0.2);
+        }
     }
 
     private async Task Tap(Key key)

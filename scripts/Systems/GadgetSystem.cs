@@ -107,7 +107,18 @@ void fragment() {
 
     public void Forget(float tick) => Sight.Smokes.Remove(s => s.IsOver(tick));
     /// <summary>Cliente: olvida lo de rondas anteriores.</summary>
-    public void ForgetBefore(int tick) => Sight.Smokes.Remove(s => s.PopTick - GadgetRules.FlightTicks < tick);
+    public void ForgetBefore(int tick)
+    {
+        Sight.Smokes.Remove(s => s.IsBefore(tick));
+        _foreseen.RemoveAll(s => s.IsBefore(tick));
+    }
+
+    /// <summary>Cliente: lo que de verdad le queda a uno mismo, sin lo que ha lanzado y el servidor aún no ha descontado.</summary>
+    public GadgetSlots WithoutForeseen(GadgetSlots slots)
+    {
+        foreach (Smoke s in _foreseen) if (slots.Left(s.Slot) > 0) slots = slots.Spend(s.Slot);
+        return slots;
+    }
 
     /// <summary>Servidor.</summary>
     public Smoke Throw(Player player, float aim, float distance, int tick)
@@ -132,9 +143,9 @@ void fragment() {
     }
 
     /// <summary>Cliente: enseña ya el que acaba de lanzar, sin esperar al servidor.</summary>
-    public void Foresee(Vector2 from, Vector2 to, int tick, int viewTick)
+    public void Foresee(int slot, Vector2 from, Vector2 to, int tick, int viewTick)
     {
-        var smoke = new Smoke { From = from, StartTick = viewTick, Position = to, PopTick = tick + GadgetRules.FlightTicks };
+        var smoke = new Smoke { Slot = slot, From = from, StartTick = viewTick, Position = to, PopTick = tick + GadgetRules.FlightTicks };
         _foreseen.Add(smoke);
         Launched?.Invoke(smoke);
     }

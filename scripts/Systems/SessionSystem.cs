@@ -296,8 +296,8 @@ public partial class SessionSystem : Node
         if (FindPlayer(id) is not { } player) return;
         DressUp(player);
         player.NextLoadout = Mode.FixedLoadout ?? loadout;
-        // Quien entra con la partida empezada aparece antes de decir qué quiere.
-        if (!first) return;
+        // Quien entra con la partida empezada aparece antes de decir qué quiere. Si ya ha gastado algo, para la próxima vida.
+        if (!first || player.Gadgets != Mode.Equip(GadgetSlots.Default)) return;
         player.Weapons.Carried = player.NextLoadout;
         FillGadgets(player);
         if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
@@ -601,13 +601,6 @@ public partial class SessionSystem : Node
     private void FillGadgets(Player player) =>
         player.Gadgets = Mode.Equip(_choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : GadgetSlots.Default);
 
-    /// <summary>Por qué no se esperaba quien ha caído lo que le ha pasado.</summary>
-    private DeathCause CauseOf(Player victim, DamageInfo damage)
-    {
-        if (damage.Cause != DeathCause.None || damage.Attacker is not { } killer || killer == victim || damage.Weapon is not { BlastRadius: 0 }) return damage.Cause;
-        return Netcode.Sight.Smokes.IsClear(Netcode.Tick, victim.Position, killer.Position) ? DeathCause.None : DeathCause.Smoke;
-    }
-
     /// <summary>Servidor: apunta los humos que han tapado de verdad a alguien, para el resumen de la partida.</summary>
     private void NoteSmokes()
     {
@@ -630,7 +623,9 @@ public partial class SessionSystem : Node
         Node2D target = hit.Target;
         var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
         if (target is Player { IsAlive: true, Invulnerable: false } victim && attacker != null) Log.Hit(attacker, victim, hit.Weapon, Netcode.Tick);
-        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(Mode.DamageOf(hit.Weapon, attacker, target), attacker, hit.Position, hit.Weapon));
+        // Lo que tapaba a quien disparó en su pantalla, no lo que hay ahora.
+        bool blind = attacker != null && !Netcode.Sight.Smokes.IsClear(Netcode.Tick - hit.Rewind, attacker.Position, hit.SeenAt);
+        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(Mode.DamageOf(hit.Weapon, attacker, target), attacker, hit.Position, hit.Weapon, blind ? DeathCause.Smoke : DeathCause.None));
     }
 
     /// <summary>Servidor: un aviso para un jugador, o para todos si es null.</summary>
@@ -718,14 +713,13 @@ public partial class SessionSystem : Node
         if (NetworkUtils.IsServer())
             player.Died += (victim, damage) =>
             {
-                DeathCause cause = CauseOf(victim, damage);
                 Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
                 Mode.PlayerDied(victim, damage);
                 Feats.Killed(victim, damage);
                 if (Mode.OneLife) Netcode.SendReplay(victim, damage);
                 // La causa, solo a quien cae: a los demás les diría cómo está puesto quien lo mató.
                 foreach (long id in _names.Keys)
-                    RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId, (int)(id == victim.PeerId ? cause : DeathCause.None));
+                    RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId, (int)(id == victim.PeerId ? damage.Cause : DeathCause.None));
             };
 
         player.Controller.CanShoot = tick => Mode?.CanFire(player, tick) ?? true;

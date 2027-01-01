@@ -18,6 +18,8 @@ public class Smoke
     /// <summary>Dónde cae, y el tick en que empieza a salir el humo.</summary>
     public Vector2 Position;
     public int PopTick;
+    /// <summary>Cliente: el hueco del que ha salido, si aún no lo ha confirmado el servidor.</summary>
+    public int Slot;
     /// <summary>Servidor: quién sabe que existe.</summary>
     public readonly HashSet<int> KnownBy = new();
     /// <summary>Servidor: le ha tapado la vista a alguien.</summary>
@@ -41,6 +43,8 @@ public class Smoke
     public float FadedAt(float tick) => Faded(tick - PopTick);
     private static float Faded(float age) => Mathf.Clamp((age - GrowTicks - FullTicks) / VanishTicks, 0, 1);
 
+    /// <summary>Es de una ronda anterior. El último tick de una es el mismo en que empieza la siguiente, y lo de ese tick es de la vieja.</summary>
+    public bool IsBefore(int roundStart) => PopTick - GadgetRules.FlightTicks <= roundStart;
     public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks;
 
     /// <summary>Dónde va la granada en un tick del vuelo.</summary>

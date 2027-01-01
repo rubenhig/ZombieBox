@@ -26,6 +26,7 @@ namespace ZombieBox.Test
             recorder.RecordShot(295, 1, Vector2.Zero, 1, 2, viewDelay: 12);
             Replay replay = recorder.Build(300, killer: 1, victim: 2);
 
+            AssertThat(replay.Delay).IsEqual(12); // el humo se retrasa lo mismo
             AssertThat(replay.Killer[^1].Value.Position).IsEqual(new Vector2(300, 0));
             AssertThat(replay.Victim[^1].Value.Position).IsEqual(new Vector2(0, 288));
             // Los disparos de la víctima llevan el mismo retraso; los de otros no aparecen.
