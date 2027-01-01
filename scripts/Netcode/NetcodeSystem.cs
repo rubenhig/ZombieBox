@@ -216,6 +216,9 @@ namespace ZombieBox.Netcode
         /// <summary>El dueño de algo y sus compañeros.</summary>
         private bool IsSide(int peer, int owner) => peer == owner || FindPlayer(peer) is { } p && FindPlayer(owner) is { } o && o.IsMate(p);
 
+        /// <summary>De quién se sabe todo sin tener que verlo: uno mismo y sus compañeros. Un cegado, solo lo suyo.</summary>
+        private bool KnowsAllOf(int peer, int owner) => peer == owner || IsSide(peer, owner) && Viewer(peer) is { } viewer && (viewer.PeerId == owner || !IsBlind(viewer));
+
         private Player FindPlayer(int id) => _players.GetNodeOrNull<Player>(id.ToString());
 
         // ---------------------------------------------------------------- Servidor
@@ -327,7 +330,7 @@ namespace ZombieBox.Netcode
             {
                 if (Watchers(peer) is not { Count: > 0 } watchers) continue;
                 Player viewer = watchers[0];
-                _projectiles.Reveal(peer, at => Knows(peer, watchers, at, 0), shooter => IsSide(peer, shooter) || FindPlayer(shooter) is { IsAlive: true } p && KnowsBody(peer, watchers, p.Position), b =>
+                _projectiles.Reveal(peer, at => Knows(peer, watchers, at, 0), shooter => KnowsAllOf(peer, shooter) || FindPlayer(shooter) is { IsAlive: true } p && KnowsBody(peer, watchers, p.Position), b =>
                     Send(peer, Message.Shot, w =>
                     {
                         w.Write(b.Id);
@@ -363,7 +366,7 @@ namespace ZombieBox.Netcode
         private void ThrowSmoke(Player player, PlayerCommand command)
         {
             Smoke smoke = Gadgets.Throw(player, command.Aim, command.Distance, Tick);
-            foreach (int peer in Listeners) if (IsSide(peer, player.PeerId)) TellSmoke(peer, smoke, smoke.From, peer == player.PeerId ? Math.Clamp(command.ViewTick, Tick - ProjectileSystem.MaxRewindTicks, Tick) : Tick);
+            foreach (int peer in Listeners) if (KnowsAllOf(peer, player.PeerId)) TellSmoke(peer, smoke, smoke.From, peer == player.PeerId ? Math.Clamp(command.ViewTick, Tick - ProjectileSystem.MaxRewindTicks, Tick) : Tick);
         }
 
         /// <summary>
@@ -393,7 +396,7 @@ namespace ZombieBox.Netcode
         }
 
         private bool KnowsThrower(int peer, List<Player> watchers, int owner) =>
-            IsSide(peer, owner) || FindPlayer(owner) is { IsAlive: true } thrower && KnowsBody(peer, watchers, thrower.Position);
+            KnowsAllOf(peer, owner) || FindPlayer(owner) is { IsAlive: true } thrower && KnowsBody(peer, watchers, thrower.Position);
 
         private void TellSmoke(int peer, Smoke s, Vector2 from, int start)
         {
@@ -678,6 +681,7 @@ namespace ZombieBox.Netcode
                             Id = reader.ReadUInt16(), Position = new Vector2(reader.ReadInt16(), reader.ReadInt16()), PopTick = reader.ReadInt32(),
                             From = new Vector2(reader.ReadInt16(), reader.ReadInt16()), StartTick = reader.ReadInt32(), Owner = reader.ReadBoolean() ? Multiplayer.GetUniqueId() : 0,
                         };
+                        if (smoke.Owner == 0 && smoke.StartTick < smoke.PopTick) _blindNews.Add((smoke.StartTick, smoke.From, 0, "humo"));
                         // Un aviso retrasado de la ronda anterior dejaría uno que el servidor ya no tiene.
                         if (!smoke.IsBefore(_gameState.RoundStart)) Gadgets.Add(smoke);
                         break;
@@ -711,6 +715,7 @@ namespace ZombieBox.Netcode
             Flashes.Forget(Tick);
             Sight.Blind.Forget(_renderTick);
             JudgeCameras();
+            JudgeBlindNews();
             PlaceRemotes(me);
             if (me != null) me.Controller.RivalsAt = RivalsSeenAt;
             for (int steps = ClockSteps(); steps > 0; steps--) Step(me);
@@ -815,6 +820,8 @@ namespace ZombieBox.Netcode
             var position = new Vector2(r.ReadSingle(), r.ReadSingle());
             float angle = r.ReadSingle();
             int weapon = r.ReadByte(), age = r.ReadUInt16(), life = r.ReadUInt16(), rewind = r.ReadByte();
+            if (shooter != 0 && shooter != Multiplayer.GetUniqueId() && FindPlayer(shooter) is { } other)
+                _blindNews.Add((tick + age, position - Vector2.FromAngle(angle) * other.Weapons.Weapons[weapon & 15].BulletSpeed / Engine.PhysicsTicksPerSecond * age, BodyReach + age * 8, "disparo"));
             // Un enemigo no lleva armas, y a veces no se sabe quién dispara: la lista es la misma en todos.
             if ((FindPlayer(shooter) ?? FindPlayer(Multiplayer.GetUniqueId())) is { } player)
                 _projectiles.Add(new ProjectileSystem.BulletNews(id, shooter, tick, weapon >> 4, position, angle, player.Weapons.Weapons[weapon & 15], age, life, rewind));

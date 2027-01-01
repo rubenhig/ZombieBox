@@ -233,7 +233,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 ### La regla de la cegadora
 
-**Ciega a quien la haya tenido en la mitad de delante en algún momento de los últimos 200 ms, a 350 px o menos y sin nada en medio al estallar** ([#143](https://github.com/rubenhig/ZombieBox/issues/143)). Un cegado solo ve hasta 170 px durante 1,2 s: ni lo que ven sus compañeros, ni a ellos. Lo decide el servidor, y lo que no debe ver no se le envía.
+**Ciega a quien la haya tenido en la mitad de delante en algún momento de los últimos 200 ms, a 350 px o menos y sin nada en medio al estallar** ([#143](https://github.com/rubenhig/ZombieBox/issues/143)). Un cegado solo ve hasta 170 px durante 1,2 s: ni lo que ven sus compañeros, ni a ellos, ni desde dónde lanzan o disparan. No ciega a los compañeros de quien la lanza, aunque se haya ido de la partida cuando estalle. Lo decide el servidor, y lo que no debe ver no se le envía.
 
 | Pregunta | Respuesta |
 |---|---|
@@ -267,7 +267,7 @@ Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala lle
 Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)): ve 320 px a la redonda durante 40 s, sin atravesar paredes ni humo. Una por jugador: la nueva apaga la anterior. En Último en pie es lo único que se puede usar en la preparación, y se apaga al caer su dueño y al acabar la ronda. Una cegadora la apaga 5 s, salvo que haya una pared o humo en medio (`CameraField.Blind`), y no dice a quién se la ha apagado.
 
 - **Son otros ojos del equipo.** Entra en la misma cuenta de `Sight`, sin adelantarse por el que mira, porque no se mueve. Sus ojos van en cada snapshot, así que el cliente puede comprobar que no recibe de más.
-- **Un rival solo sabe de la que ve.** Nunca de quién es ni cuándo se acaba, y su número es al azar: seguidos dirían cuántas se han puesto. En el aire solo la recibe quien la ve salir de la mano: con un trozo del vuelo se calcularía dónde está escondido quien la lanza.
+- **Un rival solo sabe de la que ve.** Nunca de quién es ni cuándo se acaba, y su número es al azar: seguidos dirían cuántas se han puesto. En el aire solo la recibe quien la ve salir de la mano: con un trozo del vuelo se calcularía dónde está escondido quien la lanza. Ese ya recibe dónde caerá, aunque no llegue a ver el sitio. Aceptado: con la dirección y el alcance se adivina igual, y por eso conviene no lanzarla delante de nadie.
 - **Pita a los rivales a menos de 220 px**, en un sitio aproximado si no la ven. Se rompe de un disparo, que la atraviesa: así la bala va igual en todas las pantallas.
 - **«Te vio su cámara»** sale si en los últimos 2,5 s la cámara enseñó a la víctima a quien la mató sin que él la viera.
 - **Aviso**: `CameraSystem.Sightings` da a quién ven mis cámaras y si ya está en pantalla. De ahí salen el sonido, la flecha del borde y, en 3D, la ventana pequeña.

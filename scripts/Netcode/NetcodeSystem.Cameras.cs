@@ -156,6 +156,7 @@ namespace ZombieBox.Netcode
             // Un aviso retrasado de la ronda anterior dejaría una que el servidor ya no tiene.
             if (tick < _gameState.RoundStart) return;
             Cameras.Tell(new SpyCamera { Id = id, Position = position, From = from, StartTick = start, OnTick = on }, news);
+            if (news.Owner != 0 && news.Owner != Multiplayer.GetUniqueId()) _blindNews.Add((tick, Vector2.Inf, 0, "cámara")); // de un compañero, nada
             if (news.Owner == 0 && news != CameraNews.Forget) _claims.Add((tick, tick < on ? from : position));
         }
 

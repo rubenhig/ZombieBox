@@ -115,7 +115,7 @@ public partial class FlashSystem : Node2D
     public Flash Throw(Player player, float aim, float distance, int tick)
     {
         Thrown++;
-        var flash = new Flash { Owner = player.PeerId, From = player.Position.Round(), StartTick = tick, Position = GadgetRules.Landing(Sight.Walls, player.Position, aim, distance), PopTick = tick + Flash.TotalTicks };
+        var flash = new Flash { Owner = player.PeerId, Team = player.Team, From = player.Position.Round(), StartTick = tick, Position = GadgetRules.Landing(Sight.Walls, player.Position, aim, distance), PopTick = tick + Flash.TotalTicks };
         _all.Add(flash);
         Launched?.Invoke(flash);
         return flash;

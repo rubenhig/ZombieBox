@@ -47,8 +47,7 @@ namespace ZombieBox.Netcode
             foreach (Flash f in Flashes.All.Where(f => f.PopTick == Tick))
             {
                 if (!f.Drowning(Sight.Smokes).Any()) Flashes.CamerasBlinded += Cameras.Field.Blind(f.Position, Flash.Radius, Sight, Tick);
-                Player owner = FindPlayer(f.Owner);
-                foreach (Player p in alive.Where(p => owner?.IsMate(p) != true && Flashes.Blinds(f, p.PeerId)))
+                foreach (Player p in alive.Where(p => !f.Spares(p.PeerId, p.Team) && Flashes.Blinds(f, p.PeerId)))
                 {
                     Sight.Blind.Set(p.PeerId, Tick, Tick + Flash.BlindTicks);
                     Flashes.BlindedCount++;
@@ -59,7 +58,7 @@ namespace ZombieBox.Netcode
         private void ThrowFlash(Player player, PlayerCommand command)
         {
             Flash flash = Flashes.Throw(player, command.Aim, command.Distance, Tick);
-            foreach (int peer in Listeners) if (IsSide(peer, player.PeerId)) TellFlash(peer, flash, flash.From, flash.StartTick);
+            foreach (int peer in Listeners) if (KnowsAllOf(peer, player.PeerId)) TellFlash(peer, flash, flash.From, flash.StartTick);
         }
 
         private void TellFlash(int peer, Flash f, Vector2 from, int start)
@@ -73,7 +72,7 @@ namespace ZombieBox.Netcode
                 w.Write((short)from.X);
                 w.Write((short)from.Y);
                 w.Write(start);
-                w.Write((byte)(f.Owner == peer ? 2 : IsSide(peer, f.Owner) ? 1 : 0));
+                w.Write((byte)(f.Owner == peer ? 2 : FindPlayer(peer) is { } p && f.Spares(peer, p.Team) ? 1 : 0));
             });
         }
 
@@ -97,6 +96,7 @@ namespace ZombieBox.Netcode
             var flash = new Flash { Position = new Vector2(r.ReadInt16(), r.ReadInt16()), PopTick = r.ReadInt32(), From = new Vector2(r.ReadInt16(), r.ReadInt16()), StartTick = r.ReadInt32() };
             byte side = r.ReadByte();
             (flash.IsMine, flash.IsMates) = (side == 2, side == 1);
+            if (!flash.IsMine && flash.StartTick < flash.LandTick) _blindNews.Add((flash.StartTick, flash.From, 0, "cegadora"));
             // Un aviso retrasado de la ronda anterior no cuenta.
             if (!flash.IsBefore(_gameState.RoundStart)) Flashes.Add(flash, Tick);
         }
@@ -135,6 +135,34 @@ namespace ZombieBox.Netcode
                 Stats.Leaks++;
                 GD.Print($"FUGA cegado tick={tick} a {distance:F0} px");
             }
+        }
+
+        /// <summary>Cliente: desde dónde se ha lanzado o disparado lo que ha ido llegando, y en qué tick se contó.</summary>
+        private readonly List<(int Tick, Vector2 At, float Margin, string What)> _blindNews = new();
+
+        /// <summary>Cliente: estando cegado, tampoco se puede saber desde dónde lanzan o disparan los compañeros.</summary>
+        private void JudgeBlindNews()
+        {
+            foreach (var news in _blindNews.ToList())
+            {
+                if (_latestSnapshot < news.Tick) continue;
+                _blindNews.Remove(news);
+                // En el tick en que estalla, lo que ya se había contado valía: hace falta estarlo desde antes.
+                if (ViewedId != Multiplayer.GetUniqueId() || !BlindAt(news.Tick - 1, out _) || !BlindAt(news.Tick, out Vector2 eyes)) continue;
+                Stats.BlindNews++;
+                float distance = news.At.DistanceTo(eyes);
+                if (distance <= GameSettings.Current.VisionNear + news.Margin + 2) continue; // 2, por el redondeo
+                Stats.Leaks++;
+                GD.Print($"FUGA cegado: {news.What} tick={news.Tick} a {distance:F0} px");
+            }
+        }
+
+        private bool BlindAt(int tick, out Vector2 position)
+        {
+            position = default;
+            if (!_eyesAt.TryGet((uint)tick, out List<Eyes> eyes) || eyes.Count == 0 || !eyes.All(e => e.Blind)) return false;
+            position = eyes[0].Position;
+            return true;
         }
 
         private void StepFlashes(Player me)

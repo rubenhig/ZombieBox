@@ -415,7 +415,7 @@ public partial class IntegrationProbe : Node
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
-        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}");
+        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}, lanzamientos y disparos {Session.Netcode.Stats.BlindNews}");
         CheckGadgetsAreSecret();
     }
 

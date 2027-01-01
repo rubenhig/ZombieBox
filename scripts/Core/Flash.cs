@@ -16,6 +16,8 @@ public class Flash
     public const int TotalTicks = GadgetRules.FlightTicks + FuseTicks;
 
     public int Owner;
+    /// <summary>Servidor: el equipo de quien la lanzó, que puede haberse ido cuando estalle. 0 si no hay equipos.</summary>
+    public int Team;
     /// <summary>Cliente: es mía o de un compañero. Las de los compañeros no ciegan.</summary>
     public bool IsMine, IsMates;
     public Vector2 From, Position;
@@ -29,6 +31,9 @@ public class Flash
 
     /// <summary>Es de una ronda anterior (ver Smoke.IsBefore).</summary>
     public bool IsBefore(int roundStart) => PopTick - TotalTicks <= roundStart;
+
+    /// <summary>No ciega a los compañeros de quien la lanzó. A él, sí.</summary>
+    public bool Spares(int id, int team) => id != Owner && Team != 0 && team == Team;
 
     public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));
     /// <summary>De 0 a 1, cuánto lleva de vuelo.</summary>
