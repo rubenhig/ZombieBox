@@ -172,6 +172,11 @@ public class TrickFilm
         await Until("cegado con gente cerca", () => Flashes.Blindness.Strength == 1 && _blindFrames > before + 5, 30, must: false);
         await Shot("cegadora-9-cegado-en-pelea");
         await Until("cegado un buen rato", () => _blindFrames > 250, 60, must: false);
+        await Finish();
+    }
+
+    private async Task Finish()
+    {
         Offscreen.Idle = false;
         GD.Print($"TRICKS cegado {_blindFrames} frames; dibujado de más: {(_seenBlind.Count == 0 ? "nada" : string.Join(", ", _seenBlind.Take(6)))}; fugas {Session.Netcode.Stats.Leaks}");
         await Task.WhenAll(_saving);
@@ -200,8 +205,18 @@ public class TrickFilm
         Session.GameState.FlagsSeen = new Vector4(cell.X, cell.Y, cell.X, cell.Y);
         await Seconds(0.3);
         await Shot("equipo-2-por-donde-anda-la-bandera");
-        Offscreen.Idle = false;
-        await Task.WhenAll(_saving);
+        // Con la mía a los pies. Dónde está cada compañero sí lo sabe este ordenador: es aquí donde se podría escapar.
+        for (int n = 0; n < 3; n++)
+        {
+            _state.Distance = 120;
+            int before = _blindFrames;
+            await Until("no queda ninguna", () => Flashes.Blindness.Strength == 0 && !Flashes.Flights.Any(), 10);
+            await Throw(1, () => Flashes.All.Any(f => f.IsMine && f.PopTick > Tick));
+            await Until("me ciega", () => Flashes.Blindness.Strength == 1 && _blindFrames > before + 5, 5, must: false);
+            if (n == 0) await Shot("equipo-3-cegado");
+        }
+        await Until("se pasa", () => Flashes.Blindness.Strength == 0, 5);
+        await Finish();
     }
 
     private static SpyCamera Fake(int id, Vector2 at) => new() { Id = id, Position = at, From = at };
