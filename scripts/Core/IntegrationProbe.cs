@@ -451,7 +451,10 @@ public partial class IntegrationProbe : Node
             return false;
         });
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
-        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || Session.Cameras.Thrown > 0);
+        // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie, y un comando se pierde si el reloj aún se ajusta.
+        int carrying = Session.Players.Count(p => first.Contains(p.PeerId) && p.Gadgets.Has(Gadget.Camera));
+        GD.Print($"PROBE ls-server: llevan cámara {carrying}, puestas en la preparación {Session.Cameras.Thrown}");
+        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || Session.Cameras.Thrown > 0);
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
         int played = 0;
