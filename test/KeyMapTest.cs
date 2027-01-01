@@ -45,10 +45,10 @@ namespace ZombieBox.Test
             {
                 Keyboard.IsEuropean = european;
                 AssertThat(Same(KeyMap.Default.Moved(-1), KeyMap.Default)).IsTrue();
-                // Manda la F, que es la más a la derecha de su fila.
-                AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(european ? 8 : 7);
+                // Mandan la T o la F, según la forma del teclado.
+                AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(7);
                 AssertThat(KeyMap.LeftHanded.Moved(99).Offset).IsEqual(european ? 3 : 2);
-                AssertThat(KeyMap.LeftHanded.Moved(-99).Offset).IsEqual(-5);
+                AssertThat(KeyMap.LeftHanded.Moved(-99).Offset).IsEqual(-4);
             }
         }
 
@@ -57,7 +57,7 @@ namespace ZombieBox.Test
         {
             KeyMap map = KeyMap.LeftHanded;
             AssertThat(Moving(map)).IsEqual("I J K L");
-            AssertThat(Keys(map, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2")).IsEqual("O U Y H Key9 Key8");
+            AssertThat(Keys(map, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2", "mark")).IsEqual("O U Y H Key9 Key8 T");
             AssertThat(Keys(map, "walk", "scoreboard")).IsEqual("Semicolon Backspace");
             AssertThat(map.ActionOf(Key.G)).IsNull();
             AssertThat(map.ActionOf(Key.Space) ?? KeyMap.Default.ActionOf(Key.Space)).IsNull(); // ya no dispara: queda libre

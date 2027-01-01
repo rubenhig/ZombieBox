@@ -86,6 +86,8 @@ public class DominationMode : ObjectiveMode
 
     private void SetOwner(int zone, int team) => State.ZoneOwners = State.ZoneOwners & ~(3 << zone * 2) | team << zone * 2;
 
+    public override IEnumerable<MarkSpot> MarkSpots(Player by) => base.MarkSpots(by).Concat(Spots.Select((s, z) => new MarkSpot(s, Radius, MarkKind.Goal, $"zona {Names[z]}")));
+
     public override EventGoal? GoalFor(Player bot)
     {
         // Cada uno a la que menos compañeros tengan cerca, de las que no son suyas; y si lo son, a defender.

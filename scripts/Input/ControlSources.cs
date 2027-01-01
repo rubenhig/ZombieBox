@@ -19,6 +19,8 @@ public struct ControlState
     public bool Tapped;
     /// <summary>Mantiene pulsado el botón de usar lo que tiene delante.</summary>
     public bool Interact;
+    /// <summary>Marca para su equipo: un toque (Here) o un mensaje de la rueda, y en qué sitio del mapa.</summary>
+    public (MarkKind Kind, Vector2 Place)? Mark;
 }
 
 /// <summary>Origen de los controles. Un mando o un bot solo tienen que implementar esto.</summary>
@@ -35,6 +37,8 @@ public class KeyboardMouseControls : IControlSource
 {
     /// <summary>Menos que esto es un toque, no una intención de lanzar: 0,15 s.</summary>
     private const int TapTicks = 9;
+
+    public MarkGesture Marks { get; } = new();
 
     private int _holding, _heldTicks;
     private bool _untilReleased, _walkPressed, _walking;
@@ -61,6 +65,8 @@ public class KeyboardMouseControls : IControlSource
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
         ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
+        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), player.GetViewport().GetMousePosition(), player.GetGlobalMousePosition());
+        if (Marks.Wheel != null) state.Aim = Vector2.Zero; // el ratón elige el mensaje: se sigue apuntando a donde estaba
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;
     }

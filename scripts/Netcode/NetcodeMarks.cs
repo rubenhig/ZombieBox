@@ -1,0 +1,110 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace ZombieBox.Netcode
+{
+    /// <summary>
+    /// Las marcas por la red. El cliente dice dónde ha tocado o qué mensaje ha elegido; qué hay ahí lo decide
+    /// el servidor con lo que ese jugador ve, y solo lo cuenta a los suyos.
+    /// </summary>
+    public partial class NetcodeSystem
+    {
+        /// <summary>Una marca de mi equipo, o mía.</summary>
+        public event Action<Mark> MarkShown;
+        /// <summary>Servidor: lo que se puede señalar en este modo y el tamaño del mapa.</summary>
+        public Func<Player, IEnumerable<MarkSpot>> MarkSpots { get; set; } = _ => Array.Empty<MarkSpot>();
+        public Func<Rect2?> MapBounds { get; set; } = () => null;
+        /// <summary>Servidor: marcas aceptadas y rechazadas, para las pruebas.</summary>
+        public int MarksPlaced { get; private set; }
+        public int MarksRefused { get; private set; }
+
+        private readonly Dictionary<int, MarkLimit> _markLimits = new();
+
+        /// <summary>El jugador de esta pantalla quiere marcar.</summary>
+        public void AskMark(MarkKind kind, Vector2 at)
+        {
+            if (_isServer)
+            {
+                PlaceMark(Multiplayer.GetUniqueId(), kind, at, Tick);
+                return;
+            }
+            Send(1, Message.Mark, w =>
+            {
+                w.Write((byte)kind);
+                w.Write(at.X);
+                w.Write(at.Y);
+                w.Write(_renderTick);
+            });
+        }
+
+        private void ReceiveMarkRequest(int from, byte[] data)
+        {
+            if (data.Length != 1 + 1 + 4 + 4 + 4) return;
+            using var r = new BinaryReader(new MemoryStream(data, 1, data.Length - 1));
+            PlaceMark(from, (MarkKind)r.ReadByte(), new Vector2(r.ReadSingle(), r.ReadSingle()), r.ReadInt32());
+        }
+
+        private void PlaceMark(int id, MarkKind kind, Vector2 at, int viewTick)
+        {
+            if (!Playing || FindPlayer(id) is not { } author || author.IsQueuedForDeletion() || !MarkRules.CanMark(author)) return;
+            if (!MarkRules.CanAsk(kind) || !MarkRules.IsInside(at, MapBounds())) { MarksRefused++; return; }
+            if (!_markLimits.TryGetValue(id, out MarkLimit limit)) _markLimits[id] = limit = new MarkLimit();
+            if (!limit.Take(Tick)) { MarksRefused++; return; }
+
+            string what = "";
+            if (kind == MarkKind.Here) (kind, at, what) = MarkRules.Pointed(at, RivalsOnScreen(id, viewTick), MarkSpots(author).Concat(OwnGadgets(id)));
+            MarksPlaced++;
+            var mark = new Mark(id, kind, at.Round(), Tick, what);
+            foreach (int peer in Listeners)
+            {
+                if (!IsSide(peer, id)) continue;
+                if (_bots.TryGetValue(peer, out BotControls bot) && peer != id) bot.Called(mark);
+                Send(peer, Message.Mark, w =>
+                {
+                    w.Write(mark.Author);
+                    w.Write((byte)mark.Kind);
+                    w.Write((short)mark.Position.X);
+                    w.Write((short)mark.Position.Y);
+                    w.Write(mark.Born);
+                    w.Write(mark.What);
+                });
+            }
+            // Quien juega en el propio servidor no recibe paquetes.
+            int me = Multiplayer.GetUniqueId();
+            if (!_queues.ContainsKey(me) && FindPlayer(me) != null && IsSide(me, id)) MarkShown?.Invoke(mark);
+        }
+
+        /// <summary>
+        /// Los rivales que tenía en pantalla en ese tick, por sus ojos o los de un compañero, y dónde. Cuentan
+        /// solo los que ya se le habían enviado y veía de verdad: no los que están a punto de asomar.
+        /// </summary>
+        private List<(Vector2 Position, float Radius)> RivalsOnScreen(int id, int viewTick)
+        {
+            int tick = Math.Clamp(viewTick, Tick - ProjectileSystem.MaxRewindTicks, Tick);
+            List<Eyes> eyes = Watchers(id).Select(p => EyesOf(id, p)).ToList();
+            bool Sees(Vector2 at, float radius) => eyes.Any(e => Sight.Clarity(tick, e, at, radius) > MarkRules.ClearEnough);
+            bool Knew(int rival) => !_sent.TryGetValue(id, out var sent) || sent.TryGet((uint)Math.Max(0, tick), out var seen) && seen.Contains(rival);
+            return _projectiles.BodiesAt(id, tick, Knew).Where(b => Sees(b.Position, b.Radius)).ToList();
+        }
+
+        private IEnumerable<MarkSpot> OwnGadgets(int id) => Gadgets.Smokes.Where(s => s.Owner == id && Tick >= s.PopTick)
+            .Select(s => new MarkSpot(s.Position, s.RadiusAt(Tick) / 2, MarkKind.Gadget, GadgetInfo.Title(Gadget.Smoke)));
+
+        private void ReceiveMark(BinaryReader r, Player me)
+        {
+            var mark = new Mark(r.ReadInt32(), (MarkKind)r.ReadByte(), new Vector2(r.ReadInt16(), r.ReadInt16()), r.ReadInt32(), r.ReadString());
+            if (me != null && FindPlayer(mark.Author) is { } author && author != me && !me.IsMate(author))
+            {
+                Stats.Leaks++;
+                GD.Print($"FUGA de marca de un rival: {mark}");
+            }
+            // Una retrasada de la ronda anterior ya no dice nada.
+            if (mark.Born < _gameState.RoundStart) return;
+            if (me?.Input.Controls is BotControls bot && mark.Author != me.PeerId) bot.Called(mark);
+            MarkShown?.Invoke(mark);
+        }
+    }
+}

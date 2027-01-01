@@ -337,6 +337,8 @@ public partial class IntegrationProbe : Node
         Player mate = Session.Players.First(p => p.IsMate(A(1)));
         Check("solo se daña al rival", !Session.Mode.CanHit(A(1).PeerId, mate) && Session.Mode.CanHit(A(1).PeerId, A(2)));
         await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
+        GD.Print($"MARCAS servidor puestas={Session.Netcode.MarksPlaced} rechazadas={Session.Netcode.MarksRefused}");
+        Check("se marca y se frena a quien abusa", Session.Netcode.MarksPlaced > 0 && Session.Netcode.MarksRefused > 0);
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
@@ -348,7 +350,16 @@ public partial class IntegrationProbe : Node
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Me.Team != 0);
         // El compañero se ve siempre, esté donde esté y mire a donde mire.
         await Until("veo a mis compañeros", () => Session.Players.Where(p => p.IsMate(Me) && p.IsAlive).ToList() is { Count: > 0 } mates && mates.All(p => p.Visible && p.Visuals.Clarity == 1), 5);
-        await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
+        var marks = new MarkProbe(Session);
+        await Until("acaba la partida", () =>
+        {
+            if (State == GameState.Playing) marks.Step();
+            return State == GameState.GameOver;
+        }, MatchTimeout);
+        GD.Print($"MARCAS {marks}");
+        Check("las marcas llegan a los míos y a nadie más", marks.Mine > 0 && marks.Mates > 0 && marks.Rivals == 0);
+        Check("nadie pasa de tres marcas en cinco segundos", marks.MostAtOnce <= MarkLimit.Most);
+        Check("los muertos no marcan y nadie elige qué hay bajo su marca", marks.Forged == 0);
         await Seconds(1);
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado

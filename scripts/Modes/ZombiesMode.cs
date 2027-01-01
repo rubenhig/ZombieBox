@@ -122,6 +122,9 @@ public class ZombiesMode : GameMode
     public override float SightOf(Player player) => Event?.SightOf(player) ?? 0;
     public override bool CanFire(Player player, int tick) => Event?.CanFire(player) ?? true;
     /// <summary>Para los bots: lo que pide el evento, o null.</summary>
+    public override System.Collections.Generic.IEnumerable<MarkSpot> MarkSpots(Player by) => base.MarkSpots(by).Concat(_stations.Where(s => Shop.IsActive(s, State.Doors, State.BoxSpot))
+        .Select(s => new MarkSpot(s.Center, s.Area.Size.Length() / 2 + 20, MarkKind.Goal, Shop.NameOf(s))));
+
     public override EventGoal? GoalFor(Player bot) => bot.Standing ? Event?.GoalFor(bot) : null;
 
     public override (string Title, string Rule, bool Big) Banner(int tick, Player me)

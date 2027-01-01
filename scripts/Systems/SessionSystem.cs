@@ -25,6 +25,7 @@ public partial class SessionSystem : Node
     public EnemySystem Enemies { get; private set; }
     public BarrelSystem Barrels { get; private set; }
     public GadgetSystem Gadgets { get; private set; }
+    public MarkSystem Marks { get; private set; }
     public ReplayView Replay { get; private set; }
 
     public SoundSystem Sound { get; private set; }
@@ -91,6 +92,12 @@ public partial class SessionSystem : Node
         GetNode("World").AddChild(Gadgets);
         GetNode("World").AddChild(Barrels); // después del humo: se dibujan encima
         Netcode.Gadgets = Gadgets;
+        Marks = new MarkSystem { Name = "Marks", ViewTick = () => Netcode.ViewTick, FindPlayer = id => FindPlayer(id), LocalPlayer = () => LocalPlayer, Sound = name => Sound.Play(name) };
+        AddChild(Marks);
+        GetNode("World").AddChild(new MarkOverlay { Name = "MarkOverlay", Marks = Marks });
+        Netcode.MarkShown += Marks.Add;
+        Netcode.MarkSpots = player => Mode.MarkSpots(player);
+        Netcode.MapBounds = () => Level?.Bounds;
         _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
@@ -222,6 +229,7 @@ public partial class SessionSystem : Node
         Enemies.Configure(Level);
         Netcode.MatesBlock = _projectiles.MatesBlock = Mode.MatesBlock;
         Netcode.Loaded = true;
+        Marks.Clear();
         Gadgets.Clear();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
@@ -682,6 +690,7 @@ public partial class SessionSystem : Node
         if (state == global::GameState.Playing)
         {
             _effects.Clear();
+            Marks.Clear();
             EarnedNow.Clear();
         }
         if (state == global::GameState.GameOver && LocalPlayer is { } me)
@@ -697,6 +706,7 @@ public partial class SessionSystem : Node
     {
         Replay.Stop();
         _effects.Clear();
+        Marks.Clear();
         if (_gameState.CurrentState == global::GameState.Playing) Sound.Play("match_start");
         if (!NetworkUtils.IsServer()) Netcode.ResetForMatch();
     }
@@ -732,6 +742,7 @@ public partial class SessionSystem : Node
         player.Controller.CanUse = (gadget, tick) => Mode?.CanUse(gadget, tick) ?? true;
         player.Input.Tapped += slot => _hud.ShowMessage($"Mantén {KeyMap.Hint($"gadget_{slot}")} para apuntar y suelta para lanzar");
         player.Input.TooSoon += () => _hud.ShowMessage("En la preparación todavía no se puede lanzar");
+        player.Input.Marked += (kind, place) => { if (MarkRules.CanMark(player)) Netcode.AskMark(kind, Level?.Bounds is { } map ? place.Clamp(map.Position, map.End - Vector2.One) : place); };
         _effects.Watch(player);
         player.Visuals.Stepped += () => { if (!Footsteps.AreQuiet(player.Velocity.Length())) Sound.PlayAt("step", player.Position); };
         int last = player.Health;

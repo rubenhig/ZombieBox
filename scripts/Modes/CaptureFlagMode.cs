@@ -102,6 +102,10 @@ public class CaptureFlagMode : ObjectiveMode
         return Holder(3 - me.Team) is { } mate ? new Notice($"{mate.DisplayName} lleva la bandera: ayúdale", false) : default;
     }
 
+    /// <summary>La que alguien lleva no: no todos saben dónde está.</summary>
+    public override System.Collections.Generic.IEnumerable<MarkSpot> MarkSpots(Player by) => base.MarkSpots(by).Concat(new[] { 1, 2 }.Where(t => State.FlagHolders[t - 1] == 0)
+        .Select(t => new MarkSpot(Spot(t), Touch, MarkKind.Goal, t == by.Team ? "nuestra bandera" : "su bandera")));
+
     public override EventGoal? GoalFor(Player bot)
     {
         int rival = 3 - bot.Team;

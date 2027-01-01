@@ -74,8 +74,8 @@ public class BotControls : IControlSource
         else TestGadget(player, ref state);
         if (LaunchOptions.BotPush) return state;
         if (_peaceful) return state;
-        if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && !JoinEvent(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
-        else if (session?.Mode is ObjectiveMode objective && player.IsAlive) JoinEvent(player, objective, ref state);
+        if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && !AnswerCall(player, session, ref state) && !JoinEvent(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
+        else if (session?.Mode is TeamDeathmatchMode teams && player.IsAlive && !AnswerCall(player, session, ref state) && teams is ObjectiveMode) JoinEvent(player, teams, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
         if (state.Fire && session?.Barrels.All.FirstOrDefault(b => !b.Broken && b.Position.DistanceTo(_lastSeen) < 110) is { } barrel
             && barrel.Position.DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Position - player.Position;
@@ -89,6 +89,38 @@ public class BotControls : IControlSource
         _goingInside = outside;
         if (outside) state.Move = Patrol(player, session.GameState.BoxCenter);
         return state;
+    }
+
+    private const float CallReach = 900;
+    private Mark? _call;
+    private int _callUntil;
+
+    /// <summary>Un compañero ha marcado algo: si le pilla cerca y no tiene a nadie delante, va o mira.</summary>
+    public void Called(Mark mark)
+    {
+        if (mark.Kind == MarkKind.Coming) return; // ya va él
+        (_call, _callUntil) = (mark, _tick + Mark.LifeTicks);
+        _path.Clear();
+    }
+
+    private bool AnswerCall(Player player, SessionSystem session, ref ControlState state)
+    {
+        if (_call is not { } call) return false;
+        float distance = player.Position.DistanceTo(call.Position);
+        Vector2I flags = session.GameState.FlagHolders;
+        // Al llegar lo da por visto. Quien lleva una bandera tiene algo mejor que hacer.
+        if (_tick > _callUntil || distance > CallReach || distance < 70 || !player.Standing || flags.X == player.PeerId || flags.Y == player.PeerId)
+        {
+            _call = null;
+            _path.Clear();
+            return false;
+        }
+        if (_seenSince >= 0) return false;
+        state.Aim = call.Position - player.Position;
+        // A un peligro no se acerca: lo vigila.
+        if (call.Kind == MarkKind.Danger) return false;
+        state.Move = Patrol(player, call.Position);
+        return true;
     }
 
     private Station _errand;

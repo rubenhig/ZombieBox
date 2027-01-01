@@ -120,6 +120,17 @@ namespace ZombieBox.Netcode
             foreach (var enemy in _enemyTracks.At(tick - NetcodeSystem.EnemyExtraDelay)) yield return enemy;
         }
 
+        /// <summary>Servidor: rivales y enemigos donde se les veía en un tick reciente, contando a los caídos.</summary>
+        /// <param name="knew">Si a este jugador se le envió ese rival en ese tick.</param>
+        public IEnumerable<(Vector2 Position, float Radius)> BodiesAt(int peer, int tick, Func<int, bool> knew)
+        {
+            Player me = _players.GetNodeOrNull<Player>(peer.ToString());
+            foreach (Player p in _players.GetChildren().OfType<Player>())
+                if (p.PeerId != peer && p.IsAlive && me?.IsMate(p) != true && !p.IsQueuedForDeletion() && knew(p.PeerId) && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
+                    yield return (position, PlayerRadius);
+            foreach (var enemy in _enemyTracks.At(tick - NetcodeSystem.EnemyExtraDelay)) yield return enemy;
+        }
+
         public void ForgetPlayer(int id) => _playerHistory.Remove(id);
 
         private static RemoteHistory Get(Dictionary<int, RemoteHistory> all, int id)

@@ -96,6 +96,9 @@ public abstract class GameMode
     public virtual bool OneLife => false;
     /// <summary>A dónde tendría que ir un bot, o null si le da igual.</summary>
     public virtual EventGoal? GoalFor(Player bot) => null;
+    /// <summary>Lo que alguien puede señalar a los suyos. Solo lo que todos ellos ya saben que está ahí.</summary>
+    public virtual System.Collections.Generic.IEnumerable<MarkSpot> MarkSpots(Player by) =>
+        Session.Players.Where(p => p.Downed && p.IsMate(by)).Select(p => new MarkSpot(p.Position, 50, MarkKind.Fallen, p.DisplayName));
     public virtual Notice Notice(int tick, Player me) => default;
 
     /// <summary>Segundos que quedan, o -1 si el modo no tiene límite.</summary>

@@ -33,6 +33,8 @@ public class KeyMap
         new("interact", "Usar o reanimar", "Usar", Key.E, Key.U),
         new("gadget_1", "Primer aparato", "Aparato 1", Key.Q, Key.O),
         new("gadget_2", "Segundo aparato", "Aparato 2", Key.F, Key.H),
+        // Está en el centro del espejo: para zurdos es la misma.
+        new("mark", "Marcar para tu equipo", "Marcar", Key.T, Key.T),
         new("weapon_1", "Primera arma", "Arma 1", Key.Key1, Key.Key9),
         new("weapon_2", "Segunda arma", "Arma 2", Key.Key2, Key.Key8),
         new("scoreboard", "Marcador", "Marcador", Key.Tab, Near: Key.Backspace),
