@@ -1,4 +1,6 @@
 using Godot;
+using System.Linq;
+using ZombieBox.Netcode;
 using System.IO;
 using System.Threading.Tasks;
 
@@ -21,6 +23,13 @@ public class ReplayShots
         while (Time.GetTicksMsec() / 1000.0 < end && taken < 4)
         {
             await Frame();
+            // Fuera de las partidas por rondas no llega ninguna: se monta una inventada, sin esperar a caer.
+            if (Session is { Level: not null, LocalPlayer: { } me } && Session.GameState.CurrentState == GameState.Playing && Session.Mode is not LastStandingMode && !Session.Replay.Playing)
+            {
+                if (taken == 0) await Seconds(1.5);
+                before = Cost();
+                Session.Replay.Play(Staged(me, taken), Session.Level, Session.Players.FirstOrDefault(p => p != me) ?? me, me);
+            }
             if (Session?.Replay is not { Playing: true } replay) { if (Session?.Viewed != null) before = Cost(); continue; }
             taken++;
             GD.Print($"REPLAY {taken} antes: {before}");
@@ -42,6 +51,34 @@ public class ReplayShots
         }
         GD.Print($"REPLAY {taken} repeticiones");
         if (taken == 0) throw new System.Exception("no ha salido ninguna repetición");
+    }
+
+    /// <summary>Uno cruza por delante de otro, que lo tumba al tercer tiro. Cada vez, en otro sitio del mapa.</summary>
+    private Replay Staged(Player me, int which)
+    {
+        VisibilityMap map = Session.Level.Visibility;
+        var random = new System.Random(11 + which);
+        Vector2 size = Session.Level.Bounds?.Size ?? new Vector2(1920, 1080);
+        bool Free(Vector2 p) => !map.IsInsideWall(p, 30);
+        Vector2 from, to, run;
+        do
+        {
+            from = new Vector2(random.Next(200, (int)size.X - 200), random.Next(200, (int)size.Y - 200));
+            to = from + Vector2.FromAngle((float)random.NextDouble() * Mathf.Tau) * random.Next(230, 430);
+            run = Vector2.FromAngle((to - from).Angle() + Mathf.Pi / 2) * 260;
+        }
+        while (!Free(from) || !Free(to) || !map.LineOfSight(from, to) || !Free(to - run) || map.LineOfSight(from, to - run));
+        var replay = new Replay { KillerId = 2, VictimId = me.PeerId };
+        for (int i = 0; i < Replay.Samples; i++)
+        {
+            Vector2 victim = to - run * (1 - i / (Replay.Samples - 1f));
+            replay.Killer[i] = (from, Mathf.LerpAngle((to - run - from).Angle(), (to - from).Angle(), i / (Replay.Samples - 1f)));
+            replay.Victim[i] = (victim, run.Angle());
+        }
+        foreach (int tick in new[] { 118, 130, 142 }) replay.Shots.Add(new ReplayShot(tick, true, from, (Replay.At(replay.Victim, tick + 8).Value.Position - from).Angle(), 0));
+        replay.Blocks.Add(new ReplayBlock(new Rect2(from + (to - from).Orthogonal().Normalized() * 90 - Vector2.One * 20, Vector2.One * 40), true, 0, 255));
+        if (which == 2) (replay.BlastAt, replay.BlastRadius) = (to + new Vector2(50, 20), 170);
+        return replay;
     }
 
     private static string Cost() => $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} dibujos, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} triángulos";
