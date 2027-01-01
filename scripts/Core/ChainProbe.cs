@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
 /// <summary>Pruebas de lo más alocado de Zombies. Las usa tools/chain.sh.</summary>
@@ -22,39 +23,90 @@ public partial class IntegrationProbe
                     if (at + Vector2.FromAngle(i * Mathf.Tau / (ring * 6)) * ring * 48 is var p && !Session.Level.Visibility.IsInsideWall(p, 24) && Session.Level.Visibility.LineOfSight(at, p)) spots.Add(p);
             for (int i = 0; i < crowd; i++) Session.SpawnEnemy(spots[i], kind(i));
         }
-        (double Average, double Worst) Measured()
+        // El tiempo de CPU de cada tick entero, enemigos incluidos: así no cuenta lo que hagan otros programas.
+        var ticks = new List<double>();
+        double began = 0;
+        AddChild(new TickMark { Mark = () => began = CpuMs(), ProcessPhysicsPriority = -10000 });
+        AddChild(new TickMark { Mark = () => ticks.Add(CpuMs() - began), ProcessPhysicsPriority = 10000 });
+        string Measured()
         {
-            var s = Session.Netcode.Stats;
-            return (s.TickMsSum / Math.Max(1, s.Ticks), s.TickMsMax);
+            var sorted = ticks.OrderDescending().ToList();
+            ticks.Clear();
+            return $"media {sorted.Average():0.00}, peores {string.Join(" ", sorted.Take(4).Select(t => t.ToString("0.0")))} ms";
         }
-        void Restart() => (Session.Netcode.Stats.TickMsSum, Session.Netcode.Stats.TickMsMax, Session.Netcode.Stats.Ticks) = (0, 0, 0);
 
-        Crowd(middle, i => i % 2 == 0 ? EnemyKind.Bomber : EnemyKind.Tank);
-        await Seconds(0.3);
-        Restart();
-        await Seconds(0.3);
-        var quiet = Measured();
-        int before = Me.Points;
-        Restart();
-        Session.Barrels.Damage(Session.Barrels.All.First(b => b.Position == middle), Barrel.MaxHealth, Session.Netcode.Tick, Me.PeerId);
-        await Seconds(4);
-        var chain = Measured();
-        GD.Print($"CADENA x{Session.Chains.Longest}, puntos {Me.Points - before}, ticks sin explosiones {quiet.Average:0.00}/{quiet.Worst:0.0} ms, con la cadena {chain.Average:0.00}/{chain.Worst:0.0} ms (media/máximo)");
-        Check("la cadena es larga", Session.Chains.Longest >= 15);
-        Check("da puntos a quien la empezó", Me.Points - before >= ChainReactions.Bonus(15));
+        // Dos veces: en la primera, .NET aún está compilando lo que no se había usado.
+        for (int round = 1; round <= 2; round++)
+        {
+            Session.Barrels.Restore();
+            foreach (Player p in Session.Players) p.Respawn(Session.Mode.SpawnPosition(p), 60 * 60);
+            Crowd(middle, i => i % 2 == 0 ? EnemyKind.Bomber : EnemyKind.Tank);
+            await Seconds(0.3);
+            ticks.Clear();
+            await Seconds(0.3);
+            string quiet = Measured();
+            int before = Me.Points;
+            Session.Barrels.Damage(Session.Barrels.All.First(b => b.Position == middle), Barrel.MaxHealth, Session.Netcode.Tick, Me.PeerId);
+            await Seconds(3);
+            GD.Print($"CADENA x{Session.Chains.Longest}, puntos {Me.Points - before}. Ticks antes: {quiet}. Con la cadena: {Measured()}");
+            Check("la cadena es larga", Session.Chains.Longest >= 15);
+            Check("da puntos a quien la empezó", Me.Points - before >= ChainReactions.Bonus(15));
+        }
 
         foreach (Player p in Session.Players) p.Respawn(Session.Mode.SpawnPosition(p), 60 * 60);
         Vector2 at = Session.Mode.SpawnPosition(Me);
         Crowd(at, _ => EnemyKind.Walker);
-        Restart();
+        await Seconds(0.2);
+        ticks.Clear();
         Doll doll = Session.Dolls.Throw(Me, Session.Level, Mathf.Pi / 2, 200, Session.Netcode.Tick, Session.Netcode.Tick);
         await Until("el muñeco está a punto de explotar", () => Session.Netcode.Tick >= doll.EndTick - 20, 15);
         int around = Session.Enemies.All.Count(e => e.Position.DistanceTo(doll.Position) < Doll.Radius), alive = Session.Enemies.All.Count();
         await Until("explota", () => Session.Dolls.All.Count == 0);
         await Seconds(0.3);
-        var song = Measured();
-        GD.Print($"MUÑECO con {around} de {alive} alrededor, quedan {Session.Enemies.All.Count()}, ticks {song.Average:0.00}/{song.Worst:0.0} ms");
+        GD.Print($"MUÑECO con {around} de {alive} alrededor, quedan {Session.Enemies.All.Count()}, ticks: {Measured()}");
         Check("los atrae", around >= 10 || alive < 15);
         Check("se los lleva por delante", Session.Enemies.All.Count() < alive);
+
+        await GrenadesAgree();
+    }
+
+    /// <summary>Una granada que rebota y otra igual que se descubre a medio camino, como la ve quien llega tarde: acaban en el mismo sitio.</summary>
+    private async Task GrenadesAgree()
+    {
+        foreach (Enemy e in Session.Enemies.All.ToList()) e.QueueFree();
+        var bullets = Session.GetNode<ZombieBox.Netcode.ProjectileSystem>("World/Projectiles");
+        WeaponData weapon = Me.Weapons.Weapons.Single(w => w.Bounces);
+        bullets.Clear();
+        var bursts = new List<Vector2>();
+        bullets.Burst += (at, _, _) => bursts.Add(at);
+        int walls = 0;
+        bullets.ImpactShown += (_, _, body, _) => walls += body ? 0 : 1;
+        Vector2 from = Session.Level.PlayerSpawns[0] + new Vector2(-250, 0);
+        bullets.Fire(Me.PeerId, Session.Netcode.Tick, from, Mathf.Pi + 0.4f, weapon, rewind: 0);
+        await Until("la granada rebota", () => walls > 0);
+        var seen = bullets.Grenades.Single();
+        bullets.Fire(Me.PeerId, Session.Netcode.Tick, seen.Position, seen.Direction.Angle(), weapon, rewind: 0, age: Mathf.RoundToInt(seen.Fuse * weapon.LifetimeTicks));
+        await Until("revientan las dos", () => bursts.Count >= 2);
+        GD.Print($"GRANADA rebota {walls} veces y revienta en {bursts[0]} y {bursts[1]}");
+        Check("revientan en el mismo sitio", bursts[0].DistanceTo(bursts[1]) < 2);
+    }
+
+    private partial class TickMark : Node
+    {
+        public Action Mark { get; init; }
+        public override void _PhysicsProcess(double delta) => Mark();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Timespec { public long Seconds, Nanoseconds; }
+    [DllImport("libc", EntryPoint = "clock_gettime")]
+    private static extern int ClockGetTime(int clock, out Timespec time);
+
+    /// <summary>Lo que lleva gastado este hilo.</summary>
+    private static double CpuMs()
+    {
+        const int threadCpu = 3; // CLOCK_THREAD_CPUTIME_ID, solo en Linux
+        ClockGetTime(threadCpu, out Timespec t);
+        return t.Seconds * 1000.0 + t.Nanoseconds / 1e6;
     }
 }

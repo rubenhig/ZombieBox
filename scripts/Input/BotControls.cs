@@ -97,7 +97,8 @@ public class BotControls : IControlSource
         else if (session?.Mode is ObjectiveMode objective && player.IsAlive) JoinEvent(player, objective, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
         if (state.Fire && session?.Barrels.All.FirstOrDefault(b => !b.Broken && b.Position.DistanceTo(_lastSeen) < 110) is { } barrel
-            && barrel.Position.DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Position - player.Position;
+            && barrel.Position.DistanceTo(player.Position) > Blast.Barrel.BlastRadius
+            && (!session.Mode.ChainsBlasts || session.Players.All(p => !p.Standing || p.Position.DistanceTo(barrel.Position) > Blast.Barrel.BlastRadius))) state.Aim = barrel.Position - player.Position;
         // Con un ruido cerca se acerca sin hacerlo él.
         if (_seenSince < 0 && _tick - _heardTick < RememberTicks && _lastSeen.DistanceTo(player.Position) < 500) state.Move *= Footsteps.WalkShare;
         if (_tick < _fleeUntil) state.Move = ((player.Position - _lastSeen).Normalized() + _strafe * 0.4f).LimitLength(1);
