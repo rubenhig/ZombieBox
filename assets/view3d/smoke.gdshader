@@ -1,12 +1,13 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 #include "gaze.gdshaderinc"
-// Una nube. Se dibuja en una sola lámina en el suelo, del tamaño de la regla: cada píxel busca por su rayo el
-// bulto que tiene delante. Así tiene volumen, pero su borde es exacto y nunca se pinta encima de nadie.
+// Una nube. Se dibuja en una sola lámina en el suelo, del tamaño de la regla: cada píxel recorre su trozo de
+// humo de arriba abajo. Así tiene volumen, pero su borde es exacto y nunca se pinta encima de nadie.
 
 uniform float near = 80.0; // SmokeField.Near: más cerca se ve a través
 uniform float clock = 0.0;
 uniform bool on_walls = false;
+uniform sampler3D puffs : filter_linear, repeat_enable; // bultos redondos, que se repiten (ver Gadgets3D)
 
 varying vec3 place;
 varying vec3 look; // del suelo a la cámara
@@ -18,7 +19,7 @@ varying flat float seed;
 varying flat vec2 center;
 
 const vec3 SUN = vec3(-0.38, 0.79, 0.485); // la luz general de View3D
-const int LOBES = 17;
+const int STEPS = 14;
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -31,62 +32,56 @@ void vertex() {
 	center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz * PX;
 }
 
+// Cuánto humo hay en un punto, con el suelo en y = 0 y el centro en el origen. Más alto en medio.
+float thick(vec3 at, float tall) {
+	float dome = 1.0 - dot(at.xz, at.xz) / (r * r);
+	float lump = texture(puffs, at / 300.0 + vec3(seed * 7.0 + clock * 0.006, seed * 3.0 - clock * 0.022, seed * 5.0)).r;
+	return sqrt(max(dome, 0.0)) * 0.95 - at.y / tall + (lump - 0.5) * 1.35 - faded * 0.35;
+}
+
 void fragment() {
 	vec2 at = place.xz * PX, p = at - center;
 	float far = length(p);
 	if (on_walls && to_wall(at) > 0.0 || outside(at)) discard;
-	float puff = noise(at / 15.0 + vec2(clock * 0.5, seed * 40.0)), wide = noise(at / 38.0 - vec2(clock * 0.22, seed * 17.0));
 	// La sombra que echa en el suelo, por fuera.
-	float cast = (1.0 - smoothstep(r * 0.84, r * 1.1, length(p - vec2(0.15, -0.17) * r))) * 0.42 * (1.0 - faded) * grown;
-	float soft = max(fwidth(far), 0.6), cover = 1.0 - smoothstep(r - soft, r, far);
+	float cast = (1.0 - smoothstep(r * 0.8, r * 1.12, length(p - vec2(0.15, -0.17) * r))) * 0.38 * (1.0 - faded) * grown;
+	float wisp = noise(at / 17.0 + vec2(clock * 0.35, seed * 40.0)) * 0.6 + noise(at / 7.0 - vec2(clock * 0.3, seed * 9.0)) * 0.4;
+	// Deshilachada por dentro del borde, nunca por fuera.
+	float cover = 1.0 - smoothstep(r - 26.0 + wisp * 22.0, r, far);
 
+	float tall = r * 0.62 * (0.5 + 0.5 * grown);
 	vec3 v = normalize(look);
-	vec2 lean = v.xz / v.y; // lo que se desplaza en planta al subir
-	vec2 bent = p + (vec2(puff, noise(at / 15.0 + 31.0 - clock * 0.4)) - 0.5) * 9.0;
-	vec3 from = vec3(bent.x, 0.0, bent.y);
-	float top = 0.0, total = 1.0, rise = (0.45 + 0.55 * grown) * (1.0 - faded * 0.55);
-	vec3 normal = vec3(0.0, 1.0, 0.0);
-	float second = 0.0;
-	for (int i = 0; i < LOBES; i++) {
-		float f = float(i), dice = hash(vec2(f + 1.0, floor(seed * 64.0) + 3.0));
-		// Tres coronas: fuera bajas, en medio más altas y una arriba.
-		float ring = i < 9 ? 0.0 : i < 15 ? 1.0 : 2.0;
-		float count = ring < 0.5 ? 9.0 : ring < 1.5 ? 6.0 : 2.0;
-		float turn = (f + dice * 0.5) / count * TAU + seed * 6.3 + clock * (ring < 0.5 ? 0.035 : -0.06);
-		float s = r * (ring < 0.5 ? 0.27 + 0.07 * dice : 0.3 + 0.1 * dice) * (1.0 + 0.05 * sin(clock * 0.9 + f * 2.4));
-		float away = ring < 0.5 ? r - s * 1.13 : r * (ring < 1.5 ? 0.42 : 0.16);
-		float high = r * (ring < 0.5 ? 0.06 : ring < 1.5 ? 0.24 : 0.4) * rise;
-		// El sitio se elige ya proyectado: así ningún bulto se sale del círculo.
-		vec2 spot = vec2(cos(turn), sin(turn)) * away + lean * high;
-		vec3 to = vec3(spot.x, high, spot.y) - from;
-		float b = dot(to, v), c = dot(to, to) - s * s, q = b * b - c;
-		if (q <= 0.0) continue;
-		float hit = b + sqrt(q);
-		if (hit <= 0.0) continue;
-		vec3 n = (v * hit - to) / s;
-		float w = exp(hit / r * 6.5) * smoothstep(0.0, 0.3, q / (s * s)); // se funden: es humo, no piedra
-		normal += n * w;
-		total += w;
-		if (hit > top) { second = top; top = hit; } else second = max(second, hit);
+	vec2 lean = v.xz / v.y * 0.75; // lo que se desplaza en planta al subir; algo menos, para que quepa
+	float seen_through = 1.0, jump = fract(hash(floor(FRAGCOORD.xy)) + 0.5);
+	vec3 color = vec3(0.0);
+	float side = dot(p, normalize(SUN.xz)) / r; // el lado que da a la luz
+	for (int i = 0; i < STEPS; i++) {
+		float high = tall * (1.25 - 1.25 * (float(i) + jump) / float(STEPS));
+		vec3 spot = vec3(p.x + lean.x * (high - tall * 0.35), high, p.y + lean.y * (high - tall * 0.35));
+		float d = thick(spot, tall);
+		if (d <= 0.0) continue;
+		// Cuánto más humo hay hacia la luz: con eso basta para saber si le da.
+		float lit = 0.34 + (d - thick(spot + SUN * r * 0.22, tall)) * 1.0 + side * 0.22 + 0.3 * (high / tall - 0.5);
+		vec3 here = mix(vec3(0.42, 0.385, 0.385), vec3(0.97, 0.92, 0.84), smoothstep(-0.1, 1.05, lit));
+		float a = 1.0 - exp(-d * 2.6);
+		color += here * a * seen_through;
+		seen_through *= 1.0 - a;
+		if (seen_through < 0.03) break;
 	}
-	normal = normalize(normal / total + vec3(puff - 0.5, 0.0, wide - 0.5) * 0.35);
-	float crease = 1.0 - smoothstep(0.0, r * 0.1, top - second);
-	float lit = dot(normal, SUN) * 0.9 + top / r * 0.3 - crease * 0.03 + (wide - 0.5) * 0.18;
-	// Por tramos, como los personajes.
-	vec3 color = mix(vec3(0.43, 0.38, 0.34), vec3(0.6, 0.545, 0.485), smoothstep(0.2, 0.62, lit));
-	color = mix(color, vec3(0.76, 0.7, 0.62), smoothstep(0.55, 0.9, lit));
-	color = mix(color, vec3(0.89, 0.83, 0.74), smoothstep(0.88, 1.15, lit));
-	// Al pie, más oscura, y el borde de la regla con un filo claro.
-	color *= mix(0.78, 1.0, smoothstep(0.0, r * 0.25, r - far));
-	color = mix(color, vec3(0.96, 0.9, 0.8), smoothstep(r - 4.0, r - 2.5, far) * 0.75);
+	vec3 low = mix(vec3(0.5, 0.465, 0.45), vec3(0.72, 0.67, 0.62), 0.5 + side * 0.5); // lo que queda pegado al suelo
+	color += low * seen_through;
+	// Hasta dónde llega de verdad.
+	float rim = smoothstep(r - 3.2, r - 2.0, far) * (1.0 - smoothstep(r - 0.8, r, far));
+	color = mix(color, vec3(0.97, 0.92, 0.84), rim * 0.45);
+	cover = max(cover, rim * 0.45);
 
 	float unlit = (on_walls ? shade_above(at, false) : shade(at)) * (1.0 - within);
-	color = color * (0.86 + lamps(at) * 0.22) * mix(vec3(1.0), cold_tone * 0.5, unlit);
+	color = color * (0.86 + lamps(at) * 0.22) * mix(vec3(1.0), cold_tone * 0.56, unlit);
 
 	// De cerca se ve a través.
-	float gap = distance(at, view3d_eyes.xy) + (puff - 0.5) * 10.0;
-	float seen = (1.0 - smoothstep(near * 0.8, near, gap)) * view3d_eyes.z;
-	float body = cover * mix(mix(0.985, 0.86, faded), 0.07 + 0.12 * wide, seen);
+	float gap = distance(at, view3d_eyes.xy) + (wisp - 0.5) * 14.0;
+	float seen = (1.0 - smoothstep(near * 0.75, near, gap)) * view3d_eyes.z;
+	float body = cover * mix(mix(0.985, 0.8, faded), 0.05 + 0.16 * wisp, seen);
 	float shadow = cast * (1.0 - cover) * (1.0 - seen) * (1.0 - unlit * 0.6);
 	ALPHA = body + shadow;
 	ALBEDO = mix(vec3(0.02, 0.018, 0.016), color, body / max(body + shadow, 0.001));

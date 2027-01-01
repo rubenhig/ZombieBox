@@ -77,6 +77,8 @@ public partial class Replay3D : Node3D
             _chunks = Batch(new BoxMesh { Size = Vector3.One }, "prop", -1, 120),
             _streaks = Batch(sheet, "glow", 0, 200), _dots = Batch(sheet, "glow", 1, 200), _waves = Batch(sheet, "glow", 2, 4),
         };
+        // Las balas, por encima del humo: se tiene que ver por dónde vino.
+        foreach (Batch3D batch in new[] { _streaks, _dots }) ((ShaderMaterial)batch.MaterialOverride).RenderPriority = 5;
         _prop = View.Material("prop");
         _prop.SetShaderParameter("readable", 1);
 

@@ -16,7 +16,7 @@ public static class CharacterMotion
     private static readonly string[] Loops =
     {
         "Idle", "Running_A", "Running_C", "Running_Strafe_Left", "Running_Strafe_Right", "Walking_A", "Walking_Backwards",
-        "Walking_D_Skeletons", "1H_Ranged_Aiming", "2H_Ranged_Aiming", "Lie_Idle",
+        "Walking_D_Skeletons", "1H_Ranged_Aiming", "2H_Ranged_Aiming", "Lie_Idle", "Interact",
     };
 
     private static AnimationNodeBlendTree _person, _enemy;
@@ -52,6 +52,7 @@ public static class CharacterMotion
         var move = new AnimationNodeBlendSpace2D { Sync = true };
         move.AddBlendPoint(Clip("Idle"), Vector2.Zero);
         move.AddBlendPoint(Clip("Running_A"), Vector2.Down);
+        move.AddBlendPoint(Clip("Walking_A"), Vector2.Down * Footsteps.WalkShare);
         move.AddBlendPoint(Clip("Walking_Backwards"), Vector2.Up);
         move.AddBlendPoint(Clip("Running_Strafe_Left"), Vector2.Left);
         move.AddBlendPoint(Clip("Running_Strafe_Right"), Vector2.Right);
@@ -80,9 +81,21 @@ public static class CharacterMotion
         Add("reload", OnlyTorso(Once(0.12f, 0.15f)), "shoot", "loadpace");
         Add("pain", Clip("Hit_A"));
         Add("hit", OnlyTorso(Once(0.04f, 0.2f)), "reload", "pain");
+        Add("lob", Clip("Throw"));
+        Add("lobpace", new AnimationNodeTimeScale(), "lob");
+        Add("throw", OnlyTorso(Once(0.05f, 0.2f)), "hit", "lobpace");
+        Add("tend", Clip("Interact"));
+        Add("help", OnlyTorso(new AnimationNodeBlend2()), "throw", "tend");
         Add("lying", Clip("Lie_Idle"));
-        Add("down", new AnimationNodeBlend2(), "hit", "lying");
-        tree.ConnectNode("output", 0, "down");
+        Add("down", new AnimationNodeBlend2(), "help", "lying");
+        // Caer y levantarse, encima de todo: mientras, por debajo ya ha cambiado lo demás.
+        Add("drop", Clip("Lie_Down"));
+        Add("droppace", new AnimationNodeTimeScale(), "drop");
+        Add("fall", Once(0.08f, 0.2f), "down", "droppace");
+        Add("stand", Clip("Lie_StandUp"));
+        Add("standpace", new AnimationNodeTimeScale(), "stand");
+        Add("rise", Once(0.1f, 0.25f), "fall", "standpace");
+        tree.ConnectNode("output", 0, "rise");
         return tree;
     }
 

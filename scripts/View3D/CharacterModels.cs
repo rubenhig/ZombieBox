@@ -37,7 +37,10 @@ public static class CharacterModels
     public const string Animations = Survivor, EnemyAnimations = Zombie;
 
     private static CharacterModel Person(int color, string head) =>
-        new(Survivor) { Paint = Folder + $"survivor_color_{color}.jpg", Head = head, Tint = new("dedede") }; // algo menos: la luz de la mirada los quemaba
+        new(Survivor) { Paint = Suit(color), Head = head, Tint = new("dedede") }; // algo menos: la luz de la mirada los quemaba
+
+    /// <summary>Los colores de un traje, del 1 al 8.</summary>
+    public static string Suit(int color) => Folder + $"survivor_color_{color}.jpg";
 
     /// <summary>En el mismo orden que CharacterSkins.</summary>
     private static readonly CharacterModel[] Skins =

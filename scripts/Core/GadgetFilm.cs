@@ -84,6 +84,9 @@ public class GadgetFilm
         puppet.Does = _ => default;
         Engine.MaxFps = 0;
         double without = await Cost();
+        // Con el tiempo parado: dibujar con el procesador puede tardar más de lo que dura una.
+        float still = Session.Netcode.ViewTick;
+        Session.Gadgets.ViewTick = () => still;
         for (int i = 0; i < 6; i++) Cloud(Me.Position + Vector2.FromAngle(i * Mathf.Tau / 6 + 0.3f) * 300, 60);
         double with = await Cost();
         await Shot("7-seis");
@@ -105,6 +108,7 @@ public class GadgetFilm
 
     private async Task<double> Cost()
     {
+        Offscreen.Idle = false;
         View3D.Current.Measure(true);
         await Frames(5);
         double sum = 0;
@@ -146,9 +150,11 @@ public class GadgetFilm
     private readonly List<Task> _saving = new();
     private async Task Shot(string name)
     {
-        await Frames(2);
+        Offscreen.Idle = false;
+        await Frames(3);
         Image image = _host.GetViewport().GetTexture().GetImage();
         image.Convert(Image.Format.Rgb8);
+        Offscreen.Idle = true;
         _saving.Add(Task.Run(() => image.SavePng(Path.Combine(LaunchOptions.PlaytestDir, name + ".png"))));
     }
 }

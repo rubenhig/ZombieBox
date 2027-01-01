@@ -11,7 +11,8 @@ public partial class HUD : CanvasLayer
 {
     [Signal] public delegate void RestartRequestedEventHandler();
 
-    private const double KillFeedSeconds = 5;
+    private const double KillFeedSeconds = 4, KillFadeSeconds = 1;
+    private const int MaxKills = 5;
 
     private SessionSystem _session;
     private Control _root, _death, _scoreboard, _pause, _results;
@@ -133,7 +134,16 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     {
         if (isMe) (_killer, _cause) = (killer, cause);
         Label line = Ui.Label(_killFeed, killer == "" ? $"{victim} ha muerto" : $"{killer}  ›  {victim}   {weapon}", 20, isMe ? Ui.Danger : null, HorizontalAlignment.Right).Outlined();
-        GetTree().CreateTimer(KillFeedSeconds).Timeout += () => { if (IsInstanceValid(line)) line.QueueFree(); };
+        // Sin tapar la partida: solo las últimas, y cada una se apaga.
+        while (_killFeed.GetChildCount() > MaxKills)
+        {
+            Node oldest = _killFeed.GetChild(0);
+            _killFeed.RemoveChild(oldest);
+            oldest.QueueFree();
+        }
+        Tween fade = line.CreateTween();
+        fade.TweenProperty(line, "modulate:a", 0, KillFadeSeconds).SetDelay(KillFeedSeconds);
+        fade.TweenCallback(Callable.From(line.QueueFree));
     }
 
     public void OnStateChanged(GameState state)

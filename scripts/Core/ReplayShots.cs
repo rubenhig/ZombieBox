@@ -22,6 +22,7 @@ public class ReplayShots
         string before = "";
         while (Time.GetTicksMsec() / 1000.0 < end && taken < 4)
         {
+            Offscreen.Idle = true;
             await Frame();
             // Fuera de las partidas por rondas no llega ninguna: se monta una inventada, sin esperar a caer.
             if (Session is { Level: not null, LocalPlayer: { } me } && Session.GameState.CurrentState == GameState.Playing && Session.Mode is not LastStandingMode && !Session.Replay.Playing)
@@ -38,12 +39,12 @@ public class ReplayShots
                 while (replay.Playing && replay.Progress < at) await Frame();
                 if (!replay.Playing) break;
                 if (at == 1) await Seconds(0.9);
-                Save($"repeticion-{taken}-{at * 100:000}");
+                await Shot($"repeticion-{taken}-{at * 100:000}");
                 if (at == 0.7f) GD.Print($"REPLAY {taken} durante: {Cost()}");
             }
             while (replay.Playing) await Frame();
             await Seconds(0.3);
-            Save($"repeticion-{taken}-despues");
+            await Shot($"repeticion-{taken}-despues");
             GD.Print($"REPLAY {taken} cerrada: {Cost()}");
         }
         GD.Print($"REPLAY {taken} repeticiones");
@@ -82,6 +83,17 @@ public class ReplayShots
 
     private static string Cost() => $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} dibujos, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} triángulos";
 
+    private async Task Shot(string name)
+    {
+        // Dibujar puede tardar segundos: mientras, la repetición se para.
+        Session.Replay.SetProcess(false);
+        Offscreen.Idle = false;
+        for (int i = 0; i < 2; i++) await Frame();
+        Save(name);
+        Offscreen.Idle = true;
+        for (int i = 0; i < 2; i++) await Frame();
+        Session.Replay.SetProcess(true);
+    }
     private void Save(string name) => _host.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(LaunchOptions.PlaytestDir, name + ".png"));
     private async Task Seconds(double time) => await _host.ToSignal(_host.GetTree().CreateTimer(time), SceneTreeTimer.SignalName.Timeout);
     private async Task Frame() => await _host.ToSignal(_host.GetTree(), SceneTree.SignalName.ProcessFrame);

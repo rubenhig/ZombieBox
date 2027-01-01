@@ -1,9 +1,11 @@
 using Godot;
+using System;
+using System.Linq;
 
 /// <summary>Los aparatos en 3D: la ayuda para apuntar, lo que va por el aire y el humo. Solo lee de GadgetSystem.</summary>
 public partial class Gadgets3D : Node3D
 {
-    private static readonly Color ReadyColor = new("fff1cf"), Short = new("ffa62b"), NotYet = new("ff5a48"), Steel = new("6d7468"), Band = new("e8e2d2");
+    private static readonly Color ReadyColor = new("fff1cf"), Short = new("ffa62b"), NotYet = new("ff5a48"), Band = new("e8e2d2");
     private const int MaxClouds = 16, WarmFrames = 8;
     private const float ShadowHeight = 1.2f, DashGap = 30, HandHeight = 39;
 
@@ -37,26 +39,55 @@ public partial class Gadgets3D : Node3D
         _dashes = Batch(sheet, "dash", 64, 20);
         _shadows = Batch(sheet, "stain", 16, 2);
         _trail = Batch(sheet, "puff", 96, 2);
-        _grenades = Batch(GrenadeMesh(), "prop", 16, 0);
+        _grenades = Batch(Guns3D.Thrown(Gadget.Smoke), "prop", 16, 0);
         _grenades.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
         ((ShaderMaterial)_shadows.MaterialOverride).SetShaderParameter("shape", 2);
         ((ShaderMaterial)_grenades.MaterialOverride).SetShaderParameter("readable", 1);
         _smoke = new[] { (ShaderMaterial)_clouds.MaterialOverride, (ShaderMaterial)_cloudTops.MaterialOverride };
         _smoke[1].SetShaderParameter("on_walls", true);
-        foreach (ShaderMaterial m in _smoke) m.SetShaderParameter("near", SmokeField.Near);
+        Texture3D puffs = Puffs();
+        foreach (ShaderMaterial m in _smoke)
+        {
+            m.SetShaderParameter("near", SmokeField.Near);
+            m.SetShaderParameter("puffs", puffs);
+        }
         _batches = new[] { _clouds, _cloudTops, _dashes, _shadows, _trail, _grenades };
     }
 
-    private static Mesh GrenadeMesh()
+    /// <summary>
+    /// Bultos redondos en tres dimensiones, que encajan al repetirse: lo lejos que queda cada sitio del punto más
+    /// cercano de una rejilla desordenada, a dos tamaños. Se hace una vez, en unos milisegundos.
+    /// </summary>
+    private static Texture3D Puffs()
     {
-        var box = new BoxBuilder();
-        static Vector3 Units(float x, float y, float z) => new Vector3(x, y, z) / Space3D.PixelsPerUnit;
-        // Un bote tumbado, de ocho caras, con su banda clara y la anilla.
-        foreach (var (at, length, size, color) in new[] { (0f, 20f, 1f, Steel), (0f, 6f, 1.06f, Band), (11.5f, 4f, 0.7f, Steel.Darkened(0.4f)), (-10.5f, 2f, 0.85f, Steel.Darkened(0.4f)) })
-            for (int i = 0; i < 4; i++)
-                box.Add(Units(at, 0, 0), Units(length + i * 0.05f, 12 * size, 12 * size * 0.414f), color, new Basis(Vector3.Right, i * Mathf.Pi / 4));
-        box.Add(Units(12, 5, 0), Units(8, 2.5f, 4), Ui.Accent);
-        return box.Commit();
+        const int size = 32;
+        var random = new Random(7);
+        var data = new float[size * size * size];
+        foreach (var (cells, share) in new[] { (4, 0.72f), (8, 0.28f) })
+        {
+            var points = new Vector3[cells, cells, cells];
+            for (int i = 0; i < points.Length; i++) points[i / cells / cells, i / cells % cells, i % cells] = new Vector3(random.NextSingle(), random.NextSingle(), random.NextSingle());
+            for (int i = 0; i < data.Length; i++)
+            {
+                Vector3 at = (new Vector3(i % size, i / size % size, i / size / size) + Vector3.One / 2) / size * cells;
+                var cell = (Vector3I)at;
+                float nearest = 1;
+                for (int k = 0; k < 27; k++)
+                {
+                    Vector3I c = cell + new Vector3I(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1);
+                    Vector3 point = c + points[Mathf.PosMod(c.X, cells), Mathf.PosMod(c.Y, cells), Mathf.PosMod(c.Z, cells)];
+                    nearest = Mathf.Min(nearest, point.DistanceSquaredTo(at));
+                }
+                data[i] += share * (1 - Mathf.Sqrt(nearest));
+            }
+        }
+        float least = data.Min(), most = data.Max();
+        byte[] bytes = data.Select(v => (byte)(255 * (v - least) / (most - least))).ToArray();
+        var layers = new Godot.Collections.Array<Image>();
+        for (int z = 0; z < size; z++) layers.Add(Image.CreateFromData(size, size, false, Image.Format.R8, bytes[(z * size * size)..((z + 1) * size * size)]));
+        var texture = new ImageTexture3D();
+        texture.Create(Image.Format.R8, size, size, size, false, layers);
+        return texture;
     }
 
     /// <summary>Por dónde va un lanzamiento: sale de la mano, sube y cae al suelo.</summary>
@@ -111,7 +142,7 @@ public partial class Gadgets3D : Node3D
         Vector3 at = Arc(f.From, f.To, f.Progress);
         float angle = (f.To - f.From).Angle(), high = f.Height;
         var turn = new Basis(Vector3.Up, -angle) * new Basis(Vector3.Forward, f.Progress * 15);
-        _grenades.Add(turn.Scaled(Vector3.One * 1.25f), at, Colors.White);
+        _grenades.Add(turn.Scaled(Vector3.One * 1.5f), at, Colors.White);
         _shadows.Add(Space3D.Flat(0, Vector3.One * (38 + 22 * high)), Space3D.At(f.Position, ShadowHeight), new Color(0, 0, 0, 0.9f - 0.35f * high));
         // Una estela corta, para seguirla con la vista.
         Basis facing = View.Camera.GlobalBasis;

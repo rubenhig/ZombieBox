@@ -15,6 +15,13 @@ public static class TeamLook
     public static int Kind(int team, Player me) => team == 0 ? Nobody : me != null && me.Team == team ? Own : Rival;
     public static Color Paint(int kind) => kind == Own ? OwnPaint : kind == Rival ? RivalPaint : NobodyPaint;
 
+    /// <summary>
+    /// El traje entero de cada uno por equipos: los compañeros, de azul y los rivales, de naranja. Con cada cual
+    /// con su color, un rival de azul parecía un compañero. Con false, cada uno el suyo.
+    /// </summary>
+    public static bool Suits { get; } = !LaunchOptions.OwnSuits;
+    public static int Suit(int kind) => !Suits || kind == Nobody ? 0 : kind == Own ? 1 : 5;
+
     private static readonly Texture2D[] Rings = new Texture2D[3];
 
     /// <summary>La marca bajo los pies: un aro para los compañeros, un rombo abierto para los rivales y un aro doble para uno mismo.</summary>

@@ -31,8 +31,9 @@ public partial class Character3D : Node3D
     private ShaderMaterial _gunMaterial;
     private WeaponData _weapon;
     private Vector2 _stride;
-    private float _muzzle, _flash, _kick, _down, _waited, _shown = -1, _fogged = -1, _flashed = -1;
-    private bool _dead, _shadow = true;
+    private Mesh _carried;
+    private float _muzzle, _flash, _kick, _down, _help, _busy, _waited, _shown = -1, _fogged = -1, _flashed = -1;
+    private bool _dead, _wasDown, _placed, _shadow = true;
 
     public Character3D() { }
     public Character3D(CharacterModel model, bool enemy) => (Model, _enemy) = (model, enemy);
@@ -67,6 +68,9 @@ public partial class Character3D : Node3D
         else
         {
             Set("torso/blend_amount", 1);
+            Set("lobpace/scale", 2.4f);
+            Set("droppace/scale", 2.6f);
+            Set("standpace/scale", 2f);
             if (Paced) _tree.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
         }
         Revive();
@@ -133,8 +137,8 @@ public partial class Character3D : Node3D
     }
 
     // Cada frame: se guardan ya hechos, que crear nombres da trabajo al recolector y eso son tirones.
-    private static readonly StringName Move = "parameters/move/blend_position", Pace = "parameters/pace/scale", Down = "parameters/down/blend_amount";
-    private static readonly StringName ClarityName = "clarity", UnderFog = "under_fog", FlashName = "flash";
+    private static readonly StringName Move = "parameters/move/blend_position", Pace = "parameters/pace/scale", Down = "parameters/down/blend_amount", Help = "parameters/help/blend_amount";
+    private static readonly StringName ClarityName = "clarity", UnderFog = "under_fog", FlashName = "flash", GlowName = "glow", SkinName = "skin";
 
     private void Set(string parameter, Variant value) => _tree.Set("parameters/" + parameter, value);
     private void Fire(string shot) => Set(shot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Fire);
@@ -149,12 +153,42 @@ public partial class Character3D : Node3D
     }
     private MeshInstance3D _mate, _rival;
 
+    /// <summary>El traje de su equipo, o 0 para el suyo. La cabeza no cambia: sigue diciendo quién es.</summary>
+    public void Wear(int suit)
+    {
+        if (suit == _suit || Model.Paint == null || _cloth == null) return;
+        _suit = suit;
+        Texture2D paint = GD.Load<Texture2D>(suit == 0 ? Model.Paint : CharacterModels.Suit(suit));
+        _cloth.SetShaderParameter(SkinName, paint);
+        ((ShaderMaterial)_cloth.NextPass)?.SetShaderParameter(SkinName, paint);
+    }
+    private int _suit;
+
+    /// <summary>Lo que lleva en la mano en vez del arma, o null.</summary>
+    public void Carry(Mesh thing)
+    {
+        if (thing == _carried) return;
+        _carried = thing;
+        _gun.Mesh = thing ?? Guns3D.For(_weapon).Mesh;
+        Set("hold/blend_amount", thing == null && Guns3D.For(_weapon).TwoHands ? 1 : 0);
+    }
+
+    /// <summary>Lanza algo: el brazo va y vuelve, con la mano ya vacía.</summary>
+    public void Throw()
+    {
+        _busy = 0.42f;
+        Fire("throw");
+    }
+
+    /// <summary>Cuánto le brillan los ojos, con 1 lo normal.</summary>
+    public void Glow(float power) => _eyes?.SetShaderParameter(GlowName, Model.Eyes * 2.5f * power);
+
     public void Hold(WeaponData weapon)
     {
         if (weapon == _weapon) return;
         _weapon = weapon;
         Guns3D.Gun gun = Guns3D.For(weapon);
-        (_gun.Mesh, _muzzle) = (gun.Mesh, gun.Muzzle);
+        (_gun.Mesh, _muzzle, _carried) = (gun.Mesh, gun.Muzzle, null);
         foreach (string blend in new[] { "hold", "shot", "load" }) Set(blend + "/blend_amount", gun.TwoHands ? 1 : 0);
         Set("shotpace/scale", 1.6f);
     }
@@ -208,7 +242,7 @@ public partial class Character3D : Node3D
     {
         Fallen(0);
         _dead = false;
-        (_flash, _kick, _down, _reloading, _stride) = (0, 0, 0, false, Vector2.Zero);
+        (_flash, _kick, _down, _help, _busy, _reloading, _placed, _stride) = (0, 0, 0, 0, 0, false, false, Vector2.Zero);
         _clips.Stop();
         _tree.Active = true;
         _body.Position = Vector3.Zero;
@@ -218,7 +252,8 @@ public partial class Character3D : Node3D
     // --- Cada frame ---
 
     /// <param name="velocity">En píxeles por segundo, en el mundo.</param>
-    public void Pose(Vector2 at, float angle, Vector2 velocity, bool downed, float delta)
+    /// <param name="helping">Está reanimando a alguien.</param>
+    public void Pose(Vector2 at, float angle, Vector2 velocity, bool downed, float delta, bool helping = false)
     {
         Position = Space3D.At(at);
         Rotation = new Vector3(0, Space3D.Yaw(angle), 0);
@@ -241,11 +276,22 @@ public partial class Character3D : Node3D
             _stride = _stride.Lerp(new Vector2(local.Y, local.X), 1 - Mathf.Exp(-14 * delta));
             _tree.Set(Move, _stride);
             _tree.Set(Pace, speed < 8 ? 1 : 1.15f + 0.45f * Mathf.Max(0, -_stride.Y));
+            // A quien se encuentra ya caído no se le ve caer.
+            if (_placed && downed != _wasDown)
+            {
+                Fire(downed ? "fall" : "rise");
+                if (!downed) _busy = 0.9f;
+            }
+            else if (!_placed && downed) _down = 1;
+            (_placed, _wasDown) = (true, downed);
             _down = Mathf.MoveToward(_down, downed ? 1 : 0, delta * 4);
             _tree.Set(Down, _down);
+            _help = Mathf.MoveToward(_help, helping ? 1 : 0, delta * 6);
+            _tree.Set(Help, _help);
+            _busy -= delta;
             _kick = Mathf.MoveToward(_kick, 0, delta * 9);
             _gun.Position = new Vector3(0, 0, -0.16f * _kick);
-            _gun.Visible = !downed;
+            _gun.Visible = !downed && !helping && _busy <= 0;
             if (Paced && _tree.Active) _tree.Advance(delta);
         }
     }

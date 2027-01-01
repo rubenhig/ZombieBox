@@ -41,13 +41,26 @@ public static class Guns3D
     private static Gun Load(string key)
     {
         if (!Models.TryGetValue(key, out var info)) return null;
-        Node scene = GD.Load<PackedScene>($"res://assets/models/weapons/{key}.glb").Instantiate();
+        return new Gun(Bake($"res://assets/models/weapons/{key}.glb"), info.Muzzle, info.TwoHands);
+    }
+
+    /// <summary>Lo que se lanza, con el origen en su centro.</summary>
+    public static Mesh Thrown(Gadget gadget)
+    {
+        if (Things.TryGetValue(gadget, out Mesh mesh)) return mesh;
+        return Things[gadget] = Bake($"res://assets/models/gadgets/{gadget.ToString().ToLower()}.glb");
+    }
+    private static readonly Dictionary<Gadget, Mesh> Things = new();
+
+    private static Mesh Bake(string path)
+    {
+        Node scene = GD.Load<PackedScene>(path).Instantiate();
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
         foreach (MeshInstance3D part in scene.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
             for (int s = 0; s < part.Mesh.GetSurfaceCount(); s++) Paint(tool, part.Mesh, s, part.Transform);
         scene.Free();
-        return new Gun(tool.Commit(), info.Muzzle, info.TwoHands);
+        return tool.Commit();
     }
 
     private static void Paint(SurfaceTool tool, Mesh mesh, int surface, Transform3D place)

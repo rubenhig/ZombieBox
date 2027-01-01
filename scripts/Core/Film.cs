@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 /// <summary>
 /// Graba la partida mientras juega el bot: un vídeo (--video) y una imagen cada cierto tiempo
-/// (--picture-every). Con --view3d guarda también la misma imagen en 2D. La usa tools/view3d.sh.
+/// (--picture-every). Con --pair guarda también la misma imagen en 2D. La usa tools/view3d.sh.
 /// </summary>
 public class Film
 {
@@ -46,6 +46,7 @@ public class Film
         double last = start;
         while (Now() - start < LaunchOptions.Seconds)
         {
+            Offscreen.Idle = encoder == null && !measuring;
             PointAhead();
             MoveCrowd((float)(Now() - last));
             await Frame();
@@ -65,17 +66,21 @@ public class Film
                 // Si un frame ha tardado, se repite: el vídeo dura lo que ha durado la partida.
                 for (; written <= at * VideoRate; written++) queue.TryAdd(data, 1000);
             }
-            if (at < nextPicture) continue;
-            nextPicture = at + LaunchOptions.PictureEvery;
+            // Se espera un poco a que haya gente a la vista.
+            if (at < nextPicture || pictures > 0 && !Busy() && at < nextPicture + LaunchOptions.PictureEvery) continue;
+            Offscreen.Idle = false;
+            for (int i = 0; i < 3; i++) await Frame();
+            nextPicture = Now() - start + LaunchOptions.PictureEvery;
             pictures++;
             Save(Shot(), $"{pictures:00}");
             if (Session.Viewed is { } eye) GD.Print($"FILM {pictures:00}: en {eye.Position.Round()}, a {Mathf.RadToDeg(eye.Rotation):0} grados");
-            if (View3D.Current is not { } view) continue;
+            if (!LaunchOptions.Pair || View3D.Current is not { } view) continue;
             view.ShowFlat(true);
             for (int i = 0; i < 3; i++) await Frame();
             Save(Shot(), $"{pictures:00}-2d");
             view.ShowFlat(false);
         }
+        Offscreen.Idle = false;
         queue.CompleteAdding();
         await writer;
         await Task.WhenAll(_saving);
@@ -88,6 +93,9 @@ public class Film
         GD.Print($"FILM {frames / LaunchOptions.Seconds:0} fps{(measuring ? " sin límite" : "")}, el 1 % peor a {1 / took[(int)(took.Count * 0.99)]:0}, hasta {enemies} enemigos y {seen} personajes a la vista, " +
             $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} dibujos, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} triángulos");
     }
+
+    private bool Busy() => Session.Players.Count(p => p != Session.Viewed && p.Visible && p.IsAlive && View3D.Current?.Frame.Grow(-100).HasPoint(p.Position) != false)
+        + Session.Enemies.All.Count(e => e.Visible) / 3 >= 2;
 
     /// <summary>Con --crowd 40, zombis de mentira alrededor de quien mira, para medir lo que cuesta dibujarlos.</summary>
     private void MoveCrowd(float delta)
