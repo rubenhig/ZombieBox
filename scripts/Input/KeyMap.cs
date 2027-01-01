@@ -1,0 +1,168 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>Una acción del juego que se hace con una tecla. Son teclas físicas, con los nombres del teclado americano.</summary>
+/// <param name="Title">Qué hace, para la lista de Ajustes.</param>
+/// <param name="Short">Lo mismo en una palabra, para escribirlo en la tecla.</param>
+/// <param name="Mirrored">La de zurdos, si no es la misma.</param>
+/// <param name="Near">Solo para las de la orilla: las que la sustituyen con la mano en la mitad derecha, la primera que esté libre.</param>
+public record GameKey(string Action, string Title, string Short, Key Default, Key Mirrored = Key.None, params Key[] Near)
+{
+    /// <summary>Se desplaza con las demás: todas las de las filas de números y letras.</summary>
+    public bool InBlock => Keyboard.Find(Default) != null;
+}
+
+/// <summary>
+/// Qué tecla hace cada cosa. No cambia: moverlo o cambiar una tecla da otro. Así las reglas se prueban
+/// sin pantalla y Ajustes puede enseñar cómo quedaría mientras se arrastra.
+/// </summary>
+public class KeyMap
+{
+    /// <summary>Todas las teclas del juego. Para añadir una basta con ponerla aquí. Esc y las F no se cambian y no están.</summary>
+    public static readonly GameKey[] All =
+    {
+        new("move_up", "Arriba", "", Key.W, Key.I),
+        new("move_left", "Izquierda", "", Key.A, Key.J),
+        new("move_down", "Abajo", "", Key.S, Key.K),
+        new("move_right", "Derecha", "", Key.D, Key.L),
+        // A la derecha no vale Shift: mantener ocho segundos el derecho abre un aviso de Windows.
+        new("walk", "Caminar sin ruido", "Caminar", Key.Shift, Near: new[] { Key.Semicolon, Key.Apostrophe, Key.Slash }),
+        new("shoot", "Disparar", "Disparar", Key.Space), // además del ratón; el pulgar llega desde cualquier sitio
+        new("reload", "Recargar", "Recargar", Key.R, Key.Y),
+        new("switch_weapon", "Cambiar de arma", "Arma", Key.Q, Key.O),
+        new("interact", "Usar o reanimar", "Usar", Key.E, Key.U),
+        new("item_1", "Primer objeto", "Objeto 1", Key.Key1, Key.Key9),
+        new("item_2", "Segundo objeto", "Objeto 2", Key.Key2, Key.Key8),
+        new("scoreboard", "Marcador", "Marcador", Key.Tab, Near: Key.Backspace),
+    };
+
+    /// <summary>Con la tecla de bajar en esta columna o más allá, la mano está en la mitad derecha.</summary>
+    private const int RightHalf = 5;
+
+    public static readonly KeyMap Default = Preset(false);
+    /// <summary>Para la mano derecha: como en un espejo, para que al meñique le toque lo mismo que al de la izquierda. La H, espejo de la F, queda libre.</summary>
+    public static readonly KeyMap LeftHanded = Preset(true);
+
+    private readonly Dictionary<string, Key> _keys;
+    public bool IsMirrored { get; }
+    /// <summary>Cuántas columnas a la derecha de su sitio está el bloque.</summary>
+    public int Offset { get; }
+
+    private KeyMap(Dictionary<string, Key> keys, bool mirrored, int offset) => (_keys, IsMirrored, Offset) = (keys, mirrored, offset);
+
+    private static KeyMap Preset(bool mirrored)
+    {
+        var keys = All.ToDictionary(k => k.Action, k => mirrored && k.Mirrored != Key.None ? k.Mirrored : k.Default);
+        PlaceEdges(keys, All.Where(k => k.Near.Length > 0).ToList());
+        return new KeyMap(keys, mirrored, 0);
+    }
+
+    public Key this[string action] => _keys[action];
+    public GameKey ActionOf(Key key) => All.FirstOrDefault(k => _keys[k.Action] == key);
+
+    // --- Mover el bloque ---
+
+    /// <summary>
+    /// Mueve las teclas esas columnas, cada una en su fila, o las que quepan. Van todas las que estén en
+    /// las filas de letras, también las cambiadas: así no se pisan nunca y se conserva la forma.
+    /// </summary>
+    public KeyMap Moved(int columns)
+    {
+        // Las de la orilla se buscan sitio después, salvo que el jugador les haya puesto otra.
+        List<GameKey> edges = All.Where(k => k.Near.Length > 0 && (_keys[k.Action] == k.Default || k.Near.Contains(_keys[k.Action]))).ToList();
+        var block = _keys.Where(k => edges.All(e => e.Action != k.Key) && Keyboard.Find(k.Value) != null).Select(k => (Action: k.Key, At: Keyboard.Find(k.Value).Value)).ToList();
+        if (block.Count == 0) return this;
+        columns = Math.Clamp(columns, -block.Min(k => k.At.Column), block.Min(k => Keyboard.Rows[k.At.Row].Length - 1 - k.At.Column));
+
+        var keys = new Dictionary<string, Key>(_keys);
+        foreach (var (action, at) in block) keys[action] = Keyboard.Rows[at.Row][at.Column + columns];
+        PlaceEdges(keys, edges);
+        return new KeyMap(keys, IsMirrored, Offset + columns);
+    }
+
+    /// <summary>Pone las de la orilla en la primera tecla libre del lado en que está la mano.</summary>
+    private static void PlaceEdges(Dictionary<string, Key> keys, List<GameKey> edges)
+    {
+        bool right = Keyboard.Find(keys["move_down"]) is { Column: >= RightHalf };
+        foreach (GameKey k in edges) keys.Remove(k.Action);
+        foreach (GameKey k in edges)
+            keys[k.Action] = (right ? k.Near.Append(k.Default) : k.Near.Prepend(k.Default)).Concat(Keyboard.Rows.SelectMany(r => r)).First(key => !keys.ContainsValue(key));
+    }
+
+    // --- Cambiar una ---
+
+    /// <summary>Esc y las teclas F son siempre para lo mismo, y la de Windows es del sistema.</summary>
+    public static bool CanUse(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Meta or Key.Print) && key is not (>= Key.F1 and <= Key.F35);
+
+    /// <summary>Pone esa tecla a una acción. Si era de otra, se las cambian: nunca hay dos en la misma.</summary>
+    /// <param name="other">Con quién se ha cambiado, o null.</param>
+    public KeyMap With(string action, Key key, out GameKey other)
+    {
+        other = ActionOf(key);
+        if (!CanUse(key) || other?.Action == action) { other = null; return this; }
+        var keys = new Dictionary<string, Key>(_keys);
+        if (other != null) keys[other.Action] = keys[action];
+        keys[action] = key;
+        return new KeyMap(keys, IsMirrored, Offset);
+    }
+
+    // --- Guardar ---
+
+    private const string Section = "keys";
+
+    /// <summary>Solo lo que se ha cambiado: si en otra versión cambian las teclas normales, a los demás les llegan.</summary>
+    public void Save(ConfigFile file)
+    {
+        file.SetValue(Section, "mirrored", IsMirrored);
+        file.SetValue(Section, "offset", Offset);
+        KeyMap plain = (IsMirrored ? LeftHanded : Default).Moved(Offset);
+        foreach (GameKey k in All) if (this[k.Action] != plain[k.Action]) file.SetValue(Section, k.Action, (long)this[k.Action]);
+    }
+
+    public static KeyMap Load(ConfigFile file)
+    {
+        bool mirrored = file.GetValue(Section, "mirrored", false).AsBool();
+        int offset = file.GetValue(Section, "offset", 0).AsInt32();
+        var map = new KeyMap((mirrored ? LeftHanded : Default).Moved(offset)._keys, mirrored, offset);
+        foreach (GameKey k in All) if (file.HasSectionKey(Section, k.Action)) map = map.With(k.Action, (Key)file.GetValue(Section, k.Action).AsInt64(), out _);
+        return map;
+    }
+
+    // --- En el juego ---
+
+    /// <summary>Deja en Godot estas teclas y los botones del ratón elegidos.</summary>
+    public void Apply()
+    {
+        foreach (GameKey k in All)
+        {
+            if (!InputMap.HasAction(k.Action)) InputMap.AddAction(k.Action);
+            Input.ActionRelease(k.Action); // si se estaba pulsando la antigua, se quedaría pulsada
+            InputMap.ActionEraseEvents(k.Action);
+            InputMap.ActionAddEvent(k.Action, new InputEventKey { PhysicalKeycode = this[k.Action] });
+        }
+        InputMap.ActionAddEvent("shoot", new InputEventMouseButton { ButtonIndex = ShootButton });
+    }
+
+    public static MouseButton ShootButton => PlayerSettings.SwapMouse ? MouseButton.Right : MouseButton.Left;
+    public static MouseButton CancelButton => PlayerSettings.SwapMouse ? MouseButton.Left : MouseButton.Right;
+    /// <summary>Cómo se llama en los textos el clic de disparar.</summary>
+    public static string ShootClick => PlayerSettings.SwapMouse ? "Clic derecho" : "Clic";
+    public static string CancelClick => PlayerSettings.SwapMouse ? "clic izquierdo" : "clic derecho";
+
+    /// <summary>Lo que pone en la tecla de esa acción, para los textos.</summary>
+    public static string Label(string action) => Keyboard.Label(PlayerSettings.Keys[action]);
+    /// <summary>Igual, entre corchetes.</summary>
+    public static string Hint(string action) => $"[{Label(action)}]";
+
+    /// <summary>Las cuatro de moverse: "WASD".</summary>
+    public static string MoveLabel
+    {
+        get
+        {
+            string[] labels = new[] { "move_up", "move_left", "move_down", "move_right" }.Select(Label).ToArray();
+            return string.Join(labels.All(l => l.Length == 1) ? "" : " ", labels);
+        }
+    }
+}

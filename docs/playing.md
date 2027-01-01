@@ -25,6 +25,8 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 | Shift | Caminar sin hacer ruido |
 | 1 o 2, y clic | Colocar uno de tus dos objetos (en Último en pie) |
 | Tab | Marcador |
-| Esc | Volumen y salir |
+| Esc | Ajustes y salir |
+
+Las teclas se cambian en **Ajustes**, también durante la partida: arrastra el bloque por el teclado, pulsa una para cambiarla o elige **Zurdos**, que las pone en espejo bajo la mano derecha (I J K L).
 
 Si hay una versión nueva, el juego avisa y lleva a la web: con versiones distintas no se puede jugar juntos. Si el servidor no responde, pregunta a quien lo organiza si está encendido.

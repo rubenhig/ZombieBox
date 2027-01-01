@@ -48,7 +48,10 @@ tools/netcode-bench.sh
 # Save a picture of every screen, and the audio (~30 s)
 tools/screens.sh [folder]
 
-# Same, with two bots shoving each other (add --bot-push through EXTRA)
+# Change the keys from the settings screen with simulated mouse and keyboard, play with them, and save pictures (~20 s)
+tools/keys.sh [folder]
+
+# Same as the bench, with two bots shoving each other (add --bot-push through EXTRA)
 EXTRA="--bot-push" tools/netcode-bench.sh
 
 # Last-standing match with 8 clients
@@ -105,7 +108,7 @@ tools/integration.sh
 | scripts/Online/ | Account, friends, room, signed tickets, and `GameHost` (server that takes matches from the backend) |
 | scripts/Progress/ | Achievements, bullet trails and the local profile; the server decides who earns what |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
-| scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls |
+| scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls. `KeyMap.cs`: every key of the game, as data |
 | scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
@@ -157,7 +160,7 @@ if (IsMultiplayerAuthority()) { /* capture input only */ }
 
 ## Input Actions
 
-`move_up` (W), `move_down` (S), `move_left` (A), `move_right` (D), `shoot` (LClick/Space), `switch_weapon` (Q), `reload` (R), `interact` (E), `toggle_debug` (F1), `walk` (Shift), `barricade` (1), `decoy` (2). Tab shows the scoreboard, Esc the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
+Defined in `KeyMap.All` (`scripts/Input/KeyMap.cs`), not in `project.godot`: to add a key, add a line there. The player can move and change them, so never write a key in a text: use `KeyMap.Hint("interact")` or `KeyMap.Label(...)`. Fixed: `toggle_debug` (F1) and Esc, the pause menu. F2 opens the live tuning panel when the server runs with `--tuning`
 
 ## Versions
 

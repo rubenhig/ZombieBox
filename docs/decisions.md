@@ -191,3 +191,18 @@ Sale de los comandos, no de la posición ni de la velocidad, así que servidor y
 | Invulnerabilidad | 2 s, o hasta disparar |
 
 Los números de Zombies se fijan en [#7](https://github.com/rubenhig/ZombieBox/issues/7), cuando le toque.
+
+---
+
+## D6. Las teclas son de cada uno
+
+**Decisión** ([#146](https://github.com/rubenhig/ZombieBox/issues/146)): se juega con WASD, y cada uno puede mover todas las teclas en bloque, usar la disposición de zurdos o cambiarlas una a una.
+
+- **Teclas físicas**: cuenta el sitio, no la letra. Lo que se enseña es lo que pone en el teclado de cada uno, así que en uno español sale la Ñ.
+- **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano.
+- **Zurdos**: en espejo, no desplazadas. Al desplazarlas, recargar y caminar le tocan al meñique.
+- **Caminar y el marcador** están en la orilla. Con la mano a la derecha pasan de Shift a la tecla siguiente a la L, y de Tab a Borrar. Shift derecho no sirve: mantenerlo ocho segundos abre un aviso de Windows.
+- **Espacio, Esc y las F** no se mueven: al espacio llega el pulgar desde cualquier sitio. El espacio se puede cambiar; las otras, no.
+- **Nunca dos acciones en una tecla**: si ya era de otra, se intercambian y se dice.
+
+Se guarda solo lo que se aparta de la disposición elegida: si cambian las teclas normales, a quien no las ha tocado le llegan las nuevas.
