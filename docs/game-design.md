@@ -462,6 +462,14 @@ La meta-progresión existe para dar razones de volver, no para dar ventaja.
 
 El servidor decide quién consigue un logro y lo guarda en su cuenta. Jugando sin conexión o por conexión directa se guardan aparte, en el ordenador, y no cuentan para la cuenta.
 
+**Medallas de buena jugada** ([#165](https://github.com/rubenhig/ZombieBox/issues/165)): avisos breves en el multijugador que premian pensar, no solo apuntar. No desbloquean nada y se ganan muchas veces. Cada una, con su condición y su frase, está en `scripts/Progress/Medal.cs`; `MedalJudge.cs` hace las cuentas en el servidor. Reglas:
+
+- Una medalla solo puede decir algo de quien la gana, de quien ya ha caído o de lo que sale en el aviso de bajas. Nunca que alguien estaba mirando, escondido o dónde cayó un compañero.
+- Durante la partida solo la ve quien la gana. Las de todos salen al final.
+- `tools/medals.sh` juega con bots y cuenta cuántas salen de cada una, para encontrar las que sobran y las que no salen nunca.
+
+Aún no se guardan en la cuenta. Haría falta que `server_result` aceptara en cada jugador `medals: { "surprise": 2, … }`, por `Id`, nunca por posición, y que el backend las sumara a un contador por cuenta que solo escriba el servidor y que se lea con el perfil. `GameHost.Count` es donde se añadirían: se suman, porque alguien puede irse y volver, así que hay que contar también al que se va.
+
 **Estadísticas sociales**: kills totales, oleada récord, tiempo jugado. Pero sobre todo: estadísticas compartidas con amigos. "Jaime te ha revivido 47 veces. Tú a él, 3." "Tu equipo con Pablo tiene una media de oleada 22." Los números cuentan la historia de tu grupo.
 
 **Leaderboards**: rankings por oleada alcanzada, por kills, por equipo. La competencia entre grupos de amigos es la retención más fuerte en un juego social.
