@@ -24,7 +24,6 @@ public class Film
     {
         // Sin imágenes ni vídeo se mide el rendimiento, sin límite de fps.
         bool measuring = LaunchOptions.Video == null && LaunchOptions.PictureEvery <= 0;
-        if (measuring) Engine.MaxFps = 0;
         var meter = new FrameMeter();
         while (Session?.LocalPlayer == null || Session.GameState.CurrentState != GameState.Playing) await Counted(meter);
         for (double end = Now() + 1.5; Now() < end;) await Counted(meter);
@@ -39,6 +38,7 @@ public class Film
         Task writer = Task.Run(() => { foreach (byte[] data in queue.GetConsumingEnumerable()) encoder.StandardInput.BaseStream.Write(data); });
         double start = Now(), nextPicture = LaunchOptions.PictureEvery > 0 ? 0 : double.MaxValue;
         int pictures = 0, written = 0;
+        if (measuring) Engine.MaxFps = 0; // aquí, porque Offscreen pone el suyo al empezar
         if (measuring) View3D.Current?.Measure(true);
         for (int i = 0; measuring && i < 10; i++) await Frame(); // lo que tarda la gráfica llega unos frames después
         meter = new FrameMeter();
