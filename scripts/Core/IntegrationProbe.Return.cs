@@ -24,6 +24,8 @@ public partial class IntegrationProbe
             if (entered > 3) return;
             most = Mathf.Max(most, Session.Players.Count(p => p.PeerId > 0 && !p.IsQueuedForDeletion()));
             emptied |= State == GameState.WaitingToStart;
+            // Quieto entre bots, lo matarían antes de poder gastar los aparatos.
+            if (Session.Players.FirstOrDefault(p => p.PeerId > 0) is { IsAlive: true } person) person.Health = Player.MaxHealth;
         }
         GetTree().PhysicsFrame += Look;
         await Until("vuelve a entrar dos veces", () => entered >= 3, 90);
