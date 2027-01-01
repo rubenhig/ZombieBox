@@ -16,6 +16,8 @@ public partial class Character3D : Node3D
     public CharacterModel Model { get; }
     /// <summary>Tamaño respecto al del modelo.</summary>
     public float Size { get; set; } = 1;
+    /// <summary>Se anima al ritmo del delta que recibe Pose: la repetición va más despacio al final.</summary>
+    public bool Paced { get; init; }
     /// <summary>Dónde está la boca del arma, en el mundo.</summary>
     public Vector3 Muzzle => _gun.GlobalTransform * new Vector3(0, 0.1f, _muzzle);
 
@@ -62,7 +64,11 @@ public partial class Character3D : Node3D
             _tree.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
             _waited = GD.Randf() * EnemyStep; // que no les toque a todos en el mismo frame
         }
-        else Set("torso/blend_amount", 1);
+        else
+        {
+            Set("torso/blend_amount", 1);
+            if (Paced) _tree.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+        }
         Revive();
     }
 
@@ -103,6 +109,11 @@ public partial class Character3D : Node3D
         material.SetShaderParameter("mark", Model.Mark);
         if (glows) material.SetShaderParameter("glow", Model.Eyes * 2.5f);
         _materials.Add(material);
+        if (_enemy || glows) return material; // los zombis son demasiados para dibujarlos dos veces
+        ShaderMaterial behind = Space3D.Material("behind");
+        behind.SetShaderParameter("skin", material.GetShaderParameter("skin"));
+        material.NextPass = behind;
+        _materials.Add(behind);
         return material;
     }
     private ShaderMaterial _cloth, _eyes;
@@ -114,7 +125,7 @@ public partial class Character3D : Node3D
         skeleton.AddChild(hand);
         // El hueso mira de lado: con este giro el cañón sale hacia delante.
         hand.AddChild(_gunSlot = new Node3D { Transform = new Transform3D(new Basis(Vector3.Forward, Vector3.Up, Vector3.Right), Vector3.Zero) });
-        _gunMaterial = Space3D.Material("prop");
+        _gunMaterial = Space3D.Material("gun");
         _gunSlot.Scale = Vector3.One * 1.25f; // algo grande: desde arriba tiene que reconocerse
         _gunSlot.AddChild(_gun = new MeshInstance3D { MaterialOverride = _gunMaterial });
         _meshes.Add(_gun);
@@ -235,6 +246,7 @@ public partial class Character3D : Node3D
             _kick = Mathf.MoveToward(_kick, 0, delta * 9);
             _gun.Position = new Vector3(0, 0, -0.16f * _kick);
             _gun.Visible = !downed;
+            if (Paced && _tree.Active) _tree.Advance(delta);
         }
     }
 

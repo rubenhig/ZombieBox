@@ -323,7 +323,9 @@ public partial class SessionSystem : Node
     private void ClientKill(string killer, string victim, string weapon, int killerId, int victimId)
     {
         _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId());
-        if (killerId == Multiplayer.GetUniqueId() && killerId != victimId) Sound.Play("kill");
+        if (killerId != Multiplayer.GetUniqueId() || killerId == victimId) return;
+        Sound.Play("kill");
+        _hud.ShowMyKill();
     }
 
     private void OnPeerConnected(long id)

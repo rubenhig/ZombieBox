@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, 1; // para behind
 #include "gaze.gdshaderinc"
 
 uniform sampler2D skin : source_color, filter_linear_mipmap;

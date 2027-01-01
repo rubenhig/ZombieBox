@@ -4,12 +4,14 @@ using System.Linq;
 using ZombieBox.Netcode;
 
 /// <summary>
-/// La repetición de cómo te han eliminado, en una ventana pequeña y sin niebla. La partida sigue
-/// viéndose detrás. Los últimos instantes van más despacio. Se quita con clic o Espacio.
+/// La repetición de cómo te han eliminado: lleva el tiempo y los textos. En 3D ocupa la pantalla y la
+/// dibuja Replay3D; en la vista 2D, que queda para comparar, es una ventana pequeña. Los últimos
+/// instantes van más despacio. Se quita con un clic.
 /// </summary>
 public partial class ReplayView : CanvasLayer
 {
-    private const float SlowTicks = 40, SlowSpeed = 0.45f, HoldSeconds = 1.2f, Margin = 130;
+    private const float SlowTicks = 45, SlowSpeed = 0.3f, HoldSeconds = 1.6f, Margin = 130;
+    private const float BarHeight = 96, PixelsPerMeter = 32;
     private static readonly Vector2 WindowSize = new(500, 310);
 
     private Replay _replay;
@@ -20,9 +22,15 @@ public partial class ReplayView : CanvasLayer
     private float _tick, _held;
     private Label _title, _hint;
     private PanelContainer _panel;
-    private Control _picture;
+    private Control _picture, _cinema;
+    private Label _from, _cause, _knew, _skip;
+    private Replay3D _stage; // null en la vista 2D
 
     public bool Playing => Visible;
+    /// <summary>Si tapa la partida entera.</summary>
+    public bool Covers => Visible && _stage != null;
+    /// <summary>De 0 a 1, cuánto lleva.</summary>
+    public float Progress => _tick / Replay.Ticks;
 
     public override void _Ready()
     {
@@ -39,7 +47,38 @@ public partial class ReplayView : CanvasLayer
         _picture = new Control { CustomMinimumSize = WindowSize, ClipContents = true, MouseFilter = Control.MouseFilterEnum.Ignore };
         _picture.Draw += DrawPicture;
         column.AddChild(_picture);
+        ProcessPriority = 7; // antes que Replay3D
         _hint = Ui.Label(column, "", 16, Ui.Muted, HorizontalAlignment.Center);
+        BuildCinema(root);
+    }
+
+    /// <summary>Dos franjas, como en el cine: así se sabe que no es la partida.</summary>
+    private void BuildCinema(Control root)
+    {
+        _cinema = Ui.Full(root, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
+        _cinema.Draw += DrawCinema;
+        HBoxContainer Bar(Control.LayoutPreset preset)
+        {
+            var bar = new PanelContainer { CustomMinimumSize = new Vector2(0, BarHeight), MouseFilter = Control.MouseFilterEnum.Ignore };
+            bar.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.02f, 0.02f, 0.03f, 0.94f), ContentMarginLeft = 48, ContentMarginRight = 48 });
+            _cinema.AddChild(bar);
+            bar.SetAnchorsAndOffsetsPreset(preset);
+            if (preset == Control.LayoutPreset.BottomWide) bar.GrowVertical = Control.GrowDirection.Begin;
+            HBoxContainer row = Ui.Row(bar, 24);
+            row.MouseFilter = Control.MouseFilterEnum.Ignore; // el clic que la quita vale en cualquier sitio
+            return row;
+        }
+        Label Text(HBoxContainer bar, int size, Color color, HorizontalAlignment align)
+        {
+            Label label = Ui.Label(bar, "", size, color, align);
+            (label.SizeFlagsHorizontal, label.SizeFlagsVertical) = (Control.SizeFlags.ExpandFill, Control.SizeFlags.ShrinkCenter);
+            return label;
+        }
+        HBoxContainer top = Bar(Control.LayoutPreset.TopWide), bottom = Bar(Control.LayoutPreset.BottomWide);
+        _from = Text(top, 32, Ui.Text, HorizontalAlignment.Left);
+        _skip = Text(top, 20, Ui.Muted, HorizontalAlignment.Right);
+        _cause = Text(bottom, 30, Ui.Text, HorizontalAlignment.Left);
+        _knew = Text(bottom, 24, Ui.Muted, HorizontalAlignment.Right);
     }
 
     public void Play(Replay replay, Level level, Player killer, Player victim)
@@ -50,19 +89,61 @@ public partial class ReplayView : CanvasLayer
         _killerName = killer.DisplayName;
         _hint.Text = $"Clic o {KeyMap.Label("shoot")} para quitarla";
         _title.Text = $"Así lo vio {_killerName}";
+        Stop();
+        _stage = View3D.Current?.Replay;
+        (_cinema.Visible, _panel.Visible) = (_stage != null, _stage == null);
         Visible = true;
+        if (_stage == null) return;
+        _stage.Play(replay, level, killer, victim);
+        _from.Text = $"Así te vio {_killerName}";
+        _skip.Text = "Clic para quitarla";
+        float meters = replay.Killer[^1].Value.Position.DistanceTo(replay.Victim[^1].Value.Position) / PixelsPerMeter;
+        string by = _stage.Cause?.DisplayName ?? (replay.BlastRadius > 0 ? "Una explosión" : "");
+        _cause.Text = by == "" ? $"A {meters:0} m" : $"{by}  ·  a {meters:0} m";
     }
 
-    public void Stop() => Visible = false;
+    public void Stop()
+    {
+        Visible = false;
+        if (IsInstanceValid(_stage)) _stage.Stop();
+        _stage = null;
+    }
+
+    public override void _ExitTree() => Stop();
 
     public override void _Process(double delta)
     {
         if (!Visible) return;
         if (!IsInstanceValid(_level)) { Stop(); return; }
-        float speed = _tick > Replay.Ticks - SlowTicks ? SlowSpeed : 1;
+        // Frena poco a poco, no de golpe.
+        float speed = Mathf.Lerp(1, SlowSpeed, Mathf.SmoothStep(Replay.Ticks - SlowTicks - 12, Replay.Ticks - SlowTicks + 12, _tick));
         _tick = Mathf.Min(Replay.Ticks, _tick + (float)delta * Engine.PhysicsTicksPerSecond * speed);
-        if (_tick >= Replay.Ticks && (_held += (float)delta) > HoldSeconds) Stop();
-        _picture.QueueRedraw();
+        if (_tick >= Replay.Ticks && (_held += (float)delta) > HoldSeconds) { Stop(); return; }
+        if (_stage == null) { _picture.QueueRedraw(); return; }
+        (_stage.Tick, _stage.After) = (_tick, _held);
+        bool seen = _stage.Seen > 0.5f;
+        _knew.Text = seen ? "Te está viendo" : "No te ve";
+        _knew.Modulate = seen ? Ui.Danger : Colors.White;
+        _cinema.QueueRedraw();
+    }
+
+    /// <summary>Quién es cada uno, y por dónde va.</summary>
+    private void DrawCinema()
+    {
+        if (_stage == null) return;
+        Vector2 size = _cinema.Size;
+        _cinema.DrawRect(new Rect2(0, size.Y - BarHeight - 4, size.X, 4), new Color(1, 1, 1, 0.14f));
+        _cinema.DrawRect(new Rect2(0, size.Y - BarHeight - 4, size.X * Progress, 4), Ui.Danger);
+        foreach (var (at, text, color) in new[] { (_stage.KillerAt, _killerName, Ui.Rival), (_stage.VictimAt, "Tú", Ui.Good) })
+        {
+            bool fallen = text == "Tú" && _tick >= Replay.Ticks;
+            Vector2 place = _stage.View.OnScreen(at, fallen ? 30 : 112) + new Vector2(-200, 0);
+            _cinema.DrawStringOutline(Ui.Heavy, place, text, HorizontalAlignment.Center, 400, 24, 8, new Color(0, 0, 0, 0.85f));
+            _cinema.DrawString(Ui.Heavy, place, text, HorizontalAlignment.Center, 400, 24, color);
+        }
+        // Entra desde negro, que el cambio de sitio no sea un salto.
+        float black = 1 - Mathf.Min(1, _tick / 14);
+        if (black > 0) _cinema.DrawRect(new Rect2(Vector2.Zero, size), new Color(0, 0, 0, black));
     }
 
     public override void _UnhandledInput(InputEvent @event)

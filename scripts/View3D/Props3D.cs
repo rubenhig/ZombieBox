@@ -89,7 +89,7 @@ public partial class Props3D : Node3D
 
     private static Mesh _barricade, _barrel;
 
-    private static Mesh BarricadeMesh()
+    public static Mesh BarricadeMesh()
     {
         if (_barricade != null) return _barricade;
         var box = new BoxBuilder();
@@ -99,7 +99,7 @@ public partial class Props3D : Node3D
         return _barricade = box.Commit();
     }
 
-    private static Mesh BarrelMesh()
+    public static Mesh BarrelMesh()
     {
         if (_barrel != null) return _barrel;
         // Un cilindro de ocho caras a base de cajas giradas, con sus aros.

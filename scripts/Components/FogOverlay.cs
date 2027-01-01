@@ -48,7 +48,10 @@ void fragment() {
     private float _previousFacing, _currentFacing, _facing;
     private readonly ShaderMaterial _gaze = new() { Shader = new Shader { Code = GazeShader } };
 
-    private bool Active => Map is { HasWalls: true } && Viewed() != null;
+    /// <summary>Si se da, se mira desde ahí y no desde un jugador: la repetición.</summary>
+    public (Vector2 Eyes, float Facing)? Held { get; set; }
+
+    private bool Active => Map is { HasWalls: true } && (Held != null || Viewed() != null);
 
     /// <summary>Hacia dónde se dibuja mirando.</summary>
     public float Facing => _facing;
@@ -82,6 +85,7 @@ void fragment() {
         float t = (float)Engine.GetPhysicsInterpolationFraction();
         Eyes = _previous.Lerp(_current, t);
         _facing = Mathf.LerpAngle(_previousFacing, _currentFacing, t);
+        if (Held is { } held) (Eyes, _facing) = held;
         QueueRedraw();
     }
 
