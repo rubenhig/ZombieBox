@@ -26,6 +26,8 @@ public static class LaunchOptions
     public static bool Bot => Has("--bot");
     /// <summary>Zombis de mentira al medir la vista 3D (ver Film).</summary>
     public static int Crowd => Whole("--crowd") ?? 0;
+    /// <summary>Nubes de humo que se mantienen alrededor de quien mira, para medirlas (ver Film).</summary>
+    public static int Clouds => Whole("--clouds") ?? 0;
     /// <summary>Por equipos, cada uno con su color, para comparar (ver TeamLook.Suits).</summary>
     public static bool OwnSuits => Has("--own-suits");
     /// <summary>Dibuja la partida en 3D con la cámara inclinada. Solo cambia lo que se ve (ver View3D).</summary>

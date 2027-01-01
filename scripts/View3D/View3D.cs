@@ -103,7 +103,11 @@ public partial class View3D : Node3D
         foreach (Viewport v in new[] { GetViewport(), _fog, _flat }) RenderingServer.ViewportSetMeasureRenderTime(v.GetViewportRid(), on);
     }
     private bool _measuring;
-    public float GpuMilliseconds => !_measuring ? 0 : (float)new[] { GetViewport(), _fog, _flat }.Sum(v => RenderingServer.ViewportGetMeasuredRenderTimeGpu(v.GetViewportRid()));
+    public float GpuMilliseconds => !_measuring ? 0 : GpuParts().Sum();
+    /// <summary>Por separado: el 3D, la niebla y lo pintado en el suelo.</summary>
+    public float[] GpuParts() => new[] { GetViewport(), _fog, _flat }.Select(v => (float)RenderingServer.ViewportGetMeasuredRenderTimeGpu(v.GetViewportRid())).ToArray();
+    /// <summary>Lo que ha tardado en levantarse el último mapa.</summary>
+    public double LoadSeconds { get; private set; }
 
     private DirectionalLight3D _key;
     private OmniLight3D _gaze; // sale de quien mira
@@ -252,6 +256,7 @@ public partial class View3D : Node3D
 
     private void LoadMap(Level level)
     {
+        ulong began = Time.GetTicksUsec();
         _level = level;
         level.VisibilityLayer = Flat | Hidden;
         level.SelfModulate = Current == this ? Colors.Transparent : Colors.White; // el suelo 2D
@@ -269,6 +274,7 @@ public partial class View3D : Node3D
         foreach (ShaderMaterial material in new List<ShaderMaterial>(_shared)) Share(material);
         Quality.Restart();
         _warmup.Start();
+        LoadSeconds = (Time.GetTicksUsec() - began) / 1e6;
     }
 
     private Player _viewed, _shaken;

@@ -22,8 +22,13 @@ public class Film
 
     public async Task Run()
     {
-        while (Session?.LocalPlayer == null || Session.GameState.CurrentState != GameState.Playing) await Frame();
-        await _host.ToSignal(_host.GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
+        // Sin imágenes ni vídeo se mide el rendimiento, sin límite de fps.
+        bool measuring = LaunchOptions.Video == null && LaunchOptions.PictureEvery <= 0;
+        if (measuring) Engine.MaxFps = 0;
+        var meter = new FrameMeter();
+        while (Session?.LocalPlayer == null || Session.GameState.CurrentState != GameState.Playing) await Counted(meter);
+        for (double end = Now() + 1.5; Now() < end;) await Counted(meter);
+        if (measuring) meter.PrintEntry(View3D.Current?.LoadSeconds ?? 0);
         if (View3D.Current is { } shown) CheckAim(shown);
         // El escritorio encoge la ventana si no cabe en el monitor; lo que se dibuja, no.
         RenderingServer.ViewportSetSize(_host.GetViewport().GetViewportRid(), Size.X, Size.Y);
@@ -33,15 +38,10 @@ public class Film
         using var queue = new BlockingCollection<byte[]>(90);
         Task writer = Task.Run(() => { foreach (byte[] data in queue.GetConsumingEnumerable()) encoder.StandardInput.BaseStream.Write(data); });
         double start = Now(), nextPicture = LaunchOptions.PictureEvery > 0 ? 0 : double.MaxValue;
-        int pictures = 0, written = 0, frames = 0;
-        // Sin imágenes ni vídeo se mide el rendimiento, sin límite de fps.
-        bool measuring = encoder == null && LaunchOptions.PictureEvery <= 0;
-        if (measuring) Engine.MaxFps = 0;
-        var took = new List<double>();
-        var hitches = new List<string>();
-        double worked = MainThreadSeconds();
-        long garbage = GC.GetTotalAllocatedBytes();
-        int collected = GC.CollectionCount(0);
+        int pictures = 0, written = 0;
+        if (measuring) View3D.Current?.Measure(true);
+        for (int i = 0; measuring && i < 10; i++) await Frame(); // lo que tarda la gráfica llega unos frames después
+        meter = new FrameMeter();
         int enemies = 0, seen = 0;
         double last = start;
         while (Now() - start < LaunchOptions.Seconds)
@@ -49,14 +49,12 @@ public class Film
             Offscreen.Idle = encoder == null && !measuring;
             PointAhead();
             MoveCrowd((float)(Now() - last));
-            await Frame();
-            double at = Now() - start;
-            took.Add(Now() - last);
-            if (Now() - last > 0.03) hitches.Add($"{(Now() - last) * 1000:0} a los {at:0.0} s");
+            if (LaunchOptions.Clouds > 0) KeepClouds();
             last = Now();
+            await Counted(meter);
+            double at = Now() - start;
             enemies = Math.Max(enemies, Session.Enemies.All.Count());
             seen = Math.Max(seen, Session.Enemies.All.Count(e => e.Visible) + Session.Players.Count(p => p.Visible && p.IsAlive));
-            frames++;
             if (encoder != null && at * VideoRate >= written)
             {
                 if (writer.IsFaulted) throw writer.Exception;
@@ -86,12 +84,15 @@ public class Film
         await Task.WhenAll(_saving);
         encoder?.StandardInput.Close();
         encoder?.WaitForExit();
-        if (measuring) GD.Print($"FILM procesador: {(MainThreadSeconds() - worked) * 1000 / frames:0.0} ms del hilo principal por frame");
-        if (measuring) GD.Print($"FILM basura: {(GC.GetTotalAllocatedBytes() - garbage) / frames / 1000} kB por frame, {GC.CollectionCount(0) - collected} recogidas");
-        if (measuring) GD.Print("FILM tirones de más de 30 ms: " + string.Join(", ", hitches));
-        took.Sort();
-        GD.Print($"FILM {frames / LaunchOptions.Seconds:0} fps{(measuring ? " sin límite" : "")}, el 1 % peor a {1 / took[(int)(took.Count * 0.99)]:0}, hasta {enemies} enemigos y {seen} personajes a la vista, " +
+        if (measuring) meter.Print();
+        GD.Print($"FILM {meter.Frames / LaunchOptions.Seconds:0} fps, hasta {enemies} enemigos y {seen} personajes a la vista, " +
             $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} dibujos, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} triángulos");
+    }
+
+    private async Task Counted(FrameMeter meter)
+    {
+        await Frame();
+        meter.Count();
     }
 
     private bool Busy() => Session.Players.Count(p => p != Session.Viewed && p.Visible && p.IsAlive && View3D.Current?.Frame.Grow(-100).HasPoint(p.Position) != false)
@@ -115,6 +116,23 @@ public class Film
     }
     private readonly List<Character3D> _crowd = new();
 
+    /// <summary>Con --clouds 6, tantas nubes a la vez alrededor de quien mira, solo en esta pantalla.</summary>
+    private void KeepClouds()
+    {
+        if (Session.Viewed is not { } me) return;
+        _clouds.RemoveAll(c => !Session.Gadgets.Smokes.Contains(c));
+        while (_clouds.Count < LaunchOptions.Clouds)
+        {
+            Vector2 at = me.Position + Vector2.FromAngle(++_thrown * 2.4f) * 260;
+            int pop = (int)Session.Netcode.ViewTick - Smoke.GrowTicks;
+            var smoke = new Smoke { Id = 9000 + _thrown, Owner = -1, From = me.Position, StartTick = pop - GadgetRules.FlightTicks, Position = at, PopTick = pop };
+            _clouds.Add(smoke);
+            Session.Gadgets.Add(smoke);
+        }
+    }
+    private readonly List<Smoke> _clouds = new();
+    private int _thrown;
+
     /// <summary>La mirilla, donde apunta el bot.</summary>
     private void PointAhead()
     {
@@ -134,13 +152,6 @@ public class Film
         }
         GD.Print($"FILM puntería: como mucho {worst:0.000} px entre la mirilla y el punto al que se dispara");
         if (worst > 0.5f) throw new Exception("la mirilla no está donde se dispara");
-    }
-
-    /// <summary>Lo que ha trabajado el hilo del juego. A diferencia de los fps, casi no depende de lo ocupado que esté el ordenador. Solo en Linux.</summary>
-    private static double MainThreadSeconds()
-    {
-        string path = $"/proc/self/task/{System.Environment.ProcessId}/schedstat";
-        return File.Exists(path) ? double.Parse(File.ReadAllText(path).Split(' ')[0]) / 1e9 : 0;
     }
 
     private static double Now() => Time.GetTicksUsec() / 1e6;
