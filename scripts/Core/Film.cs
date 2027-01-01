@@ -98,7 +98,10 @@ public class Film
         {
             float turn = i * 2.4f + (float)Now() * 0.3f;
             Vector2 way = Vector2.FromAngle(turn);
-            _crowd[i].Pose(view.Frame.GetCenter() + way * (120 + i * 9), turn + Mathf.Pi / 2, way.Orthogonal() * (i % 3 * 80), false, delta);
+            Vector2 at = view.Frame.GetCenter() + way * (120 + i * 9);
+            // Como los de verdad, nunca dentro de una pared: el que no cabe espera fuera de la imagen.
+            if (Session.Level.Visibility.Walls.Any(w => w.Grow(24).HasPoint(at))) at = new Vector2(-2000, -2000);
+            _crowd[i].Pose(at, turn + Mathf.Pi / 2, way.Orthogonal() * (i % 3 * 80), false, delta);
             _crowd[i].Shade(1, true, delta);
         }
     }
