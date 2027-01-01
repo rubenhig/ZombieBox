@@ -20,7 +20,7 @@ for i in "${!pids[@]}"; do
   n="${names[$i]}"
   wait "${pids[$i]}" || failed=1
   grep -E "^PROBE $n: (OK|FAIL)" "$logs/$n" || failed=1
-  if sed "/^PROBE $n: OK/q" "$logs/$n" | grep -E '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' | grep -vE 'max channels: 0|fontconfig'; then failed=1; fi
+  if sed "/^PROBE $n: OK/q" "$logs/$n" | grep -E '^(ERROR|SCRIPT ERROR|FATAL|FUGA)|Unhandled|Exception' | grep -vE 'max channels: 0|fontconfig'; then failed=1; fi
 done
 grep -h '^RANKING' "$logs"/* | sort | uniq -c
 [ "$(grep -h '^RANKING' "$logs"/* | sort -u | wc -l)" -eq 1 ] || { echo "marcadores distintos"; failed=1; }

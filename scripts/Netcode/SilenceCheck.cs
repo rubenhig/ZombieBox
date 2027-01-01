@@ -45,13 +45,15 @@ namespace ZombieBox.Netcode
         }
 
         /// <param name="players">Quiénes venían en él. Si el tirador no está, no se le veía y no debió llegar que era suya.</param>
-        public void Snapshot(int tick, IEnumerable<int> players)
+        /// <param name="alive">Si alguien sigue vivo. Quien asoma, dispara y cae en el mismo tick sí se veía, pero ya no viene en el snapshot.</param>
+        public void Snapshot(int tick, IEnumerable<int> players, Func<int, bool> alive)
         {
             _shown.Add((uint)tick, players.ToHashSet());
             while (_pending.TryPeek(out var shot) && shot.Tick < tick - SettleTicks)
             {
                 _pending.Dequeue();
-                // También el tick anterior: pudo morir en el mismo en que disparó. Si alguno se perdió, no se puede juzgar.
+                if (!alive(shot.Shooter)) continue;
+                // También el tick anterior: pudo caer quien mira, que pasa a ver por los ojos de otro. Si alguno se perdió, no se puede juzgar.
                 if (_shown.TryGet((uint)shot.Tick, out var then) && _shown.TryGet((uint)shot.Tick - 1, out var before) && !then.Contains(shot.Shooter) && !before.Contains(shot.Shooter))
                     Leaked?.Invoke($"llega el disparo de {shot.Shooter}, a quien no veo, en el tick {shot.Tick}");
             }

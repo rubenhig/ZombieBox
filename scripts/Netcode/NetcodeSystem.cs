@@ -735,7 +735,7 @@ namespace ZombieBox.Netcode
                 if (player != null) player.Visuals.RemoteReloading = (state & ReloadingFlag) != 0;
                 History(_remotePlayers, id).Record(tick, position, rotation);
             }
-            if (Playing) Silence.Snapshot(tick, received.Keys);
+            if (Playing) Silence.Snapshot(tick, received.Keys, id => FindPlayer(id) is { IsAlive: true });
             (_eyes, _eyesTick) = (eyes, Playing && sameRules && eyes.Count > 0 ? tick : -1);
             RecordHidden(tick, received, eyes, sameRules);
         }
