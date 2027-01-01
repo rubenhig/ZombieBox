@@ -58,13 +58,14 @@ public partial class GadgetBar : VBoxContainer
 {
     private const float Side = 72;
 
-    private readonly Label _hint;
     private readonly (Control Box, GadgetIcon Icon, Label Key, Label Uses, Label Wait, StyleBoxFlat Frame)[] _slots = new (Control, GadgetIcon, Label, Label, Label, StyleBoxFlat)[2];
+
+    /// <summary>Qué hacer mientras se apunta. Lo enseña el HUD abajo en el centro, donde no tapa a nadie.</summary>
+    public string Help { get; private set; } = "";
 
     public GadgetBar()
     {
         AddThemeConstantOverride("separation", 4);
-        _hint = Ui.Label(this, "", 20, null, HorizontalAlignment.Right).Outlined();
         HBoxContainer row = Ui.Row(this, 10);
         row.Alignment = BoxContainer.AlignmentMode.End;
         for (int i = 0; i < _slots.Length; i++)
@@ -107,9 +108,10 @@ public partial class GadgetBar : VBoxContainer
             key.Modulate = left > 0 ? Ui.Accent : Ui.Muted;
             wait.Text = me.Gadgets.WaitText(i + 1, tick, nextTurn) is { Length: > 0 } text ? text : " ";
             uses.Text = left > 1 ? $"×{left}" : "";
-            frame.BorderColor = holding == i + 1 ? Ui.Accent : Ui.Line;
+            Color border = holding == i + 1 ? Ui.Accent : Ui.Line;
+            if (frame.BorderColor != border) frame.BorderColor = border; // ponerlo, aunque sea igual, vuelve a dibujar el hueco
         }
-        _hint.Text = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : "";
+        Help = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : "";
         Visible = _slots[0].Box.Visible || _slots[1].Box.Visible;
     }
 }

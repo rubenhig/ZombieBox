@@ -61,7 +61,15 @@ public class Smoke
     public bool Touches(float tick, Vector2 a, Vector2 b)
     {
         float radius = RadiusAt(tick);
-        return radius > 0 && Geometry2D.GetClosestPointToSegment(Position, a, b).DistanceSquaredTo(Position) < radius * radius;
+        return radius > 0 && Closest(Position, a, b).DistanceSquaredTo(Position) < radius * radius;
+    }
+
+    /// <summary>Como Geometry2D.GetClosestPointToSegment, sin pasar por el motor: se pregunta cientos de veces por frame.</summary>
+    public static Vector2 Closest(Vector2 point, Vector2 a, Vector2 b)
+    {
+        Vector2 way = b - a;
+        float length = way.LengthSquared(), share = length < 1e-20f ? 0 : way.Dot(point - a) / length;
+        return share <= 0 ? a : share >= 1 ? b : a + way * share;
     }
 
     /// <summary>

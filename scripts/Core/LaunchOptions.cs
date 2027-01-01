@@ -26,6 +26,22 @@ public static class LaunchOptions
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
+    /// <summary>Zombis de mentira al medir la vista 3D (ver Film).</summary>
+    public static int Crowd => Whole("--crowd") ?? 0;
+    /// <summary>Nubes de humo que se mantienen alrededor de quien mira, para medirlas (ver Film).</summary>
+    public static int Clouds => Whole("--clouds") ?? 0;
+    /// <summary>Por equipos, cada uno con su color, para comparar (ver TeamLook.Suits).</summary>
+    public static bool OwnSuits => Has("--own-suits");
+    /// <summary>Dibuja la partida en 3D con la cámara inclinada. Solo cambia lo que se ve (ver View3D).</summary>
+    /// <remarks>Es la de siempre (application/config/view3d, en project.godot). Con --view2d, la de antes.</remarks>
+    public static bool View3D => Has("--view3d") || !Has("--view2d") && Godot.ProjectSettings.GetSetting("application/config/view3d").AsBool();
+    /// <summary>Calidad fija de la vista 3D, de 0, la mejor, a 3 (ver Quality).</summary>
+    public static int? Quality => Whole("--quality");
+    /// <summary>Prueba "film": vídeo que se graba, y cada cuántos segundos se guarda una imagen (ver Film).</summary>
+    public static string Video => Value("--video");
+    public static double PictureEvery => Number("--picture-every");
+    /// <summary>Con cada imagen en 3D, la misma en 2D.</summary>
+    public static bool Pair => Has("--pair");
     /// <summary>Servidor: rellena con bots hasta que haya tantos jugadores.</summary>
     public static int Bots => Math.Min(Whole("--bots") ?? 0, NetworkSystem.MaxPlayers);
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>

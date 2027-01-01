@@ -15,7 +15,8 @@ public partial class DebugOverlay : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (Input.IsActionJustPressed("toggle_debug"))
+        // Con la vista 3D, F3 es para compararla con la de 2D y los datos salen con F4 (ver StatusLine).
+        if (Input.IsActionJustPressed("toggle_debug") && GetNodeOrNull("/root/Master/GameSession/View3D") == null)
         {
             Visible = !Visible;
         }

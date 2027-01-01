@@ -11,7 +11,8 @@ public partial class HUD : CanvasLayer
 {
     [Signal] public delegate void RestartRequestedEventHandler();
 
-    private const double KillFeedSeconds = 5;
+    private const double KillFeedSeconds = 4, KillFadeSeconds = 1;
+    private const int MaxKills = 5;
 
     private SessionSystem _session;
     private Control _root, _death, _scoreboard, _pause, _results;
@@ -22,6 +23,7 @@ public partial class HUD : CanvasLayer
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
     private GadgetBar _gadgets;
+    private Label _help;
     private ColorRect _hurt;
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
@@ -74,6 +76,7 @@ public partial class HUD : CanvasLayer
         _achievement = Ui.Label(bottom, "", 30, Ui.Good, HorizontalAlignment.Center).Outlined();
         _message = Ui.Label(bottom, "", 30, Ui.Accent, HorizontalAlignment.Center).Outlined();
         _prompt = Ui.Label(bottom, "", 26, null, HorizontalAlignment.Center).Outlined();
+        _help = Ui.Label(bottom, "", 24, null, HorizontalAlignment.Center).Outlined();
         Ui.Label(bottom, "", 60); // que no tape al personaje cuando está pegado al borde de abajo
 
         _death = Ui.Full(_root, new CenterContainer());
@@ -127,12 +130,30 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public void ShowAchievement(string title) => (_achievement.Text, _achievementFor) = ($"★ Logro: {title}", 5);
 
     public void ShowHit() => _crosshair.Hit();
+    public void ShowMyKill() => _crosshair.Kill();
 
-    public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause)
+    public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause, Color? killerColor = null, Color? victimColor = null)
     {
         if (isMe) (_killer, _cause) = (killer, cause);
-        Label line = Ui.Label(_killFeed, killer == "" ? $"{victim} ha muerto" : $"{killer}  ›  {victim}   {weapon}", 20, isMe ? Ui.Danger : null, HorizontalAlignment.Right).Outlined();
-        GetTree().CreateTimer(KillFeedSeconds).Timeout += () => { if (IsInstanceValid(line)) line.QueueFree(); };
+        HBoxContainer line = Ui.Row(_killFeed, 0);
+        line.Alignment = BoxContainer.AlignmentMode.End;
+        line.MouseFilter = Control.MouseFilterEnum.Ignore;
+        void Part(string text, Color? color) => Ui.Label(line, text, 20, color).Outlined();
+        Color? rest = isMe ? Ui.Danger : null;
+        if (killer != "") Part(killer, killerColor ?? rest);
+        if (killer != "") Part("  ›  ", rest);
+        Part(victim, victimColor ?? rest);
+        Part(killer == "" ? " ha muerto" : $"   {weapon}", rest);
+        // Sin tapar la partida: solo las últimas, y cada una se apaga.
+        while (_killFeed.GetChildCount() > MaxKills)
+        {
+            Node oldest = _killFeed.GetChild(0);
+            _killFeed.RemoveChild(oldest);
+            oldest.QueueFree();
+        }
+        Tween fade = line.CreateTween();
+        fade.TweenProperty(line, "modulate:a", 0, KillFadeSeconds).SetDelay(KillFeedSeconds);
+        fade.TweenCallback(Callable.From(line.QueueFree));
     }
 
     public void OnStateChanged(GameState state)
@@ -152,6 +173,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public override void _Process(double delta)
     {
         if (_session?.Mode == null || _session.LocalPlayer is not { } me) return;
+        _root.Modulate = _session.Replay.Covers ? Colors.Transparent : Colors.White;
         List<Player> ranking = _session.Ranking.ToList();
         bool playing = _session.GameState.CurrentState == GameState.Playing;
         GameMode mode = _session.Mode;
@@ -203,10 +225,12 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _perks.Text = string.Join("  ·  ", PerkInfo.All.Where(p => me.Has(p.Perk)).Select(p => p.Title));
         _health.MaxValue = me.FullHealth;
         _health.Value = me.Health;
-        _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
+        Color level = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
+        if (_healthFill.BgColor != level) _healthFill.BgColor = level; // ponerlo, aunque sea igual, vuelve a dibujar la barra
 
         WeaponHolder weapons = me.Weapons;
         _gadgets.Show(me, _session.Netcode.Tick, _session.Mode?.NextTurn ?? "");
+        _help.Text = _gadgets.Help;
         _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint($"weapon_{(weapons.Index == weapons.Carried.First ? 2 : 1)}")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";

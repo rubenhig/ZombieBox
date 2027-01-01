@@ -7,7 +7,7 @@ using System.Linq;
 /// </summary>
 public class CaptureFlagMode : ObjectiveMode
 {
-    private const int ReturnTicks = 20 * TicksPerSecond;
+    public const int ReturnTicks = 20 * TicksPerSecond;
     /// <summary>Quien la lleva más que esto se ve en el mapa cada pocos segundos, solo en qué casilla está. Así no basta con esconderse.</summary>
     private const int HideTicks = 30 * TicksPerSecond, SeenTicks = 5 * TicksPerSecond;
     public const float SeenCell = 256;
@@ -20,8 +20,8 @@ public class CaptureFlagMode : ObjectiveMode
     public override int Score(Player player) => player.Wins;
     public override ScoreColumn[] Columns { get; } = { new("Capturas", p => p.Wins), new("Bajas", p => p.Kills) };
 
-    private Player Holder(int team) => State.FlagHolders[team - 1] is not 0 and var id ? Session.FindPlayer(id) : null;
-    private Vector2 Spot(int team) => team == 1 ? State.FlagA : State.FlagB;
+    public Player Holder(int team) => State.FlagHolders[team - 1] is not 0 and var id ? Session.FindPlayer(id) : null;
+    public Vector2 Spot(int team) => team == 1 ? State.FlagA : State.FlagB;
     /// <summary>En su base, sin que nadie la haya tocado.</summary>
     private bool Home(int team) => State.FlagHolders[team - 1] == 0 && Spot(team) == Base(team);
 
@@ -30,6 +30,7 @@ public class CaptureFlagMode : ObjectiveMode
         base.Begin();
         foreach (Player p in Session.Players) p.Wins = 0;
         foreach (int team in new[] { 1, 2 }) Put(team, Base(team));
+        State.FlagReturns = Vector2I.Zero;
     }
 
     /// <summary>La deja en un sitio, sin nadie que la lleve.</summary>
@@ -53,11 +54,17 @@ public class CaptureFlagMode : ObjectiveMode
     public override void Tick()
     {
         base.Tick();
-        foreach (int team in new[] { 1, 2 }) Step(team);
+        Vector2I returns = default;
+        foreach (int team in new[] { 1, 2 })
+        {
+            Step(team);
+            if (State.FlagHolders[team - 1] == 0 && !Home(team)) returns[team - 1] = (ReturnTicks - _dropped[team - 1]) / TicksPerSecond + 1;
+        }
+        if (State.FlagReturns != returns) State.FlagReturns = returns;
     }
 
     /// <summary>Dónde se vio a quien la lleva, o null. Lo saben todos: los suyos ya lo ven y a los rivales es a quien se avisa.</summary>
-    private Vector2? Seen(int team) => (team == 1 ? new Vector2(State.FlagsSeen.X, State.FlagsSeen.Y) : new Vector2(State.FlagsSeen.Z, State.FlagsSeen.W)) is var at && at != Vector2.Zero ? at : null;
+    public Vector2? Seen(int team) => (team == 1 ? new Vector2(State.FlagsSeen.X, State.FlagsSeen.Y) : new Vector2(State.FlagsSeen.Z, State.FlagsSeen.W)) is var at && at != Vector2.Zero ? at : null;
     private void See(int team, Vector2 at) =>
         State.FlagsSeen = team == 1 ? State.FlagsSeen with { X = at.X, Y = at.Y } : State.FlagsSeen with { Z = at.X, W = at.Y };
 

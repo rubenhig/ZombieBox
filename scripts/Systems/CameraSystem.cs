@@ -10,7 +10,8 @@ using System.Linq;
 /// <param name="Flight">De 0, al salir, a 1, en el suelo.</param>
 /// <param name="Life">De 1 a 0, lo que le queda. De las de rivales no se sabe: 1.</param>
 /// <param name="Clarity">Con qué claridad se ve el sitio, de 0 a 1. Las propias, siempre 1.</param>
-public readonly record struct CameraView(int Id, Vector2 Position, bool Rival, bool Mine, bool On, float Flight, float Life, float Clarity);
+/// <param name="From">De dónde salió y adónde va, para dibujar el vuelo.</param>
+public readonly record struct CameraView(int Id, Vector2 Position, bool Rival, bool Mine, bool On, float Flight, float Life, float Clarity, Vector2 From, Vector2 To);
 
 /// <summary>Alguien a quien está viendo una cámara de los míos.</summary>
 /// <param name="OnScreen">Ya está en la pantalla: no hace falta avisar.</param>
@@ -172,7 +173,7 @@ public partial class CameraSystem : Node2D
             if (Viewed() is { } me && IsRivalCamera(c, me) && c.Position.DistanceTo(me.Position) < SpyCamera.BeepRange && Clarity(c.Position) > 0) Beeped?.Invoke(c);
         }
         Look(tick);
-        QueueRedraw();
+        if (View3D.Current == null) QueueRedraw();
     }
 
     private bool IsRivalCamera(SpyCamera c, Player me) => !Field.IsSide(me.PeerId, c, ViewTick());
@@ -211,13 +212,14 @@ public partial class CameraSystem : Node2D
                 bool rival = me == null || IsRivalCamera(c, me);
                 Vector2 at = c.InFlight(tick);
                 float life = c.EndTick == int.MaxValue ? 1 : Mathf.Clamp((c.EndTick - tick) / SpyCamera.LifeTicks, 0, 1);
-                return new CameraView(c.Id, at, rival, c.Owner == me?.PeerId, c.IsOn(tick), c.ProgressAt(tick), life, blind && !BlindField.Reaches(me.Position, at) ? 0 : rival ? Clarity(at) : 1);
+                return new CameraView(c.Id, at, rival, c.Owner == me?.PeerId, c.IsOn(tick), c.ProgressAt(tick), life, blind && !BlindField.Reaches(me.Position, at) ? 0 : rival ? Clarity(at) : 1, c.From, c.Position);
             });
         }
     }
 
     public override void _Draw()
     {
+        if (View3D.Current != null) return; // las dibuja Gadgets3D
         foreach (CameraView c in Views)
         {
             if (c.Clarity <= 0) continue;

@@ -8,12 +8,18 @@ using Godot;
 public partial class Offscreen : Node
 {
     private const double ReportSeconds = 5;
+    /// <summary>
+    /// Sin dibujar hasta la próxima imagen. Cuando dibuja el procesador, a un frame por segundo, la partida
+    /// iría a cámara lenta: así corre a su ritmo y solo se dibuja lo que se guarda.
+    /// </summary>
+    public static bool Idle { get; set; }
     private double _elapsed, _gpu;
     private int _frames;
 
     public override void _Ready()
     {
-        ProcessPriority = int.MaxValue; // dibuja cuando los demás ya se han movido
+        ProcessMode = ProcessModeEnum.Always;
+        ProcessPriority = int.MinValue; // lo primero: el frame anterior ya está entero. Al final faltarían las posiciones, que Godot reparte después
         RenderingServer.RenderLoopEnabled = false;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         if (Engine.MaxFps == 0) Engine.MaxFps = 60; // nada más lo frena
@@ -21,6 +27,7 @@ public partial class Offscreen : Node
 
     public override void _Process(double delta)
     {
+        if (Idle) return;
         RenderingServer.ForceDraw(false, delta);
         _gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
         _frames++;
