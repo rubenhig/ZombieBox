@@ -155,6 +155,11 @@ public partial class SessionSystem : Node
         _projectiles.Hit += OnBulletHit;
         if (NetworkUtils.IsServer()) _projectiles.Burst += (at, weapon, shooter) => Explode(at, FindPlayer(shooter), weapon);
         Feats = new Feats { Earned = Award };
+        Medals = new MedalJudge
+        {
+            Tick = () => Netcode.Tick, Sight = Netcode.Sight, SightRange = p => Mode.SightOf(p), Track = Netcode.TrackOf,
+            GuardsAlone = (guard, rival) => Mode.GuardsAlone(guard, rival), Won = TellMedals,
+        };
         _projectiles.TrailOf = shooter => Trail.Get(FindPlayer(shooter)?.Trail ?? 0);
         Netcode.Interacted += player => Mode.Interact(player);
         _gameState.DoorsChanged += () => Level?.SetDoors(_gameState.Doors);
@@ -441,6 +446,7 @@ public partial class SessionSystem : Node
         Gadgets.Clear();
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
+        Medals.MatchStarted();
         Mode.Prepare();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
@@ -489,6 +495,7 @@ public partial class SessionSystem : Node
         GD.Print("SessionSystem: Match over. " + string.Join(", ", Ranking.Select(p => $"{p.Name}: {Mode.Score(p)} ({p.Kills}/{p.Deaths})")));
         if (LaunchOptions.MatchLog) MatchLog.Write($"{GameMode.TitleOf(Setup.Mode)} en {MapInfo.Get(Setup.Map).Title}\n" + Log.Report(Netcode.Tick, Ranking, Tuning.Snapshot()));
         Mode.End();
+        TellAllMedals();
         if (UsesRaffle) _countdown = LaunchOptions.ResultsSeconds * Engine.PhysicsTicksPerSecond;
         _gameState.SetState(global::GameState.GameOver);
     }
@@ -584,6 +591,43 @@ public partial class SessionSystem : Node
         EarnedNow.Add(title);
         _hud.ShowAchievement(title);
         Sound.Play("achievement");
+    }
+
+    // --- Medallas ---
+
+    /// <summary>Servidor: las buenas jugadas de esta partida.</summary>
+    public MedalJudge Medals { get; private set; }
+    /// <summary>Al acabar, cuántas ha ganado cada uno de cada una (ver Medal.All). Hasta entonces, vacío.</summary>
+    public Dictionary<int, int[]> MedalTable { get; } = new();
+
+    /// <summary>Solo a quien las gana: lo que premian no le incumbe a nadie más hasta que acabe la partida.</summary>
+    private void TellMedals(Player player, int[] medals)
+    {
+        if (_connectedPeerIds.Contains(player.PeerId)) RpcId(player.PeerId, nameof(ClientMedals), medals);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+    private void ClientMedals(int[] medals) => _hud.Medals.Show(medals);
+
+    private void TellAllMedals()
+    {
+        if (Mode is ZombiesMode) return;
+        // Jugador, medalla y cuántas, seguido.
+        int[] table = Players.SelectMany(p => Medals.Of(p).SelectMany((count, i) => count > 0 ? new[] { p.PeerId, i, count } : System.Array.Empty<int>())).ToArray();
+        GD.Print("SessionSystem: Medals. " + string.Join(", ", Medal.All.Select((m, i) => $"{m.Id}: {Players.Sum(p => Medals.Of(p)[i])}")));
+        foreach (long id in _names.Keys) RpcId(id, nameof(ClientMedalTable), table);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+    private void ClientMedalTable(int[] table)
+    {
+        MedalTable.Clear();
+        for (int i = 0; i + 2 < table.Length; i += 3)
+        {
+            if (table[i + 1] < 0 || table[i + 1] >= Medal.All.Length) continue;
+            if (!MedalTable.TryGetValue(table[i], out int[] counts)) MedalTable[table[i]] = counts = new int[Medal.All.Length];
+            counts[table[i + 1]] = table[i + 2];
+        }
     }
 
     /// <summary>Servidor: alguien ha reanimado a otro. Los dos llevan la cuenta.</summary>
@@ -683,6 +727,7 @@ public partial class SessionSystem : Node
         {
             _effects.Clear();
             EarnedNow.Clear();
+            MedalTable.Clear();
         }
         if (state == global::GameState.GameOver && LocalPlayer is { } me)
             Profile.Finished(me, Mode is ZombiesMode, HasWon(me), _gameState.Wave);
@@ -714,6 +759,7 @@ public partial class SessionSystem : Node
     {
         if (node is not Player player) return;
 
+        if (NetworkUtils.IsServer()) player.Hurt += (victim, damage) => Medals.Hurt(victim, damage);
         if (NetworkUtils.IsServer()) player.Fell += fallen => Mode.PlayerFell(fallen);
         if (NetworkUtils.IsServer())
             player.Died += (victim, damage) =>
@@ -722,6 +768,7 @@ public partial class SessionSystem : Node
                 Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
                 Mode.PlayerDied(victim, damage);
                 Feats.Killed(victim, damage);
+                if (Mode is not ZombiesMode) Medals.Killed(victim, damage);
                 if (Mode.OneLife) Netcode.SendReplay(victim, damage);
                 // La causa, solo a quien cae: a los demás les diría cómo está puesto quien lo mató.
                 foreach (long id in _names.Keys)

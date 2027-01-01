@@ -94,6 +94,7 @@ SOUNDS = {
     "achievement": (0.55, notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
     "smoke_throw": (0.5, mix(0.35, (0, 0.7, click(3400)), (0.05, 1, noise(0.28, 350, 2400) * np.sin(np.pi * t(0.28) / 0.28) ** 2))),
     "smoke_pop": (0.75, mix(2.2, (0, 1, tone(0.16, 150, 55) * decay(0.16, 22)), (0, 0.6, noise(0.12, 200, 2600) * decay(0.12, 35)), (0.04, 0.75, noise(2.1, 900, 5200) * np.minimum(1, t(2.1) / 0.08) * decay(2.1, 2.1)))),
+    "medal": (0.5, notes(1175, 1760, each=0.07, length=0.45)),
 }
 
 os.makedirs(OUT, exist_ok=True)

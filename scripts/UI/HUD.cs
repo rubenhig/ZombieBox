@@ -22,11 +22,12 @@ public partial class HUD : CanvasLayer
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
     private GadgetBar _gadgets;
+    public MedalPopup Medals { get; private set; }
     private ColorRect _hurt;
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
     private Label _prompt, _message, _perks, _pointsChange;
-    private Label _achievement, _resultsEarned;
+    private Label _achievement, _resultsEarned, _resultsMedals;
     private int _lastPoints;
     private double _achievementFor;
     private double _messageFor;
@@ -43,6 +44,7 @@ public partial class HUD : CanvasLayer
 
         _hurt = Ui.Full(_root, new ColorRect { Color = Colors.White, Modulate = Colors.Transparent, Material = new ShaderMaterial { Shader = new Shader { Code = VignetteShader } } });
         _crosshair = Ui.Full(_root, new Crosshair());
+        Medals = Ui.Full(_root, new MedalPopup { Shown = () => _session.Sound.Play("medal") });
 
         _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
 
@@ -104,7 +106,9 @@ public partial class HUD : CanvasLayer
         _results = Overlay();
         VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
         _resultsTitle = Ui.Title(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
-        _resultsTable = Table(results);
+        _resultsTable = Table(results, 5);
+        _resultsMedals = Ui.Label(results, "", 20, Ui.Accent, HorizontalAlignment.Center);
+        _resultsMedals.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _resultsEarned = Ui.Label(results, "", 22, Ui.Good, HorizontalAlignment.Center);
         _resultsEarned.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _next = Ui.Button(results, "Revancha", () => { if (InRoom) Leave(); else EmitSignal(SignalName.RestartRequested); }, primary: true);
@@ -140,6 +144,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _root.Visible = state is GameState.Playing or GameState.GameOver;
         _results.Visible = state == GameState.GameOver;
         _pause.Visible = false;
+        Medals.Clear();
         if (state == GameState.Playing)
         {
             _killer = null;
@@ -229,7 +234,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         if (_scoreboard.Visible) Fill(_scoreboardTable, mode, ranking, me);
         if (_results.Visible)
         {
-            Fill(_resultsTable, mode, ranking, me);
+            Fill(_resultsTable, mode, ranking, me, p => MedalsOf(p, 3));
+            _resultsMedals.Text = MedalsOf(me, Medal.All.Length) is not "" and var mine ? $"Tus medallas: {mine}" : "";
+            _resultsMedals.Visible = _resultsMedals.Text != "";
             _resultsEarned.Text = _session.EarnedNow.Count == 0 ? "" : "★ " + string.Join("  ·  ", _session.EarnedNow);
             _resultsEarned.Visible = _resultsEarned.Text != "";
             int nextIn = _session.GameState.NextIn;
@@ -246,10 +253,21 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             _pause.Visible = !_pause.Visible;
     }
 
-    private static void Fill(GridContainer table, GameMode mode, List<Player> ranking, Player me)
+    /// <summary>Las medallas de alguien al acabar, las mejores primero, y cuántas más hay si no caben.</summary>
+    private string MedalsOf(Player p, int most)
     {
-        string[] cells = new[] { "", "Jugador", mode.Columns[0].Title, mode.Columns[1].Title }
-            .Concat(ranking.SelectMany((p, i) => new[] { $"{i + 1}", p.DisplayName + (p.Badge > 0 && p.Badge <= Achievement.All.Length ? $"  ·  {Achievement.All[p.Badge - 1].Title}" : ""), $"{mode.Columns[0].Value(p)}", $"{mode.Columns[1].Value(p)}" })).ToArray();
+        if (!_session.MedalTable.TryGetValue(p.PeerId, out int[] counts)) return "";
+        var won = Enumerable.Range(0, counts.Length).Where(i => counts[i] > 0).ToList();
+        int more = won.Skip(most).Sum(i => counts[i]);
+        return string.Join("  ·  ", won.Take(most).Select(i => Medal.All[i].Title + (counts[i] > 1 ? $" ×{counts[i]}" : ""))) + (more > 0 ? $"  +{more}" : "");
+    }
+
+    /// <param name="medals">Lo que va en la quinta columna, si la tabla la tiene.</param>
+    private static void Fill(GridContainer table, GameMode mode, List<Player> ranking, Player me, System.Func<Player, string> medals = null)
+    {
+        string[] Row(params string[] row) => row.Take(table.Columns).ToArray();
+        string[] cells = Row("", "Jugador", mode.Columns[0].Title, mode.Columns[1].Title, mode is ZombiesMode ? "" : "Medallas")
+            .Concat(ranking.SelectMany((p, i) => Row($"{i + 1}", p.DisplayName + (p.Badge > 0 && p.Badge <= Achievement.All.Length ? $"  ·  {Achievement.All[p.Badge - 1].Title}" : ""), $"{mode.Columns[0].Value(p)}", $"{mode.Columns[1].Value(p)}", medals?.Invoke(p) ?? ""))).ToArray();
         while (table.GetChildCount() > cells.Length)
         {
             Node last = table.GetChild(-1);
@@ -259,7 +277,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         while (table.GetChildCount() < cells.Length)
         {
             int column = table.GetChildCount() % table.Columns;
-            Label cell = Ui.Label(table, "", 26, null, column >= 2 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
+            Label cell = Ui.Label(table, "", column == 4 ? 20 : 26, null, column is 2 or 3 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
             if (column == 1) cell.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         }
         int mine = ranking.IndexOf(me) + 1;
@@ -307,9 +325,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         return bar;
     }
 
-    private static GridContainer Table(Node parent)
+    private static GridContainer Table(Node parent, int columns = 4)
     {
-        var table = new GridContainer { Columns = 4 };
+        var table = new GridContainer { Columns = columns };
         table.AddThemeConstantOverride("h_separation", 32);
         table.AddThemeConstantOverride("v_separation", 10);
         parent.AddChild(table);

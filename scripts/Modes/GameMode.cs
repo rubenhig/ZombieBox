@@ -96,6 +96,8 @@ public abstract class GameMode
     public virtual bool OneLife => false;
     /// <summary>A dónde tendría que ir un bot, o null si le da igual.</summary>
     public virtual EventGoal? GoalFor(Player bot) => null;
+    /// <summary>Si alguien guardaba él solo una zona de su equipo en la que estaba un rival (ver Medal).</summary>
+    public virtual bool GuardsAlone(Player guard, Player rival) => false;
     public virtual Notice Notice(int tick, Player me) => default;
 
     /// <summary>Segundos que quedan, o -1 si el modo no tiene límite.</summary>

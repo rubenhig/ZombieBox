@@ -14,6 +14,8 @@ public partial class Player : CharacterBody2D, IDamageable
 
     /// <summary>Muerte, con lo que la causó. Solo servidor.</summary>
     public event System.Action<Player, DamageInfo> Died;
+    /// <summary>Le han quitado vida, justo antes de Died si era la última. Solo servidor.</summary>
+    public event System.Action<Player, DamageInfo> Hurt;
 
     [Export] public PlayerInput Input { get; private set; }
     [Export] public PlayerController Controller { get; private set; }
@@ -142,6 +144,7 @@ public partial class Player : CharacterBody2D, IDamageable
             return;
         }
         Health = Mathf.Max(0, Health - damage.Amount);
+        Hurt?.Invoke(this, damage);
         if (!IsAlive) Died?.Invoke(this, damage);
     }
 

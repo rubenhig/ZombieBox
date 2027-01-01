@@ -123,6 +123,9 @@ namespace ZombieBox.Netcode
             track.Add((uint)tick, (position, rotation));
         }
 
+        /// <summary>Dónde estaba alguien en un tick reciente, o null si no estaba vivo.</summary>
+        public (Vector2 Position, float Rotation)? At(int tick, int id) => tick >= 0 && _tracks.TryGetValue(id, out var track) && track.TryGet((uint)tick, out var at) ? at : null;
+
         /// <param name="viewDelay">Con cuántos ticks de retraso veía a los demás al disparar.</param>
         public void RecordShot(int tick, int shooter, Vector2 position, float angle, int weapon, int viewDelay)
         {
