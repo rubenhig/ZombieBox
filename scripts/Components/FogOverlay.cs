@@ -52,11 +52,11 @@ void fragment() {
     for (int i = 0; i < smoke_count; i++) {
         vec2 center = smokes[i].xy - eyes;
         float r = smokes[i].z;
-        // Dentro de una nube no hay sombra suya: se ve la nube.
-        float within = smoothstep(r - 8.0, r, length(center));
+        // Dentro de una nube no hay sombra suya: se ve la nube. Lo que se suaviza va por fuera: todo lo que esconde, se ve tapado.
+        float within = smoothstep(r, r + 3.0, length(center));
         inside = max(inside, 1.0 - within);
         vec2 closest = offset * clamp(dot(center, offset) / max(far * far, 0.001), 0.0, 1.0);
-        float cut = 1.0 - smoothstep(r - 8.0, r, distance(closest, center));
+        float cut = 1.0 - smoothstep(r, r + 3.0, distance(closest, center));
         behind = max(behind, cut * (distance(place, smokes[i].xy) < r ? 1.0 - within : 1.0));
     }
     behind *= smoothstep(smoke_near * 0.85, smoke_near, far);

@@ -43,6 +43,26 @@ public partial class Player : CharacterBody2D, IDamageable
         }
     }
 
+    private int _startHealth = MaxHealth, _lives, _life = -1;
+    /// <summary>
+    /// Lo único de la vida que se replica a todos: 0 si está muerto o, si no, con cuánta empezó y qué vida es.
+    /// La que le queda va en el snapshot, a quien lo ve: cuándo baja diría a qué distancia está quien se esconde.
+    /// </summary>
+    [Export]
+    public int Life
+    {
+        get => IsAlive ? (_lives & 0xFFFF) << 8 | _startHealth : 0;
+        set
+        {
+            if (value == _life) return;
+            _life = value;
+            Health = value & 255;
+        }
+    }
+
+    /// <summary>Servidor: la vida con la que empieza esta ronda.</summary>
+    public void StartWith(int health) => Health = _startHealth = health;
+
     /// <summary>Nombre para el marcador. Lo fija el servidor.</summary>
     [Export] public string DisplayName { get; set; } = "Jugador";
 
@@ -188,7 +208,8 @@ public partial class Player : CharacterBody2D, IDamageable
         Weapons.Refill();
         BleedSeconds = ReviveShare = 0;
         Protect(invulnerableTicks);
-        Health = MaxHealth;
+        _lives++;
+        StartWith(MaxHealth);
     }
 
     /// <summary>Lanzar un aparato quita la protección de recién aparecido, como disparar.</summary>
