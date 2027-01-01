@@ -18,7 +18,17 @@ public partial class EnemySystem : Node
     private const float Reach = 12, Slack = 14, BurstDistance = 62;
     private const float SpitFar = 460, SpitNear = 260;
 
-    public Node Container { get; set; }
+    private Node _container;
+    public Node Container
+    {
+        get => _container;
+        set
+        {
+            _container = value;
+            _container.ChildOrderChanged += () => _all = null;
+        }
+    }
+    private Enemy[] _all; // se pregunta muchas veces por frame: se olvida en cuanto entra o sale uno
     public Func<int> CurrentTick { get; set; } = () => 0;
     public Func<bool> Playing { get; set; } = () => false;
     /// <summary>A quién se puede perseguir ahora.</summary>
@@ -34,7 +44,7 @@ public partial class EnemySystem : Node
     private int _fieldTick;
     private readonly Dictionary<Player, int> _bitten = new();
 
-    public IEnumerable<Enemy> All => Container.GetChildren().OfType<Enemy>().Where(e => !e.IsQueuedForDeletion());
+    public IEnumerable<Enemy> All => (_all ??= Container.GetChildren().OfType<Enemy>().ToArray()).Where(e => !e.IsQueuedForDeletion());
 
     public void Configure(Level level)
     {

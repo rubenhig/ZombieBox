@@ -11,7 +11,7 @@ using System.Linq;
 public partial class FogOverlay : Node2D
 {
     public const int Layer = 10;
-    private static readonly Color Darkness = new(0.05f, 0.06f, 0.1f, 0.72f);
+    public static readonly Color Darkness = new(0.05f, 0.06f, 0.1f, 0.72f);
     private const float Far = 6000;
 
     /// <summary>Nubes que se tienen en cuenta a la vez, las más cercanas. En una partida no hay más.</summary>
@@ -89,7 +89,10 @@ void fragment() {
     private float _previousFacing, _currentFacing, _facing;
     private readonly ShaderMaterial _gaze = new() { Shader = new Shader { Code = GazeShader } };
 
-    private bool Active => Map is { HasWalls: true } && Viewed() != null;
+    /// <summary>Si se da, se mira desde ahí y no desde un jugador: la repetición.</summary>
+    public (Vector2 Eyes, float Facing)? Held { get; set; }
+
+    private bool Active => Map is { HasWalls: true } && (Held != null || Viewed() != null);
 
     /// <summary>Hacia dónde se dibuja mirando.</summary>
     public float Facing => _facing;
@@ -98,6 +101,7 @@ void fragment() {
     {
         ZIndex = Layer;
         Material = _gaze;
+        _item = GetCanvasItem();
         ProcessPriority = -1; // los demás dibujan según lo que se calcula aquí
         ProcessPhysicsPriority = 101; // después de NetcodeSystem, que mueve al personaje
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
@@ -121,8 +125,16 @@ void fragment() {
         float t = (float)Engine.GetPhysicsInterpolationFraction();
         Eyes = _previous.Lerp(_current, t);
         _facing = Mathf.LerpAngle(_previousFacing, _currentFacing, t);
+        if (Held is { } held) (Eyes, _facing) = held;
         QueueRedraw();
     }
+
+    // Los mismos de un frame a otro, para no dar trabajo al recolector.
+    private readonly List<Vector2> _edge = new();
+    private Rid _item;
+    private Vector2[] _points = Array.Empty<Vector2>();
+    private Color[] _colors;
+    private int[] _indices;
 
     public override void _Draw()
     {
@@ -140,14 +152,13 @@ void fragment() {
         _gaze.SetShaderParameter("blind", Blindness());
         _gaze.SetShaderParameter("time", Time.GetTicksMsec() / 1000f);
 
-        List<Vector2> edge = Map.Polygon(Eyes);
+        List<Vector2> edge = Map.Polygon(Eyes, _edge);
         int n = edge.Count;
 
         // Cada par de puntos seguidos del contorno proyecta su sombra hacia fuera y, hacia dentro,
         // cierra un triángulo con los ojos. Nada se pisa, así que la oscuridad es uniforme.
-        var points = new Vector2[n * 3 + 1];
-        var colors = new Color[n * 3 + 1];
-        var indices = new int[n * 9];
+        if (_points.Length != n * 3 + 1) (_points, _colors, _indices) = (new Vector2[n * 3 + 1], new Color[n * 3 + 1], new int[n * 9]);
+        var (points, colors, indices) = (_points, _colors, _indices);
         points[n * 3] = Eyes;
         colors[n * 3] = Colors.Transparent;
         for (int i = 0; i < n; i++)
@@ -162,6 +173,6 @@ void fragment() {
             (indices[k + 3], indices[k + 4], indices[k + 5]) = (b, farA, farB);
             (indices[k + 6], indices[k + 7], indices[k + 8]) = (n * 3, i, next);
         }
-        RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), indices, points, colors);
+        RenderingServer.CanvasItemAddTriangleArray(_item, indices, points, colors);
     }
 }
