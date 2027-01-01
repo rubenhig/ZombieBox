@@ -184,7 +184,7 @@ public partial class RoomPage : Control
         Ui.Label(_settings, s.Summary, 20, Ui.Text);
 
         Ui.Title(_settings, "Mapa", 20, Ui.Muted);
-        GridContainer maps = Grid(4);
+        GridContainer maps = Grid(5);
         IEnumerable<string> all = s.Maps.Select(m => m.Id);
         // Con un solo mapa no hay nada que sortear.
         foreach (string map in s.Maps.Length > 1 ? all.Append("") : all)
