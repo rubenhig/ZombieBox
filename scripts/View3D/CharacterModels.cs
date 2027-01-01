@@ -5,6 +5,8 @@ using System.Collections.Generic;
 /// <param name="Path">GLB. Si no trae animaciones, usa las de CharacterModels.Animations.</param>
 public record CharacterModel(string Path)
 {
+    /// <summary>Imagen con sus colores, o null para la que lleva el archivo. Así un modelo sirve para muchos.</summary>
+    public string Paint { get; init; }
     /// <summary>Mallas que no se enseñan.</summary>
     public string[] Hidden { get; init; } = System.Array.Empty<string>();
     /// <summary>Tono de la ropa, de 0 a 1, o -1 para dejar la suya; cuánto se satura y cuánto se aclara.</summary>
@@ -28,30 +30,32 @@ public record CharacterModel(string Path)
 public static class CharacterModels
 {
     private const string Folder = "res://assets/models/characters/";
+    private const string Survivor = Folder + "survivor.glb", Zombie = Folder + "zombie.glb";
     /// <summary>De dónde salen las animaciones de los que no las traen.</summary>
-    public const string Animations = Folder + "Rogue_Hooded.glb", EnemyAnimations = Folder + "Skeleton_Minion.glb";
+    public const string Animations = Survivor, EnemyAnimations = Zombie;
 
-    /// <summary>En el mismo orden que CharacterSkins.</summary>
+    private static CharacterModel Painted(string color) => new(Survivor) { Paint = Folder + $"paint_{color}.jpg", Tint = new("dedede") }; // algo menos: la luz de la mirada los quemaba
+
+    /// <summary>En el mismo orden que CharacterSkins. Del quinto en adelante, teñidos hasta que lleguen sus pinturas.</summary>
     private static readonly CharacterModel[] Skins =
     {
-        new(Folder + "Rogue_Hooded.glb") { Hue = 0.58f, Garment = new(0.8f, 1.1f) },
-        new(Folder + "Rogue.glb"),
-        new(Folder + "Rogue_Hooded.glb") { Hue = 0.985f, Garment = new(0.85f, 0.95f) },
-        new(Folder + "Knight.glb"),
-        new(Folder + "Mage.glb") { Trim = ("Mage_Hat", 0.72f) },
-        new(Folder + "Knight.glb") { Hidden = new[] { "Knight_Helmet" }, Metal = new("e2b24a"), Hue = 0.09f },
-        new(Folder + "Mage.glb") { Hidden = new[] { "Mage_Hat" }, Hue = 0.49f, Garment = new(1.1f, 0.85f) },
-        new(Folder + "Barbarian.glb"),
+        Painted("blue"), Painted("green"), Painted("orange"), Painted("yellow"),
+        Painted("blue") with { Hue = 0.985f },
+        Painted("blue") with { Hue = 0.78f, Garment = new(0.8f, 1) },
+        Painted("blue") with { Hue = 0.5f, Garment = new(0.9f, 0.95f) },
+        Painted("blue") with { Hue = 0.1f, Garment = new(0.12f, 1.1f) },
     };
+
+    private static CharacterModel Rotten(string tint) => new(Zombie) { Paint = Folder + "paint_zombie.jpg", Tint = new(tint) };
 
     /// <summary>En el mismo orden que EnemyKind.All.</summary>
     private static readonly CharacterModel[] Enemies =
     {
-        new(Folder + "Skeleton_Minion.glb") { Tint = new("8fb86a") },
-        new(Folder + "Skeleton_Rogue.glb") { Tint = new("e0b04e"), Hue = 0.11f, Garment = new(0.85f, 0.95f), Eyes = new("ffe14d") },
-        new(Folder + "Skeleton_Warrior.glb") { Tint = new("93a9d8"), Eyes = new("59b4ff"), Trim = ("Skeleton_Warrior_Helmet", 0.9f) },
-        new(Folder + "Skeleton_Mage.glb") { Tint = new("e07a6c"), Eyes = new("ff3a2a"), Trim = ("Skeleton_Mage_Hat", 0.85f) },
-        new(Folder + "Skeleton_Minion.glb") { Tint = new("74e06a"), Eyes = new("b6ff3a") },
+        Rotten("e2e2e2"),
+        Rotten("ecca80") with { Eyes = new("ffe14d") },
+        Rotten("a8b8e4") with { Eyes = new("59b4ff") },
+        Rotten("e6968c") with { Eyes = new("ff3a2a") },
+        Rotten("9ce890") with { Eyes = new("b6ff3a") },
     };
 
     public static CharacterModel Skin(int skin) => Skins[Mathf.PosMod(skin, Skins.Length)];

@@ -57,10 +57,10 @@ public class WallTops
         }
         (_seen, _toward) = (new float[_faces.Count], new float[_faces.Count]);
         _data = new byte[size.X * size.Y];
-        _texture = ImageTexture.CreateFromImage(Picture());
+        _image = Image.CreateFromData(size.X, size.Y, false, Image.Format.R8, _data);
+        _texture = ImageTexture.CreateFromImage(_image);
     }
-
-    private Image Picture() => Image.CreateFromData(_size.X, _size.Y, false, Image.Format.R8, _data);
+    private readonly Image _image; // siempre la misma: una por frame da trabajo al recolector
 
     /// <param name="clarity">Con qué claridad se mira hacia un punto, sin contar paredes.</param>
     public void Update(Vector2 eyes, VisibilityMap walls, Func<Vector2, float> clarity, float delta)
@@ -75,14 +75,20 @@ public class WallTops
             _seen[i] = clear > 0 && walls.LineOfSight(eyes, f.At) ? clear : 0;
         }
         float step = 1 - Mathf.Exp(-Settle * delta);
+        bool changed = false;
         foreach (Part part in _parts)
         {
             float seen = 0, toward = 0;
             foreach (var (face, weight) in part.Faces) (seen, toward) = (seen + _seen[face] * weight, toward + _toward[face] * weight);
             part.Lit = Mathf.Lerp(part.Lit, toward > 0.001f ? seen / toward : 0, step);
-            foreach (Vector2I c in part.Cells) _data[c.Y * _size.X + c.X] = (byte)(part.Lit * 255);
+            byte value = (byte)(part.Lit * 255);
+            if (_data[part.Cells[0].Y * _size.X + part.Cells[0].X] == value) continue;
+            changed = true;
+            foreach (Vector2I c in part.Cells) _data[c.Y * _size.X + c.X] = value;
         }
+        if (!changed) return;
         foreach (var (to, from) in _edges) _data[to] = _data[from];
-        _texture.Update(Picture());
+        _image.SetData(_size.X, _size.Y, false, Image.Format.R8, _data);
+        _texture.Update(_image);
     }
 }

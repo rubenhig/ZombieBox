@@ -29,7 +29,7 @@ public partial class Labels3D : Node2D
     {
         if (Session.Level == null) return;
         Player me = Session.LocalPlayer;
-        foreach (Player p in Session.Players)
+        foreach (Player p in View.Actors.People)
         {
             if (p == me || !p.Visible || !p.IsAlive) continue;
             float clarity = View.Actors.ClarityOf(p);
@@ -37,10 +37,10 @@ public partial class Labels3D : Node2D
             Color color = me == null || p.Team == 0 ? Ui.Text : me.IsMate(p) ? Ui.Mate : Ui.Rival;
             Text(View.OnScreen(View.Actors.PlaceOf(p), HeadHeight), p.DisplayName, 17, new Color(color, clarity));
         }
-        foreach (var (at, height, text, color) in View.GetNode<Props3D>("Props").Tags())
+        foreach (var (at, height, text, color) in View.Props.Tags())
             if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, 17, color);
 
-        foreach (var (at, height, text, color) in View.GetNode<Objectives3D>("Objectives").Tags())
+        foreach (var (at, height, text, color) in View.Objectives.Tags())
             if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, 24, color);
 
         if (me is not { IsAlive: true }) return;
