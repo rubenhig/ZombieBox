@@ -574,7 +574,12 @@ namespace ZombieBox.Netcode
             if (data.Length == 0 || (Message)reader.ReadByte() != Message.Commands) return;
             if (!PlayerCommand.TryReadAll(reader, _readBuffer)) return;
 
-            if (!_queues.TryGetValue(from, out CommandQueue queue)) _queues[from] = queue = new CommandQueue();
+            if (!_queues.TryGetValue(from, out CommandQueue queue))
+            {
+                // Lo último que mandó quien ya se ha ido.
+                if (Array.IndexOf(Multiplayer.GetPeers(), from) < 0) return;
+                _queues[from] = queue = new CommandQueue();
+            }
             queue.Receive(_readBuffer, Tick);
         }
 

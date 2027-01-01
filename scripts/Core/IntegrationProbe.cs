@@ -68,6 +68,8 @@ public partial class IntegrationProbe : Node
                 case "screens-zombies": await ZombieScreens(); break;
                 case "g-measure": await MeasureGadgets(); break;
                 case "measure": await Measure(); break;
+                case "return-server": await ReturnServer(); break;
+                case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
             }
             GD.Print($"PROBE {LaunchOptions.Probe}: OK");

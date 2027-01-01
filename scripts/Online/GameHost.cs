@@ -30,10 +30,14 @@ public partial class GameHost : Node
     private NetworkSystem Network => GetNode<NetworkSystem>("/root/NetworkSystem");
     private SessionSystem Session => GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
 
-    public override void _EnterTree() => Current = this;
+    public override void _EnterTree()
+    {
+        Current = this;
+        Network.ReadTicket = ReadTicket;
+    }
     public override void _ExitTree() => Current = null;
 
-    public Ticket ReadTicket(string text) => Ticket.Read(text, Secret("TICKET_SECRET"), Job?.Match, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    private Ticket ReadTicket(string text) => Ticket.Read(text, Secret("TICKET_SECRET"), Job?.Match, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
     /// <summary>Si ya están todos los de la sala, o se ha esperado bastante.</summary>
     public bool MayStart(int here) => !_finished && (here >= Job.Players.Count || _open > GatherSeconds);
