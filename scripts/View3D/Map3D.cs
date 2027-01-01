@@ -62,6 +62,14 @@ public partial class Map3D : Node3D
             Materials.Add(hatch);
             foreach (Vector2 at in level.EnemySpawns)
                 AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * 60 / Space3D.PixelsPerUnit }, MaterialOverride = hatch, Position = Space3D.At(at, 0.6f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            ShaderMaterial iron = Space3D.Material("prop");
+            iron.SetShaderParameter("readable", 1);
+            Materials.Add(iron);
+            var grates = new Batch3D(Shop3D.Hatch(), iron, level.EnemySpawns.Count);
+            AddChild(grates);
+            grates.Begin();
+            foreach (Vector2 at in level.EnemySpawns) grates.Add(Basis.Identity, Space3D.At(at), Colors.White);
+            grates.End();
         }
 
         // Lo de fuera, para que el mapa no flote en lo negro.

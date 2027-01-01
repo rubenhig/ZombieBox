@@ -7,7 +7,7 @@ using System.Linq;
 /// </summary>
 public class CaptureFlagMode : ObjectiveMode
 {
-    private const int ReturnTicks = 20 * TicksPerSecond;
+    public const int ReturnTicks = 20 * TicksPerSecond;
 
     private readonly int[] _dropped = new int[2];
 
@@ -17,8 +17,8 @@ public class CaptureFlagMode : ObjectiveMode
     public override int Score(Player player) => player.Wins;
     public override ScoreColumn[] Columns { get; } = { new("Capturas", p => p.Wins), new("Bajas", p => p.Kills) };
 
-    private Player Holder(int team) => State.FlagHolders[team - 1] is not 0 and var id ? Session.FindPlayer(id) : null;
-    private Vector2 Spot(int team) => team == 1 ? State.FlagA : State.FlagB;
+    public Player Holder(int team) => State.FlagHolders[team - 1] is not 0 and var id ? Session.FindPlayer(id) : null;
+    public Vector2 Spot(int team) => team == 1 ? State.FlagA : State.FlagB;
     /// <summary>En su base, sin que nadie la haya tocado.</summary>
     private bool Home(int team) => State.FlagHolders[team - 1] == 0 && Spot(team) == Base(team);
 
@@ -27,6 +27,7 @@ public class CaptureFlagMode : ObjectiveMode
         base.Begin();
         foreach (Player p in Session.Players) p.Wins = 0;
         foreach (int team in new[] { 1, 2 }) Put(team, Base(team));
+        State.FlagReturns = Vector2I.Zero;
     }
 
     /// <summary>La deja en un sitio, sin nadie que la lleve.</summary>
@@ -48,7 +49,13 @@ public class CaptureFlagMode : ObjectiveMode
     public override void Tick()
     {
         base.Tick();
-        foreach (int team in new[] { 1, 2 }) Step(team);
+        Vector2I returns = default;
+        foreach (int team in new[] { 1, 2 })
+        {
+            Step(team);
+            if (State.FlagHolders[team - 1] == 0 && !Home(team)) returns[team - 1] = (ReturnTicks - _dropped[team - 1]) / TicksPerSecond + 1;
+        }
+        if (State.FlagReturns != returns) State.FlagReturns = returns;
     }
 
     private void Step(int team)

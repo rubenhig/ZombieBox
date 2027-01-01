@@ -22,14 +22,14 @@ public partial class Batch3D : MultiMeshInstance3D
 
     public void Begin() => _count = 0;
 
-    public void Add(Basis basis, Vector3 at, Color color, float seed = 0)
+    public void Add(Basis basis, Vector3 at, Color color, float seed = 0, float extra = 0)
     {
         if (_count == _capacity) return;
         Color c = color;
         ReadOnlySpan<float> row = stackalloc float[Stride]
         {
             basis.X.X, basis.Y.X, basis.Z.X, at.X, basis.X.Y, basis.Y.Y, basis.Z.Y, at.Y, basis.X.Z, basis.Y.Z, basis.Z.Z, at.Z,
-            c.R, c.G, c.B, color.A, seed, 0, 0, 0,
+            c.R, c.G, c.B, color.A, seed, extra, 0, 0,
         };
         row.CopyTo(_data.AsSpan(_count++ * Stride));
     }
