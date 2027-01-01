@@ -4,6 +4,14 @@ using Godot;
 [GlobalClass]
 public partial class WeaponData : Resource
 {
+    /// <summary>
+    /// Todas, guardadas mientras el juego esté abierto. Si no, al acabar una partida las libera el recolector
+    /// de C#, en otro hilo, justo cuando la siguiente puede estar cargándolas: el juego se cerraba de golpe (#108).
+    /// </summary>
+    private static WeaponData[] _all;
+    public static void KeepAll() => _all ??= System.Array.ConvertAll(ResourceLoader.ListDirectory(Folder), file => GD.Load<WeaponData>(Folder + file));
+    private const string Folder = "res://resources/weapons/";
+
     [Export] public string DisplayName { get; set; } = "";
     [Export] public string Description { get; set; } = "";
     /// <summary>Si se puede llevar de casa. Las demás solo se consiguen en la partida.</summary>
