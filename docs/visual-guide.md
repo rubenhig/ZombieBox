@@ -15,7 +15,7 @@ Para el MVP. El estilo definitivo se decide en M9. Para ver el resultado: `tools
 | Interfaz | Oscura, con ámbar para lo principal y lo elegido, y rojo para el peligro. Cantos rectos, títulos en mayúsculas gruesas (`scripts/UI/Ui.cs`) |
 | Menú | De fondo, el juego: tu personaje a oscuras con una linterna que da sombras, y zombies que llegan. El centro se deja libre |
 
-**Mirilla**: su abertura es la dispersión real del arma, así que se ve que correr hace fallar.
+**Mirilla**: su abertura es la dispersión real del arma, así que se ve que correr hace fallar y que al pararse tarda 200 ms en cerrarse.
 
 **Reglas**: los efectos no mueven al personaje ni sus colisiones, y ninguno aparece donde el jugador no ve.
 

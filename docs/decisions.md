@@ -180,6 +180,10 @@ La pistola premia la puntería; la metralleta perdona fallos. La munición total
 
 **Por qué**: en la primera prueba (29-12-2026) lo mejor era no soltar el gatillo. Ahora disparar y correr tienen un coste. Son valores de partida: se ajustan jugando con el panel (`F2`) y el resumen de cada partida.
 
+**La dispersión cuenta los últimos 200 ms** ([#138](https://github.com/rubenhig/ZombieBox/issues/138)): es la media de lo que pedía moverse en los últimos 12 ticks. Pararse tarda 200 ms en dar toda la precisión y arrancar tarda lo mismo en quitarla; la mirilla enseña ese valor. Antes solo contaba el tick del disparo, y una macro que soltara la tecla un instante disparaba corriendo sin fallar.
+
+Sale de los comandos, no de la posición ni de la velocidad, así que servidor y cliente obtienen lo mismo sin enviarse nada, y no le afectan los choques, las correcciones ni reaparecer. Solo difieren si el servidor repite un movimiento perdido justo al arrancar o al pararse; como no se guarda nada más que esos 12 ticks, se iguala solo.
+
 | Deathmatch | Valor |
 |---|---|
 | Final | 5 minutos o 15 bajas |

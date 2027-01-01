@@ -117,6 +117,14 @@ public partial class WeaponHolder : Node
         _reloadEndTick = -1;
     }
 
+    private readonly RecentMovement _movement = new();
+
+    /// <summary>Apunta cuánto se mueve en este tick. Hay que llamarlo en todos, también sin disparar.</summary>
+    public void Track(PlayerCommand command) => _movement.Add(command.Tick, command.Move.LimitLength(1).Length());
+
+    /// <summary>Dispersión de ahora mismo, en grados a cada lado. Pararse la cierra en 200 ms.</summary>
+    public float Spread => Current.SpreadDegrees + Current.MovingSpreadDegrees * _movement.Average;
+
     /// <summary>
     /// Dirección con la dispersión del arma, mayor en movimiento. Sale del jugador y del tick,
     /// no de un sorteo, para que cliente y servidor obtengan la misma sin enviársela. Si son varios
@@ -124,7 +132,7 @@ public partial class WeaponHolder : Node
     /// </summary>
     public float SpreadAngle(PlayerCommand command, int playerId, int pellet = 0)
     {
-        float spread = Current.SpreadDegrees + Current.MovingSpreadDegrees * command.Move.LimitLength(1).Length();
+        float spread = Spread;
         if (spread == 0) return command.Aim;
         uint h = (uint)command.Tick * 2654435761u ^ (uint)playerId * 2246822519u ^ (uint)pellet * 3266489917u;
         h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;

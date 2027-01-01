@@ -211,6 +211,7 @@ namespace ZombieBox.Netcode
                         Stats.Missing += queue.Missing - missing;
                     }
                     else continue;
+                    player.Weapons.Track(command);
                     player.Controller.RivalsAt = view => _projectiles.RivalsAt(id, view, Tick);
                     if (player.Controller.Simulate(command)) FireOnServer(player, command);
                     if (command.Use == Item.Interact && player.IsAlive) Interacted?.Invoke(player);
@@ -941,13 +942,12 @@ namespace ZombieBox.Netcode
             Vector2 position = default;
             if (me != null)
             {
-                if (Playing && me.IsAlive)
-                {
-                    command = me.Input.Read(Tick, _renderTick);
-                    if (me.Controller.Simulate(command))
-                        for (int i = 0; i < me.Weapons.Current.Pellets; i++)
-                            _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId, i), me.Weapons.Current, rewind: 0, own: true, pellet: i);
-                }
+                bool acts = Playing && me.IsAlive;
+                if (acts) command = me.Input.Read(Tick, _renderTick);
+                me.Weapons.Track(command);
+                if (acts && me.Controller.Simulate(command))
+                    for (int i = 0; i < me.Weapons.Current.Pellets; i++)
+                        _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId, i), me.Weapons.Current, rewind: 0, own: true, pellet: i);
                 position = me.Position;
             }
             _predictor.Record(command, position);
