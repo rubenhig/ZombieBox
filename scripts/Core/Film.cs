@@ -49,6 +49,8 @@ public class Film
             Offscreen.Idle = encoder == null && !measuring;
             PointAhead();
             MoveCrowd((float)(Now() - last));
+            // Con el ratón fuera, el juego se lo pregunta al sistema en cada frame y espera. Quien juega lo tiene dentro.
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = Crosshair.Fixed ?? default, GlobalPosition = Crosshair.Fixed ?? default });
             if (LaunchOptions.Clouds > 0) KeepClouds();
             last = Now();
             await Counted(meter);
