@@ -507,6 +507,7 @@ public partial class IntegrationProbe : Node
         recorder.SetRecordingActive(true);
         await Until("juego", () => Me != null && State == GameState.Playing, 60);
         await Seconds(3);
+        Check("la partida sigue en marcha", State == GameState.Playing);
         await Shot("partida");
         Press(Key.Tab, true);
         await Shot("marcador");
@@ -516,12 +517,15 @@ public partial class IntegrationProbe : Node
         await Shot("pausa");
         Press(Key.Escape, true);
         Press(Key.Escape, false);
-        await Until("me hieren", () => State == GameState.GameOver || Me.Health < Player.MaxHealth, 60);
+        // Puede acabar el tiempo sin que pase: entonces se dice, y no se guarda una imagen que no es.
+        await Until("me hieren, o acaba antes", () => State == GameState.GameOver || Me.Health < Player.MaxHealth, 60);
         await Seconds(0.1);
-        await Shot("herido");
-        await Until("muero", () => State == GameState.GameOver || !Me.IsAlive, 60);
+        if (State == GameState.Playing) await Shot("herido");
+        else GD.Print("PROBE screens: SIN IMAGEN de herido");
+        await Until("muero, o acaba antes", () => State == GameState.GameOver || !Me.IsAlive, 60);
         await Seconds(0.5);
         if (State == GameState.Playing) await Shot("muerte");
+        else GD.Print("PROBE screens: SIN IMAGEN de muerte");
         await Until("acaba", () => State == GameState.GameOver, 90);
         await Shot("resultados");
         await Seconds(1);
@@ -569,8 +573,8 @@ public partial class IntegrationProbe : Node
     private async Task Shot(string name)
     {
         await Seconds(0.2);
-        // Se pide dibujar: con la ventana tapada, el sistema no lo hace solo.
-        RenderingServer.ForceDraw();
+        // Se pide dibujar: con la ventana tapada o el monitor apagado, el sistema no lo hace solo.
+        RenderingServer.ForceDraw(false);
         Image image = GetViewport().GetTexture().GetImage();
         image.Resize(1280, 720, Image.Interpolation.Lanczos);
         image.SavePng(System.IO.Path.Combine(LaunchOptions.PlaytestDir, name + ".png"));
