@@ -205,17 +205,15 @@ public partial class View3D : Node3D
     /// <summary>A qué punto del juego señala el ratón: donde su rayo corta el plano por el que vuelan las balas.</summary>
     public Vector2 Cursor() => Under(Mouse, Space3D.GunHeight);
 
-    /// <summary>El ratón en la pantalla. Una vez por frame: hay sistemas en que preguntarlo tarda.</summary>
-    public Vector2 Mouse
-    {
-        get
-        {
-            if (Engine.GetProcessFrames() is var frame && frame != _asked) (_asked, _mouse) = (frame, GetViewport().GetMousePosition());
-            return _mouse;
-        }
-    }
-    private ulong _asked;
-    private Vector2 _mouse;
+    /// <summary>
+    /// El ratón en la pantalla: el último sitio que ha dicho el sistema. Preguntárselo en cada frame obliga en
+    /// algunos a esperar la respuesta. Fuera de la ventana no avisa, y ahí sí se pregunta.
+    /// </summary>
+    public Vector2 Mouse => _mouse ?? GetViewport().GetMousePosition();
+    private Vector2? _mouse;
+
+    public override void _Input(InputEvent @event) { if (@event is InputEventMouse mouse) _mouse = mouse.Position; }
+    public override void _Notification(int what) { if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut) _mouse = null; }
 
     public Vector2 Under(Vector2 screen, float height)
     {

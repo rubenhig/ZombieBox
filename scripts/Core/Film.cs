@@ -98,13 +98,20 @@ public class Film
     private bool Busy() => Session.Players.Count(p => p != Session.Viewed && p.Visible && p.IsAlive && View3D.Current?.Frame.Grow(-100).HasPoint(p.Position) != false)
         + Session.Enemies.All.Count(e => e.Visible) / 3 >= 2;
 
-    /// <summary>Con --crowd 40, zombis de mentira alrededor de quien mira, para medir lo que cuesta dibujarlos.</summary>
+    /// <summary>Con --crowd 40, zombis de mentira alrededor de quien mira hasta que se vean 40, para medir lo que cuestan.</summary>
     private void MoveCrowd(float delta)
     {
         if (LaunchOptions.Crowd == 0 || View3D.Current is not { } view) return;
         while (_crowd.Count < LaunchOptions.Crowd) _crowd.Add(view.Actors.Make(CharacterModels.Monsters[_crowd.Count % CharacterModels.Monsters.Count], true));
+        int real = Session.Enemies.All.Count(e => e.Visible);
         for (int i = 0; i < _crowd.Count; i++)
         {
+            // Entre los de verdad y estos, tantos como se ha pedido.
+            if (i < real)
+            {
+                _crowd[i].Shade(0, true, delta);
+                continue;
+            }
             float turn = i * 2.4f + (float)Now() * 0.3f;
             Vector2 way = Vector2.FromAngle(turn);
             Vector2 at = view.Frame.GetCenter() + way * (120 + i * 9);

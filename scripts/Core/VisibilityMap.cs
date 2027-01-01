@@ -47,7 +47,11 @@ public class VisibilityMap
 
     public bool IsInsideWall(Vector2 point, float margin = 0) => _walls.Concat(_low).Any(r => r.Grow(margin).HasPoint(point));
 
-    public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
+    public bool LineOfSight(Vector2 from, Vector2 to)
+    {
+        foreach (Rect2 r in _walls) if (Hit(r, from, to - from) < 1) return false; // con una basta
+        return true;
+    }
 
     /// <summary>Cuánto se puede avanzar en esa dirección sin tocar una pared, como mucho lo que mide.</summary>
     public float FreeDistance(Vector2 from, Vector2 delta) => delta.Length() * Math.Min(1, FirstHit(from, delta));
