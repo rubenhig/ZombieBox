@@ -271,13 +271,13 @@ public partial class SessionSystem : Node
         if (_greeted || NetworkUtils.IsServer()) SendChoices();
     }
 
-    /// <summary>Para los bots: una principal al azar entre las que menos llevan los demás.</summary>
+    /// <summary>Para los bots: una principal al azar. En el servidor, entre las que menos llevan los demás; un cliente no sabe qué llevan.</summary>
     private Loadout RandomLoadout(long id)
     {
         WeaponData[] all = LoadoutScreen.Catalog;
         int[] mains = Enumerable.Range(0, all.Length).Where(i => all[i].Selectable).ToArray();
         return Loadout.WithPistol(mains.OrderBy(i => LaunchOptions.Main == null || all[i].Id == LaunchOptions.Main ? 0 : 1)
-            .ThenBy(i => Players.Count(p => p.PeerId != id && p.Weapons.Carried.Has(i))).ThenBy(_ => _random.Next()).First());
+            .ThenBy(i => NetworkUtils.IsServer() ? Players.Count(p => p.PeerId != id && p.Weapons.Carried.Has(i)) : 0).ThenBy(_ => _random.Next()).First());
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
@@ -289,7 +289,6 @@ public partial class SessionSystem : Node
         if (!_connectedPeerIds.Contains(id) || !loadout.IsValid(LoadoutScreen.Catalog)) return;
         GadgetSlots gadgets = GadgetSlots.Unpack(packedGadgets);
         if (!gadgets.IsValid) return;
-        bool first = !_choices.ContainsKey(id);
         if (TicketOf(id) is { } ticket)
         {
             if (!ticket.Has(Trail.Get(trail).Unlock)) trail = 0;
@@ -300,8 +299,9 @@ public partial class SessionSystem : Node
         if (FindPlayer(id) is not { } player) return;
         DressUp(player);
         player.NextLoadout = Mode.FixedLoadout ?? loadout;
-        // Quien entra con la partida empezada aparece antes de decir qué quiere. Si ya ha gastado algo, para la próxima vida.
-        if (!first || player.Gadgets != Mode.Equip(GadgetSlots.Default)) return;
+        // Quien acaba de entrar aparece antes de decir qué quiere. Una vez y sin haber gastado nada; si no, para la próxima vida.
+        if (!player.CanStillEquip) return;
+        player.CloseChoices();
         player.Weapons.Carried = player.NextLoadout;
         FillGadgets(player);
         if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
@@ -557,6 +557,7 @@ public partial class SessionSystem : Node
         player.ResetForMatch(Mode.SpawnPosition(player));
         FillGadgets(player);
         player.StartWith(Mode.Card.Health);
+        if (_connectedPeerIds.Contains(id) && !_choices.ContainsKey(id)) player.AwaitChoices();
     }
 
     private void ChooseLoadout(Player player) =>

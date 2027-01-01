@@ -332,6 +332,14 @@ public partial class IntegrationProbe : Node
         await Seconds(1);
     }
 
+    /// <summary>Con una bala silenciada sin dueño a la vista, saber quién la lleva sería saber quién dispara.</summary>
+    private void CheckLoadouts()
+    {
+        var known = Session.Netcode.KnownLoadouts;
+        Check("sé qué armas llevamos yo y los míos", Session.Players.Where(p => p == Me || p.IsMate(Me)).All(p => known.ContainsKey(p.PeerId) && known[p.PeerId] == p.Weapons.Carried));
+        Check("no sé cuáles llevan mis rivales", Session.Players.Where(p => p != Me && !p.IsMate(Me)).All(p => !known.ContainsKey(p.PeerId) && p.Weapons.Carried == Loadout.Default));
+    }
+
     private async Task TeamServer()
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
@@ -358,6 +366,7 @@ public partial class IntegrationProbe : Node
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        CheckLoadouts();
         GD.Print($"SILENCIADAS vistas={Session.Netcode.Silence.Seen} de paso={Session.Netcode.Silence.Passing}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
@@ -436,6 +445,7 @@ public partial class IntegrationProbe : Node
         Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
         Check("no sé qué les queda a mis rivales", Session.Players.All(p => p == Me || p.Gadgets == default));
+        CheckLoadouts();
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado

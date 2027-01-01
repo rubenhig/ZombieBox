@@ -121,6 +121,8 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 | Rival que ve a quien dispara | Todo, también el sonido. En el instante en que el servidor ya lo cuenta y aún no ha asomado, no suena |
 | Compañeros | Todo, como siempre |
 
+**Qué arma lleva cada uno** tampoco se envía a los rivales, solo a él y a su equipo. Una bala sin dueño sí dice con qué arma es, porque se dibuja, y si solo un rival llevara la silenciada sería como decir su nombre. De un rival se sabe lo que se le ve en la mano y lo que salga en los avisos de bajas.
+
 Al morir se dice quién ha sido y con qué arma, y en los modos de una vida se ve la repetición: para entonces ya no ayuda a quien ha caído.
 
 **Comprobado**: en `tools/teams8.sh` la mitad lleva la silenciada, y cada cliente falla si le llega un ruido suyo, el nombre de un tirador que no ve o lo que le queda de vuelo (`SilenceCheck`). Quitando cada regla en el servidor, la prueba falla; también si no ha habido disparos con que comprobarla.

@@ -85,6 +85,37 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void ChoicesThatArriveLateWaitForTheNextLife()
+        {
+            Player player = PlayerRulesTest.Spawn();
+            bool Open(System.Action spend)
+            {
+                player.Respawn(Vector2.Zero, 0);
+                player.AwaitChoices();
+                spend();
+                return player.CanStillEquip;
+            }
+            void Play(int ticks, bool fire = false)
+            {
+                for (int i = 0; i < ticks; i++) player.Controller.Simulate(new PlayerCommand { Tick = 1000 + i, Weapon = player.Weapons.Index, Fire = fire });
+            }
+            bool entering = Open(() => Play(60)), late = Open(() => Play(120)), fired = Open(() => Play(1, fire: true));
+            bool threw = Open(player.LoseProtection), reborn = Open(() => player.Respawn(Vector2.Zero, 0));
+            player.Free();
+            AssertThat(entering).IsTrue();
+            AssertThat(late || fired || threw || reborn).IsFalse();
+        }
+
+        /// <summary>Lo de esta lista lo recibe todo el mundo, rivales incluidos. Antes de añadir algo, pensar qué delata: las armas que lleva cada uno dirían de quién es una bala silenciada.</summary>
+        [TestCase]
+        public void OnlyThisIsToldToEveryone()
+        {
+            var config = GD.Load<SceneReplicationConfig>("res://scenes/entities/player/player_state_server_to_all.tres");
+            AssertThat(string.Join(" ", config.GetProperties().Select(p => p.ToString().Split(':')[^1]).OrderBy(p => p, System.StringComparer.Ordinal)))
+                .IsEqual("Badge BleedSeconds Deaths DisplayName Kills Life Perks Points ReviveShare Skin Team Trail Wins");
+        }
+
+        [TestCase]
         public void PelletsFillTheWholeConeWithoutLeavingIt()
         {
             Player player = PlayerRulesTest.Spawn();

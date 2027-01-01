@@ -23,7 +23,7 @@ namespace ZombieBox.Netcode
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
         /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12, Loadout = 14 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
         private const float ShotNoiseCell = 256, StepNoiseCell = 96;
         // Los números bajos son armas.
@@ -101,7 +101,7 @@ namespace ZombieBox.Netcode
         /// <summary>A quién se envió en cada tick reciente: nadie choca con quien no sabe que está ahí.</summary>
         private readonly Dictionary<int, CircularBuffer<HashSet<int>>> _sent = new();
         /// <summary>Los aparatos que sabe cada conexión de cada jugador: los suyos y los de su equipo.</summary>
-        private readonly Dictionary<(int Peer, int Player), int> _toldGadgets = new();
+        private readonly Dictionary<(int Peer, int Player), int> _toldGadgets = new(), _toldLoadouts = new();
         /// <summary>Bots que juegan en el propio servidor. Oyen lo mismo que se enviaría a una persona en su sitio.</summary>
         private readonly Dictionary<int, BotControls> _bots = new();
         private IEnumerable<int> Listeners => _queues.Keys.Concat(_bots.Keys);
@@ -123,6 +123,9 @@ namespace ZombieBox.Netcode
         private readonly Cushion _viewCushion = new(0, 1);
         /// <summary>Lo que le queda a cada uno, según el servidor. De los rivales no se sabe.</summary>
         private readonly Dictionary<int, GadgetSlots> _gadgets = new();
+        /// <summary>Las armas que lleva cada uno, según el servidor. De los rivales solo se sabe la que se les ve en la mano.</summary>
+        public IReadOnlyDictionary<int, Loadout> KnownLoadouts => _loadouts;
+        private readonly Dictionary<int, Loadout> _loadouts = new();
         private long _bytesInStart, _bytesOutStart;
 
         public void Configure(Node players, Node enemies, GameStateManager gameState, ProjectileSystem projectiles)
@@ -159,6 +162,7 @@ namespace ZombieBox.Netcode
             _link.Forget((int)id);
             _sent.Remove((int)id);
             foreach (var key in _toldGadgets.Keys.Where(k => k.Peer == id || k.Player == id).ToList()) _toldGadgets.Remove(key);
+            foreach (var key in _toldLoadouts.Keys.Where(k => k.Peer == id || k.Player == id).ToList()) _toldLoadouts.Remove(key);
         }
 
         public void ResetStats()
@@ -260,6 +264,7 @@ namespace ZombieBox.Netcode
                 _projectiles.ServerStep(Tick);
                 TellBarrels();
                 TellGadgets();
+                TellLoadouts();
                 TellBlindHits(_blindHits.Due(Tick));
                 ServerTicked?.Invoke();
             }
@@ -435,6 +440,28 @@ namespace ZombieBox.Netcode
                     {
                         w.Write(p.PeerId);
                         w.Write((ushort)packed);
+                    });
+                }
+            }
+        }
+
+        /// <summary>
+        /// Las armas que lleva cada uno, a él y a su equipo. A los rivales no: si solo uno lleva la silenciada, una
+        /// bala suya sin dueño diría quién se esconde.
+        /// </summary>
+        private void TellLoadouts()
+        {
+            foreach (Player p in _players.GetChildren().OfType<Player>())
+            {
+                int packed = p.Weapons.Carried.Pack();
+                foreach (int peer in _queues.Keys)
+                {
+                    if (!IsSide(peer, p.PeerId) || _toldLoadouts.GetValueOrDefault((peer, p.PeerId)) == packed) continue;
+                    _toldLoadouts[(peer, p.PeerId)] = packed;
+                    Send(peer, Message.Loadout, w =>
+                    {
+                        w.Write(p.PeerId);
+                        w.Write((byte)packed);
                     });
                 }
             }
@@ -667,6 +694,7 @@ namespace ZombieBox.Netcode
                         break;
                     case Message.Barrel: Barrels.Set(reader.ReadByte(), reader.ReadByte(), reader.ReadInt32()); break;
                     case Message.Gadgets: _gadgets[reader.ReadInt32()] = GadgetSlots.Unpack(reader.ReadUInt16()); break;
+                    case Message.Loadout: _loadouts[reader.ReadInt32()] = Loadout.Unpack(reader.ReadByte()); break;
                     case Message.Replay: ReplayReceived?.Invoke(Replay.Read(reader)); break;
                     case Message.Explosion:
                         ExplosionShown?.Invoke(new Vector2(reader.ReadInt16(), reader.ReadInt16()), reader.ReadInt16());
@@ -688,6 +716,8 @@ namespace ZombieBox.Netcode
 
             foreach (Player p in _players.GetChildren().OfType<Player>()) p.Gadgets = p == me || me?.IsMate(p) == true ? _gadgets.GetValueOrDefault(p.PeerId) : default;
             if (me != null) me.Gadgets = Gadgets.WithoutForeseen(me.Gadgets);
+            foreach (Player p in _players.GetChildren().OfType<Player>())
+                if ((p == me || me?.IsMate(p) == true) && _loadouts.TryGetValue(p.PeerId, out Loadout carried) && carried != p.Weapons.Carried) p.Weapons.Carried = carried;
             Gadgets.Forget(_renderTick);
             PlaceRemotes(me);
             if (me != null) me.Controller.RivalsAt = RivalsSeenAt;
