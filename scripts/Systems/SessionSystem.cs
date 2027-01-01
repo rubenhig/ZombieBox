@@ -387,6 +387,7 @@ public partial class SessionSystem : Node
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } gone)
         {
             Log.Left(gone);
+            Medals.Left(gone);
             _pockets.Leave(TicketOf(id)?.User, gone.Gadgets);
             GameHost.Current?.Count(TicketOf(id), gone, won: false);
             gone.QueueFree();
@@ -449,6 +450,7 @@ public partial class SessionSystem : Node
             _projectiles.ForgetPlayer((int)id);
             if (FindPlayer(id) is not { } leaving) continue;
             Log.Left(leaving);
+            Medals.Left(leaving);
             // El nombre queda libre ya, por si vuelve en este mismo tick.
             _playersContainer.RemoveChild(leaving);
             leaving.QueueFree();
@@ -748,7 +750,7 @@ public partial class SessionSystem : Node
         Node2D target = hit.Target;
         var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
         if (target is Player { IsAlive: true, Invulnerable: false } victim && attacker != null) Log.Hit(attacker, victim, hit.Weapon, Netcode.Tick);
-        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(Mode.DamageOf(hit.Weapon, attacker, target), attacker, hit.Position, hit.Weapon, CauseOf(hit, attacker)));
+        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(Mode.DamageOf(hit.Weapon, attacker, target), attacker, hit.Position, hit.Weapon, CauseOf(hit, attacker), new ShotInfo(hit.Origin, hit.SeenAt, hit.ShotTick, hit.Rewind)));
     }
 
     /// <summary>Por qué no se esperaba una bala quien la recibe.</summary>

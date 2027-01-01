@@ -42,6 +42,14 @@ public class MedalJudge
         _won.Clear();
     }
 
+    /// <summary>Se ha ido: lo que hizo y lo que le hicieron ya no cuenta para nadie.</summary>
+    public void Left(Player player)
+    {
+        _blows.RemoveAll(b => b.By == player || b.To == player);
+        _kills.RemoveAll(k => k.By == player || k.To == player);
+        _streaks.Remove(player);
+    }
+
     /// <summary>Cuántas lleva alguien de cada una.</summary>
     public int[] Of(Player player) => _won.GetValueOrDefault(player) ?? new int[Medal.All.Length];
 
@@ -89,14 +97,17 @@ public class MedalJudge
     private KillFacts Facts(int now, Player killer, Player victim, DamageInfo damage, int victimStreak)
     {
         bool bullet = damage.Weapon is not { BlastRadius: > 0 };
-        float distance = killer.Position.DistanceTo(victim.Position);
+        // Con una bala cuenta lo que tenía delante quien disparó: lo que se haya movido después, no.
+        ShotInfo shot = damage.Shot ?? new ShotInfo(killer.Position, victim.Position, now, 0);
+        int seen = now - shot.Rewind;
+        float facing = Track(killer, shot.Tick)?.Rotation ?? killer.Rotation, distance = shot.Origin.DistanceTo(shot.SeenAt);
         int Ago(IEnumerable<Blow> blows) => blows.Select(b => now - b.Tick).DefaultIfEmpty(KillFacts.Never).Min();
         return new KillFacts
         {
             First = !_blood, Streak = _streaks.GetValueOrDefault(killer), VictimStreak = victimStreak, Health = killer.Health, Distance = distance,
-            InSight = bullet && Sight.Clarity(now, new Eyes(killer.Position, killer.Rotation, SightRange(killer), Blind: Sight.Blind.IsBlind(killer.PeerId, now)), victim.Position, Body) > 0,
-            ThroughOwnSmoke = bullet && distance >= SmokeField.Near && Sight.Smokes.All.Any(s => s.Owner == killer.PeerId && s.Touches(now, killer.Position, victim.Position)),
-            Moved = Moved(now, killer),
+            InSight = bullet && Sight.Clarity(seen, new Eyes(shot.Origin, facing, SightRange(killer), Blind: Sight.Blind.IsBlind(killer.PeerId, shot.Tick)), shot.SeenAt, Body) > 0,
+            ThroughOwnSmoke = bullet && distance >= SmokeField.Near && Sight.Smokes.All.Any(s => s.Owner == killer.PeerId && s.Touches(seen, shot.Origin, shot.SeenAt)),
+            Moved = Moved(shot.Tick, killer, shot.Origin),
             SeenBefore = SeenBefore(now, killer, victim),
             MateKilledAgo = Ago(_kills.Where(k => k.By == victim && k.To.IsMate(killer))),
             MateHurtAgo = Ago(_blows.Where(b => b.By == victim && b.To.IsAlive && b.To.IsMate(killer))),
@@ -108,13 +119,14 @@ public class MedalJudge
 
     private const float Body = ZombieBox.Netcode.ProjectileSystem.PlayerRadius;
 
-    private float Moved(int now, Player who)
+    /// <summary>Lo que se había alejado de ese sitio en el último medio segundo.</summary>
+    private float Moved(int now, Player who, Vector2 from)
     {
         float most = 0;
         for (int t = now - StillWindow; t <= now; t += Step)
         {
             if (Track(who, t) is not { } at) return float.MaxValue;
-            most = Mathf.Max(most, at.Position.DistanceTo(who.Position));
+            most = Mathf.Max(most, at.Position.DistanceTo(from));
         }
         return most;
     }

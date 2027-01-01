@@ -63,10 +63,10 @@ namespace ZombieBox.Test
             _judge.Hurt(victim, new DamageInfo(amount, by, victim.Position, weapon ?? Gun));
 
         /// <summary>Lo mata y lo que eso da. La víctima vuelve enseguida.</summary>
-        private string[] Kill(Player by, Player victim, WeaponData weapon = null)
+        private string[] Kill(Player by, Player victim, WeaponData weapon = null, ShotInfo? shot = null)
         {
             _won.Clear();
-            var damage = new DamageInfo(34, by, victim.Position, weapon ?? Gun);
+            var damage = new DamageInfo(34, by, victim.Position, weapon ?? Gun, Shot: shot);
             _judge.Hurt(victim, damage);
             victim.Health = 0;
             _judge.Killed(victim, damage);
@@ -225,6 +225,56 @@ namespace ZombieBox.Test
             NotWon("steady", Kill(_a, _x));
         }
 
+        [TestCase]
+        public void WhatCountsIsWhenItWasShot()
+        {
+            // Dispara a 600 px, quieto, y mientras vuela la bala se esconde tras un muro y el otro se acerca.
+            _sight.Walls = new VisibilityMap(new[] { new Rect2(-200, 100, 800, 40) });
+            (_a.Position, _x.Position) = (new Vector2(0, 200), new Vector2(300, 0));
+            for (int t = _tick - 250; t <= _tick - 20; t++) _track[(_a, t)] = Vector2.Zero;
+            NotWon("steady", Kill(_a, _x));
+            var shot = new ShotInfo(Vector2.Zero, new Vector2(600, 0), _tick - 20, 10);
+            Won("steady", Kill(_a, _x, shot: shot));
+            NotWon("steady", Kill(_a, _x, shot: shot with { SeenAt = new Vector2(450, 0) }));
+            // Su humo tapaba a quien veía desde donde disparó, aunque ya no esté entre los dos.
+            _sight.Smokes.Add(new Smoke { Owner = _a.PeerId, Position = new Vector2(400, 0), PopTick = _tick - 100 });
+            _x.Position = new Vector2(0, 300);
+            NotWon("smoke", Kill(_a, _x));
+            string[] won = Kill(_a, _x, shot: shot);
+            Won("smoke", won);
+            NotWon("steady", won);
+            // Y al revés: meterse en él después no lo convierte en un disparo a través del humo.
+            NotWon("smoke", Kill(_a, _x, shot: shot with { SeenAt = new Vector2(200, 0) }));
+        }
+
+        [TestCase]
+        public void ASurpriseNeedsToSeeWhenShooting()
+        {
+            Peek(9);
+            Vector2 open = _a.Position;
+            _a.Position = new Vector2(0, 250); // ya se ha vuelto a esconder
+            NotWon("surprise", Kill(_a, _x));
+            Won("surprise", Kill(_a, _x, shot: new ShotInfo(open, _x.Position, _tick - 5, 0)));
+        }
+
+        [TestCase]
+        public void NobodyIsSavedIfHeHasLeft()
+        {
+            Player gone = Spawn(1, 300);
+            Hurt(_x, gone);
+            Hurt(_x, _b);
+            _judge.Left(gone);
+            Won("saviour", Kill(_a, _x)); // el otro sigue
+            Pass(10);
+            Hurt(_x, gone);
+            Kill(_x, gone);
+            _judge.Left(gone);
+            gone.Free();
+            string[] won = Kill(_a, _x);
+            NotWon("saviour", won);
+            NotWon("revenge", won);
+        }
+
         /// <summary>Hay un muro entre los dos, y hace tantos ticks que se asoma por encima.</summary>
         private void Peek(int ticks, int hitAgo = 0)
         {
@@ -310,6 +360,26 @@ namespace ZombieBox.Test
             Won("steady", Kill(_a, _x));
             _sight.Blind.Set(_a.PeerId, _tick - 10, _tick + 10);
             NotWon("steady", Kill(_a, _x));
+        }
+
+        [TestCase]
+        public void ThePopupTellsTheBestAndSoon()
+        {
+            var popup = new MedalPopup();
+            ((SceneTree)Engine.GetMainLoop()).Root.AddChild(popup);
+            void Run(double seconds) { for (double t = 0; t < seconds; t += 0.05) popup._Process(0.05); }
+            popup.Show(new[] { 9, 2, 5 }); // de una baja, las dos que más dicen
+            Run(0.05);
+            AssertThat(popup.Title).IsEqual(Medal.All[2].Title);
+            Run(1); // con otra esperando dura poco
+            AssertThat((popup.Title, popup.Count)).IsEqual((Medal.All[5].Title, 2));
+            Run(5);
+            AssertThat(popup.Count).IsEqual(2);
+            // Lo que no ha salido en tres segundos ya no sale.
+            for (int i = 0; i < 4; i++) popup.Show(new[] { 2, 5 });
+            Run(10);
+            AssertThat(popup.Count).IsEqual(2 + 4);
+            popup.Free();
         }
 
         [TestCase]
