@@ -70,17 +70,24 @@ namespace ZombieBox.Netcode
         private void TellCameras(int peer, List<Player> watchers)
         {
             Player viewer = watchers[0];
+            bool blind = IsBlind(viewer);
             foreach (SpyCamera c in Cameras.Field.All)
             {
                 bool told = c.Told.TryGetValue(peer, out CameraNews last), over = c.IsOver(Tick), flying = Tick < c.OnTick;
                 Vector2 from = c.From;
                 int start = c.StartTick, on = c.OnTick;
                 CameraNews news;
-                if (Cameras.Field.SameSide(viewer.PeerId, c.Owner)) news = CameraNews.ForSide(c);
+                if (Cameras.Field.IsSide(viewer.PeerId, c, Tick))
+                {
+                    // Cegado, lo de sus compañeros le llega después: diría dónde está quien la lanza.
+                    if (blind && c.Owner != viewer.PeerId) continue;
+                    news = CameraNews.ForSide(c);
+                }
                 else
                 {
                     bool near = !over && viewer.Position.DistanceTo(c.Position) < SpyCamera.BeepRange && c.BeepsAt(Tick);
                     bool wasSide = told && last.Owner != 0;
+                    if (told && !near && last == CameraNews.ForRival(c, Tick)) continue; // ya sabe todo lo que hay que saber
                     // En el aire solo se le cuenta a quien la ve salir de la mano: con un trozo del vuelo se
                     // calcularía dónde está escondido quien la lanza. Los demás la descubren ya puesta.
                     if (flying && !wasSide && Tick != c.OnTick - GadgetRules.FlightTicks) continue;

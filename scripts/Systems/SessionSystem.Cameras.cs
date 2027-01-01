@@ -9,7 +9,7 @@ public partial class SessionSystem
     private void SetUpCameras()
     {
         Cameras = new CameraSystem { Name = "Cameras", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Viewed = () => Viewed, Players = () => Players, Clarity = at => ClarityAt(at, 0) };
-        Cameras.Field.SameSide = (a, b) => a == b || FindPlayer(a) is { } one && FindPlayer(b) is { } other && one.IsMate(other);
+        Cameras.Field.TeamOf = id => FindPlayer(id)?.Team ?? 0;
         GetNode("World").AddChild(Cameras);
         Netcode.Cameras = Cameras;
         Netcode.KeepsCamera = owner => Mode.KeepsCamera(owner);

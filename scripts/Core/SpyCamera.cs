@@ -55,12 +55,45 @@ public class CameraField
     private readonly List<SpyCamera> _all = new();
     private readonly System.Random _random = new();
     public IReadOnlyList<SpyCamera> All => _all;
-    /// <summary>Si algo de uno es también del otro: él mismo y sus compañeros.</summary>
-    public System.Func<int, int, bool> SameSide { get; set; } = (a, b) => a == b;
+    /// <summary>El equipo de alguien, o 0 si va por libre o ya no está.</summary>
+    public System.Func<int, int> TeamOf { get; set; } = _ => 0;
 
-    public void Add(SpyCamera camera) => _all.Add(camera);
+    /// <summary>Las de cada uno y los suyos en un tick. Se preguntan muchas veces, y entre medias no cambian.</summary>
+    private readonly Dictionary<int, List<SpyCamera>> _sides = new();
+    private readonly Dictionary<int, int> _teams = new();
+    private float _sidesTick;
+
+    private List<SpyCamera> SideOf(int player, float tick)
+    {
+        if (tick != _sidesTick) OwnersChanged();
+        _sidesTick = tick;
+        if (_sides.TryGetValue(player, out List<SpyCamera> side)) return side;
+        int team = Team(player);
+        return _sides[player] = _all.FindAll(c => c.Owner != 0 && (c.Owner == player || team != 0 && Team(c.Owner) == team));
+    }
+
+    private int Team(int id) => _teams.TryGetValue(id, out int team) ? team : _teams[id] = TeamOf(id);
+
+    /// <summary>Ha cambiado de quién es alguna.</summary>
+    public void OwnersChanged()
+    {
+        _sides.Clear();
+        _teams.Clear();
+    }
+
+    public void Add(SpyCamera camera)
+    {
+        _all.Add(camera);
+        OwnersChanged();
+    }
     public SpyCamera Find(int id) => _all.Find(c => c.Id == id);
-    public void Remove(System.Predicate<SpyCamera> which) => _all.RemoveAll(which);
+    public void Remove(System.Predicate<SpyCamera> which)
+    {
+        if (_all.RemoveAll(which) > 0) OwnersChanged();
+    }
+
+    /// <summary>Si una es suya o de los suyos.</summary>
+    public bool IsSide(int player, SpyCamera camera, float tick) => SideOf(player, tick).Contains(camera);
 
     /// <summary>Un número al azar que no esté en uso. Seguidos dirían a los rivales cuántas se han puesto.</summary>
     private int NewId()
@@ -76,7 +109,7 @@ public class CameraField
         EndOf(owner, tick);
         int on = tick + GadgetRules.FlightTicks;
         var camera = new SpyCamera { Id = NewId(), Owner = owner, From = from.Round(), Position = to, StartTick = startTick, OnTick = on, EndTick = on + SpyCamera.LifeTicks };
-        _all.Add(camera);
+        Add(camera);
         return camera;
     }
 
@@ -89,12 +122,12 @@ public class CameraField
     /// <summary>Las encendidas de alguien y de los suyos: lo que ven ellas lo sabe él.</summary>
     public IEnumerable<SpyCamera> Of(int player, float tick)
     {
-        foreach (SpyCamera c in _all) if (c.IsOn(tick) && c.Owner != 0 && SameSide(player, c.Owner)) yield return c;
+        foreach (SpyCamera c in SideOf(player, tick)) if (c.IsOn(tick)) yield return c;
     }
 
     /// <summary>Un trozo del camino de una bala: rompe las de los rivales que toque. En el aire, no.</summary>
     public List<SpyCamera> Shoot(int shooter, Vector2 from, Vector2 to, int tick) =>
-        Break(tick, c => !SameSide(shooter, c.Owner) && Geometry2D.GetClosestPointToSegment(c.Position, from, to).DistanceTo(c.Position) <= SpyCamera.Size);
+        Break(tick, c => Geometry2D.GetClosestPointToSegment(c.Position, from, to).DistanceTo(c.Position) <= SpyCamera.Size && !IsSide(shooter, c, tick));
 
     /// <summary>Una explosión rompe las que tenga a tiro, sean de quien sean.</summary>
     public List<SpyCamera> Blast(Vector2 at, float radius, VisibilityMap walls, int tick) => Break(tick, c => Reaches(c, at, radius, walls));

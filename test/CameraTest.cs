@@ -15,7 +15,7 @@ namespace ZombieBox.Test
 
         private static Sight Walled(params Rect2[] walls) => new() { Walls = new VisibilityMap(walls.Append(new Rect2(5000, 5000, 64, 64))) };
         /// <summary>Ana y Blas van juntos; Carla, contra ellos.</summary>
-        private static CameraField Field() => new() { SameSide = (a, b) => a == b || a + b == Ana + Blas };
+        private static CameraField Field() => new() { TeamOf = id => id == Carla ? 2 : 1 };
         private static SpyCamera Put(CameraField field, int owner, Vector2 at = default, int tick = Thrown) => field.Throw(owner, at, at, tick, tick);
         private static bool Sees(Sight sight, Vector2 target, int tick = On) => sight.Clarity(tick, SpyCamera.EyesAt(Vector2.Zero), target, Body) > 0;
         private static bool Knows(Sight sight, Vector2 target, int tick = On) => sight.Knows(tick, SpyCamera.EyesAt(Vector2.Zero), target, Reach);
@@ -56,6 +56,23 @@ namespace ZombieBox.Test
             AssertThat(Sees(sight, new Vector2(0, 250)) || Knows(sight, new Vector2(0, 250))).IsFalse();
             AssertThat(Knows(sight, new Vector2(0, SmokeField.Near - 1))).IsTrue();
             AssertThat(Knows(sight, new Vector2(0, 250), On + 1000)).IsTrue();
+        }
+
+        [TestCase]
+        public void WhoseItIsIsAskedOncePerTick()
+        {
+            int asked = 0, blas = 1;
+            var field = new CameraField { TeamOf = id => { asked++; return id == Blas ? blas : 1; } };
+            SpyCamera camera = Put(field, Ana);
+            for (int i = 0; i < 50; i++) AssertThat(field.Of(Blas, On).Any() && field.IsSide(Carla, camera, On)).IsTrue();
+            AssertThat(asked).IsEqual(3);
+            // Cambiar de equipo cuenta desde el tick siguiente; poner o quitar una, al momento.
+            blas = 2;
+            AssertThat(field.Of(Blas, On + 1).Any()).IsFalse();
+            Put(field, Blas, default, On + 1);
+            AssertThat(field.Of(Blas, On + 1 + GadgetRules.FlightTicks).Count()).IsEqual(1);
+            field.Remove(c => c.Owner == Blas);
+            AssertThat(field.Of(Blas, On + 1 + GadgetRules.FlightTicks).Any()).IsFalse();
         }
 
         [TestCase]
