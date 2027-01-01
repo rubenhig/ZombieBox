@@ -207,7 +207,13 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Gesto**: mantener la tecla enseña el alcance y dónde cae; soltarla, o el clic de disparar, lo lanza; el otro clic cancela. Un toque de menos de 0,15 s no gasta nada y recuerda cómo se usa. El comando lleva el hueco y la distancia; dónde cae lo calcula el servidor, hasta 450 px y sin pasar de la primera pared.
 
-**Cada modo dice qué aparatos tiene y cuántos usos** (`GameMode.Gadgets` y `GadgetUses`). Por ahora, solo Último en pie. A los rivales no se les envía lo que le queda a cada uno.
+**Se eligen dos distintos de los tres** en Personalizar. El servidor no acepta otra cosa (`GadgetSlots.IsValid`).
+
+**Cada modo dice qué aparatos tiene, cuántos usos y cuándo vuelven** (`GameMode.Gadgets`, `GadgetUses` y `RechargeSeconds`). Lo que dura el efecto de cada aparato y lo que tarda en volver es un dato suyo (`GadgetTiming`).
+
+**La espera es del hueco y la lleva el servidor** (`GadgetSlots`): viaja el tick en que vuelve, así que el cliente cuenta solo. Morir no la toca. Al cambiar de aparato el hueco conserva su espera, y si los dos se cruzan, cada uno se lleva la suya. Quien se va y vuelve con la misma cuenta la recupera; quien entra sin cuenta a una partida empezada espera como si los hubiera gastado, porque no se sabe si es el mismo. Lo que le queda a alguien y cuándo vuelve se envía solo a él y a su equipo.
+
+**Humo en los puntos de aparición**: nadie aparece dentro de uno si hay otro sitio. No hace falta más: el humo tapa igual a quien espera fuera, y la protección de 2 s sigue. Prohibir lanzarlo ahí diría dónde se aparece.
 
 ### La regla del humo
 
@@ -218,15 +224,53 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 | Pregunta | Respuesta |
 |---|---|
 | ¿Y el margen de 65 px por el que se avisa antes de que alguien asome? | Solo para las paredes. Con humo, quien está dentro asomaría siempre |
-| Entonces, ¿quien sale del humo aparece tarde? | No: se ve todo en el mismo tick, también el humo. Solo se adelanta a quien mira, lo que él ya lleva andado en su pantalla |
+| Entonces, ¿quien sale del humo aparece tarde? | No: se ve todo en el mismo tick, también el humo. Solo se adelanta a quien mira, lo que él ya lleva andado en su pantalla: como mucho 48 px, con el retraso que mide el servidor y solo si de verdad ha avanzado |
 | ¿Y si chocan dentro? | A 80 px ya se conocen, así que el choque se predice como siempre |
-| ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde |
-| ¿Delatan los disparos? | La bala se ve al salir del humo. Aceptado |
-| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo el trozo de vuelo que tiene a la vista, y la nube cuando alguna parte de su borde se ve |
+| ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde. El aviso llega cuando la bala ya habría acabado su recorrido: lo que tarda en dar diría a qué distancia está |
+| ¿Delatan los disparos? | Sí, desde dónde. La bala se ve al salir del humo, y con ella la línea en la que está quien dispara. Aceptado. Qué se puede sacar y qué no, [más abajo](#lo-que-delata-un-disparo) |
+| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve |
+| ¿Y la vida de un rival? | Solo la recibe quien lo ve. Los demás saben si está vivo |
 
-**Por qué has muerto**: el servidor añade la causa cuando no era evidente (a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima.
+### La regla de la cegadora
+
+**Ciega a quien la haya tenido en la mitad de delante en algún momento de los últimos 200 ms, a 350 px o menos y sin nada en medio al estallar** ([#143](https://github.com/rubenhig/ZombieBox/issues/143)). Un cegado solo ve hasta 170 px durante 1,2 s: ni lo que ven sus compañeros, ni a ellos. Lo decide el servidor, y lo que no debe ver no se le envía.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Por qué 200 ms y no el instante? | Un programa se giraría justo entonces y sería inmune |
+| ¿Y quien tiene mala conexión? | Cae y estalla en un tick anunciado, que cada uno ve en el de su propio personaje: girarse a tiempo en pantalla es girarse a tiempo |
+| ¿Hay margen en los 170 px? | Ninguno, ni lo que lleva andado en su pantalla. Solo cuenta dónde lo tiene el servidor |
+| ¿Espera la pantalla al servidor? | No: el cliente hace la misma cuenta con su personaje y se oscurece ya. Si el servidor dice que no, se aclara |
+| ¿Y si cae en el humo? | Se sabe al caer, medio segundo antes, y se anuncia a quien conoce esa nube: se deshace para todos en el mismo tick |
+| ¿Se sabe quién está cegado? | Sí, si lo ves: lleva un ojo tachado encima |
+
+**Por qué has muerto**: el servidor añade la causa cuando no era evidente (estabas cegado, te vio su cámara, a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima. Cuenta el humo que había en la pantalla de quien disparó al dar la bala, entre el sitio desde el que disparó y donde veía a la víctima.
+
+### Lo que delata un disparo
+
+Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala llega a verse. Si no se ve, solo llega el ruido, situado en una casilla de 256 px.
+
+| Quién mira | Qué puede sacar |
+|---|---|
+| Cualquiera, jugando | La línea de cada bala. Dos balas distintas desde el mismo sitio, o dos perdigones de un solo escopetazo, se cruzan donde está quien dispara |
+| Un programa modificado | **El punto exacto desde el que se disparó, con una sola bala**: por lo que le queda de vuelo, o por el tiempo entre oír el disparo y verla |
+| Nadie | Dónde está después si se mueve, ni nada de quien no dispara |
+
+- **Por qué se acepta**: quien juega limpio ya puede cruzar las líneas. Esconder lo que le queda a la bala no lo evitaba y la dibujaba hasta 200 px más lejos que de verdad, atravesando o parándose en gente a la que no daba.
+- **Quién dispara no se envía.** Va redondeado a 3 ticks (50 ms) el retraso con el que veía, que hace falta para dibujar la bala en tu instante. Con conexiones muy distintas, un programa modificado aún podría suponer quién es.
+- **Si la bala da a alguien a quien no ves, en tu pantalla sigue**: pararla diría dónde está esa persona.
 
 **Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes.
+
+### La cámara
+
+Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)): ve 320 px a la redonda durante 40 s, sin atravesar paredes ni humo. Una por jugador: la nueva apaga la anterior. En Último en pie es lo único que se puede usar en la preparación, y se apaga al caer su dueño y al acabar la ronda. Una cegadora la apaga 5 s, salvo que haya una pared o humo en medio (`CameraField.Blind`), y no dice a quién se la ha apagado.
+
+- **Son otros ojos del equipo.** Entra en la misma cuenta de `Sight`, sin adelantarse por el que mira, porque no se mueve. Sus ojos van en cada snapshot, así que el cliente puede comprobar que no recibe de más.
+- **Un rival solo sabe de la que ve.** Nunca de quién es ni cuándo se acaba, y su número es al azar: seguidos dirían cuántas se han puesto. En el aire solo la recibe quien la ve salir de la mano: con un trozo del vuelo se calcularía dónde está escondido quien la lanza.
+- **Pita a los rivales a menos de 220 px**, en un sitio aproximado si no la ven. Se rompe de un disparo, que la atraviesa: así la bala va igual en todas las pantallas.
+- **«Te vio su cámara»** sale si en los últimos 2,5 s la cámara enseñó a la víctima a quien la mató sin que él la viera.
+- **Aviso**: `CameraSystem.Sightings` da a quién ven mis cámaras y si ya está en pantalla. De ahí salen el sonido, la flecha del borde y, en 3D, la ventana pequeña.
 
 ---
 

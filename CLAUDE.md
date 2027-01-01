@@ -51,11 +51,14 @@ tools/screens.sh [folder]
 # Change the keys from the settings screen with simulated mouse and keyboard, play with them, and save pictures (~20 s)
 tools/keys.sh [folder]
 
-# Pictures of the smoke (aiming, flight, outside, inside) and of the keys notice (~20 s)
+# Pictures of the smoke (aiming, flight, outside, inside) and of the keys notice (~20 s). PROBE=screens-flash does the flash
 tools/smoke.sh [folder]
 
 # Pictures of the team marks and the message wheel, with simulated keyboard (~20 s)
 tools/marks.sh [folder]
+
+# How many gadgets bots throw and how much smoke there is in each mode: players, matches, modes (~1 min)
+tools/gadgets-measure.sh 8 2
 
 # Same as the bench, with two bots shoving each other (add --bot-push through EXTRA)
 EXTRA="--bot-push" tools/netcode-bench.sh
@@ -118,13 +121,15 @@ tools/integration.sh
 | scripts/Progress/ | Achievements, bullet trails and the local profile; the server decides who earns what |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls. `KeyMap.cs`: every key of the game, as data |
-| scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range and smoke. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |
+| scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range, smoke and blindness. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |
 | scripts/Core/VisibilityMap.cs | Line of sight through walls |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
 | scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |
 | scripts/Core/Gaze.cs | Field of view: sharp ahead, fading at the sides, nothing behind (client and bots) |
-| scripts/Core/Gadgets.cs, Smoke.cs, scripts/Systems/GadgetSystem.cs | Gadgets: slots, throwing rules and smoke. Each mode lists its own in `GameMode.Gadgets` |
+| scripts/Core/Gadgets.cs, Smoke.cs, Flash.cs, scripts/Systems/GadgetSystem.cs, FlashSystem.cs | Gadgets: slots, throwing rules, smoke and flash. Each mode lists its own in `GameMode.Gadgets` |
+| scripts/Core/GadgetRecharge.cs | When each gadget comes back: times per gadget, and how a slot keeps its wait through death, changes and reconnection |
+| scripts/Core/SpyCamera.cs, scripts/Systems/CameraSystem.cs, scripts/Netcode/NetcodeSystem.Cameras.cs | Camera gadget: rules, what to draw and warn about, and who is told what |
 | scripts/Core/Marks.cs, scripts/Netcode/NetcodeMarks.cs, scripts/Systems/MarkSystem.cs | Team marks (pings): rules, who receives them, and what to draw. The server decides what was pointed at |
 | scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |

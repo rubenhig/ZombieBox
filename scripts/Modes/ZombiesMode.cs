@@ -25,6 +25,9 @@ public class ZombiesMode : GameMode
     public override bool MatesBlock => true;
     public override ScoreColumn[] Columns { get; } = { new("Bajas", p => p.Kills), new("Caídas", p => p.Deaths) };
 
+    public override Gadget[] Gadgets { get; } = { Gadget.Smoke };
+    public override string NextTurn => "próxima oleada";
+
     private GameStateManager State => Session.GameState;
     private int Now => Session.Netcode.Tick;
     private readonly Random _random = new();
@@ -221,6 +224,7 @@ public class ZombiesMode : GameMode
         State.Wave = Math.Max(State.Wave + 1, LaunchOptions.Wave);
         // Quien cayó vuelve con la oleada, y con lo puesto.
         foreach (Player p in Session.Players.Where(p => !p.IsAlive).ToList()) p.Respawn(SpawnPosition(p), Engine.PhysicsTicksPerSecond * 2);
+        Session.RefillGadgets();
         StartEvent();
         foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random, Event as WaveTheme)) _waiting.Enqueue(kind);
         _tensions.Clear();

@@ -27,6 +27,7 @@ namespace ZombieBox.Test
         [TestCase]
         public void EveryMapCanBeFlankedAndHasRoomForItsPlayers()
         {
+            WeaponData blast = Blast.Barrel;
             foreach (MapInfo map in MapInfo.Versus)
             {
                 var level = GD.Load<PackedScene>(map.Path).Instantiate<TextLevel>();
@@ -53,7 +54,7 @@ namespace ZombieBox.Test
                 {
                     bool roomy = Enumerable.Range(0, 9).All(i => free.Contains((Vector2I)(barrel / TextLevel.Cell).Floor() + new Vector2I(i % 3 - 1, i / 3 - 1)));
                     AssertThat(roomy).OverrideFailureMessage($"{map.Title}: el bidón de {barrel} está pegado a una pared").IsTrue();
-                    AssertThat(spawns.All(s => s.DistanceTo(barrel) > Blast.Barrel.BlastRadius + 60)).OverrideFailureMessage($"{map.Title}: se aparece al lado del bidón de {barrel}").IsTrue();
+                    AssertThat(spawns.All(s => s.DistanceTo(barrel) > blast.BlastRadius + 60)).OverrideFailureMessage($"{map.Title}: se aparece al lado del bidón de {barrel}").IsTrue();
                 }
 
                 AssertThat(spawns.Length >= map.MaxPlayers).OverrideFailureMessage($"{map.Title}: faltan apariciones").IsTrue();

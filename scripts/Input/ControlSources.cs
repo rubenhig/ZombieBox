@@ -27,6 +27,8 @@ public struct ControlState
 public interface IControlSource
 {
     ControlState Read(Player player);
+    /// <summary>El jugador ya no actúa: deja lo que tuviera a medias.</summary>
+    void Cancel() { }
 }
 
 /// <summary>
@@ -74,9 +76,10 @@ public class KeyboardMouseControls : IControlSource
     private void ReadGadget(Player player, bool click, bool cancel, ref ControlState state)
     {
         for (int slot = 1; slot <= 2; slot++)
-            if (Input.IsActionJustPressed($"gadget_{slot}")) (_holding, _heldTicks, _untilReleased) = (slot, 0, click); // si ya disparaba, ese clic no cuenta
+            // Si ya disparaba, ese clic no cuenta para lanzar. Con el hueco vacío, la tecla no hace nada.
+            if (player.Standing && player.Gadgets.Left(slot) > 0 && Input.IsActionJustPressed($"gadget_{slot}")) (_holding, _heldTicks, _untilReleased) = (slot, 0, click);
         if (_holding == 0) return;
-        if (cancel || player.Gadgets.Left(_holding) == 0 || !player.Standing) { _holding = 0; return; }
+        if (cancel || player.Gadgets.Left(_holding) == 0 || !player.Standing) { (_holding, _untilReleased) = (0, false); return; }
 
         state.Holding = _holding;
         bool released = !Input.IsActionPressed($"gadget_{_holding}");
@@ -84,7 +87,9 @@ public class KeyboardMouseControls : IControlSource
         state.Tapped = released && !state.Throw;
         _heldTicks++;
         if (!state.Throw && !released) return;
-        // El mismo clic que lanza no debe disparar después.
-        (_holding, _untilReleased) = (0, click);
+        // El mismo clic que lanza no debe disparar después. Si no se lanza nada, la ráfaga que hubiera sigue.
+        (_holding, _untilReleased) = (0, state.Throw && click);
     }
+
+    public void Cancel() => _holding = 0;
 }

@@ -60,6 +60,9 @@ public class KillConfirmedMode : ObjectiveMode
     public override EventGoal? GoalFor(Player bot) => State.Tags.Length == 0 ? null
         : State.Tags.Select(t => new Vector2(t.X, t.Y)).MinBy(t => t.DistanceSquaredTo(bot.Position)) is var at && at.DistanceTo(bot.Position) < 900 ? new EventGoal(at, 10, false) : null;
 
+    /// <summary>La placa a la que va, para cogerla.</summary>
+    public override Vector2? CoverFor(Player bot) => State.Tags.Select(t => new Vector2(t.X, t.Y)).Where(t => t.DistanceTo(bot.Position) < 400).Select(t => (Vector2?)t).FirstOrDefault();
+
     public override void Draw(ObjectiveView view)
     {
         float bob = Mathf.Sin(Time.GetTicksMsec() / 250f) * 3;

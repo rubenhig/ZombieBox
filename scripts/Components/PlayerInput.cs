@@ -27,6 +27,13 @@ public partial class PlayerInput : Node
         Controls ??= LaunchOptions.Bot ? new BotControls(LaunchOptions.BotPeaceful) : new KeyboardMouseControls();
     }
 
+    /// <summary>Ha caído o la partida no está en marcha: deja de apuntar.</summary>
+    public void Release()
+    {
+        Holding = 0;
+        Controls.Cancel();
+    }
+
     public PlayerCommand Read(int tick, int viewTick)
     {
         ControlState state = Controls.Read(_player);

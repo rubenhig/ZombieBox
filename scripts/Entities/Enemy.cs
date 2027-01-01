@@ -24,6 +24,10 @@ public partial class Enemy : CharacterBody2D, IDamageable
     /// <summary>Tick en que acaba el ataque que está haciendo, o -1.</summary>
     public int StrikeTick { get; set; } = -1;
 
+    /// <summary>A quién persigue y dónde lo vio por última vez (ver EnemySystem.Chase).</summary>
+    public Player Prey { get; set; }
+    public Vector2 PreySeenAt { get; set; }
+
     public static string NameFor(int id, int kind) => $"Enemy_{id}_{kind}";
 
     public override void _EnterTree()

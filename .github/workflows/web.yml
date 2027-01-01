@@ -1,11 +1,10 @@
 name: Web
 
 # La página de descarga (web/). La versión que anuncia es la última publicada.
+# La lanza builds.yml al publicar una versión, para que no cuente lo que aún no se puede descargar.
+# Para corregir algo antes: gh workflow run web.yml --ref develop
 on:
-  workflow_dispatch: # también la lanza builds.yml al publicar una versión
-  push:
-    branches: [develop]
-    paths: ["web/**", .github/workflows/web.yml]
+  workflow_dispatch:
 
 permissions: { contents: read, pages: write, id-token: write }
 

@@ -34,7 +34,7 @@ namespace ZombieBox.Test
         [TestCase]
         public void EachModeHasItsOwnGadgets()
         {
-            const Gadget a = (Gadget)6, b = (Gadget)7;
+            const Gadget a = (Gadget)8, b = (Gadget)9;
             Gadget[] none = System.Array.Empty<Gadget>(), smoke = { Gadget.Smoke }, others = { a, b };
             AssertThat(GadgetSlots.Default.Fit(none, 1)).IsEqual(default(GadgetSlots));
             AssertThat(GadgetSlots.Default.Fit(smoke, 2)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.None, 2));
@@ -42,8 +42,8 @@ namespace ZombieBox.Test
             AssertThat(GadgetSlots.Full(b, a).Fit(others, 1)).IsEqual(GadgetSlots.Full(b, a));
             AssertThat(GadgetSlots.Full(Gadget.Smoke, a).Fit(others, 1)).IsEqual(GadgetSlots.Full(b, a)); // sin repetir
             AssertThat(GadgetSlots.Full(Gadget.Smoke, Gadget.None).Fit(smoke, 0).Left(1)).IsEqual(0);
-            AssertThat(new DeathmatchMode().Gadgets.Length + new ZombiesMode().Gadgets.Length).IsEqual(0);
-            AssertThat(new LastStandingMode().Gadgets).IsEqual(smoke);
+            AssertThat(new LastStandingMode().Gadgets).IsEqual(GadgetInfo.All);
+            AssertThat(GadgetSlots.Default.Fit(new LastStandingMode().Gadgets, 1)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.Flash));
         }
 
         [TestCase]
@@ -87,6 +87,74 @@ namespace ZombieBox.Test
             AssertThat(hurt).IsTrue();
             AssertThat(waits && gone && before).IsTrue();
             AssertThat(back).IsTrue();
+        }
+
+        [TestCase]
+        public void AThrowOnTheLastTickOfARoundDoesNotReachTheNext()
+        {
+            const int start = 500; // la ronda nueva empieza en el mismo tick en que acaba la vieja
+            Smoke Thrown(int tick) => new() { PopTick = tick + GadgetRules.FlightTicks };
+            AssertThat(Thrown(start - 1).IsBefore(start) && Thrown(start).IsBefore(start)).IsTrue();
+            AssertThat(Thrown(start + 1).IsBefore(start)).IsFalse();
+        }
+
+        [TestCase]
+        public void WhatHasJustBeenThrownIsAlreadySpent()
+        {
+            var flashes = new FlashSystem { Sight = new Sight() };
+            var gadgets = new GadgetSystem { Sight = flashes.Sight, Me = () => 5, Flashes = flashes };
+            GadgetSlots told = GadgetSlots.Full(Gadget.Smoke, Gadget.None, 2);
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 100, 90);
+            int waiting = gadgets.WithoutForeseen(told).Left(1);
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 103, 93);
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 106, 96);
+            int none = gadgets.WithoutForeseen(told).Left(1);
+            // El servidor confirma el primero y ya lo ha descontado él.
+            gadgets.Add(new Smoke { Owner = 5, PopTick = 100 + GadgetRules.FlightTicks });
+            int confirmed = gadgets.WithoutForeseen(told.Spend(1)).Left(1);
+            gadgets.ForgetBefore(200); // empieza otra ronda
+            int next = gadgets.WithoutForeseen(told).Left(1);
+            // La cegadora, igual.
+            flashes.Foresee(2, Vector2.Zero, Vector2.Right, 300);
+            int flash = gadgets.WithoutForeseen(GadgetSlots.Default).Left(2), smoke = gadgets.WithoutForeseen(GadgetSlots.Default).Left(1);
+            flashes.Add(new Flash { IsMine = true, PopTick = 300 + Flash.TotalTicks, StartTick = 300 }, 310);
+            int after = gadgets.WithoutForeseen(GadgetSlots.Default).Left(2);
+            gadgets.Free();
+            flashes.Free();
+            AssertThat(new[] { waiting, none, confirmed, next, flash, smoke, after }).ContainsExactly(1, 0, 0, 2, 0, 1, 1);
+        }
+
+        [TestCase]
+        public void AThrowMadeBeforeHearingOfTheNewRoundIsForgotten()
+        {
+            var flashes = new FlashSystem { Sight = new Sight() };
+            var gadgets = new GadgetSystem { Sight = new Sight(), Flashes = flashes, Me = () => 5, ViewTick = () => 205 };
+            GadgetSlots told = GadgetSlots.Full(Gadget.Smoke, Gadget.Flash);
+            // La ronda empezó en el 200, pero aquí aún no se sabía: el servidor lo rechaza.
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 208, 200);
+            flashes.Foresee(2, Vector2.Zero, Vector2.Right, 208);
+            int spent = gadgets.WithoutForeseen(told).Left(2), flying = gadgets.Flights.Count();
+            gadgets.ForgetBefore(200);
+            int after = gadgets.Flights.Count(), left = gadgets.WithoutForeseen(told).Left(1), flash = gadgets.WithoutForeseen(told).Left(2);
+            gadgets.Free();
+            flashes.Free();
+            AssertThat(new[] { flying, spent, after, left, flash }).ContainsExactly(1, 0, 0, 1, 1);
+        }
+
+        [TestCase]
+        public void BotsDoNotShootABarrelNextToThem()
+        {
+            var level = GD.Load<PackedScene>(MapInfo.Get(MapInfo.Warehouse).Path).Instantiate<TextLevel>();
+            var barrels = new BarrelSystem();
+            barrels.Configure(level);
+            Barrel barrel = barrels.All[0];
+            Vector2 near = barrel.Position + new Vector2(-100, 0), far = barrel.Position + new Vector2(-barrels.SafeDistance - 20, 0);
+            bool through = barrels.WouldBackfire(near, Vector2.Right * 500), past = barrels.WouldBackfire(near, Vector2.Down * 500), fromFar = barrels.WouldBackfire(far, Vector2.Right * 500);
+            barrel.GoneTick = 10;
+            barrels.Free();
+            level.Free();
+            AssertThat(through).IsTrue();
+            AssertThat(past || fromFar).IsFalse();
         }
 
         [TestCase]
