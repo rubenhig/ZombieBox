@@ -28,10 +28,15 @@ namespace ZombieBox.Netcode
         }
 
         /// <param name="tick">En el que entra en mi vista. Si se dice quién dispara, él también tiene que estar en ella.</param>
-        public void Shot(WeaponData weapon, int shooter, int tick)
+        /// <param name="left">Ticks que dice que le quedan. Si no se sabe quién dispara, siempre los mismos: los de verdad dirían de cuán lejos viene.</param>
+        public void Shot(WeaponData weapon, int shooter, int tick, int left)
         {
             if (!weapon.Silent) return;
-            if (shooter == ProjectileSystem.Nobody) Passing++;
+            if (shooter == ProjectileSystem.Nobody)
+            {
+                Passing++;
+                if (left != weapon.LifetimeTicks) Leaked?.Invoke($"dice que le quedan {left} ticks");
+            }
             else
             {
                 Seen++;

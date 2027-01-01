@@ -116,14 +116,14 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 | Quién | Qué recibe |
 |---|---|
 | Rival que no ve a quien dispara | Nada |
-| El mismo, si la bala entra en su vista | La bala y su dirección, como con cualquier arma: ni quién es ni cuánto llevaba volando |
+| El mismo, si la bala entra en su vista | La bala y su dirección: ni quién es, ni cuánto llevaba volando ni cuánto le queda ([D7](#lo-que-delata-un-disparo)) |
 | A quien le da | El daño y el arco rojo con la dirección. Saber de qué lado viene es lo mínimo para poder responder |
 | Rival que ve a quien dispara | Todo, también el sonido. En el instante en que el servidor ya lo cuenta y aún no ha asomado, no suena |
 | Compañeros | Todo, como siempre |
 
 Al morir se dice quién ha sido y con qué arma, y en los modos de una vida se ve la repetición: para entonces ya no ayuda a quien ha caído.
 
-**Comprobado**: en `tools/teams8.sh` la mitad lleva la silenciada, y cada cliente falla si le llega un ruido suyo o el nombre de un tirador que no ve (`SilenceCheck`). Quitando cada regla en el servidor, la prueba falla; también si no ha habido disparos con que comprobarla.
+**Comprobado**: en `tools/teams8.sh` la mitad lleva la silenciada, y cada cliente falla si le llega un ruido suyo, el nombre de un tirador que no ve o lo que le queda de vuelo (`SilenceCheck`). Quitando cada regla en el servidor, la prueba falla; también si no ha habido disparos con que comprobarla.
 
 **Coste**: con 8 jugadores son 28 parejas, unas pocas líneas de visión por pareja y tick. Asumible.
 
@@ -288,10 +288,11 @@ Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala lle
 | Quién mira | Qué puede sacar |
 |---|---|
 | Cualquiera, jugando | La línea de cada bala. Dos balas distintas desde el mismo sitio, o dos perdigones de un solo escopetazo, se cruzan donde está quien dispara |
-| Un programa modificado | **El punto exacto desde el que se disparó, con una sola bala**: por lo que le queda de vuelo, o por el tiempo entre oír el disparo y verla |
+| Un programa modificado, salvo con la silenciada | **El punto exacto desde el que se disparó, con una sola bala**: por lo que le queda de vuelo, o por el tiempo entre oír el disparo y verla |
 | Nadie | Dónde está después si se mueve, ni nada de quien no dispara |
 
 - **Por qué se acepta**: quien juega limpio ya puede cruzar las líneas. Esconder lo que le queda a la bala no lo evitaba y la dibujaba hasta 200 px más lejos que de verdad, atravesando o parándose en gente a la que no daba.
+- **La silenciada no lo acepta** ([#176](https://github.com/rubenhig/ZombieBox/issues/176)): a quien no ve a quien dispara no le llega ningún ruido, así que lo que le queda a la bala sería lo único que dijera de cuán lejos viene. Se envía siempre su vuelo entero, igual a 20 px que a 1600. A cambio, en esa pantalla puede seguir hasta 1650 px más allá de donde se ve aparecer, aunque de verdad ya haya acabado, y cruzar a alguien sin dar. Queda lo mismo que a quien juega limpio: cruzar las líneas de dos balas. Lo comprueban `NewWeaponsTest` y, en cada partida de prueba, `SilenceCheck`.
 - **Quién dispara no se envía.** Va redondeado a 3 ticks (50 ms) el retraso con el que veía, que hace falta para dibujar la bala en tu instante. Con conexiones muy distintas, un programa modificado aún podría suponer quién es.
 - **Si la bala da a alguien a quien no ves, en tu pantalla sigue**: pararla diría dónde está esa persona.
 

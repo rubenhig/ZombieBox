@@ -44,10 +44,11 @@ namespace ZombieBox.Netcode
             /// Para quien no sabe dónde está el que dispara: como si saliera ahora de donde se ve, y de nadie.
             /// Lo que le queda va exacto, para que en pantalla no llegue más lejos que de verdad. De ahí se
             /// puede sacar de dónde salió, pero también del rato que pasa entre oír el disparo y ver la bala.
+            /// Una silenciada no se oye: se dice siempre su vuelo entero, aunque en pantalla llegue más lejos.
             /// </summary>
             public BulletNews Anonymous() => this with
             {
-                Shooter = Nobody, ShotTick = ShotTick + Age, Pellet = 0, Age = 0, Life = Life - Age, Rewind = (Rewind + RewindStep / 2) / RewindStep * RewindStep,
+                Shooter = Nobody, ShotTick = ShotTick + Age, Pellet = 0, Age = 0, Life = Weapon.Silent ? Weapon.LifetimeTicks : Life - Age, Rewind = (Rewind + RewindStep / 2) / RewindStep * RewindStep,
             };
         }
         public const int Nobody = 0;

@@ -126,6 +126,35 @@ namespace ZombieBox.Test
             AssertThat(apart < 0.01f).IsTrue();
         }
 
+        /// <summary>Todo lo que se cuenta, en el tick en que se cuenta, de una bala que se ve por primera vez tras volar unos ticks.</summary>
+        private static ProjectileSystem.BulletNews Told(string weapon, int flown, bool knowsShooter = false)
+        {
+            WeaponData data = LoadoutScreen.Catalog[Weapon(weapon)];
+            Node nobody = new();
+            var server = new ProjectileSystem();
+            ((SceneTree)Engine.GetMainLoop()).Root.AddChild(server);
+            server.Configure(nobody, nobody);
+            ProjectileSystem.BulletNews? told = null;
+            const int Now = 1000;
+            server.Fire(7, Now - flown, new Vector2(50000, 50000), 0, data, rewind: 9);
+            for (int i = 0; i < flown; i++) server.ServerStep(Now - flown + i);
+            server.Reveal(1, _ => true, _ => knowsShooter, news => told = news);
+            server.Free();
+            nobody.Free();
+            // El sitio es donde se ve pasar y el número, al azar: lo demás se compara entero, también lo que se añada.
+            return told.Value with { Id = 0, Position = default };
+        }
+
+        [TestCase]
+        public void ASilencedBulletSaysTheSameHoweverFarItComesFrom()
+        {
+            int life = LoadoutScreen.Catalog[Weapon("silenced")].LifetimeTicks;
+            var first = Told("silenced", 1);
+            for (int flown = 2; flown < life; flown++) AssertThat(Told("silenced", flown)).IsEqual(first);
+            AssertThat(Told("rifle", 40).Life).IsEqual(Told("rifle", 1).Life - 39); // las que se oyen acaban donde acaban
+            AssertThat(Told("silenced", 40, knowsShooter: true).Age).IsEqual(40); // a quien ve al tirador, todo
+        }
+
         [TestCase]
         public void TheSilenceCheckCatchesEveryLeak()
         {
@@ -141,10 +170,11 @@ namespace ZombieBox.Test
             }
             AssertThat(Leaks(c => c.Noise(silenced))).IsEqual(1);
             AssertThat(Leaks(c => c.Noise(rifle))).IsEqual(0);
-            AssertThat(Leaks(c => c.Shot(silenced, 3, 100))).IsEqual(1); // el 3 no estaba a la vista
-            AssertThat(Leaks(c => c.Shot(silenced, 2, 100))).IsEqual(0);
-            AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100))).IsEqual(0);
-            AssertThat(Leaks(c => c.Shot(rifle, 3, 100))).IsEqual(0);
+            AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50))).IsEqual(1); // el 3 no estaba a la vista
+            AssertThat(Leaks(c => c.Shot(silenced, 2, 100, 50))).IsEqual(0);
+            AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100, silenced.LifetimeTicks))).IsEqual(0);
+            AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100, 50))).IsEqual(1);
+            AssertThat(Leaks(c => c.Shot(rifle, 3, 100, 50))).IsEqual(0);
         }
 
         /// <summary>Si al ajustar números una deja de tener su sitio, se nota aquí y no jugando. Valores: D5.</summary>

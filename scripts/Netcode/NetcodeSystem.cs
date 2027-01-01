@@ -794,7 +794,7 @@ namespace ZombieBox.Netcode
             if ((FindPlayer(shooter) ?? FindPlayer(Multiplayer.GetUniqueId())) is not { } player) return;
             WeaponData kind = player.Weapons.Weapons[weapon & 15];
             _projectiles.Add(new ProjectileSystem.BulletNews(id, shooter, tick, weapon >> 4, position, angle, kind, age, life, rewind));
-            Silence.Shot(kind, shooter, tick + age);
+            Silence.Shot(kind, shooter, tick + age, life - age);
         }
 
         /// <summary>Cliente: olvida lo de la partida anterior.</summary>
