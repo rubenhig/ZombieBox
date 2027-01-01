@@ -117,11 +117,13 @@ public class BotControls : IControlSource
         _lastSeenTick = _tick; // después vuelve a por quien fuera
     }
 
-    /// <summary>Los lanza por turnos cada cuatro segundos, a una distancia distinta, para probarlos.</summary>
-    private void TestGadget(Player player, ref ControlState state)
+    /// <summary>Los lanza por turnos cada cuatro segundos, a una distancia distinta, para probarlos. En la preparación, el que se pueda.</summary>
+    private void TestGadget(Player player, SessionSystem session, ref ControlState state)
     {
-        int slot = _tick / 240 % 2 == 1 && player.Gadgets.Left(2) > 0 || player.Gadgets.Left(1) == 0 ? 2 : 1;
-        if (player.Gadgets.Left(slot) == 0 || _tick % 240 is < 40 or > 100) return;
+        bool Ready(int s) => player.Gadgets.Left(s) > 0 && session?.Mode?.CanUse(player.Gadgets[s], session.Netcode.Tick) == true;
+        int slot = _tick / 240 % 2 + 1;
+        if (!Ready(slot)) slot = 3 - slot;
+        if (!Ready(slot) || _tick % 240 is < 40 or > 100) return;
         (state.Holding, state.Distance, state.Throw) = (slot, 100 + _tick / 240 % 4 * 100, _tick % 240 == 100);
     }
 
@@ -140,7 +142,7 @@ public class BotControls : IControlSource
             PlanGadget(player, session, ref state);
             if (_seenSince < 0 && !state.Throw && _tick >= _flashUntil) _cameras.Plan(player, session, ref state);
         }
-        else TestGadget(player, ref state);
+        else TestGadget(player, session, ref state);
         if (LaunchOptions.BotPush) return state;
         if (_peaceful) return state;
         if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && !JoinEvent(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
