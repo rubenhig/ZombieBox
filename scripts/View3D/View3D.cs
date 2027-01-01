@@ -128,8 +128,6 @@ public partial class View3D : Node3D
         world.GetNode<CanvasItem>("Level").VisibilityLayer = Flat;
         Session.Fog.VisibilityLayer = Fog;
         world.GetNode<CanvasItem>("Box").VisibilityLayer = Flat;
-        Session.Alarms.VisibilityLayer = Flat;
-        Session.Decoys.VisibilityLayer = Flat;
     }
 
     private SubViewport Sheet(string name, uint layer, float scale)
@@ -223,9 +221,10 @@ public partial class View3D : Node3D
         Follow();
         bool watching = Session.Viewed != null;
         Vector2 eyes = Session.Fog.Eyes;
+        var looking = new Eyes(eyes, Session.Fog.Facing, Session.Fog.SightRange());
         _gaze.Visible = watching;
         _gaze.Position = Space3D.At(eyes, GazeHeight);
-        _map.Tops.Update(eyes, level.Visibility, at => watching ? Session.Fog.ClarityAt(at) * InFrame(at) : 0, (float)delta);
+        _map.Tops.Update(eyes, level.Visibility, at => watching ? Session.Netcode.Sight.Clarity(Session.Netcode.ViewTick, looking, at, null) * InFrame(at) : 0, (float)delta);
         // Iguales para todos los materiales: se ponen una vez.
         RenderingServer.GlobalShaderParameterSet(FogArea, AsVector(_covered));
         RenderingServer.GlobalShaderParameterSet(ViewArea, AsVector(Frame));
