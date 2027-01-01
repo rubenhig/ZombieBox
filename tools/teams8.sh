@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Partida por equipos con 8 clientes, 100 ms y 2 % de pérdida (~60 s). Falla si hay errores, si
-# alguien ve otro marcador o recibe lo que ni él ni sus compañeros ven. Cada bot lanza un humo cada
+# alguien ve otro marcador, recibe lo que ni él ni sus compañeros ven o le llega una marca de un rival. Cada bot lanza un humo cada
 # 4 s, así que hay muchos a la vez: GADGETS=0 los quita.
 # Uso: tools/teams8.sh [segundos de partida, 45 por defecto]
 set -euo pipefail
@@ -24,6 +24,7 @@ for i in "${!pids[@]}"; do
   if sed "/^PROBE $n: OK/q" "$logs/$n" | grep -E '^(ERROR|SCRIPT ERROR|FATAL|FUGA)|Unhandled|Exception' | grep -vE 'max channels: 0|fontconfig'; then failed=1; fi
 done
 grep -h '^RANKING' "$logs"/* | sort | uniq -c
+grep -h '^MARCAS' "$logs"/*
 [ "$(grep -h '^RANKING' "$logs"/* | sort -u | wc -l)" -eq 1 ] || { echo "marcadores distintos"; failed=1; }
 grep -h '^RESULT' "$logs"/* | grep -oE '^RESULT server|corrections=[^)]*\)|err(Avg|Max)=\S+|minGap=\S+|jumps=\S+|adjusts=\S+|starved=\S+|leaks=[0-9]+|tick(Avg|Max)=\S+| (in|out)=[0-9]+kbps' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
 # Unas pocas correcciones son normales (choques, tirones). Más del 2 % de los snapshots, no.
