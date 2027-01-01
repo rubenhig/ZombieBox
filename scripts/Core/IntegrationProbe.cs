@@ -409,8 +409,18 @@ public partial class IntegrationProbe : Node
         Session.Netcode.AskMark(MarkKind.Here, middle + new Vector2(20, 0));
         Session.Netcode.AskMark(MarkKind.Attack, Me.Position + (Session.Level.Bounds.Value.GetCenter() - Me.Position).LimitLength(200));
         await Until("la zona se reconoce", () => got.Any(m => m.Kind == MarkKind.Goal && m.Position.DistanceTo(middle) < 2), 3);
-        await Until("un compañero acude", () => Session.Players.Any(p => p.IsMate(Me) && p.IsAlive && got.Any(m => p.Position.DistanceTo(m.Position) < 90)), 8);
         await ShotIfVisible("marcas-zona");
+        // Quien esté peleando no viene: se repite hasta que alguno pueda.
+        int again = Session.Netcode.Tick + 240;
+        await Until("un compañero acude", () =>
+        {
+            if (Me.IsAlive && Session.Netcode.Tick >= again)
+            {
+                again += 240;
+                Session.Netcode.AskMark(MarkKind.Attack, Me.Position);
+            }
+            return Session.Players.Any(p => p.IsMate(Me) && p.IsAlive && got.Any(m => p.Position.DistanceTo(m.Position) < 90));
+        }, 40);
         await Seconds(5);
         got.Clear();
         int next = 0;
