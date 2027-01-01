@@ -464,6 +464,7 @@ public partial class SessionSystem : Node
     {
         SpawnSystem.ClearEnemies();
         _projectiles.Clear();
+        Netcode.ForgetBlindHits();
         Barrels.Restore();
         Gadgets.Clear();
         Netcode.ClearCameras();
@@ -487,6 +488,7 @@ public partial class SessionSystem : Node
     public void RespawnAll()
     {
         _projectiles.Clear();
+        Netcode.ForgetBlindHits();
         Barrels.Restore();
         Gadgets.Clear();
         Netcode.ClearCameras();
@@ -521,6 +523,7 @@ public partial class SessionSystem : Node
         GD.Print("SessionSystem: Match over. " + string.Join(", ", Ranking.Select(p => $"{p.Name}: {Mode.Score(p)} ({p.Kills}/{p.Deaths})")));
         if (LaunchOptions.MatchLog) MatchLog.Write($"{GameMode.TitleOf(Setup.Mode)} en {MapInfo.Get(Setup.Map).Title}\n" + Log.Report(Netcode.Tick, Ranking, Tuning.Snapshot()));
         Mode.End();
+        Netcode.FinishBlindHits();
         if (UsesRaffle) _countdown = LaunchOptions.ResultsSeconds * Engine.PhysicsTicksPerSecond;
         _gameState.SetState(global::GameState.GameOver);
     }
@@ -681,8 +684,7 @@ public partial class SessionSystem : Node
         if (attacker == null) return DeathCause.None;
         if (hit.Target is Player victim && Netcode.Sight.Blind.IsBlind(victim.PeerId, Netcode.Tick)) return DeathCause.Flash;
         if (hit.Target is Player seen && Netcode.WasSpied(attacker, seen)) return DeathCause.Camera;
-        // Lo que tapaba a quien disparó en su pantalla, no lo que hay ahora.
-        return Netcode.Sight.Smokes.IsClear(Netcode.Tick - hit.Rewind, attacker.Position, hit.SeenAt) ? DeathCause.None : DeathCause.Smoke;
+        return hit.ThroughSmoke(Netcode.Sight.Smokes, Netcode.Tick) ? DeathCause.Smoke : DeathCause.None;
     }
 
     /// <summary>Servidor: un aviso para un jugador, o para todos si es null.</summary>

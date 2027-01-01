@@ -37,14 +37,18 @@ namespace ZombieBox.Netcode
         /// <param name="Life">Ticks que dura en total.</param>
         public readonly record struct BulletNews(int Id, int Shooter, int ShotTick, int Pellet, Vector2 Position, float Angle, WeaponData Weapon, int Age, int Life, int Rewind)
         {
-            /// <summary>Lo que le queda a una bala se dice en tramos de este tamaño: el final también daría el principio.</summary>
-            private const int LifeStep = 16;
+            /// <summary>El retraso con el que veía quien dispara se redondea a esto: exacto, diría quién es. A la carrera son 4 px de error.</summary>
+            private const int RewindStep = 3;
 
             /// <summary>
-            /// Para quien no sabe dónde está el que dispara. Con la edad, la velocidad y la dirección se sacaría
-            /// el sitio exacto, así que es como si saliera ahora de donde se ve, y de nadie.
+            /// Para quien no sabe dónde está el que dispara: como si saliera ahora de donde se ve, y de nadie.
+            /// Lo que le queda va exacto, para que en pantalla no llegue más lejos que de verdad. De ahí se
+            /// puede sacar de dónde salió, pero también del rato que pasa entre oír el disparo y ver la bala.
             /// </summary>
-            public BulletNews Anonymous() => this with { Shooter = Nobody, ShotTick = ShotTick + Age, Pellet = 0, Age = 0, Life = (Life - Age + LifeStep - 1) / LifeStep * LifeStep };
+            public BulletNews Anonymous() => this with
+            {
+                Shooter = Nobody, ShotTick = ShotTick + Age, Pellet = 0, Age = 0, Life = Life - Age, Rewind = (Rewind + RewindStep / 2) / RewindStep * RewindStep,
+            };
         }
         public const int Nobody = 0;
 
@@ -52,7 +56,8 @@ namespace ZombieBox.Netcode
         {
             public int Id, Shooter, ShotTick, Pellet, Age, Life, Rewind;
             public WeaponData Weapon;
-            public Vector2 From, Position, Direction;
+            /// <summary>De dónde salió, el principio del último paso y dónde está.</summary>
+            public Vector2 Origin, From, Position, Direction;
             /// <summary>Servidor: quién sabe ya que existe esta bala.</summary>
             public HashSet<int> KnownBy;
             /// <summary>Cliente: lo que ha recorrido en este tick, para dibujar la estela.</summary>
@@ -63,9 +68,13 @@ namespace ZombieBox.Netcode
             public int StoppedAt;
         }
 
-        /// <summary>Servidor: una bala ha dado a alguien. SeenAt es dónde lo veía quien disparó.</summary>
+        /// <summary>Servidor: una bala ha dado a alguien. Origin es desde dónde se disparó y SeenAt, dónde lo veía quien disparó.</summary>
         public event Action<HitEvent> Hit;
-        public readonly record struct HitEvent(int Id, int Shooter, int ShotTick, int Pellet, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy, Vector2 From, Vector2 SeenAt, int Rewind);
+        public readonly record struct HitEvent(int Id, int Shooter, int ShotTick, int Pellet, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy, Vector2 Origin, Vector2 From, Vector2 SeenAt, int Rewind)
+        {
+            /// <summary>Si al dar, en la pantalla de quien disparó, el humo tapaba a la víctima desde donde disparó. Haberse movido después no cuenta.</summary>
+            public bool ThroughSmoke(SmokeField smokes, int tick) => !smokes.IsClear(tick - Rewind, Origin, SeenAt);
+        }
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
         /// <summary>Servidor: una bala ha chocado con una pared o un bidón.</summary>
@@ -114,7 +123,7 @@ namespace ZombieBox.Netcode
             _bullets.Add(new Bullet
             {
                 Id = b.Id, Shooter = b.Shooter, ShotTick = b.ShotTick, Pellet = b.Pellet, Age = b.Age, Life = b.Life, KnownBy = new HashSet<int> { b.Shooter }, Weapon = b.Weapon, Rewind = Math.Clamp(b.Rewind, 0, _maxRewind),
-                From = b.Position, Position = b.Position, Direction = Vector2.FromAngle(b.Angle),
+                Origin = b.Position, From = b.Position, Position = b.Position, Direction = Vector2.FromAngle(b.Angle),
             });
             if (b.Shooter != Nobody && b.Age <= FreshShotTicks && b.Pellet == 0) ShotShown?.Invoke(b.Shooter, b.Angle, b.Weapon, b.Age == 0);
         }
@@ -179,7 +188,7 @@ namespace ZombieBox.Netcode
                 }
 
                 if (best == null) return false;
-                Hit?.Invoke(new HitEvent(bullet.Id, bullet.Shooter, bullet.ShotTick, bullet.Pellet, bullet.Position, best, bullet.Weapon, bullet.KnownBy, bullet.From, seenAt, bullet.Rewind));
+                Hit?.Invoke(new HitEvent(bullet.Id, bullet.Shooter, bullet.ShotTick, bullet.Pellet, bullet.Position, best, bullet.Weapon, bullet.KnownBy, bullet.Origin, bullet.From, seenAt, bullet.Rewind));
                 return true;
             });
         }

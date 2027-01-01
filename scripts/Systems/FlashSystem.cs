@@ -153,11 +153,11 @@ public partial class FlashSystem : Node2D
         _foreseen.RemoveAll(f => tick >= f.PopTick);
     }
 
-    /// <summary>Cliente: olvida lo de rondas anteriores.</summary>
+    /// <summary>Cliente: olvida lo de rondas anteriores y todo lo lanzado sin confirmar, como el humo.</summary>
     public void ForgetBefore(int tick)
     {
         _all.RemoveAll(f => f.IsBefore(tick));
-        _foreseen.RemoveAll(f => f.IsBefore(tick));
+        _foreseen.Clear();
     }
 
     /// <summary>Cliente: descuenta lo que ha lanzado y el servidor aún no ha confirmado.</summary>

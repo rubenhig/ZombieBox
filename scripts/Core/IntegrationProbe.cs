@@ -442,11 +442,12 @@ public partial class IntegrationProbe : Node
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
         round = Session.GameState;
         bool quiet = true;
+        List<int> first = Session.Players.Select(p => p.PeerId).ToList(); // quien entra después espera sin vida
         CountCameras();
         await Until("acaba la preparación", () =>
         {
             if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
-            quiet &= Session.Gadgets.Thrown == 0 && Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
+            quiet &= Session.Gadgets.Thrown == 0 && Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => !first.Contains(p.PeerId) || p.Health == Session.Mode.Card.Health);
             return false;
         });
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);

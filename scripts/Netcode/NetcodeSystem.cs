@@ -258,7 +258,7 @@ namespace ZombieBox.Netcode
                 _projectiles.ServerStep(Tick);
                 TellBarrels();
                 TellGadgets();
-                TellBlindHits();
+                TellBlindHits(_blindHits.Due(Tick));
                 ServerTicked?.Invoke();
                 ServerCameras();
             }
@@ -546,10 +546,15 @@ namespace ZombieBox.Netcode
         }
 
         private readonly BlindHits _blindHits = new();
-        private void TellBlindHits()
+        private void TellBlindHits(List<(int Peer, int ShotTick)> hits)
         {
-            foreach (var (peer, shotTick) in _blindHits.Due(Tick)) if (_queues.ContainsKey(peer)) Send(peer, Message.BlindHit, w => w.Write(shotTick));
+            foreach (var (peer, shotTick) in hits) if (_queues.ContainsKey(peer)) Send(peer, Message.BlindHit, w => w.Write(shotTick));
         }
+
+        /// <summary>Servidor: la partida acaba. Lo que quedara por avisar se dice ya, que después no hay más ticks.</summary>
+        public void FinishBlindHits() => TellBlindHits(_blindHits.Rest());
+        /// <summary>Servidor: empieza otra partida u otra ronda. Nada de la anterior se avisa en ella.</summary>
+        public void ForgetBlindHits() => _blindHits.Clear();
 
         private void Send(int peer, Message message, Action<BinaryWriter> write)
         {

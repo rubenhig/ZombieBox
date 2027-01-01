@@ -125,6 +125,23 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void AThrowMadeBeforeHearingOfTheNewRoundIsForgotten()
+        {
+            var flashes = new FlashSystem { Sight = new Sight() };
+            var gadgets = new GadgetSystem { Sight = new Sight(), Flashes = flashes, Me = () => 5, ViewTick = () => 205 };
+            GadgetSlots told = GadgetSlots.Full(Gadget.Smoke, Gadget.Flash);
+            // La ronda empezó en el 200, pero aquí aún no se sabía: el servidor lo rechaza.
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 208, 200);
+            flashes.Foresee(2, Vector2.Zero, Vector2.Right, 208);
+            int spent = gadgets.WithoutForeseen(told).Left(2), flying = gadgets.Flights.Count();
+            gadgets.ForgetBefore(200);
+            int after = gadgets.Flights.Count(), left = gadgets.WithoutForeseen(told).Left(1), flash = gadgets.WithoutForeseen(told).Left(2);
+            gadgets.Free();
+            flashes.Free();
+            AssertThat(new[] { flying, spent, after, left, flash }).ContainsExactly(1, 0, 0, 1, 1);
+        }
+
+        [TestCase]
         public void BotsDoNotShootABarrelNextToThem()
         {
             var level = GD.Load<PackedScene>(MapInfo.Get(MapInfo.Warehouse).Path).Instantiate<TextLevel>();
