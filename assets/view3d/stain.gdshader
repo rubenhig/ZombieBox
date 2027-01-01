@@ -10,7 +10,7 @@ varying float seed;
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	color = COLOR;
+	color = vec4(paint(COLOR.rgb), COLOR.a);
 	seed = INSTANCE_CUSTOM.x;
 }
 

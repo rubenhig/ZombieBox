@@ -15,7 +15,7 @@ varying vec4 block; // los bloques sueltos llevan su color; en la opacidad, si s
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = NORMAL;
-	block = COLOR;
+	block = vec4(paint(COLOR.rgb), COLOR.a);
 }
 
 void fragment() {

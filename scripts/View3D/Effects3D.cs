@@ -12,13 +12,13 @@ public partial class Effects3D : Node3D
     private const int MaxBits = 500, MaxStains = 90, MaxFlashes = 6;
     private static readonly Color Fire = new("ffb347"), Hot = new("fff0c0"), Blood = new("c4262a"), Dust = new("8f8a86"), Brass = new("e0b050"), Scorch = new("15110f");
 
-    private enum Look { Spark, Chunk, Puff }
+    private enum Shape { Spark, Chunk, Puff }
     /// <summary>Un suceso: todos sus trozos se ven o no según dónde ocurrió.</summary>
     private class Source { public Vector2 At; public float Clarity; }
     /// <summary>Un trozo que vuela. En píxeles, con Y hacia arriba.</summary>
     private struct Bit
     {
-        public Look Look;
+        public Shape Shape;
         public Vector3 At, Speed;
         public float Age, Life, Size, Gravity, Spin;
         public Color Color;
@@ -103,9 +103,9 @@ public partial class Effects3D : Node3D
         Light(muzzle, Fire, 5.5f * size, 230 * size, 0.08f, from);
         Vector3 way = Space3D.Direction(angle), side = Space3D.Direction(angle + Mathf.Pi / 2);
         for (int i = 0; i < 4 * size; i++)
-            Fly(Look.Spark, muzzle, (way + side * Chance(-0.35f, 0.35f) + Vector3.Up * Chance(-0.1f, 0.4f)) * Chance(200, 520), 3, Chance(0.06f, 0.16f), 200, Fire, from);
-        for (int i = 0; i < 2; i++) Fly(Look.Puff, muzzle, way * Chance(20, 70) + Vector3.Up * Chance(10, 30), Chance(9, 16), Chance(0.25f, 0.5f), -20, new Color(Dust, 0.3f), from);
-        Fly(Look.Chunk, muzzle - way * 18, side * Chance(50, 100) + Vector3.Up * Chance(110, 170) - way * 20, 3.2f, 0.8f, 620, Brass, from);
+            Fly(Shape.Spark, muzzle, (way + side * Chance(-0.35f, 0.35f) + Vector3.Up * Chance(-0.1f, 0.4f)) * Chance(200, 520), 3, Chance(0.06f, 0.16f), 200, Fire, from);
+        for (int i = 0; i < 2; i++) Fly(Shape.Puff, muzzle, way * Chance(20, 70) + Vector3.Up * Chance(10, 30), Chance(9, 16), Chance(0.25f, 0.5f), -20, new Color(Dust, 0.3f), from);
+        Fly(Shape.Chunk, muzzle - way * 18, side * Chance(50, 100) + Vector3.Up * Chance(110, 170) - way * 20, 3.2f, 0.8f, 620, Brass, from);
     }
 
     private void Impact(Vector2 at, float angle, bool body)
@@ -116,14 +116,14 @@ public partial class Effects3D : Node3D
         Vector3 Spray(float turn, float spread, float up) => Space3D.Direction(turn + Chance(-spread, spread)) + Vector3.Up * Chance(0, up);
         if (body)
         {
-            for (int i = 0; i < 10; i++) Fly(Look.Chunk, place, Spray(angle, 0.8f, 0.9f) * Chance(50, 230), Chance(2.5f, 6), Chance(0.35f, 0.7f), 560, Blood.Lightened(Chance(0, 0.15f)), from);
+            for (int i = 0; i < 10; i++) Fly(Shape.Chunk, place, Spray(angle, 0.8f, 0.9f) * Chance(50, 230), Chance(2.5f, 6), Chance(0.35f, 0.7f), 560, Blood.Lightened(Chance(0, 0.15f)), from);
             _flares.Add(new Flare(place, angle, 34, 0, 0.08f, from, false, new Color("ff5a3a")));
             if (Marks(from)) Splat(at + Vector2.FromAngle(angle) * Chance(14, 40), Chance(16, 30), new Color(Blood.Darkened(0.2f), 0.85f));
             return;
         }
-        for (int i = 0; i < 8; i++) Fly(Look.Spark, place, Spray(angle + Mathf.Pi, 1.1f, 1) * Chance(120, 380), 3, Chance(0.1f, 0.28f), 500, Fire, from);
-        for (int i = 0; i < 4; i++) Fly(Look.Chunk, place, Spray(angle + Mathf.Pi, 1, 1) * Chance(50, 130), Chance(2, 4.5f), Chance(0.3f, 0.6f), 520, Dust, from);
-        for (int i = 0; i < 2; i++) Fly(Look.Puff, place, Spray(angle + Mathf.Pi, 0.7f, 0.6f) * 30, Chance(10, 18), Chance(0.3f, 0.55f), -15, new Color(Dust, 0.4f), from);
+        for (int i = 0; i < 8; i++) Fly(Shape.Spark, place, Spray(angle + Mathf.Pi, 1.1f, 1) * Chance(120, 380), 3, Chance(0.1f, 0.28f), 500, Fire, from);
+        for (int i = 0; i < 4; i++) Fly(Shape.Chunk, place, Spray(angle + Mathf.Pi, 1, 1) * Chance(50, 130), Chance(2, 4.5f), Chance(0.3f, 0.6f), 520, Dust, from);
+        for (int i = 0; i < 2; i++) Fly(Shape.Puff, place, Spray(angle + Mathf.Pi, 0.7f, 0.6f) * 30, Chance(10, 18), Chance(0.3f, 0.55f), -15, new Color(Dust, 0.4f), from);
         _flares.Add(new Flare(place, angle + Mathf.Pi, 26, 0, 0.06f, from, false, Hot));
         Light(place - Space3D.Direction(angle) * 12, Fire, 1.6f, 90, 0.07f, from);
     }
@@ -139,9 +139,9 @@ public partial class Effects3D : Node3D
         for (int i = 0; i < 26; i++)
         {
             Vector3 way = Space3D.Direction(Chance(0, Mathf.Tau));
-            Fly(Look.Spark, place, way * Chance(150, 620) + Vector3.Up * Chance(60, 380), 4, Chance(0.25f, 0.6f), 620, Fire, from);
-            if (i % 2 == 0) Fly(Look.Chunk, place, way * Chance(60, 320) + Vector3.Up * Chance(120, 380), Chance(3, 8), Chance(0.5f, 0.9f), 640, Scorch.Lightened(0.15f), from);
-            if (i % 2 == 0) Fly(Look.Puff, place + way * Chance(0, radius * 0.4f), way * Chance(20, 90) + Vector3.Up * Chance(20, 70), Chance(26, 52), Chance(0.6f, 1.3f), -20, new Color(new Color("4a423e"), 0.6f), from);
+            Fly(Shape.Spark, place, way * Chance(150, 620) + Vector3.Up * Chance(60, 380), 4, Chance(0.25f, 0.6f), 620, Fire, from);
+            if (i % 2 == 0) Fly(Shape.Chunk, place, way * Chance(60, 320) + Vector3.Up * Chance(120, 380), Chance(3, 8), Chance(0.5f, 0.9f), 640, Scorch.Lightened(0.15f), from);
+            if (i % 2 == 0) Fly(Shape.Puff, place + way * Chance(0, radius * 0.4f), way * Chance(20, 90) + Vector3.Up * Chance(20, 70), Chance(26, 52), Chance(0.6f, 1.3f), -20, new Color(new Color("4a423e"), 0.6f), from);
         }
         if (Marks(from)) Splat(at, radius * 0.75f, new Color(Scorch, 0.8f));
     }
@@ -168,9 +168,9 @@ public partial class Effects3D : Node3D
         _stains.Add(new Stain(at, Chance(0, Mathf.Tau), size, 0, Chance(0, 1), color));
     }
 
-    private void Fly(Look look, Vector3 at, Vector3 speed, float size, float life, float gravity, Color color, Source from)
+    private void Fly(Shape shape, Vector3 at, Vector3 speed, float size, float life, float gravity, Color color, Source from)
     {
-        if (_bits.Count < MaxBits) _bits.Add(new Bit { Look = look, At = at, Speed = speed, Size = size, Life = life, Gravity = gravity, Color = color, From = from, Spin = Chance(-9, 9) });
+        if (_bits.Count < MaxBits) _bits.Add(new Bit { Shape = shape, At = at, Speed = speed, Size = size, Life = life, Gravity = gravity, Color = color, From = from, Spin = Chance(-9, 9) });
     }
 
     private void Light(Vector3 at, Color color, float energy, float range, float life, Source from)
@@ -203,7 +203,7 @@ public partial class Effects3D : Node3D
         {
             f.Left -= dt;
             f.Light.Visible = f.Left > 0 && f.From.Clarity > 0.02f;
-            if (f.Light.Visible) f.Light.LightEnergy = f.Energy * Shine(f.From.Clarity) * (f.Left + dt) / f.Life;
+            if (f.Light.Visible) f.Light.LightEnergy = (Look.Current.Mixed ? 0.5f : 1) * f.Energy * Shine(f.From.Clarity) * (f.Left + dt) / f.Life;
         }
     }
 
@@ -249,18 +249,18 @@ public partial class Effects3D : Node3D
             float left = 1 - b.Age / b.Life, clarity = b.From.Clarity;
             if (clarity <= 0.02f) continue;
             Vector3 at = b.At / Space3D.PixelsPerUnit;
-            switch (b.Look)
+            switch (b.Shape)
             {
-                case Look.Spark:
+                case Shape.Spark:
                     Vector3 way = b.Speed.Normalized(), across = way.Cross(facing.Z).Normalized();
                     float length = Mathf.Min(b.Speed.Length() * 0.05f, 26) + 4;
                     _streaks.Add(new Basis(way * length / Space3D.PixelsPerUnit, facing.Z, across * b.Size / Space3D.PixelsPerUnit), at, new Color(b.Color.Lerp(Hot, left * 0.6f), left * Shine(clarity)));
                     break;
-                case Look.Chunk:
+                case Shape.Chunk:
                     var turn = new Basis(new Vector3(0.6f, 0.64f, 0.48f).Normalized(), b.Spin * b.Age + b.Spin);
                     _chunks.Add(turn.Scaled(Vector3.One * b.Size * Mathf.Min(1, left * 3) * (clarity > 0.5f ? 1 : clarity) / Space3D.PixelsPerUnit), at, b.Color);
                     break;
-                case Look.Puff:
+                case Shape.Puff:
                     float size = b.Size * (1 + 1.4f * (1 - left)) * 2 / Space3D.PixelsPerUnit;
                     _puffs.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), at, new Color(b.Color, b.Color.A * left * clarity));
                     break;

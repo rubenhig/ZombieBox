@@ -18,6 +18,7 @@ public partial class View3D : Node3D
     /// Alto del suelo que entra en pantalla, en píxeles del juego, y cuánto más se ve hacia arriba.
     /// En 2D son 1080: aquí entra algo más de alto y algo menos de ancho, la misma superficie.
     /// </summary>
+    private const float GazeHeight = 175, GazeReach = 1250; // alta, para que las sombras sean cortas
     private const float GroundHeight = 1150, GroundShift = 15;
     /// <summary>La niebla se lee un poco más allá de la pantalla 2D, para que el borde sea suave.</summary>
     private const float FogMargin = 80;
@@ -58,11 +59,27 @@ public partial class View3D : Node3D
     }
     private CanvasLayer _labels;
 
-    /// <summary>F3 pasa de 3D a 2D y vuelta sin dejar de jugar, para comparar.</summary>
+    /// <summary>F3 recorre los aspectos y el 2D sin dejar de jugar, para comparar.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F3 }) ShowFlat(Current == this);
+        if (@event is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F3 }) return;
+        if (Current != this) { ShowFlat(false); Use(Look.All[0]); }
+        else if (Look.Current == Look.All[^1]) ShowFlat(true);
+        else Use(Look.All[System.Array.IndexOf(Look.All, Look.Current) + 1]);
     }
+
+    /// <summary>Cambia de aspecto en el sitio: mismos objetos, otros sombreadores y otras luces.</summary>
+    public void Use(Look look)
+    {
+        Look.Current = look;
+        foreach (ShaderMaterial material in _shared) look.Dress(material);
+        _key.LightEnergy = look.Key;
+        _air.AmbientLightEnergy = look.Ambient;
+        _gaze.LightEnergy = look.Gaze;
+    }
+    private DirectionalLight3D _key;
+    private OmniLight3D _gaze; // sale de quien mira
+    private Godot.Environment _air;
 
     public void ShowFlat(bool flat)
     {
@@ -122,14 +139,19 @@ public partial class View3D : Node3D
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
 
         AddChild(Camera = new Camera3D { Fov = FieldOfView, Near = 30, Far = 110, Current = true });
-        AddChild(new DirectionalLight3D
+        AddChild(_gaze = new OmniLight3D
+        {
+            LightColor = new Color("fff6ea"), OmniRange = GazeReach / Space3D.PixelsPerUnit, OmniAttenuation = 0.45f, ShadowEnabled = true, ShadowOpacity = 0.75f, ShadowBlur = 1.6f, LightSize = 0.3f,
+            OmniShadowMode = OmniLight3D.ShadowMode.Cube, Visible = false,
+        });
+        AddChild(_key = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-52, -38, 0), LightColor = new Color("ffeeda"), LightEnergy = 0.6f, ShadowEnabled = true, ShadowBlur = 1.2f, ShadowOpacity = 0.8f,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 82, DirectionalShadowFadeStart = 1,
         });
         AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = _air = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("020203"),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("8f96b0"), AmbientLightEnergy = 0.4f,
@@ -137,12 +159,14 @@ public partial class View3D : Node3D
                 GlowEnabled = true, GlowIntensity = 0.7f, GlowBloom = 0.02f, GlowHdrThreshold = 0.95f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
             },
         });
+        Use(Look.Current);
     }
 
     /// <summary>Da a un material la niebla y la luz del mapa, ahora y en cada frame.</summary>
     public void Share(ShaderMaterial material)
     {
         _shared.Add(material);
+        Look.Current.Dress(material);
         material.SetShaderParameter("fog_mask", _fog.GetTexture());
         if (_map == null) return;
         material.SetShaderParameter("lamp_light", _map.LampLight);
@@ -181,10 +205,16 @@ public partial class View3D : Node3D
         if (Session.Level is not { } level) return;
         if (level != _level) LoadMap(level);
         Follow();
+        bool watching = Session.Viewed is { IsAlive: true };
+        Vector2 eyes = Session.Fog.Eyes;
+        _gaze.Visible = watching && Look.Current.Gaze > 0;
+        _gaze.Position = Space3D.At(eyes, GazeHeight);
         foreach (ShaderMaterial material in _shared)
         {
             material.SetShaderParameter("fog_area", AsVector(_covered));
             material.SetShaderParameter("view_area", AsVector(Frame));
+            material.SetShaderParameter("eyes", eyes);
+            material.SetShaderParameter("gaze", watching ? 1 : 0);
         }
     }
 
@@ -204,7 +234,7 @@ public partial class View3D : Node3D
         AddChild(_map);
         _map.Build(level, Session.Setup.Map);
         foreach (ShaderMaterial material in _map.Materials) _shared.Add(material);
-        foreach (ShaderMaterial material in _shared) Share(material);
+        foreach (ShaderMaterial material in new List<ShaderMaterial>(_shared)) Share(material);
     }
 
     /// <summary>La cámara mira a donde miraría la de 2D, con sus mismos límites y sacudidas.</summary>

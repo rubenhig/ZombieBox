@@ -15,6 +15,8 @@ public record CharacterModel(string Path)
     public Color Tint { get; init; } = Colors.White;
     public Color Eyes { get; init; } = new("ffb030");
     public float Scale { get; init; } = 1.18f;
+    /// <summary>Su color visto desde arriba, en la mezcla. Negro, el que ya lleva.</summary>
+    public Color Mark { get; init; } = Colors.Black;
     /// <summary>Adornos demasiado grandes: malla y tamaño.</summary>
     public (string Mesh, float Scale)? Trim { get; init; }
 }

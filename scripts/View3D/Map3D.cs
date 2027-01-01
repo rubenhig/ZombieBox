@@ -44,6 +44,7 @@ public partial class Map3D : Node3D
         floor.SetShaderParameter("style", _theme.Floor);
         floor.SetShaderParameter("tone_a", _theme.FloorA);
         floor.SetShaderParameter("tone_b", _theme.FloorB);
+        floor.SetShaderParameter("detail", Texture(_theme.Floor switch { 1 => "wood", 2 => "tiles", _ => "concrete" }));
         Materials.Add(floor);
         AddChild(new MeshInstance3D
         {
@@ -73,10 +74,14 @@ public partial class Map3D : Node3D
         walls.SetShaderParameter("stripe", _theme.Stripe);
         walls.SetShaderParameter("height", Space3D.WallHeight);
         walls.SetShaderParameter("pattern", _theme.Bricks ? 0 : 1);
+        walls.SetShaderParameter("wood", Texture("wood"));
+        walls.SetShaderParameter("coat", Texture("plaster"));
         Materials.Add(walls);
         AddChild(new MeshInstance3D { Mesh = WallMesh(), MaterialOverride = walls });
         AddLampBodies(lamps);
     }
+
+    private static Texture2D Texture(string name) => GD.Load<Texture2D>($"res://assets/textures/realistic/{name}_color.jpg");
 
     private bool Solid(int x, int y) => _solid.Contains(new Vector2I(x, y));
     private bool Inside(int x, int y) => x >= 0 && y >= 0 && x < _size.X && y < _size.Y;

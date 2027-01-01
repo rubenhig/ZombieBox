@@ -1,0 +1,2 @@
+Texturas de ambientCG (https://ambientcg.com), con licencia CC0 1.0. Recomprimidas a partir de las de 1K.
+concrete Concrete036 · smooth Concrete030 · tiles Tiles141 · plaster PaintedPlaster015 · steel CorrugatedSteel005 · wood WoodFloor064

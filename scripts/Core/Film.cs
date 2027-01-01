@@ -63,7 +63,9 @@ public class Film
             nextPicture = at + LaunchOptions.PictureEvery;
             pictures++;
             Save(Shot(), $"{pictures:00}");
+            if (Session.Viewed is { } eye) GD.Print($"FILM {pictures:00}: en {eye.Position.Round()}, a {Mathf.RadToDeg(eye.Rotation):0} grados");
             if (View3D.Current is not { } view) continue;
+            if (LaunchOptions.Compare) { await Compare(view, $"{pictures:00}"); continue; }
             view.ShowFlat(true);
             for (int i = 0; i < 3; i++) await Frame();
             Save(Shot(), $"{pictures:00}-2d");
@@ -77,6 +79,25 @@ public class Film
         took.Sort();
         GD.Print($"FILM {frames / LaunchOptions.Seconds:0} fps{(measuring ? " sin límite" : "")}, el 1 % peor a {1 / took[(int)(took.Count * 0.99)]:0}, hasta {enemies} enemigos y {seen} personajes a la vista, " +
             $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} dibujos, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} triángulos");
+    }
+
+    /// <summary>El mismo instante con cada aspecto: el juego no avanza mientras tanto.</summary>
+    private async Task Compare(View3D view, string name)
+    {
+        // Parado del todo: ni ticks, ni efectos que se apagan. La vista sigue dibujando.
+        (Engine.TimeScale, _host.GetTree().Paused) = (0, true);
+        view.ProcessMode = Session.Fog.ProcessMode = _host.ProcessMode = Node.ProcessModeEnum.Always;
+        for (int i = 0; i < 4; i++) await Frame();
+        Look before = Look.Current;
+        for (int i = 0; i < Look.All.Length; i++)
+        {
+            view.Use(Look.All[i]);
+            for (int wait = 0; wait < 4; wait++) await Frame();
+            Save(Shot(), $"{name}-aspecto{i}");
+        }
+        view.Use(before);
+        view.ProcessMode = Session.Fog.ProcessMode = Node.ProcessModeEnum.Inherit;
+        (Engine.TimeScale, _host.GetTree().Paused) = (1, false);
     }
 
     /// <summary>La mirilla, donde apunta el bot.</summary>

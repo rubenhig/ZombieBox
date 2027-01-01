@@ -6,7 +6,7 @@ varying vec4 color;
 varying vec3 place;
 
 void vertex() {
-	color = COLOR;
+	color = vec4(paint(COLOR.rgb), COLOR.a);
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

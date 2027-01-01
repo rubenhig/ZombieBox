@@ -13,6 +13,7 @@ public partial class Offscreen : Node
 
     public override void _Ready()
     {
+        ProcessMode = ProcessModeEnum.Always;
         ProcessPriority = int.MaxValue; // dibuja cuando los demás ya se han movido
         RenderingServer.RenderLoopEnabled = false;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);

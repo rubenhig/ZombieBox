@@ -22,6 +22,15 @@ float unseen(vec2 at) {
 	return clamp(max(covered, smoothstep(4.0, 70.0, length(beyond))), 0.0, 1.0);
 }
 
+// Los colores que van en los vértices o en cada copia no los convierte Godot: en Forward+ hay que hacerlo.
+vec3 paint(vec3 color) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return color;
+#else
+	return pow(color, vec3(2.2));
+#endif
+}
+
 vec3 lamps(vec2 at) { return texture(lamp_light, (at - map_area.xy) / map_area.zw).rgb * LAMP_RANGE; }
 
 // Píxeles hasta la pared más cercana; negativo, dentro de ella. Como mucho 64.

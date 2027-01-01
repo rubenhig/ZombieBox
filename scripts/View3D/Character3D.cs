@@ -83,6 +83,7 @@ public partial class Character3D : Node3D
         material.SetShaderParameter("garment", Model.Garment);
         material.SetShaderParameter("metal", Model.Metal);
         material.SetShaderParameter("tint", Model.Tint);
+        material.SetShaderParameter("mark", Model.Mark);
         if (glows) material.SetShaderParameter("glow", Model.Eyes * 2.5f);
         _materials.Add(material);
         return material;
