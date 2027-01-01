@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -43,6 +44,10 @@ public static class MarkRules
     public const float AimMargin = 28;
     /// <summary>Por debajo de esto un rival apenas se distingue: no cuenta como visto.</summary>
     public const float ClearEnough = 0.3f;
+
+    /// <summary>Lo que se retrocede como mucho: lo mismo que con una bala, y lo que puede durar un toque.</summary>
+    public const int MaxRewindTicks = ZombieBox.Netcode.ProjectileSystem.MaxRewindTicks + MarkGesture.HoldTicks;
+    public static int Rewound(int seenTick, int now) => Math.Clamp(seenTick, now - MaxRewindTicks, now);
 
     /// <summary>
     /// Qué ha señalado un toque. De los rivales hay que pasar solo los que ve: si hay uno escondido, sale

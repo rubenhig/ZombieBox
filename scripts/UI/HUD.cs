@@ -101,6 +101,8 @@ public partial class HUD : CanvasLayer
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
         _change = Ui.Button(pause, "Cambiar de arma", () => _pause.AddChild(new LoadoutScreen { Note = "El arma cambia en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
         Ui.Button(pause, "Ajustes", () => _pause.AddChild(new SettingsScreen()));
+        VBoxContainer mutes = Ui.Column(pause, 8);
+        _pause.VisibilityChanged += () => { if (_pause.Visible) FillMutes(mutes); };
         Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
         _results = Overlay();
@@ -120,6 +122,24 @@ public partial class HUD : CanvasLayer
 void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75, distance(UV, vec2(0.5)))); }";
 
     public override void _ExitTree() => Input.MouseMode = Input.MouseModeEnum.Visible;
+
+    /// <summary>Un botón por compañero que marca, para dejar de ver y oír sus marcas. Los bots, con número negativo, no marcan.</summary>
+    private void FillMutes(Node list)
+    {
+        Ui.Clear(list);
+        if (_session?.LocalPlayer is not { Team: not 0 } me) return;
+        foreach (Player mate in _session.Players.Where(p => p != me && p.IsMate(me) && p.PeerId > 0))
+        {
+            (int id, string name) = (mate.PeerId, mate.DisplayName);
+            string Text() => _session.Marks.IsMuted(id) ? $"Volver a ver las marcas de {name}" : $"Silenciar las marcas de {name}";
+            Button button = null;
+            button = Ui.Small(list, Text(), () =>
+            {
+                _session.Marks.Mute(id, !_session.Marks.IsMuted(id));
+                button.Text = Text();
+            });
+        }
+    }
 
     // --- Avisos de la sesión ---
 

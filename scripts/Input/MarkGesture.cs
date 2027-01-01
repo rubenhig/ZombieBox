@@ -14,7 +14,7 @@ public class MarkGesture
     public static readonly MarkKind[] Messages = { MarkKind.Danger, MarkKind.Coming, MarkKind.Help, MarkKind.Attack };
 
     private bool _held, _cancelled;
-    private int _ticks;
+    private int _ticks, _seen;
     private ulong _lastFrame;
     private Vector2 _center, _place;
 
@@ -23,12 +23,13 @@ public class MarkGesture
     /// <param name="frame">Si no se lee durante un rato, porque ha muerto, lo que hubiera a medias se olvida.</param>
     /// <param name="cursor">En la pantalla.</param>
     /// <param name="place">Lo mismo, en el mapa.</param>
-    /// <returns>Lo que se pide al soltar, y dónde estaba el cursor al pulsar. Un toque es Here.</returns>
-    public (MarkKind Kind, Vector2 Place)? Read(ulong frame, bool pressed, bool cancel, Vector2 cursor, Vector2 place)
+    /// <param name="seenTick">En qué tick ve ahora a los demás.</param>
+    /// <returns>Lo que se pide al soltar, y dónde estaba el cursor y qué tick se veía al pulsar. Un toque es Here.</returns>
+    public (MarkKind Kind, Vector2 Place, int SeenTick)? Read(ulong frame, bool pressed, bool cancel, Vector2 cursor, Vector2 place, int seenTick)
     {
         if (frame - _lastFrame > 10) (_held, Wheel) = (false, null);
         _lastFrame = frame;
-        if (pressed && !_held) (_held, _cancelled, _ticks, _center, _place) = (true, false, 0, cursor, place);
+        if (pressed && !_held) (_held, _cancelled, _ticks, _center, _place, _seen) = (true, false, 0, cursor, place, seenTick);
         if (!_held) return null;
         _cancelled |= cancel;
         MarkKind? chosen = ChosenAt(cursor - _center);
@@ -41,7 +42,7 @@ public class MarkGesture
         bool tap = _ticks < HoldTicks;
         (_held, Wheel) = (false, null);
         if (_cancelled) return null;
-        return tap ? (MarkKind.Here, _place) : chosen is { } message ? (message, _place) : null;
+        return tap ? (MarkKind.Here, _place, _seen) : chosen is { } message ? (message, _place, _seen) : null;
     }
 
     public static MarkKind? ChosenAt(Vector2 offset) => offset.Length() < DeadZone ? null

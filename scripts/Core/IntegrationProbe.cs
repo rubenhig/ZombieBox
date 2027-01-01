@@ -444,6 +444,7 @@ public partial class IntegrationProbe : Node
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Me.Team != 0);
         // El compañero se ve siempre, esté donde esté y mire a donde mire.
         await Until("veo a mis compañeros", () => Session.Players.Where(p => p.IsMate(Me) && p.IsAlive).ToList() is { Count: > 0 } mates && mates.All(p => p.Visible && p.Visuals.Clarity == 1), 5);
+        if (LaunchOptions.Probe == "tdm-1") await MuteFromPause();
         var marks = new MarkProbe(Session);
         await Until("acaba la partida", () =>
         {
@@ -466,6 +467,18 @@ public partial class IntegrationProbe : Node
         // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
         GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}, lanzamientos y disparos {Session.Netcode.Stats.BlindNews}");
         CheckGadgetsAreSecret();
+    }
+
+    private async Task MuteFromPause()
+    {
+        bool AnyMuted() => Session.Players.Any(p => Session.Marks.IsMuted(p.PeerId));
+        await Tap(Key.Escape);
+        await ShotIfVisible("silenciar");
+        await Click(Named("Silenciar las marcas de"));
+        Check("desde la pausa silencio a un compañero", Session.Players.Count(p => Session.Marks.IsMuted(p.PeerId) && p.IsMate(Me)) == 1);
+        await Click(Named("Volver a ver las marcas de"));
+        Check("y vuelvo a oírlo", !AnyMuted());
+        await Tap(Key.Escape);
     }
 
     /// <summary>Lo que ha mandado el servidor, no lo que se enseña.</summary>
@@ -922,8 +935,6 @@ public partial class IntegrationProbe : Node
         PlayerSettings.Keys.Apply();
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing, 60);
         await Tap(Key.Escape);
-        T Find<T>(Func<T, bool> which) where T : Control => Session.GetNode("UI").FindChildren("*", "", true, false).OfType<T>().First(c => c.IsVisibleInTree() && which(c));
-        Button Named(string text) => Find<Button>(b => b.Text.StartsWith(text));
         await Click(Named("Ajustes"));
         await ShotIfVisible("teclas-normales");
 
@@ -1071,6 +1082,10 @@ public partial class IntegrationProbe : Node
             await Seconds(0.2);
         }
     }
+
+    /// <summary>Lo que se ve ahora de la interfaz de la partida.</summary>
+    private T Find<T>(Func<T, bool> which) where T : Control => Session.GetNode("UI").FindChildren("*", "", true, false).OfType<T>().First(c => c.IsVisibleInTree() && which(c));
+    private Button Named(string text) => Find<Button>(b => b.Text.StartsWith(text));
 
     private async Task Tap(Key key)
     {
@@ -1375,6 +1390,7 @@ public partial class IntegrationProbe : Node
                 await Until("hay revancha", () => State == GameState.Playing && Session.Players.Count() == 8);
             }
             else await ShotIfVisible(mode);
+            if (mode == GameMode.Teams) await MarkOffline();
             first = false;
             GetNode<NetworkSystem>("/root/NetworkSystem").Leave();
             await Until($"{mode}: vuelvo al menú", () => Menu != null && Session == null);
@@ -1382,6 +1398,39 @@ public partial class IntegrationProbe : Node
         Check("no cuenta para las estadísticas", Profile.Get("matches") == matches);
         GetNode<NetworkSystem>("/root/NetworkSystem").StartSinglePlayer();
         await Until("y Zombies sigue siendo Zombies, yo solo", () => Me != null && State == GameState.Playing && Session.Setup.Mode == GameMode.Zombies && Session.Players.Count() == 1);
+    }
+
+    /// <summary>Sin conexión, señalar a un rival a la vista dice «Enemigo»: se pide como con la tecla, al leer los controles.</summary>
+    private async Task MarkOffline()
+    {
+        var hand = new MarkingHand(Session);
+        int asked = 0, enemies = 0;
+        Session.Netcode.MarkShown += m => { if (m.Author == Me.PeerId) { asked++; if (m.Kind == MarkKind.Enemy) enemies++; } };
+        // Al reaparecer sigue siendo el mismo personaje.
+        Me.Input.Controls = hand;
+        await Until("sin conexión, marco a los rivales que veo", () => asked >= 5, 120);
+        GD.Print($"RESULT sin conexión, {enemies} de {asked} marcas sobre un rival dicen «Enemigo»");
+        Check("todas dicen «Enemigo»", enemies == asked);
+    }
+
+    /// <summary>Juega como un bot y marca a cada rival que ve bien.</summary>
+    private class MarkingHand : IControlSource
+    {
+        private readonly SessionSystem _session;
+        private readonly BotControls _legs = new(peaceful: false);
+        private int _next;
+        public MarkingHand(SessionSystem session) => _session = session;
+
+        public ControlState Read(Player player)
+        {
+            ControlState state = _legs.Read(player);
+            int tick = _session.Netcode.Tick;
+            if (tick < _next || _session.Players.FirstOrDefault(p => p.IsAlive && p.Visible && p.Team != player.Team && p.Visuals.Clarity > 0.9f
+                && _session.Netcode.Sight.Clarity(tick - 1, new Eyes(player.Position, player.Rotation), p.Position, 0) > 0.9f) is not { } rival) return state;
+            _next = tick + MarkLimit.Ticks / MarkLimit.Most + 1;
+            state.Mark = (MarkKind.Here, rival.Position, player.Input.SeenTick);
+            return state;
+        }
     }
 
     private async Task Until(string what, Func<bool> condition, double timeout = StepTimeout)

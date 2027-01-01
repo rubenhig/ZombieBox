@@ -21,7 +21,7 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 | **Partida** | Vida, arma y balas, tiempo, puesto y bajas, las muertes de los últimos 5 s y, encima del personaje, las medallas que ganas, de una en una y dos por baja como mucho. La primera vez explican por qué |
 | **Muerte** | Quién te ha matado, por qué no lo viste venir (a través del humo, fuera de la caja) y cuánto falta para volver |
 | **Marcador** (Tab) | Bajas y muertes de todos |
-| **Pausa** (Esc) | Seguir, ajustes o salir. En línea la partida no se detiene |
+| **Pausa** (Esc) | Seguir, ajustes, silenciar las marcas de un compañero o salir. En línea la partida no se detiene |
 | **Resultados** | Ganador o empate, marcador con las mejores medallas de cada uno, todas las tuyas, y Volver a la sala. En un servidor suelto, Revancha y Salir |
 
 ## Reglas

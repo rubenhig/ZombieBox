@@ -343,10 +343,12 @@ Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)
 - **El cliente dice dónde, no qué.** Lo decide el servidor: un rival que ese jugador tuviera en pantalla, también por los ojos de un compañero o por una cámara del equipo; un compañero caído; algo del modo (bandera, zona, placa, compra); un humo o una cámara suyos; o el suelo.
 - **Marcar donde se esconde alguien dice «aquí»**, igual que si no hubiera nadie. Solo cuentan los rivales ya enviados a ese jugador y que veía en ese momento, sin el margen con el que se avisa antes de que alguien asome.
 - **Cegado**, solo cuentan los rivales que tenga a menos de 170 px: ni los que ven los suyos ni los de las cámaras. Lo demás sale «aquí». Sí recibe las marcas de sus compañeros, que son un aviso como la voz y dicen dónde está lo marcado, no dónde están ellos.
-- **«Enemigo» no sigue a nadie**: se queda donde se le vio.
+- **«Enemigo» no sigue a nadie**: se queda donde se le vio. Cuenta lo que había en pantalla al pulsar, no al soltar; el servidor retrocede como mucho 33 ticks (0,55 s): lo de una bala y lo que puede durar un toque.
 - **Una bandera que alguien lleva no se puede señalar**: no todos saben dónde está.
-- **Tres cada cinco segundos** por jugador, dentro del mapa. Las demás se descartan sin avisar.
+- **Tres cada cinco segundos** por jugador, dentro del mapa. Las demás se descartan sin avisar. De cada uno se ve solo la última.
+- **La alarma suena como mucho cada 2 s**; las urgentes de en medio suenan como una marca cualquiera.
+- **Silenciar a alguien**: en la pausa hay un botón por compañero. Deja de ver y oír sus marcas quien lo pulsa, hasta que sale de la partida, y el otro no se entera.
 - **Los muertos no marcan, en ningún modo.** En Último en pie miran por los ojos de quien los mató, así que contarían lo que los suyos no saben. Hoy allí no hay equipos y la tecla no hace nada; si los hubiera, un muerto recibiría las marcas de los suyos, pero no podría poner ninguna. Un caído en Zombies sigue vivo y sí puede.
-- **Los bots** a menos de 900 px van a mirar, salvo que tengan a alguien delante o lleven una bandera. Ante «Peligro» miran sin acercarse, y «Voy» no les pide nada.
+- **Los bots** a menos de 900 px van a mirar, salvo que tengan a alguien delante o lleven una bandera. Ante «Peligro» miran sin acercarse, y «Voy» no les pide nada. No giran lo que ya han decidido disparar o lanzar, y lo olvidan cuando caduca la marca o empieza otra partida.
 
 **Comprobado**: en `tools/teams8.sh` los 8 clientes marcan sin parar, también muertos y pidiendo tipos que no pueden elegir. Falla si a alguien le llega una marca de un rival, o si a un cegado que tantea donde vio a los rivales por última vez se le confirma alguno lejano.

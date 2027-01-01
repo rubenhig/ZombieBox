@@ -33,13 +33,36 @@ public partial class MarkSystem : Node
     /// <summary>De dónde sale. Las pruebas la sustituyen: el cursor es el de verdad y no se puede mover.</summary>
     public Func<Player, WheelView?> WheelOf { get; set; } = player => (player.Input.Controls as KeyboardMouseControls)?.Marks.Wheel;
 
+    /// <summary>Entre dos alarmas, como poco: 2 s. Las de en medio suenan como una marca cualquiera.</summary>
+    public const int AlarmGapTicks = 120;
+    private int? _lastAlarm;
+    private readonly HashSet<int> _muted = new();
+
+    /// <summary>De cada uno se ve solo la última. De quien se ha silenciado, ninguna.</summary>
     public void Add(Mark mark)
     {
+        if (IsMuted(mark.Author)) return;
+        _all.RemoveAll(m => m.Author == mark.Author);
         _all.Add(mark);
-        Sound(mark.IsUrgent ? "mark_alert" : "mark");
+        bool alarm = mark.IsUrgent && (_lastAlarm is not { } last || mark.Born - last >= AlarmGapTicks);
+        if (alarm) _lastAlarm = mark.Born;
+        Sound(alarm ? "mark_alert" : "mark");
     }
 
-    public void Clear() => _all.Clear();
+    public bool IsMuted(int author) => _muted.Contains(author);
+
+    /// <summary>Solo en esta pantalla y hasta salir de la partida. Él no se entera.</summary>
+    public void Mute(int author, bool mute)
+    {
+        if (!mute) _muted.Remove(author);
+        else if (_muted.Add(author)) _all.RemoveAll(m => m.Author == author);
+    }
+
+    public void Clear()
+    {
+        _all.Clear();
+        _lastAlarm = null;
+    }
 
     public override void _PhysicsProcess(double delta) => _all.RemoveAll(m => m.IsOver(ViewTick()));
 }

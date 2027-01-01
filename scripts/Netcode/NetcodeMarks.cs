@@ -24,11 +24,14 @@ namespace ZombieBox.Netcode
         private readonly Dictionary<int, MarkLimit> _markLimits = new();
 
         /// <summary>El jugador de esta pantalla quiere marcar.</summary>
-        public void AskMark(MarkKind kind, Vector2 at)
+        /// <param name="seenTick">Tick en que veía a los demás al pulsar. Si no se dice, el de ahora.</param>
+        public void AskMark(MarkKind kind, Vector2 at, int? seenTick = null)
         {
+            int seen = seenTick ?? SeenTick;
             if (_isServer)
             {
-                PlaceMark(Multiplayer.GetUniqueId(), kind, at, Tick);
+                // Las teclas se leen antes de mover a nadie: lo que hay en pantalla es el tick anterior.
+                PlaceMark(Multiplayer.GetUniqueId(), kind, at, Math.Min(seen, Tick - 1));
                 return;
             }
             Send(1, Message.Mark, w =>
@@ -36,7 +39,7 @@ namespace ZombieBox.Netcode
                 w.Write((byte)kind);
                 w.Write(at.X);
                 w.Write(at.Y);
-                w.Write(_renderTick);
+                w.Write(seen);
             });
         }
 
@@ -84,7 +87,7 @@ namespace ZombieBox.Netcode
         /// </summary>
         private List<(Vector2 Position, float Radius)> RivalsOnScreen(int id, int viewTick)
         {
-            int tick = Math.Clamp(viewTick, Tick - ProjectileSystem.MaxRewindTicks, Tick);
+            int tick = MarkRules.Rewound(viewTick, Tick);
             List<Player> watchers = Watchers(id);
             if (watchers.Count == 0) return new();
             Eyes mine = EyesOf(id, watchers[0]);

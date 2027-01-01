@@ -865,7 +865,7 @@ public partial class SessionSystem : Node
         player.Controller.CanUse = (gadget, tick) => Mode?.CanUse(gadget, tick) ?? true;
         player.Input.Tapped += slot => _hud.ShowMessage($"Mantén {KeyMap.Hint($"gadget_{slot}")} para apuntar y suelta para lanzar");
         player.Input.TooSoon += () => _hud.ShowMessage("En la preparación todavía no se puede lanzar");
-        player.Input.Marked += (kind, place) => { if (MarkRules.CanMark(player)) Netcode.AskMark(kind, Level?.Bounds is { } map ? place.Clamp(map.Position, map.End - Vector2.One) : place); };
+        player.Input.Marked += (kind, place, seenTick) => { if (MarkRules.CanMark(player)) Netcode.AskMark(kind, Level?.Bounds is { } map ? place.Clamp(map.Position, map.End - Vector2.One) : place, seenTick); };
         _effects.Watch(player);
         player.Visuals.Stepped += () => { if (!Footsteps.AreQuiet(player.Velocity.Length())) Sound.PlayAt("step", player.Position); };
         int last = player.Health;
