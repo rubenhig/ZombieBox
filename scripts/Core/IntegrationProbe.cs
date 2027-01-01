@@ -71,6 +71,7 @@ public partial class IntegrationProbe : Node
                 case "film": await new Film(this).Run(); break;
                 case "replay": await new ReplayShots(this).Run(); break;
                 case "gadgets3d": await new GadgetFilm(this).Run(); break;
+                case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
