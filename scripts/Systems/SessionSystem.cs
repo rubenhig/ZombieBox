@@ -94,6 +94,7 @@ public partial class SessionSystem : Node
         _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
+        Netcode.GadgetBack = (gadget, tick) => Mode.BackAt(gadget, tick);
         Netcode.GadgetUsed += player => Log.GadgetUsed(player);
         // Se guardan: si se cargan en cada uso, el recolector puede liberarlos a la vez y el servidor se cae.
         WeaponData barrelBlast = Blast.Barrel, spit = GD.Load<WeaponData>("res://resources/weapons/spit.tres");
@@ -299,7 +300,7 @@ public partial class SessionSystem : Node
         // Quien entra con la partida empezada aparece antes de decir qué quiere.
         if (!first) return;
         player.Weapons.Carried = player.NextLoadout;
-        FillGadgets(player);
+        EquipGadgets(player);
         if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
     }
 
@@ -342,6 +343,7 @@ public partial class SessionSystem : Node
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } gone)
         {
             Log.Left(gone);
+            _pockets.Leave(TicketOf(id)?.User, gone.Gadgets);
             GameHost.Current?.Count(TicketOf(id), gone, won: false);
             gone.QueueFree();
         }
@@ -441,6 +443,7 @@ public partial class SessionSystem : Node
         Gadgets.Clear();
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
+        _pockets.Clear();
         Mode.Prepare();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
@@ -469,14 +472,16 @@ public partial class SessionSystem : Node
             Log.Born(player, Netcode.Tick);
             ChooseLoadout(player);
             player.Respawn(Mode.SpawnPosition(player), 0);
-            FillGadgets(player);
             player.Health = Mode.Card.Health;
         }
+        RefillGadgets();
     }
 
     private void OnServerTick()
     {
         Mode.Tick();
+        // En el tick anunciado ya se puede usar.
+        foreach (Player player in Players) player.Gadgets = player.Gadgets.Refill(Netcode.Tick + 1, Mode.FullUses);
         NoteSmokes();
         _gameState.SecondsLeft = Mode.SecondsLeft;
         EndIfOver();
@@ -548,7 +553,9 @@ public partial class SessionSystem : Node
         player.FallSeconds = 0;
         Mode.Joined(player);
         player.ResetForMatch(Mode.SpawnPosition(player));
-        FillGadgets(player);
+        // Quien entra con la partida empezada no puede saltarse así la espera.
+        bool started = _gameState.CurrentState == global::GameState.Playing;
+        player.Gadgets = _pockets.Enter(TicketOf(id)?.User, Mode.Equip(ChosenGadgets(player)), started, gadget => Mode.BackAt(gadget, Netcode.Tick));
         player.Health = Mode.Card.Health;
     }
 
@@ -598,8 +605,18 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
     private void ClientRescue(string mate, bool byMe) => Profile.Rescue(mate, byMe);
 
-    private void FillGadgets(Player player) =>
-        player.Gadgets = Mode.Equip(_choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : GadgetSlots.Default);
+    private readonly GadgetPockets _pockets = new();
+    private GadgetSlots ChosenGadgets(Player player) => _choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : GadgetSlots.Default;
+
+    /// <summary>Servidor: le da lo que ha elegido, sin quitarle la espera a ningún hueco.</summary>
+    public void EquipGadgets(Player player) => player.Gadgets = player.Gadgets.Change(Mode.Equip(ChosenGadgets(player)));
+
+    /// <summary>Servidor: otra ronda u oleada. Todos con todo.</summary>
+    public void RefillGadgets()
+    {
+        _pockets.Clear();
+        foreach (Player player in Players) player.Gadgets = Mode.Equip(ChosenGadgets(player));
+    }
 
     /// <summary>Por qué no se esperaba quien ha caído lo que le ha pasado.</summary>
     private DeathCause CauseOf(Player victim, DamageInfo damage)

@@ -23,13 +23,13 @@ public partial class GadgetIcon : Control
     }
 }
 
-/// <summary>Los aparatos en la partida: con qué tecla, cuántos usos quedan y, al apuntar, qué hacer. Los huecos vacíos no salen.</summary>
+/// <summary>Los aparatos en la partida: con qué tecla, cuántos usos quedan, cuándo vuelven y, al apuntar, qué hacer. Los huecos vacíos no salen.</summary>
 public partial class GadgetBar : VBoxContainer
 {
     private const float Side = 72;
 
     private readonly Label _hint;
-    private readonly (Control Box, GadgetIcon Icon, Label Key, Label Uses, StyleBoxFlat Frame)[] _slots = new (Control, GadgetIcon, Label, Label, StyleBoxFlat)[2];
+    private readonly (Control Box, GadgetIcon Icon, Label Key, Label Uses, Label Wait, StyleBoxFlat Frame)[] _slots = new (Control, GadgetIcon, Label, Label, Label, StyleBoxFlat)[2];
 
     public GadgetBar()
     {
@@ -40,13 +40,17 @@ public partial class GadgetBar : VBoxContainer
         for (int i = 0; i < _slots.Length; i++)
         {
             StyleBoxFlat frame = Ui.Framed(new Color(Ui.Background, 0.75f), Ui.Line, 0, 3);
-            var box = new Panel { CustomMinimumSize = new Vector2(Side, Side) };
+            var column = new VBoxContainer();
+            row.AddChild(column);
+            var box = new Panel { CustomMinimumSize = new Vector2(Side, Side), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
             box.AddThemeStyleboxOverride("panel", frame);
-            row.AddChild(box);
+            column.AddChild(box);
+            // Siempre ocupa su sitio, para que el icono no salte.
+            Label wait = Ui.Label(column, " ", 20, null, HorizontalAlignment.Center).Outlined();
             var icon = new GadgetIcon { Position = new Vector2(8, 10), Size = new Vector2(56, 56) };
             box.AddChild(icon);
             Label key = Corner(box, LayoutPreset.TopLeft), uses = Corner(box, LayoutPreset.BottomRight);
-            _slots[i] = (box, icon, key, uses, frame);
+            _slots[i] = (column, icon, key, uses, wait, frame);
         }
     }
 
@@ -58,24 +62,24 @@ public partial class GadgetBar : VBoxContainer
         return label;
     }
 
-    public void Show(Player me)
+    /// <param name="nextTurn">Cuándo vuelven los que no vuelven con el tiempo.</param>
+    public void Show(Player me, int tick, string nextTurn)
     {
         int holding = me.Input.Holding;
         for (int i = 0; i < _slots.Length; i++)
         {
-            var (box, icon, key, uses, frame) = _slots[i];
+            var (box, icon, key, uses, wait, frame) = _slots[i];
             int left = me.Gadgets.Left(i + 1);
             box.Visible = me.Gadgets[i + 1] != Gadget.None;
             if (icon.Gadget != me.Gadgets[i + 1]) icon.Gadget = me.Gadgets[i + 1];
             icon.Modulate = left > 0 ? Colors.White : new Color(1, 1, 1, 0.25f);
             key.Text = KeyMap.Label($"gadget_{i + 1}");
             key.Modulate = left > 0 ? Ui.Accent : Ui.Muted;
+            wait.Text = me.Gadgets.WaitText(i + 1, tick, nextTurn) is { Length: > 0 } text ? text : " ";
             uses.Text = left > 1 ? $"×{left}" : "";
             frame.BorderColor = holding == i + 1 ? Ui.Accent : Ui.Line;
         }
-        bool spent = me.Gadgets.First != Gadget.None && me.Gadgets.FirstLeft + me.Gadgets.SecondLeft == 0;
-        _hint.Text = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : spent ? "próxima ronda" : "";
-        _hint.Modulate = holding > 0 ? Colors.White : Ui.Muted;
+        _hint.Text = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : "";
         Visible = _slots[0].Box.Visible || _slots[1].Box.Visible;
     }
 }

@@ -62,6 +62,8 @@ namespace ZombieBox.Netcode
         public GadgetSystem Gadgets { get; set; }
         /// <summary>Servidor: alguien ha usado un aparato.</summary>
         public event Action<Player> GadgetUsed;
+        /// <summary>Servidor: tick en que vuelve un aparato que se usa en otro.</summary>
+        public Func<Gadget, int, int> GadgetBack { get; set; } = (_, _) => GadgetSlots.NextTurn;
         private readonly ReplayRecorder _recorder = new();
         /// <summary>Cliente: cómo te han eliminado.</summary>
         public event Action<Replay> ReplayReceived;
@@ -98,7 +100,7 @@ namespace ZombieBox.Netcode
         /// <summary>A quién se envió en cada tick reciente: nadie choca con quien no sabe que está ahí.</summary>
         private readonly Dictionary<int, CircularBuffer<HashSet<int>>> _sent = new();
         /// <summary>Los aparatos que sabe cada conexión de cada jugador: los suyos y los de su equipo.</summary>
-        private readonly Dictionary<(int Peer, int Player), int> _toldGadgets = new();
+        private readonly Dictionary<(int Peer, int Player), GadgetSlots> _toldGadgets = new();
         /// <summary>Bots que juegan en el propio servidor. Oyen lo mismo que se enviaría a una persona en su sitio.</summary>
         private readonly Dictionary<int, BotControls> _bots = new();
         private IEnumerable<int> Listeners => _queues.Keys.Concat(_bots.Keys);
@@ -328,7 +330,7 @@ namespace ZombieBox.Netcode
         private void UseGadget(Player player, PlayerCommand command)
         {
             if (!player.Standing || player.Gadgets.Left(command.Slot) == 0 || !player.Controller.CanUse(player.Gadgets[command.Slot], Tick)) return;
-            player.Gadgets = player.Gadgets.Spend(command.Slot);
+            player.Gadgets = player.Gadgets.Spend(command.Slot, GadgetBack(player.Gadgets[command.Slot], Tick));
             player.LoseProtection();
             Smoke smoke = Gadgets.Throw(player, command.Aim, command.Distance, Tick, command.ViewTick);
             foreach (int peer in Listeners) if (IsSide(peer, player.PeerId)) TellSmoke(peer, smoke, smoke.From, smoke.StartTick);
@@ -393,20 +395,22 @@ namespace ZombieBox.Netcode
             }
         }
 
-        /// <summary>Lo que le queda a cada uno, solo a él y a los suyos.</summary>
+        /// <summary>Lo que le queda a cada uno y cuándo vuelve, solo a él y a los suyos.</summary>
         private void TellGadgets()
         {
             foreach (Player p in _players.GetChildren().OfType<Player>())
             {
-                int packed = p.Gadgets.Pack();
+                GadgetSlots slots = p.Gadgets;
                 foreach (Player who in _players.GetChildren().OfType<Player>())
                 {
-                    if (who != p && !who.IsMate(p) || !_queues.ContainsKey(who.PeerId) || _toldGadgets.GetValueOrDefault((who.PeerId, p.PeerId)) == packed) continue;
-                    _toldGadgets[(who.PeerId, p.PeerId)] = packed;
+                    if (who != p && !who.IsMate(p) || !_queues.ContainsKey(who.PeerId) || _toldGadgets.GetValueOrDefault((who.PeerId, p.PeerId)) == slots) continue;
+                    _toldGadgets[(who.PeerId, p.PeerId)] = slots;
                     Send(who.PeerId, Message.Gadgets, w =>
                     {
                         w.Write(p.PeerId);
-                        w.Write((ushort)packed);
+                        w.Write((ushort)slots.Pack());
+                        w.Write(slots.FirstBack);
+                        w.Write(slots.SecondBack);
                     });
                 }
             }
@@ -620,7 +624,7 @@ namespace ZombieBox.Netcode
                         if (smoke.PopTick - GadgetRules.FlightTicks >= _gameState.RoundStart) Gadgets.Add(smoke);
                         break;
                     case Message.Barrel: Barrels.Set(reader.ReadByte(), reader.ReadByte(), reader.ReadInt32()); break;
-                    case Message.Gadgets: _gadgets[reader.ReadInt32()] = GadgetSlots.Unpack(reader.ReadUInt16()); break;
+                    case Message.Gadgets: _gadgets[reader.ReadInt32()] = GadgetSlots.Unpack(reader.ReadUInt16()) with { FirstBack = reader.ReadInt32(), SecondBack = reader.ReadInt32() }; break;
                     case Message.Replay: ReplayReceived?.Invoke(Replay.Read(reader)); break;
                     case Message.Explosion:
                         ExplosionShown?.Invoke(new Vector2(reader.ReadInt16(), reader.ReadInt16()), reader.ReadInt16());
