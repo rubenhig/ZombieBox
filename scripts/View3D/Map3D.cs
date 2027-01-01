@@ -155,7 +155,7 @@ public partial class Map3D : Node3D
     {
         int w = Mathf.CeilToInt(Area.Size.X / LightTexel), h = Mathf.CeilToInt(Area.Size.Y / LightTexel);
         var light = new float[w * h];
-        Color color = _theme.Lamp.SrgbToLinear();
+        Color color = _theme.Lamp;
         foreach (var (at, way) in lamps)
         {
             // Desde varios puntos, para que la sombra tenga el borde suave.
@@ -167,7 +167,7 @@ public partial class Map3D : Node3D
                     Vector2 point = Area.Position + new Vector2(x + 0.5f, y + 0.5f) * LightTexel;
                     float far = point.DistanceTo(at);
                     if (far >= LampReach || _walls.Walls.Any(r => r.HasPoint(point))) continue;
-                    float reach = 1 - far / LampReach, strength = reach * reach / (1 + far * far / (125f * 125f)) * 2.3f;
+                    float reach = 1 - far / LampReach, strength = reach * reach / (1 + far * far / (125f * 125f)) * 1.7f;
                     light[y * w + x] += strength * sources.Count(s => _walls.LineOfSight(s, point)) / sources.Length;
                 }
         }

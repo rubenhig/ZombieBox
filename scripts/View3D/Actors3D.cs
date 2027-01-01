@@ -109,8 +109,9 @@ public partial class Actors3D : Node3D
         {
             if (!_players.TryGetValue(player, out Track t)) return;
             if (health < t.Health && health > 0 && t.Body != null) t.Body.TakeHit();
-            // Solo cae en pantalla quien se estaba viendo.
-            if (health <= 0 && t.Health > 0 && t.Body != null && player.Visuals.WasShown)
+            // Solo cae en pantalla quien se estaba viendo. Al entrar a media partida puede caer alguien que aún
+            // no está colocado: en 2D lo tapa la pared de la esquina, aquí no.
+            if (health <= 0 && t.Health > 0 && t.Body != null && player.Visuals.WasShown && !Session.Level.Visibility.Walls.Any(w => w.HasPoint(t.Place)))
             {
                 View.Effects.Pool(t.Place, t.Angle);
                 Fall(t, CorpseSeconds);

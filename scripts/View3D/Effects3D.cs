@@ -8,7 +8,7 @@ using System.Collections.Generic;
 /// </summary>
 public partial class Effects3D : Node3D
 {
-    private const float MuzzleDistance = 34, StainSeconds = 12;
+    private const float MuzzleDistance = 34, StainSeconds = 10; // como los cuerpos en 2D
     private const int MaxBits = 500, MaxStains = 90, MaxFlashes = 6;
     private static readonly Color Fire = new("ffb347"), Hot = new("fff0c0"), Blood = new("c4262a"), Dust = new("8f8a86"), Brass = new("e0b050"), Scorch = new("15110f");
 
@@ -118,7 +118,7 @@ public partial class Effects3D : Node3D
         {
             for (int i = 0; i < 10; i++) Fly(Look.Chunk, place, Spray(angle, 0.8f, 0.9f) * Chance(50, 230), Chance(2.5f, 6), Chance(0.35f, 0.7f), 560, Blood.Lightened(Chance(0, 0.15f)), from);
             _flares.Add(new Flare(place, angle, 34, 0, 0.08f, from, false, new Color("ff5a3a")));
-            Splat(at + Vector2.FromAngle(angle) * Chance(14, 40), Chance(16, 30), new Color(Blood.Darkened(0.2f), 0.85f));
+            if (Marks(from)) Splat(at + Vector2.FromAngle(angle) * Chance(14, 40), Chance(16, 30), new Color(Blood.Darkened(0.2f), 0.85f));
             return;
         }
         for (int i = 0; i < 8; i++) Fly(Look.Spark, place, Spray(angle + Mathf.Pi, 1.1f, 1) * Chance(120, 380), 3, Chance(0.1f, 0.28f), 500, Fire, from);
@@ -143,8 +143,17 @@ public partial class Effects3D : Node3D
             if (i % 2 == 0) Fly(Look.Chunk, place, way * Chance(60, 320) + Vector3.Up * Chance(120, 380), Chance(3, 8), Chance(0.5f, 0.9f), 640, Scorch.Lightened(0.15f), from);
             if (i % 2 == 0) Fly(Look.Puff, place + way * Chance(0, radius * 0.4f), way * Chance(20, 90) + Vector3.Up * Chance(20, 70), Chance(26, 52), Chance(0.6f, 1.3f), -20, new Color(new Color("4a423e"), 0.6f), from);
         }
-        Splat(at, radius * 0.75f, new Color(Scorch, 0.8f));
+        if (Marks(from)) Splat(at, radius * 0.75f, new Color(Scorch, 0.8f));
     }
+
+    /// <summary>
+    /// Si deja mancha en el suelo. Entre jugadores no: en 2D un golpe se borra al momento, y una
+    /// mancha diría por dónde anda un rival. Tampoco si no se estaba mirando.
+    /// </summary>
+    private bool Marks(Source from) => Session.Mode is ZombiesMode && from.Clarity > 0.1f;
+
+    /// <summary>Lo que brilla se suma a lo que hay debajo: a media luz se vería más que en 2D.</summary>
+    private static float Shine(float clarity) => clarity * clarity;
 
     /// <summary>El charco bajo quien cae.</summary>
     public void Pool(Vector2 at, float angle)
@@ -194,7 +203,7 @@ public partial class Effects3D : Node3D
         {
             f.Left -= dt;
             f.Light.Visible = f.Left > 0 && f.From.Clarity > 0.02f;
-            if (f.Light.Visible) f.Light.LightEnergy = f.Energy * f.From.Clarity * (f.Left + dt) / f.Life;
+            if (f.Light.Visible) f.Light.LightEnergy = f.Energy * Shine(f.From.Clarity) * (f.Left + dt) / f.Life;
         }
     }
 
@@ -205,7 +214,7 @@ public partial class Effects3D : Node3D
         foreach (var b in Session.Projectiles.ShownBullets())
         {
             Vector2 head = b.Head - b.Step * behind, way = b.Head - b.Tail;
-            float clarity = b.Clarity * View.InFrame(head);
+            float clarity = Shine(b.Clarity * View.InFrame(head));
             if (clarity <= 0 || way.IsZeroApprox()) continue;
             float angle = way.Angle(), length = way.Length() * 2.1f + 8, wide = b.Weapon.Damage >= 70 || b.Weapon.BlastRadius > 0 ? 1.5f : 1;
             Vector2 middle = head - way.Normalized() * length / 2;
@@ -245,7 +254,7 @@ public partial class Effects3D : Node3D
                 case Look.Spark:
                     Vector3 way = b.Speed.Normalized(), across = way.Cross(facing.Z).Normalized();
                     float length = Mathf.Min(b.Speed.Length() * 0.05f, 26) + 4;
-                    _streaks.Add(new Basis(way * length / Space3D.PixelsPerUnit, facing.Z, across * b.Size / Space3D.PixelsPerUnit), at, new Color(b.Color.Lerp(Hot, left * 0.6f), left * clarity));
+                    _streaks.Add(new Basis(way * length / Space3D.PixelsPerUnit, facing.Z, across * b.Size / Space3D.PixelsPerUnit), at, new Color(b.Color.Lerp(Hot, left * 0.6f), left * Shine(clarity)));
                     break;
                 case Look.Chunk:
                     var turn = new Basis(new Vector3(0.6f, 0.64f, 0.48f).Normalized(), b.Spin * b.Age + b.Spin);
@@ -269,7 +278,7 @@ public partial class Effects3D : Node3D
             _flares[i] = f;
             float t = f.Age / f.Life;
             if (t >= 1) { _flares.RemoveAt(i); continue; }
-            float clarity = f.From.Clarity;
+            float clarity = Shine(f.From.Clarity);
             Vector3 at = f.At / Space3D.PixelsPerUnit;
             if (f.Ring)
             {
