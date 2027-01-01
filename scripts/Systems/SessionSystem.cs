@@ -795,8 +795,14 @@ public partial class SessionSystem : Node
         return Watching.Max(w => Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(w), at, margin));
     }
 
-    private AimView? Aiming() => LocalPlayer is { Standing: true, Input.Holding: > 0 } me
-        ? new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, me.Rotation, me.Input.Distance), GadgetRules.MaxReach, Smoke.Radius, Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick)) : null;
+    private AimView? Aiming()
+    {
+        if (LocalPlayer is not { Standing: true, Input.Holding: > 0 } me) return null;
+        // Con ratón, dónde está ahora mismo: esperar al siguiente tick se nota.
+        Vector2 way = me.Input.Controls is KeyboardMouseControls ? KeyboardMouseControls.ToCursor(me, true) : Vector2.FromAngle(me.Rotation) * me.Input.Distance;
+        Vector2 wanted = me.Position + way.LimitLength(GadgetRules.MaxReach);
+        return new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, way.Angle(), way.Length()), GadgetRules.MaxReach, Smoke.Radius, Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick), wanted);
+    }
 
     private Player _cameraOwner;
     private Camera2D _camera;

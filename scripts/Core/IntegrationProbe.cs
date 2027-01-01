@@ -64,6 +64,7 @@ public partial class IntegrationProbe : Node
                 case "screens-zombies": await ZombieScreens(); break;
                 case "measure": await Measure(); break;
                 case "film": await new Film(this).Run(); break;
+                case "gadgets3d": await new GadgetFilm(this).Run(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
             }
             GD.Print($"PROBE {LaunchOptions.Probe}: OK");

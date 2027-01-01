@@ -56,6 +56,7 @@ public partial class View3D : Node3D
         AddChild(Effects = new Effects3D { Name = "Effects", View = this });
         AddChild(Actors = new Actors3D { Name = "Actors", View = this });
         AddChild(Props = new Props3D { Name = "Props", View = this });
+        AddChild(new Gadgets3D { Name = "Gadgets", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
         _labels.AddChild(new Labels3D { View = this });
         AddChild(Quality = new Quality { Name = "Quality", View = this });
