@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Guarda una imagen de cada pantalla y el audio (audio.wav), jugando una partida corta con tres bots (~30 s).
 # Uso: tools/screens.sh [carpeta]   (NO_BUILD=1 si ya está compilado)
+# Funciona también con el monitor apagado (scripts/Core/Offscreen.cs).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/godot-path.sh

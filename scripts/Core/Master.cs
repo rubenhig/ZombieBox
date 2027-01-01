@@ -11,6 +11,8 @@ public partial class Master : Node
 
         if (LaunchOptions.Probe != null) AddChild(new IntegrationProbe { Name = "IntegrationProbe" });
 
+        if (LaunchOptions.Offscreen && DisplayServer.GetName() != "headless") AddChild(new Offscreen { Name = "Offscreen" });
+
         if (LaunchOptions.Host != null) AddChild(new GameHost { Name = "GameHost" });
         else if (LaunchOptions.Server)
         {
