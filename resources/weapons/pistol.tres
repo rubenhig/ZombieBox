@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Pistola"
-Description = "Precisa, para cuando se vacía la principal"
-Weakness = "Tarda más en eliminar que una principal"
+Description = "Precisa y siempre a mano"
+Weakness = "Elimina más lento que las demás"
 Damage = 26
 ShotsPerSecond = 4.0
 BulletSpeed = 900.0
