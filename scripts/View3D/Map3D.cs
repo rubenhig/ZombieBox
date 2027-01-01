@@ -43,10 +43,12 @@ public partial class Map3D : Node3D
         Tops = new WallTops(_solid, _size);
 
         ShaderMaterial floor = Space3D.Material("floor");
-        floor.SetShaderParameter("style", _theme.Floor);
-        floor.SetShaderParameter("tone_a", _theme.FloorA);
-        floor.SetShaderParameter("tone_b", _theme.FloorB);
-        floor.SetShaderParameter("detail", Texture(_theme.Floor switch { 1 => "wood", 2 => "tiles", _ => "concrete" }));
+        Floor3D[] floors = Enumerable.Range(0, 3).Select(i => _theme.Floors[Math.Min(i, _theme.Floors.Length - 1)]).ToArray();
+        floor.SetShaderParameter("styles", floors.Select(f => (int)f.Kind).ToArray());
+        floor.SetShaderParameter("tones_a", floors.Select(f => f.A).ToArray());
+        floor.SetShaderParameter("tones_b", floors.Select(f => f.B).ToArray());
+        floor.SetShaderParameter("zones", ZoneMap());
+        foreach (var (slot, name) in new[] { ("concrete", "concrete"), ("planks", "wood"), ("tiles", "tiles") }) floor.SetShaderParameter(slot, Texture(name));
         Materials.Add(floor);
         AddChild(new MeshInstance3D
         {
@@ -69,6 +71,7 @@ public partial class Map3D : Node3D
             MaterialOverride = new StandardMaterial3D { AlbedoColor = _theme.Top.Darkened(0.72f), Roughness = 1 },
         });
         if (_solid.Count == 0) return;
+        (Dictionary<Vector2I, Color> crates, List<(Prop Kind, List<Vector2I> Cells)> props) = Dress();
         ShaderMaterial walls = Space3D.Material("wall");
         walls.SetShaderParameter("side", _theme.Side);
         walls.SetShaderParameter("top", _theme.Top);
@@ -79,8 +82,75 @@ public partial class Map3D : Node3D
         walls.SetShaderParameter("wood", Texture("wood"));
         walls.SetShaderParameter("coat", Texture("plaster"));
         Materials.Add(walls);
-        AddChild(new MeshInstance3D { Mesh = WallMesh(), MaterialOverride = walls });
-        AddLampBodies(lamps);
+        HashSet<Vector2I> dressed = props.SelectMany(p => p.Cells).ToHashSet();
+        AddChild(new MeshInstance3D { Mesh = WallMesh(_solid.Where(c => !dressed.Contains(c)), crates), MaterialOverride = walls });
+        // La sombra de los bloques vestidos es la de la pared de siempre: más barata, y dice lo que de verdad tapa.
+        if (dressed.Count > 0)
+            AddChild(new MeshInstance3D
+            {
+                Mesh = WallMesh(dressed, crates, false), CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
+                MaterialOverride = new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled },
+            });
+        if (level is TextLevel) Decorate(level, lamps, props);
+    }
+
+    /// <summary>Qué suelo va en cada casilla.</summary>
+    private ImageTexture ZoneMap()
+    {
+        var data = new byte[_size.X * _size.Y];
+        foreach (var (cells, floor) in _theme.Zones)
+            for (int y = Math.Max(0, cells.Position.Y); y < Math.Min(_size.Y, cells.End.Y); y++)
+                for (int x = Math.Max(0, cells.Position.X); x < Math.Min(_size.X, cells.End.X); x++) data[y * _size.X + x] = (byte)floor;
+        return ImageTexture.CreateFromImage(Image.CreateFromData(_size.X, _size.Y, false, Image.Format.R8, data));
+    }
+
+    /// <summary>El decorado y lo pintado en el suelo: dos dibujos en total.</summary>
+    private void Decorate(Level level, List<(Vector2 At, Vector2 Out)> lamps, List<(Prop Kind, List<Vector2I> Cells)> props)
+    {
+        var mesh = new SceneryMesh(at => Solid(Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Y / Cell)));
+        var scenery = new Scenery(mesh, _theme);
+        foreach (var (kind, cells) in props) scenery.Build(kind, cells);
+        foreach (var (at, way) in lamps) scenery.Spotlight(at, way, _theme.Lamp);
+        foreach (var (at, way, turn) in PlaceWatchers(lamps)) scenery.Watcher(at, way, turn);
+        foreach (var (from, to, sag) in PlaceCables(lamps)) scenery.Cable(from, to, sag);
+        ShaderMaterial set = Space3D.Material("scenery");
+        set.SetShaderParameter("edge", _theme.Edge);
+        set.SetShaderParameter("height", Space3D.WallHeight);
+        set.SetShaderParameter("wood", Texture("wood"));
+        set.SetShaderParameter("coat", Texture("plaster"));
+        Materials.Add(set);
+        AddChild(new MeshInstance3D { Mesh = mesh.Commit(), MaterialOverride = set, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+        ShaderMaterial marking = Space3D.Material("marking");
+        marking.RenderPriority = -10; // debajo de la sangre y de todo lo demás
+        Materials.Add(marking);
+        IEnumerable<Rect2> blocks = _walls.Walls.Where(w => w.Position.X > 0 && w.Position.Y > 0 && w.End.X < Area.End.X && w.End.Y < Area.End.Y && w.Area <= 12 * Cell * Cell);
+        ArrayMesh marks = new FloorMarks((x, y) => !Inside(x, y) || Solid(x, y), _size, _theme).Build(blocks, level.EnemySpawns.ToList());
+        AddChild(new MeshInstance3D { Mesh = marks, MaterialOverride = marking, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    /// <summary>Las cámaras de quien mira: en las paredes, lejos de los focos y entre sí.</summary>
+    private List<(Vector2 At, Vector2 Out, float Turn)> PlaceWatchers(List<(Vector2 At, Vector2 Out)> lamps)
+    {
+        var chosen = new List<(Vector2 At, Vector2 Out, float Turn)>();
+        foreach (var spot in Spots(5.1f))
+            if (lamps.All(l => l.At.DistanceTo(spot.At) > 2.2f * Cell) && chosen.All(c => c.At.DistanceTo(spot.At) > 9 * Cell))
+                chosen.Add((spot.At, spot.Out, (spot.Order * 7 % 1 - 0.5f) * 1.2f));
+        return chosen;
+    }
+
+    /// <summary>De foco a foco, por el suelo, cuando no hay paredes en medio.</summary>
+    private List<(Vector2 From, Vector2 To, float Sag)> PlaceCables(List<(Vector2 At, Vector2 Out)> lamps)
+    {
+        var cables = new List<(Vector2, Vector2, float)>();
+        for (int i = 0; i < lamps.Count; i++)
+            for (int j = i + 1; j < lamps.Count; j++)
+            {
+                Vector2 a = lamps[i].At + lamps[i].Out * 6, b = lamps[j].At + lamps[j].Out * 6, side = (b - a).Orthogonal().Normalized() * 30;
+                if (a.DistanceTo(b) > 9.5f * Cell || cables.Count >= lamps.Count / 3) continue;
+                if (_walls.LineOfSight(a, b) && _walls.LineOfSight(a + lamps[i].Out * 30 + side, b + lamps[j].Out * 30 + side) && _walls.LineOfSight(a + lamps[i].Out * 30 - side, b + lamps[j].Out * 30 - side)) cables.Add((a, b, 18));
+            }
+        return cables;
     }
 
     private static Texture2D Texture(string name) => GD.Load<Texture2D>($"res://assets/textures/surfaces/{name}_color.jpg");
@@ -88,11 +158,10 @@ public partial class Map3D : Node3D
     private bool Solid(int x, int y) => _solid.Contains(new Vector2I(x, y));
     private bool Inside(int x, int y) => x >= 0 && y >= 0 && x < _size.X && y < _size.Y;
 
-    private ArrayMesh WallMesh()
+    private ArrayMesh WallMesh(IEnumerable<Vector2I> cells, Dictionary<Vector2I, Color> blocks, bool tops = true)
     {
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
-        Dictionary<Vector2I, Color> blocks = PaintBlocks();
         Color paint = Colors.White;
         void Quad(Vector3 normal, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
@@ -104,11 +173,11 @@ public partial class Map3D : Node3D
             }
         }
         const float h = Space3D.WallHeight;
-        foreach (Vector2I cell in _solid)
+        foreach (Vector2I cell in cells)
         {
             paint = blocks.GetValueOrDefault(cell, Colors.White);
             Vector2 a = cell * Cell, c = a + Vector2.One * Cell, b = new(c.X, a.Y), d = new(a.X, c.Y);
-            Quad(Vector3.Up, Space3D.At(a, h), Space3D.At(b, h), Space3D.At(c, h), Space3D.At(d, h));
+            if (tops) Quad(Vector3.Up, Space3D.At(a, h), Space3D.At(b, h), Space3D.At(c, h), Space3D.At(d, h));
             foreach (var (way, from, to) in new[] { (Vector2I.Down, d, c), (Vector2I.Up, b, a), (Vector2I.Right, c, b), (Vector2I.Left, a, d) })
             {
                 if (Solid(cell.X + way.X, cell.Y + way.Y)) continue;
@@ -118,11 +187,13 @@ public partial class Map3D : Node3D
         return tool.Commit();
     }
 
-    /// <summary>Los grupos de paredes que no tocan el borde se visten de contenedores o cajas, cada uno de un color.</summary>
-    private Dictionary<Vector2I, Color> PaintBlocks()
+    /// <summary>Los grupos de paredes que no tocan el borde se visten: cajas de madera, que dibuja la propia pared, o una pieza del decorado.</summary>
+    private (Dictionary<Vector2I, Color> Crates, List<(Prop Kind, List<Vector2I> Cells)> Props) Dress()
     {
-        var paint = new Dictionary<Vector2I, Color>();
+        var crates = new Dictionary<Vector2I, Color>();
+        var props = new List<(Prop Kind, List<Vector2I> Cells)>();
         var seen = new HashSet<Vector2I>();
+        int turn = 0;
         foreach (Vector2I start in _solid.OrderBy(c => c.Y).ThenBy(c => c.X))
         {
             if (!seen.Add(start)) continue;
@@ -131,10 +202,13 @@ public partial class Map3D : Node3D
                 foreach (Vector2I way in new[] { Vector2I.Up, Vector2I.Down, Vector2I.Left, Vector2I.Right })
                     if (_solid.Contains(group[i] + way) && seen.Add(group[i] + way)) group.Add(group[i] + way);
             if (group.Count > 12 || group.Any(c => c.X == 0 || c.Y == 0 || c.X == _size.X - 1 || c.Y == _size.Y - 1)) continue;
-            Color color = _theme.Blocks[(start.X * 7 + start.Y * 3) % _theme.Blocks.Length];
-            foreach (Vector2I c in group) paint[c] = new Color(color, _theme.Crates ? 0.75f : 0.5f);
+            // Por turnos, para que dos vecinos no salgan iguales.
+            Prop kind = _theme.Props[turn++ % _theme.Props.Length];
+            if (kind != Prop.Crates) { props.Add((kind, group)); continue; }
+            Color color = _theme.Crates[(start.X * 7 + start.Y * 3) % _theme.Crates.Length];
+            foreach (Vector2I c in group) crates[c] = new Color(color, 0.75f);
         }
-        return paint;
+        return (crates, props);
     }
 
     // --- Lámparas ---
@@ -142,20 +216,26 @@ public partial class Map3D : Node3D
     /// <summary>En las paredes y bien repartidas. Salen del mapa, así que en cada partida están en el mismo sitio.</summary>
     private List<(Vector2 At, Vector2 Out)> PlaceLamps()
     {
+        var chosen = new List<(Vector2 At, Vector2 Out)>();
+        foreach (var spot in Spots(0))
+            if (chosen.All(c => c.At.DistanceTo(spot.At) > LampSpacing * Cell)) chosen.Add((spot.At, spot.Out));
+        return chosen;
+    }
+
+    /// <summary>Todos los trozos de pared donde cabe colgar algo, en un orden revuelto pero siempre igual.</summary>
+    private IEnumerable<(Vector2 At, Vector2 Out, float Order)> Spots(float seed)
+    {
         var spots = new List<(Vector2 At, Vector2 Out, float Order)>();
         foreach (Vector2I cell in _solid)
             foreach (Vector2I way in new[] { Vector2I.Down, Vector2I.Left, Vector2I.Right })
             {
                 Vector2I front = cell + way;
                 if (!Inside(front.X, front.Y) || Solid(front.X, front.Y)) continue;
-                // Primero las que miran a la cámara, y después en un orden revuelto pero fijo.
-                float shuffle = Mathf.PosMod(Mathf.Sin(cell.X * 12.9898f + cell.Y * 78.233f + way.X) * 43758.547f, 1);
+                // Primero las que miran a la cámara.
+                float shuffle = Mathf.PosMod(Mathf.Sin(cell.X * 12.9898f + cell.Y * 78.233f + way.X + seed) * 43758.547f, 1);
                 spots.Add(((Vector2)cell * Cell + Vector2.One * Cell / 2 + (Vector2)way * Cell / 2, way, shuffle + (way == Vector2I.Down ? 0 : 0.6f)));
             }
-        var chosen = new List<(Vector2 At, Vector2 Out)>();
-        foreach (var spot in spots.OrderBy(s => s.Order))
-            if (chosen.All(c => c.At.DistanceTo(spot.At) > LampSpacing * Cell)) chosen.Add((spot.At, spot.Out));
-        return chosen;
+        return spots.OrderBy(s => s.Order);
     }
 
     private ImageTexture BakeLamps(List<(Vector2 At, Vector2 Out)> lamps)
@@ -205,23 +285,6 @@ public partial class Map3D : Node3D
                 result.SetPixel(x, y, best);
             }
         return result;
-    }
-
-    private void AddLampBodies(List<(Vector2 At, Vector2 Out)> lamps)
-    {
-        var bulbs = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = _theme.Lamp.Lerp(Colors.White, 0.35f) };
-        var metal = new StandardMaterial3D { AlbedoColor = new Color("23272d"), Roughness = 0.6f };
-        foreach (var (at, way) in lamps)
-        {
-            var size = way.X != 0 ? new Vector3(7, 9, 26) : new Vector3(26, 9, 7);
-            Add(new Vector3(size.X + 5, 5, size.Z + 5), at + way * 3, Space3D.WallHeight - 9, metal);
-            Add(size, at + way * 4, Space3D.WallHeight - 16, bulbs);
-        }
-        void Add(Vector3 size, Vector2 at, float height, Material material) => AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = size / Space3D.PixelsPerUnit }, Position = Space3D.At(at, height), MaterialOverride = material,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
     }
 
     // --- Distancia a las paredes ---

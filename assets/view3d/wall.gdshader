@@ -53,7 +53,14 @@ void fragment() {
 		bump *= rim;
 		rough = 0.66;
 		line = mix(block.rgb, edge, 0.55);
-	} else if (above) color = top * mix(0.8, 1.25, luma(texture(coat, at / 300.0).rgb));
+	} else if (above) {
+		// Por arriba se ve que son paredes de plató: un bastidor de listones sobre la tabla.
+		vec2 bay = mod(at, 64.0);
+		float bar = min(min(bay.x, 64.0 - bay.x), min(bay.y, 64.0 - bay.y)), rib = (1.0 - smoothstep(3.6, 4.4, bar)) * smoothstep(6.0, 7.0, inside);
+		color = top * mix(0.8, 1.25, luma(texture(coat, at / 300.0).rgb)) * mix(0.72, 1.0, smoothstep(4.0, 9.0, bar));
+		color = mix(color, mix(top, vec3(0.36, 0.24, 0.14), 0.7) * mix(1.1, 1.6, luma(texture(wood, at / 150.0).rgb)), rib);
+		bump = rib * 2.0;
+	}
 	else if (pattern == 0) {
 		float row = floor(up / 12.5), x = along + mod(row, 2.0) * 16.0;
 		vec2 brick = vec2(mod(x, 32.0), mod(up, 12.5));
