@@ -33,13 +33,14 @@ Dos armas y dos aparatos, los mismos para todos desde la primera partida, en tod
 | **Qué hace** | Corta la vista, no las balas | Solo ves lo que tienes al lado | Ves lo que ve ella, y tu equipo también |
 | **Tamaño** | 130 px, 8 s | Afecta a 350 px, 1,2 s | 320 px alrededor, 40 s |
 | **Regla exacta** | Si la línea entre dos personas toca humo, solo se ven a menos de 80 px, **los dos por igual** | Te quedas con los 170 px que se notan siempre. No cuenta lo que ven tus compañeros ni tus cámaras | Una por jugador. Pita a menos de 220 px y se rompe de un disparo |
-| **Cómo se responde** | Disparar a ciegas, rodear, esperar | No tenerla a la vista cuando estalla, o cubrirse | Romperla (te delata) o cegarla |
+| **Cómo se responde** | Disparar a ciegas, rodear, esperar | Darle la espalda cuando estalla, o cubrirse | Romperla (te delata) o cegarla |
 
 **Entre ellos**: el humo tapa la cámara; la cegadora apaga la cámara 5 s sin delatarte; la cegadora, si cae dentro del humo, lo deshace y no ciega. Así el humo también tiene quien le gane.
 
 **Detalles que deciden partidas**
 - La cegadora no baja de 170 px porque la escopeta mata de un disparo a 150 o menos: sería aturdir con otro nombre.
-- Cuenta haberla tenido a la vista en los últimos 0,2 s, no solo en el instante del estallido. Si no, un programa se giraría justo entonces y sería inmune.
+- Ciega a quien la tenga en la mitad de delante. Se ve en los 360 grados, pero girarse a tiempo debe servir de algo.
+- Cuenta haberla tenido delante en los últimos 0,2 s, no solo en el instante del estallido. Si no, un programa se giraría justo entonces y sería inmune.
 - No ciega a los compañeros. A quien la lanza, sí.
 - Si aciertas a alguien que no ves, sabes que has dado, pero no dónde.
 - Lanzar un aparato quita la protección de recién aparecido.
@@ -55,11 +56,11 @@ Dos armas y dos aparatos, los mismos para todos desde la primera partida, en tod
 | **Duelo, por equipos y Baja confirmada** | Solo la regla común |
 | **Zombies** | En un paso propio (sección 9) |
 
-**En Zombies, las mismas reglas con otros enemigos.** Un zombi que te pierde va al último sitio donde te vio; no se queda quieto. El humo sirve para reanimar o escapar, pero disparar desde dentro los atrae, y no anula los eventos en que todos van a por alguien. La cegadora los despista. La cámara dura toda la oleada y avisa de lo que viene por la espalda.
+**En Zombies, las mismas reglas con otros enemigos.** Un zombi que te pierde va al último sitio donde te vio; no se queda quieto. El humo sirve para reanimar o escapar, pero disparar desde dentro los atrae, y no anula los eventos en que todos van a por alguien. La cegadora los despista. La cámara dura toda la oleada y avisa de lo que viene tras las paredes.
 
 ## 5. Que se entienda
 
-- **Por qué has muerto**, en una línea: «estabas cegado», «te vio su cámara», «a través del humo», «por la espalda». Dice la causa, nunca el sitio. La repetición también enseña los aparatos.
+- **Por qué has muerto**, en una línea: «estabas cegado», «te vio su cámara», «a través del humo». Dice la causa, nunca el sitio. La repetición también enseña los aparatos.
 - **Pistas** de una línea, una por vida, que desaparecen cuando haces lo que dicen.
 - **Nada depende solo del color**: cámara propia, círculo; rival, rombo. La ceguera oscurece, sin destellos blancos.
 - Los **bots** usan los aparatos y también los sufren: ven con la misma función que el servidor.
