@@ -342,6 +342,7 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
+        if (Session.Players.Any(p => p.Weapons.Weapons[p.Weapons.Carried.First].Silent)) Check("hay disparos de silenciada que no se han contado a quien no los veía", Session.Netcode.Stats.SilentUntold > 0);
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
 
@@ -355,6 +356,7 @@ public partial class IntegrationProbe : Node
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        GD.Print($"SILENCIADAS vistas={Session.Netcode.Silence.Seen} de paso={Session.Netcode.Silence.Passing}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
     }

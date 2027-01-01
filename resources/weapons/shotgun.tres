@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Escopeta"
-Description = "Elimina de un disparo a quien tienes al lado"
-Weakness = "A media distancia apenas hace daño"
+Description = "De cerca, un solo disparo basta"
+Weakness = "A media distancia apenas hiere"
 Damage = 15
 Pellets = 8
 ShotsPerSecond = 1.5

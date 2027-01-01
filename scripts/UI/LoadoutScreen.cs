@@ -46,7 +46,7 @@ public partial class LoadoutScreen : Control
         VBoxContainer right = Ui.Column(columns, 20);
         right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         VBoxContainer guns = Ui.Card(right, $"Arma principal  ·  se cambia a la pistola con {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")}, o la rueda");
-        ((Control)guns.GetParent()).SizeFlagsStretchRatio = 1.7f;
+        ((Control)guns.GetParent()).SizeFlagsStretchRatio = 3.4f;
         GridContainer grid = Grid(guns);
         _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon, () => Pick(i)) : null).ToArray();
         Choice(grid, Catalog[Loadout.Pistol], () => { }, always: true);
@@ -87,7 +87,7 @@ public partial class LoadoutScreen : Control
 
     private static Button Choice(Node parent, WeaponData weapon, Action pressed, bool always = false)
     {
-        Button tile = Ui.Tile(parent, new Vector2(0, 190), false, pressed);
+        Button tile = Ui.Tile(parent, new Vector2(0, 250), false, pressed);
         (tile.SizeFlagsHorizontal, tile.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
         var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
         foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 18);

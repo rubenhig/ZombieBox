@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Ametralladora pesada"
-Description = "Para cerrar un paso o barrer el humo sin recargar"
-Weakness = "Te frena al disparar y tarda mucho en recargar"
+Description = "Cierra un paso o barre el humo sin recargar"
+Weakness = "Te frena al disparar y tarda en recargar"
 Damage = 20
 ShotsPerSecond = 8.0
 BulletSpeed = 900.0
