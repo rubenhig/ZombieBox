@@ -112,11 +112,11 @@ public partial class Gadgets3D : Node3D
         {
             float back = f.Progress - i * 0.028f;
             if (back < 0) break;
-            float size = (10 + i * 2.2f) / Space3D.PixelsPerUnit;
-            _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Arc(f.From, f.To, back), new Color(Band, 0.5f * (1 - i / 10f)));
+            float size = (20 + i * 2.5f) / Space3D.PixelsPerUnit;
+            _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Arc(f.From, f.To, back), new Color(1.6f, 1.5f, 1.35f, 0.75f * (1 - i / 10f)));
         }
         // Dónde va a caer y cuánto falta: el relleno llega al borde justo al abrirse.
-        _marks.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Smoke.Radius, new Color(Band, 0.35f + 0.5f * f.Progress), Fill: 0.16f, Edge: 3, Dashes: 18, Progress: f.Progress));
+        _marks.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Smoke.Radius, new Color(Band, 0.7f + 0.3f * f.Progress), Fill: 0.24f, Edge: 4, Dashes: 18, Progress: f.Progress));
     }
 
     private void Dash(Vector3 at, Vector3 along, float length, float wide, Color color)

@@ -64,21 +64,21 @@ void fragment() {
 		float hit = b + sqrt(q);
 		if (hit <= 0.0) continue;
 		vec3 n = (v * hit - to) / s;
-		float w = exp(hit / r * 15.0);
+		float w = exp(hit / r * 6.5) * smoothstep(0.0, 0.3, q / (s * s)); // se funden: es humo, no piedra
 		normal += n * w;
 		total += w;
 		if (hit > top) { second = top; top = hit; } else second = max(second, hit);
 	}
-	normal = normalize(normal / total + vec3(puff - 0.5, 0.0, wide - 0.5) * 0.5);
+	normal = normalize(normal / total + vec3(puff - 0.5, 0.0, wide - 0.5) * 0.35);
 	float crease = 1.0 - smoothstep(0.0, r * 0.1, top - second);
-	float lit = dot(normal, SUN) * 0.9 + top / r * 0.3 - crease * 0.1 + (wide - 0.5) * 0.18;
+	float lit = dot(normal, SUN) * 0.9 + top / r * 0.3 - crease * 0.03 + (wide - 0.5) * 0.18;
 	// Por tramos, como los personajes.
-	vec3 color = mix(vec3(0.3, 0.265, 0.24), vec3(0.47, 0.43, 0.39), smoothstep(0.3, 0.52, lit));
-	color = mix(color, vec3(0.64, 0.595, 0.535), smoothstep(0.62, 0.84, lit));
-	color = mix(color, vec3(0.76, 0.71, 0.635), smoothstep(0.95, 1.12, lit));
+	vec3 color = mix(vec3(0.43, 0.38, 0.34), vec3(0.6, 0.545, 0.485), smoothstep(0.2, 0.62, lit));
+	color = mix(color, vec3(0.76, 0.7, 0.62), smoothstep(0.55, 0.9, lit));
+	color = mix(color, vec3(0.89, 0.83, 0.74), smoothstep(0.88, 1.15, lit));
 	// Al pie, más oscura, y el borde de la regla con un filo claro.
-	color *= mix(0.72, 1.0, smoothstep(0.0, r * 0.22, r - far));
-	color = mix(color, vec3(0.85, 0.79, 0.7), smoothstep(r - 4.0, r - 2.5, far) * 0.75);
+	color *= mix(0.78, 1.0, smoothstep(0.0, r * 0.25, r - far));
+	color = mix(color, vec3(0.96, 0.9, 0.8), smoothstep(r - 4.0, r - 2.5, far) * 0.75);
 
 	float unlit = (on_walls ? shade_above(at, false) : shade(at)) * (1.0 - within);
 	color = color * (0.86 + lamps(at) * 0.22) * mix(vec3(1.0), cold_tone * 0.5, unlit);
