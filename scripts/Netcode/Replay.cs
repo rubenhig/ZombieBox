@@ -11,7 +11,11 @@ namespace ZombieBox.Netcode
     /// <summary>Bidón que había, hasta qué tick.</summary>
     public readonly record struct ReplayBarrel(Vector2 Position, int Gone);
     /// <summary>Humo que había y cuándo se abrió, que pudo ser antes de que empiece.</summary>
-    public readonly record struct ReplaySmoke(Vector2 Position, int Popped);
+    /// <param name="Cleared">Cuándo lo empezó a deshacer una cegadora.</param>
+    public readonly record struct ReplaySmoke(Vector2 Position, int Popped, int Cleared = Smoke.Never)
+    {
+        public float RadiusAt(float tick) => new Smoke { PopTick = Popped, ClearedTick = Cleared }.RadiusAt(tick);
+    }
 
     /// <summary>
     /// Los últimos segundos de quien ha caído y de quien lo eliminó, tal como los vio este: la víctima
@@ -73,6 +77,7 @@ namespace ZombieBox.Netcode
             {
                 WritePoint(w, s.Position);
                 w.Write((short)s.Popped);
+                w.Write(s.Cleared);
             }
             WritePoint(w, BlastAt);
             w.Write((short)BlastRadius);
@@ -90,7 +95,7 @@ namespace ZombieBox.Netcode
                 replay.Shots.Add(new ReplayShot(tick, (weapon & 128) != 0, ReadPoint(r), UnpackAngle(r.ReadUInt16()), weapon & 127));
             }
             for (int n = r.ReadByte(); n > 0; n--) replay.Barrels.Add(new ReplayBarrel(ReadPoint(r), r.ReadByte()));
-            for (int n = r.ReadByte(); n > 0; n--) replay.Smokes.Add(new ReplaySmoke(ReadPoint(r), r.ReadInt16()));
+            for (int n = r.ReadByte(); n > 0; n--) replay.Smokes.Add(new ReplaySmoke(ReadPoint(r), r.ReadInt16(), r.ReadInt32()));
             (replay.BlastAt, replay.BlastRadius) = (ReadPoint(r), r.ReadInt16());
             return replay;
         }

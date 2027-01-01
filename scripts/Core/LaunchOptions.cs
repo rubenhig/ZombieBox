@@ -48,6 +48,8 @@ public static class LaunchOptions
     public static bool BotPush => Has("--bot-push");
     /// <summary>Servidor: usos de cada aparato en cualquier modo, para probarlos.</summary>
     public static int? Gadgets => Whole("--gadgets");
+    /// <summary>Cliente tramposo: no dice qué lleva hasta que lo pide la prueba, a ver si así recupera lo gastado.</summary>
+    public static bool LateChoices => Has("--late-choices");
     public static bool BotPeaceful => Has("--bot-peaceful");
     /// <summary>Modo del servidor: deathmatch, last-standing o zombies. Sin él, se sortea en cada partida.</summary>
     public static string Mode => Value("--mode");

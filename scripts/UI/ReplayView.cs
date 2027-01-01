@@ -172,7 +172,7 @@ public partial class ReplayView : CanvasLayer
         Base();
         // Encima de los dos, pero que se adivinen: aquí se enseña lo que no dejaba ver.
         foreach (ReplaySmoke s in _replay.Smokes)
-            if (Smoke.RadiusAfter(_tick - s.Popped) is > 0 and var radius)
+            if (s.RadiusAt(_tick) is > 0 and var radius)
             {
                 _picture.DrawCircle(s.Position, radius, new Color(0.8f, 0.83f, 0.87f, 0.6f));
                 _picture.DrawArc(s.Position, radius, 0, Mathf.Tau, 48, new Color(1, 1, 1, 0.9f), 4);

@@ -229,7 +229,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         if (_healthFill.BgColor != level) _healthFill.BgColor = level; // ponerlo, aunque sea igual, vuelve a dibujar la barra
 
         WeaponHolder weapons = me.Weapons;
-        _gadgets.Show(me);
+        _gadgets.Show(me, _session.Netcode.Tick, _session.Mode?.NextTurn ?? "");
         _help.Text = _gadgets.Help;
         _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint($"weapon_{(weapons.Index == weapons.Carried.First ? 2 : 1)}")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;

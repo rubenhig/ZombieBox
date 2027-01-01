@@ -6,7 +6,7 @@ Ideas recogidas para decidir el diseño. **Nada de aquí está comprometido**: l
 
 ## 0. Propuesta de enero de 2027
 
-La barricada, el señuelo, el bidón y la alarma no gustaban, y los han sustituido los aparatos ([D7](./decisions.md)). El **humo** ya está; el resto de esta propuesta está por hacer ([#137](https://github.com/rubenhig/ZombieBox/issues/137)). Fuentes en [research-2027.md](./research-2027.md).
+La barricada, el señuelo, el bidón y la alarma no gustaban, y los han sustituido los aparatos ([D7](./decisions.md)). El **humo**, la **cegadora** y la **cámara** ya están; el resto de esta propuesta está por hacer ([#137](https://github.com/rubenhig/ZombieBox/issues/137)). Fuentes en [research-2027.md](./research-2027.md).
 
 **Cómo se usan todos**: mantener la tecla enseña el alcance y soltar lanza hacia el cursor. Dos huecos, con una carga que vuelve a los 25-40 s; en Último en pie, un uso por ronda.
 

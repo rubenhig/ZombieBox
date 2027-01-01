@@ -23,7 +23,7 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 | E | Zombies: comprar, abrir puertas y reanimar (mantener) |
 | 1, 2 o la rueda | Cambiar de arma |
 | Shift | Caminar sin hacer ruido |
-| Q y F | Aparatos, en Último en pie: mantén para apuntar y suelta para lanzar. Clic derecho cancela |
+| Q y F | Aparatos: mantén para apuntar y suelta para lanzar. Clic derecho cancela |
 | Tab | Marcador |
 | Esc | Ajustes y salir |
 

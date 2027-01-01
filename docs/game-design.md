@@ -104,7 +104,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Último en pie |
+| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Todos |
 | E | Comprar, abrir puertas y reanimar | Zombies |
 
 Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
@@ -174,7 +174,7 @@ Armas repartidas por el mapa, equipos, progresión y matchmaking.
 | | |
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
-| **Preparación** | 5 segundos para moverse, sin disparos, aparatos ni daño. Siempre los mismos, sea cual sea la carta |
+| **Preparación** | 5 segundos para moverse, sin disparos ni daño; de los aparatos, solo se puede poner la cámara. Siempre los mismos, sea cual sea la carta |
 | **Ronda** | Una vida. La caja empieza a cerrarse a los 40 segundos y termina a los 100 |
 | **Fuera de la caja** | Se pierde vida poco a poco |
 | **Victoria** | Un punto por ronda para el último en pie. Gana quien llegue a 5 |
@@ -197,13 +197,30 @@ Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo.
 
 ### 5.5 Aparatos
 
-Se llevan en dos huecos, como las armas, y se reponen en cada ronda. Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrada, humo y cegadora). Están los tres en todos los modos entre jugadores; en Zombies, de momento, solo el humo. Cuándo vuelve uno gastado:
 
-| Aparato | Por ronda | Qué hace |
-|---|---|---|
-| **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| Modo | Vuelve |
+|---|---|
+| Con reaparición (Deathmatch, equipos y objetivos) | Cuando acaba su efecto, más 30 s el humo y la cegadora y 40 s la cámara. Si la rompen, cuenta desde entonces |
+| Último en pie | En la siguiente ronda |
+| Zombies | En la siguiente oleada |
 
-El segundo hueco va vacío hasta que llegue otro. Cada modo decide qué aparatos tiene.
+La espera es del hueco: no la saltan morir, cambiar de aparato ni salir y volver. Bajo el icono se lee cuándo vuelve. Lo saben su dueño y sus compañeros, nunca un rival.
+
+Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+
+| Aparato | Qué hace |
+|---|---|
+| **Humo** | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| **Cegadora** | Cae y estalla medio segundo después. A quien la tuviera delante a menos de 350 px y sin nada en medio, le deja ver solo a 170 px durante 1,2 segundos. Se evita dándole la espalda o cubriéndose |
+| **Cámara** | Ve 320 px a la redonda durante 40 segundos, y lo que ve lo sabe todo el equipo. No atraviesa paredes ni humo, pita a los rivales cercanos y se rompe de un disparo. Una por jugador; se puede poner en la preparación ([D7](./decisions.md)) |
+
+**Entre ellos**:
+
+- El humo tapa lo que ve una cámara.
+- La cegadora apaga 5 s las cámaras a menos de 350 px y sin nada en medio, también las propias. No ciega a los compañeros de quien la lanza; a él, sí.
+- Un cegado no ve nada por sus cámaras ni por sus compañeros.
+- Si la cegadora cae dentro de una nube, la deshace y no ciega ni apaga nada. Así el humo también tiene quien le gane.
 
 **Bidones**: cuatro fijos en Almacén y en Mercado, que vuelven en cada ronda. Cubren de las balas, pero dejan ver. Con 40 de daño explotan: hasta 110 en 170 px, también a quien disparó, y hacen estallar a otros. Una pared protege.
 
@@ -417,10 +434,10 @@ Los clásicos, con dos equipos que comparten lo que ven y ajustes en la sala. La
 | Modo | Reglas |
 |---|---|
 | **Capturar la bandera** | Llevar la bandera rival a la base propia, con la tuya en casa. Gana quien haga 3. Al caer se queda en el suelo; un compañero la devuelve tocándola, o vuelve sola a los 20 s. Se aparece en la mitad propia |
-| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 100 |
+| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 200 |
 | **Baja confirmada** | Quien cae deja una placa 30 s. Si la coge un rival, punto; si la coge un compañero, se anula. Gana quien llegue a 20 |
 
-**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve.
+**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve. Salvo que la lleve más de 30 s seguidos: entonces, cada 5 s, los rivales ven en qué casilla de 256 px anda. Esconderse con ella no puede salir gratis.
 
 ### 7.1 Duelo por equipos
 

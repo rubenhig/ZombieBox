@@ -20,6 +20,9 @@ public class Smoke
     public int PopTick;
     /// <summary>Cliente: el hueco del que ha salido, si aún no lo ha confirmado el servidor.</summary>
     public int Slot;
+    public const int Never = int.MaxValue;
+    /// <summary>El tick en que una cegadora empieza a deshacerla antes de tiempo.</summary>
+    public int ClearedTick = Never;
     /// <summary>Servidor: quién sabe que existe.</summary>
     public readonly HashSet<int> KnownBy = new();
     /// <summary>Servidor: le ha tapado la vista a alguien.</summary>
@@ -28,7 +31,9 @@ public class Smoke
     public bool HasPopped;
 
     /// <summary>Lo que mide la nube en un tick. Es lo que tapa y también lo que se dibuja.</summary>
-    public float RadiusAt(float tick) => RadiusAfter(tick - PopTick);
+    public float RadiusAt(float tick) => Mathf.Min(RadiusAfter(tick - PopTick), tick < ClearedTick ? Radius : RadiusAfter(ClearedAge(tick)));
+    /// <summary>La edad que aparenta desde que la deshace una cegadora.</summary>
+    private float ClearedAge(float tick) => tick < ClearedTick ? 0 : GrowTicks + FullTicks + tick - ClearedTick;
 
     /// <param name="age">Ticks desde que se abrió.</param>
     public static float RadiusAfter(float age)
@@ -40,20 +45,15 @@ public class Smoke
 
     /// <summary>De 0 a 1, cuánto lleva de crecer y de deshacerse. Para dibujarla.</summary>
     public float GrownAt(float tick) => Mathf.Clamp((tick - PopTick) / GrowTicks, 0, 1);
-    public float FadedAt(float tick) => Faded(tick - PopTick);
+    public float FadedAt(float tick) => Mathf.Max(Faded(tick - PopTick), Faded(ClearedAge(tick)));
     private static float Faded(float age) => Mathf.Clamp((age - GrowTicks - FullTicks) / VanishTicks, 0, 1);
 
     /// <summary>Es de una ronda anterior. El último tick de una es el mismo en que empieza la siguiente, y lo de ese tick es de la vieja.</summary>
     public bool IsBefore(int roundStart) => PopTick - GadgetRules.FlightTicks <= roundStart;
-    public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks;
+    public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks || ClearedTick != Never && tick >= ClearedTick + VanishTicks;
 
     /// <summary>Dónde va la granada en un tick del vuelo.</summary>
     public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));
-    /// <summary>Lo que ve caer quien no sabe de dónde sale, y desde qué distancia.</summary>
-    public const int FallTicks = 12;
-    private const float FallDistance = 150;
-    /// <summary>El final de un vuelo de mentira: misma dirección, pero lo mismo de largo venga de donde venga.</summary>
-    public Vector2 Falling(float tick) => (Position + (From - Position).Normalized() * FallDistance * Mathf.Clamp((PopTick - tick) / FallTicks, 0, 1)).Round();
     /// <summary>De 0 a 1, cuánto lleva de vuelo.</summary>
     public float ProgressAt(float tick) => Mathf.Clamp((tick - StartTick) / Mathf.Max(1, PopTick - StartTick), 0, 1);
 
