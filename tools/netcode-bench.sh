@@ -28,6 +28,11 @@ for rtt in ${RTTS:-50 100 150}; do
   cat "$logs/$rtt"-c* | sed -nE 's/^RESULT.* seenHits=([0-9]+) confirmed=([0-9]+).*/\1 \2/p' \
     | awk -v rtt="$rtt" '{a+=$1; b+=$2} END {printf "  %s ms: %d de %d (%.1f%%)\n", rtt, b, a, a ? 100*b/a : 0}'
 done
+echo "Balas ajenas, en la pantalla de quien las recibe:"
+for rtt in ${RTTS:-50 100 150}; do
+  cat "$logs/$rtt"-c* | sed -nE 's/^RESULT.* inHits=([0-9]+) inCrossed=([0-9]+) inUntouched=([0-9]+).*/\1 \2 \3/p' \
+    | awk -v rtt="$rtt" '{a+=$1; b+=$2; c+=$3} END {printf "  %s ms: %d dan; %d lo cruzan sin dar; %d dan sin tocarlo\n", rtt, a, b, c}'
+done
 # El error excluido es de Godot al replicar a un cliente que acaba de irse. No tiene efecto.
 if for f in "$logs"/*; do sed '/^PROBE measure: OK/q' "$f"; done | grep -E '^(ERROR|SCRIPT ERROR)|Exception|FAIL' | grep -v 'Unable to send packet on channel 0, max channels: 0'; then failed=1; fi
 exit $failed

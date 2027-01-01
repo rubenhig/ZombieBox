@@ -48,6 +48,17 @@ El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150
 | 100 ms | 16,1 ticks (268 ms) | 13,3 ticks (222 ms) |
 | 100 ms, jitter de 15 ms y 5 % de pérdida | 16,1 ticks (268 ms) | 14,1 ticks (235 ms) |
 
+**Las balas que vienen hacia ti se dibujan en tu instante** ([#134](https://github.com/rubenhig/ZombieBox/issues/134)): tu personaje va adelantado por la predicción y el disparo ajeno llega con retraso. Dibujado tal como llega, cruza por donde para el servidor aún no estabas. Ahora la bala sale a cuatro veces su velocidad hasta alcanzar tu tick más el rebobinado de quien dispara. Tu juego hace la misma cuenta que el servidor para saber si te da; el daño lo sigue diciendo él. Por cada 100 impactos recibidos, medido con `tools/netcode-bench.sh` (50 s, mapa abierto):
+
+| Quién dispara | Te cruzan sin dar: antes | Ahora | Te dan sin tocarte: antes | Ahora |
+|---|---|---|---|---|
+| Bots del servidor, 36 ms | 28 | 1-5 | 83 | 2 |
+| Jugadores, 35 ms | 39 | 10 | 87 | 0 |
+| Jugadores, 70 ms | 28 | 24 | 87 | 0 |
+| Jugadores, 100 ms | 32 | 19 | 85 | 0 |
+
+Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu instante. Dibujarla de golpe en su sitio no lo mejora.
+
 **Descartado**: leer la red justo antes de simular cada tick. Ahorraría algo más, pero crea personajes en mitad de la física y Godot da errores.
 
 **Sin resolver**: anular los impactos a quien ya está a cubierto de la bala. En 359 impactos entre bots no hubo ninguno, así que no hay datos para decidirlo; se mira en los playtests (`covered` en las medidas).
