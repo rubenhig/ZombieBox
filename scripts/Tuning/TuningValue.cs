@@ -20,10 +20,10 @@ public record TuningValue(string Key, string Group, string Label, float Min, flo
             WeaponData w = weapons[i];
             void Add(string key, string label, float min, float max, float step, Func<float> get, Action<float> set) =>
                 all.Add(new TuningValue($"weapon{i}.{key}", w.DisplayName, label, min, max, step, get, set));
-            Add("damage", "Daño", 1, 100, 1, () => w.Damage, v => w.Damage = (int)v);
+            Add("damage", "Daño", 1, 200, 1, () => w.Damage, v => w.Damage = (int)v);
             if (w.Pellets > 1) Add("pellets", "Proyectiles", 1, 16, 1, () => w.Pellets, v => w.Pellets = (int)v);
-            Add("rate", "Disparos por segundo", 1, 15, 0.5f, () => w.ShotsPerSecond, v => w.ShotsPerSecond = v);
-            Add("bullet", "Velocidad de bala", 300, 2400, 50, () => w.BulletSpeed, v => w.BulletSpeed = v);
+            Add("rate", "Disparos por segundo", 0.5f, 15, 0.1f, () => w.ShotsPerSecond, v => w.ShotsPerSecond = v);
+            Add("bullet", "Velocidad de bala", 300, 2400, 10, () => w.BulletSpeed, v => w.BulletSpeed = v);
             Add("spread", "Dispersión quieto (°)", 0, 20, 0.5f, () => w.SpreadDegrees, v => w.SpreadDegrees = v);
             Add("moving", "Dispersión extra andando (°)", 0, 25, 0.5f, () => w.MovingSpreadDegrees, v => w.MovingSpreadDegrees = v);
             if (w.FiringSpeedShare < 1) Add("pace", "Velocidad al disparar (parte)", 0.1f, 0.95f, 0.05f, () => w.FiringSpeedShare, v => w.FiringSpeedShare = v);
