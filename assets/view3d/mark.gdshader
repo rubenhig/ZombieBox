@@ -22,7 +22,7 @@ varying vec3 place;
 void vertex() { place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
-	if (on_walls && to_wall(place.xz * PX) > 0.0) discard;
+	if (on_walls && to_wall(place.xz * PX) > 0.0 || outside(place.xz * PX)) discard;
 	vec2 p = (UV - 0.5) * sheet;
 	float far = length(p), d, deep = size.x;
 	if (shape == 0) d = far - size.x;

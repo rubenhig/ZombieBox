@@ -10,7 +10,8 @@ public partial class Gadgets3D : Node3D
     public View3D View { get; set; }
     private SessionSystem Session => View.Session;
 
-    private Marks3D _marks;
+    // Cada uso, las suyas: una marca que pasa de una cosa a otra sale un frame con la medida anterior.
+    private Marks3D _marks, _landings;
     private Batch3D _clouds, _cloudTops, _dashes, _grenades, _shadows, _trail;
     private Batch3D[] _batches;
     private ShaderMaterial[] _smoke;
@@ -21,6 +22,7 @@ public partial class Gadgets3D : Node3D
     {
         ProcessPriority = 13;
         AddChild(_marks = new Marks3D { Name = "Marks", View = View });
+        AddChild(_landings = new Marks3D { Name = "Landings", View = View });
         Batch3D Batch(Mesh mesh, string shader, int capacity, int order)
         {
             ShaderMaterial material = View.Material(shader);
@@ -70,6 +72,7 @@ public partial class Gadgets3D : Node3D
         foreach (ShaderMaterial m in _smoke) m.SetShaderParameter("clock", _clock);
         foreach (Batch3D batch in _batches) batch.Begin();
         _marks.Begin((float)delta);
+        _landings.Begin((float)delta);
         if (_warming > 0 && Session.Level != null)
         {
             // Todo una vez bajo el suelo: así el primer humo no da un tirón (ver Warmup).
@@ -86,6 +89,7 @@ public partial class Gadgets3D : Node3D
         foreach (FlightView f in Session.Gadgets.Flights) DrawFlight(f);
         if (Session.Gadgets.Aiming() is { } aim) DrawAim(aim);
         _marks.End();
+        _landings.End();
         foreach (Batch3D batch in _batches) batch.End();
     }
 
@@ -116,7 +120,7 @@ public partial class Gadgets3D : Node3D
             _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Arc(f.From, f.To, back), new Color(1.6f, 1.5f, 1.35f, 0.75f * (1 - i / 10f)));
         }
         // Dónde va a caer y cuánto falta: el relleno llega al borde justo al abrirse.
-        _marks.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Smoke.Radius, new Color(Band, 0.7f + 0.3f * f.Progress), Fill: 0.24f, Edge: 4, Dashes: 18, Progress: f.Progress));
+        _landings.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Smoke.Radius, new Color(Band, 0.7f + 0.3f * f.Progress), Fill: 0.24f, Edge: 4, Dashes: 18, Progress: f.Progress));
     }
 
     private void Dash(Vector3 at, Vector3 along, float length, float wide, Color color)
@@ -125,13 +129,21 @@ public partial class Gadgets3D : Node3D
         _dashes.Add(new Basis(along * length / Space3D.PixelsPerUnit, up, side * wide / Space3D.PixelsPerUnit), at, color, length / wide);
     }
 
+    /// <summary>Una cruz de cara a la cámara.</summary>
+    private void Cross(Vector3 at, Color color)
+    {
+        Basis facing = View.Camera.GlobalBasis;
+        foreach (int side in new[] { -1, 1 }) Dash(at, (facing.X + facing.Y * side).Normalized(), 38, 11, color);
+    }
+
     private void DrawAim(AimView aim)
     {
         Color color = !aim.Ready ? NotYet : aim.Blocked ? Short : Ready;
-        _marks.Show(new Mark(MarkShape.Circle, aim.From, Vector2.One * aim.Reach, new Color(color, 0.5f), Fill: 0.05f, Edge: 2.5f));
+        _marks.Show(new Mark(MarkShape.Circle, aim.From, Vector2.One * aim.Reach, new Color(aim.Ready ? Ready : NotYet, 0.5f), Fill: 0.05f, Edge: 2.5f));
         _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * aim.Radius, color, Fill: 0.26f, Edge: 4.5f, Hatched: !aim.Ready));
         _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * 9, color, Fill: 1, Edge: 9));
-        // Una pared lo acorta: se ve adónde se quería y dónde se queda.
+        // Una pared lo acorta: una cruz donde choca y, más allá, adónde se quería.
+        if (aim.Blocked) Cross(Space3D.At(aim.To + (aim.Wanted - aim.To).Normalized() * 18, 24), color);
         if (aim.Ready && aim.Blocked) _marks.Show(new Mark(MarkShape.Circle, aim.Wanted, Vector2.One * 22, new Color(color, 0.75f), Fill: 0, Edge: 3.5f, Dashes: 6));
 
         float length = aim.From.DistanceTo(aim.To);
