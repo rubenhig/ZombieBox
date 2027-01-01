@@ -121,6 +121,8 @@ namespace ZombieBox.Netcode
         private readonly Cushion _viewCushion = new(0, 1);
         /// <summary>Lo que le queda a cada uno, según el servidor. De los rivales no se sabe.</summary>
         private readonly Dictionary<int, GadgetSlots> _gadgets = new();
+        /// <summary>Cliente: de quién ha contado algo el servidor. Nunca debe haber un rival.</summary>
+        public IEnumerable<int> KnownGadgets => _gadgets.Keys;
         private long _bytesInStart, _bytesOutStart;
 
         public void Configure(Node players, Node enemies, GameStateManager gameState, ProjectileSystem projectiles)

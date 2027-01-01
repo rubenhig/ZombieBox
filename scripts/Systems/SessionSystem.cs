@@ -141,6 +141,7 @@ public partial class SessionSystem : Node
         {
             Name = "Enemies", Container = enemies, CurrentTick = () => Netcode.Tick, Playing = () => _gameState.CurrentState == global::GameState.Playing,
             Targets = () => Mode.Targets,
+            CanSee = (from, to) => Mode is ZombiesMode { Event.Lures: not null } || Netcode.Sight.Smokes.IsClear(Netcode.Tick, from, to),
             Bite = (enemy, victim) =>
             {
                 victim.TakeDamage(new DamageInfo(enemy.Kind.Damage, null, enemy.Position));
@@ -164,7 +165,11 @@ public partial class SessionSystem : Node
         Netcode.Spectated = dead => Mode.Spectated(dead);
         Netcode.NoiseHeard += (position, sound) => Sound.PlayAt(sound, position, hidden: true);
         if (NetworkUtils.IsServer()) _projectiles.WallHit += (body, weapon, shooter) => { if (Mode.AllowsDamage) Barrels.Damage(body, weapon.Damage, Netcode.Tick, shooter); };
-        Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
+        Netcode.ShotFired += player =>
+        {
+            Log.Shot(player, Netcode.Tick);
+            Enemies.HearShot(player);
+        };
         Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
         AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
 
@@ -628,8 +633,10 @@ public partial class SessionSystem : Node
     /// <summary>Servidor: apunta los humos que han tapado de verdad a alguien, para el resumen de la partida.</summary>
     private void NoteSmokes()
     {
-        if (Gadgets.Smokes.All(s => s.HasCut) || Netcode.Tick % 6 != 0) return;
+        if (Netcode.Tick % 6 != 0) return;
         List<Player> alive = Players.Where(p => p.IsAlive).ToList();
+        Log.Look(Gadgets.Smokes.Count(s => s.RadiusAt(Netcode.Tick) > 0), alive.Count, alive.Count(p => Gadgets.Smokes.Any(s => s.Position.DistanceTo(p.Position) < s.RadiusAt(Netcode.Tick))));
+        if (Gadgets.Smokes.All(s => s.HasCut)) return;
         foreach (Player a in alive)
             foreach (Player b in alive)
                 if (a != b && !a.IsMate(b) && a.Position.DistanceTo(b.Position) >= SmokeField.Near && Gaze.Clarity(a.Position, a.Rotation, b.Position, Mode.SightOf(a)) > 0

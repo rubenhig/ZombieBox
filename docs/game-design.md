@@ -197,9 +197,19 @@ Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo.
 
 ### 5.5 Aparatos
 
-Se llevan en dos huecos, como las armas, y se reponen en cada ronda. Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+Se llevan en dos huecos, como las armas, en todos los modos. Cuándo vuelve uno gastado:
 
-| Aparato | Por ronda | Qué hace |
+| Modo | Vuelve |
+|---|---|
+| Con reaparición (Deathmatch, equipos y objetivos) | 30 s después de que acabe su efecto. Cada aparato tiene su tiempo |
+| Último en pie | En la siguiente ronda |
+| Zombies | En la siguiente oleada |
+
+La espera es del hueco: no la saltan morir, cambiar de aparato ni salir y volver. Bajo el icono se lee cuándo vuelve. Lo saben su dueño y sus compañeros, nunca un rival.
+
+Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+
+| Aparato | Usos | Qué hace |
 |---|---|---|
 | **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
 
@@ -417,10 +427,10 @@ Los clásicos, con dos equipos que comparten lo que ven y ajustes en la sala. La
 | Modo | Reglas |
 |---|---|
 | **Capturar la bandera** | Llevar la bandera rival a la base propia, con la tuya en casa. Gana quien haga 3. Al caer se queda en el suelo; un compañero la devuelve tocándola, o vuelve sola a los 20 s. Se aparece en la mitad propia |
-| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 100 |
+| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 200 |
 | **Baja confirmada** | Quien cae deja una placa 30 s. Si la coge un rival, punto; si la coge un compañero, se anula. Gana quien llegue a 20 |
 
-**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve.
+**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve. Salvo que la lleve más de 30 s seguidos: entonces, cada 5 s, los rivales ven en qué casilla de 256 px anda. Esconderse con ella no puede salir gratis.
 
 ### 7.1 Duelo por equipos
 
