@@ -393,13 +393,35 @@ public partial class IntegrationProbe : Node
         Player A(int team) => Session.Players.First(p => p.Team == team);
         Player mate = Session.Players.First(p => p.IsMate(A(1)));
         Check("solo se daña al rival", !Session.Mode.CanHit(A(1).PeerId, mate) && Session.Mode.CanHit(A(1).PeerId, A(2)));
+        if (LaunchOptions.Gadgets > 0) await ClearASmoke();
         await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
         PrintFlashes();
-        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan y deshacen humo", Session.Gadgets.Flashes.BlindedCount > 5 && Session.Gadgets.Flashes.SmokesCleared > 0);
+        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 5);
         await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    /// <summary>Que una cegadora caiga en un humo es cuestión de suerte: aquí se lanza adrede desde quien tenga uno a tiro.</summary>
+    private async Task ClearASmoke()
+    {
+        int next = 0;
+        await Until("una cegadora deshace un humo", () =>
+        {
+            int tick = Session.Netcode.Tick;
+            if (Session.Gadgets.Flashes.SmokesCleared > 0) return true;
+            if (tick < next) return false;
+            foreach (Smoke s in Session.Gadgets.Smokes.Where(s => s.RadiusAt(tick) == Smoke.Radius && s.PopTick + 300 > tick))
+            {
+                if (Session.Players.FirstOrDefault(p => p.IsAlive && p.Position.DistanceTo(s.Position) < 400 && Session.Level.Visibility.LineOfSight(p.Position, s.Position)) is not { } thrower) continue;
+                Vector2 to = s.Position - thrower.Position;
+                Session.Gadgets.Flashes.Throw(thrower, to.Angle(), to.Length(), tick);
+                next = tick + 120;
+                break;
+            }
+            return false;
+        });
     }
 
     private async Task TeamClient()
