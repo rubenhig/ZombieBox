@@ -221,10 +221,24 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 | Entonces, ¿quien sale del humo aparece tarde? | No: se ve todo en el mismo tick, también el humo. Solo se adelanta a quien mira, lo que él ya lleva andado en su pantalla: como mucho 48 px, con el retraso que mide el servidor y solo si de verdad ha avanzado |
 | ¿Y si chocan dentro? | A 80 px ya se conocen, así que el choque se predice como siempre |
 | ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde. El aviso llega cuando la bala ya habría acabado su recorrido: lo que tarda en dar diría a qué distancia está |
-| ¿Delatan los disparos? | La bala se ve al salir del humo, y por tanto en qué línea está quien dispara. No se envía ni quién es ni cuánto llevaba volando, que daría el sitio exacto |
+| ¿Delatan los disparos? | Sí, desde dónde. La bala se ve al salir del humo, y con ella la línea en la que está quien dispara. Aceptado. Qué se puede sacar y qué no, [más abajo](#lo-que-delata-un-disparo) |
 | ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve |
 | ¿Y la vida de un rival? | Solo la recibe quien lo ve. Los demás saben si está vivo |
 
-**Por qué has muerto**: el servidor añade la causa cuando no era evidente (a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima.
+**Por qué has muerto**: el servidor añade la causa cuando no era evidente (a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima. Cuenta el humo que había en la pantalla de quien disparó al dar la bala, entre el sitio desde el que disparó y donde veía a la víctima.
+
+### Lo que delata un disparo
+
+Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala llega a verse. Si no se ve, solo llega el ruido, situado en una casilla de 256 px.
+
+| Quién mira | Qué puede sacar |
+|---|---|
+| Cualquiera, jugando | La línea de cada bala. Dos balas distintas desde el mismo sitio, o dos perdigones de un solo escopetazo, se cruzan donde está quien dispara |
+| Un programa modificado | **El punto exacto desde el que se disparó, con una sola bala**: por lo que le queda de vuelo, o por el tiempo entre oír el disparo y verla |
+| Nadie | Dónde está después si se mueve, ni nada de quien no dispara |
+
+- **Por qué se acepta**: quien juega limpio ya puede cruzar las líneas. Esconder lo que le queda a la bala no lo evitaba y la dibujaba hasta 200 px más lejos que de verdad, atravesando o parándose en gente a la que no daba.
+- **Quién dispara no se envía.** Va redondeado a 3 ticks (50 ms) el retraso con el que veía, que hace falta para dibujar la bala en tu instante. Con conexiones muy distintas, un programa modificado aún podría suponer quién es.
+- **Si la bala da a alguien a quien no ves, en tu pantalla sigue**: pararla diría dónde está esa persona.
 
 **Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes.
