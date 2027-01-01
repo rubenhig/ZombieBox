@@ -49,7 +49,7 @@ public class Film
             await Frame();
             double at = Now() - start;
             took.Add(Now() - last);
-            if (Now() - last > 0.03) hitches.Add($"{(Now() - last) * 1000:0} a los {at:0.0} s [gc {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} pausa {GC.GetTotalPauseDuration().TotalMilliseconds:0} mem {GC.GetTotalAllocatedBytes() / 1000000}]");
+            if (Now() - last > 0.03) hitches.Add($"{(Now() - last) * 1000:0} a los {at:0.0} s");
             last = Now();
             enemies = Math.Max(enemies, Session.Enemies.All.Count());
             seen = Math.Max(seen, Session.Enemies.All.Count(e => e.Visible) + Session.Players.Count(p => p.Visible && p.IsAlive));

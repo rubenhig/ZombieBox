@@ -2,7 +2,7 @@
 """Aligera un personaje GLB: deja solo las animaciones y mallas que se usan.
 
 Los de KayKit traen 75 animaciones cada uno (unos 4 MB). Uso:
-  tools/slim_glb.py entrada.glb salida.glb [--animations A,B,...] [--drop MallaA,MallaB]
+  tools/slim_glb.py entrada.glb salida.glb [--animations A,B,...] [--drop MallaA,MallaB] [--bare]
 Sin --animations se quedan sin ninguna: las toman de otro modelo con el mismo esqueleto.
 """
 import argparse, json, struct
@@ -25,6 +25,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("source"); parser.add_argument("target")
     parser.add_argument("--animations", default=""); parser.add_argument("--drop", default="")
+    parser.add_argument("--bare", action="store_true", help="sin texturas: se dan aparte")
     args = parser.parse_args()
     doc, blob = load(args.source)
     keep, drop = set(filter(None, args.animations.split(","))), set(filter(None, args.drop.split(",")))
@@ -35,6 +36,9 @@ def main():
     if not doc["animations"]: del doc["animations"]
     for node in doc["nodes"]:
         if node["name"] in drop: node.pop("mesh", None)
+    if args.bare:
+        for key in ("images", "textures", "samplers"): doc.pop(key, None)
+        for m in doc["materials"]: m["pbrMetallicRoughness"] = {k: v for k, v in m.get("pbrMetallicRoughness", {}).items() if not k.endswith("Texture")}
     # Las mallas que ya nadie usa, y los números de las que quedan.
     used = sorted({n["mesh"] for n in doc["nodes"] if "mesh" in n})
     doc["meshes"] = [doc["meshes"][i] for i in used]

@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// Cuánto se esmera la vista 3D. El 3D se dibuja como mucho a 1080 líneas, también en pantallas con
 /// muchas más: el texto va aparte y sale nítido. Si los frames llegan tarde, baja un punto. No vuelve
-/// a subir hasta otra partida, para no estar cambiando; y si bajar no arregla nada, lo deja como estaba.
+/// a subir hasta otra partida, para no estar cambiando; y si bajar del todo no arregla nada, lo deja como estaba.
 /// </summary>
 public partial class Quality : Node
 {
@@ -30,7 +30,7 @@ public partial class Quality : Node
     private static int _level; // dura lo que el juego abierto
     private static int _best; // por encima de aquí ya se ha visto que no llega
     private double _last, _since, _wait = Settle;
-    private int _frames, _late;
+    private int _frames, _late, _from;
     private float _before = -1;
     private bool _useless, _everLate;
 
@@ -38,8 +38,15 @@ public partial class Quality : Node
 
     public override void _Ready()
     {
-        if (!Automatic) _level = Mathf.Clamp(LaunchOptions.Quality ?? PlayerSettings.Quality, 0, All.Length - 1);
         GetTree().Root.SizeChanged += Apply;
+        Choose();
+    }
+
+    /// <summary>La que diga el jugador. Si es automática, sigue donde estaba.</summary>
+    public void Choose()
+    {
+        if (!Automatic) _level = Mathf.Clamp(LaunchOptions.Quality ?? PlayerSettings.Quality, 0, All.Length - 1);
+        (_useless, _before, _wait) = (false, -1, Settle);
         Apply();
     }
 
@@ -66,7 +73,7 @@ public partial class Quality : Node
         double now = Time.GetTicksUsec() / 1e6, took = now - _last;
         _last = now;
         // Ni los parones (una carga, la ventana tapada) ni los primeros segundos dicen nada.
-        if (took > 0.5 || !GetWindow().HasFocus() || View3D.Current != View) { _wait = Settle; return; }
+        if (took > 0.5 || !LaunchOptions.Offscreen && !GetWindow().HasFocus() || View3D.Current != View) { _wait = Settle; return; }
         if ((_wait -= took) > 0) { (_since, _frames, _late) = (0, 0, 0); return; }
         _frames++;
         if (took > LateSeconds) _late++;
@@ -76,24 +83,29 @@ public partial class Quality : Node
         if (Automatic && LaunchOptions.Probe == null) Decide();
     }
 
+    /// <summary>
+    /// Baja de uno en uno mientras lleguen tarde: la gráfica puede no notar nada hasta el último. Si ni el
+    /// más bajo lo mejora, no era cosa del dibujo: se devuelve lo quitado y no se toca más en esta partida.
+    /// </summary>
     private void Decide()
     {
-        if (_before >= 0 && Late > _before * Helped)
-        {
-            // No era cosa del dibujo: se devuelve lo quitado y no se toca más en esta partida.
-            (_level, _useless, _before) = (_level - 1, true, -1);
-            GD.Print("Quality: bajar no ayuda");
-            Apply();
-            return;
-        }
-        _before = -1;
-        if (Late <= TooMany) return;
+        if (Late <= TooMany) { _before = -1; return; }
         _everLate = true;
-        if (_useless || _level == All.Length - 1) return;
-        _before = Late;
-        _best = ++_level;
+        if (_useless) return;
+        if (_level < All.Length - 1)
+        {
+            if (_before < 0) (_before, _from) = (Late, _level);
+            _level++;
+            GD.Print($"Quality: {Late:P0} de frames tarde, baja a {Current.Name}");
+        }
+        else if (_before >= 0 && Late > _before * Helped)
+        {
+            (_level, _useless, _before) = (_from, true, -1);
+            GD.Print($"Quality: bajar no ayuda, vuelve a {Current.Name}");
+        }
+        else return;
+        _best = _level;
         _wait = Settle;
-        GD.Print($"Quality: {Late:P0} de frames tarde, baja a {Current.Name}");
         Apply();
     }
 }

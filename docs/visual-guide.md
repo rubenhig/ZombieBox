@@ -27,13 +27,22 @@ Para el MVP. El estilo definitivo se decide en M9. Para ver el resultado: `tools
 | Retratos grandes | Los mismos personajes, sacados de su versión vectorial | CC0 |
 | Sonidos | Generados con `tools/make_sounds.py` | Propios |
 | Efectos, mirilla e interfaz | Dibujados por código | Propios |
-| Personajes de la vista 3D | [KayKit Adventurers y Skeletons, de Kay Lousberg](https://kaylousberg.com) (`assets/models/characters/`, aligerados con `tools/slim_glb.py`) | CC0 |
+| Personajes de la vista 3D | Modelos y colores propios, hechos con Blender. Esqueleto y animaciones de [KayKit Adventurers y Skeletons, de Kay Lousberg](https://kaylousberg.com) (`assets/models/characters/`, aligerados con `tools/slim_glb.py`) | Propios y CC0 |
+| Texturas de suelo y pared de la vista 3D | [ambientCG](https://ambientcg.com) (`assets/textures/surfaces/`) | CC0 |
 
-## Vista 3D (prueba)
+## Vista 3D
 
-Con `--view3d` el cliente dibuja la misma partida en 3D: `PLAY_ARGS="--view3d" tools/play.sh 0 7`. F3 pasa de 3D a 2D sin dejar de jugar. Imágenes y vídeo con bots: `tools/view3d.sh carpeta`.
+Las versiones exportadas empiezan en 3D; desde el código, con `--view3d`: `PLAY_ARGS="--view3d" tools/play.sh 0 7`. F3 pasa de 3D a 2D sin dejar de jugar. Imágenes y vídeo con bots: `tools/view3d.sh carpeta`.
 
-- **Solo dibujo** (`scripts/View3D/`): lee el estado 2D. Reglas, física, red y servidor no cambian.
-- **No enseña nada nuevo**: la niebla es la misma de 2D, proyectada, y nadie se dibuja fuera de lo que cabría en la pantalla 2D.
+- **Solo dibujo** (`scripts/View3D/`): lee el estado 2D. Reglas, física, red y servidor no cambian. En un servidor no se crea.
+- **La vista es luz**: lo que se ve está iluminado, como si la mirada fuera la lámpara. Lo que no, es el mismo sitio más apagado y algo más frío, nunca negro. La luz cae con la distancia, pero a los personajes no los apaga: un rival visible al fondo se ve bien.
+- **No enseña nada nuevo**: la sombra es la niebla de 2D, proyectada, y nadie se dibuja, ni da sombra ni luz, fuera de lo que cabría en la pantalla 2D.
 - **Apuntar**: las balas se dibujan a la altura del arma y el ratón se busca en ese mismo plano. La bala pasa por la mirilla.
-- **Personajes**: qué modelo lleva cada aspecto está solo en `CharacterModels.cs`. Vale cualquiera con el esqueleto de KayKit.
+- **Personajes**: qué modelo y qué colores lleva cada aspecto están solo en `CharacterModels.cs`. Vale cualquiera con el esqueleto de KayKit y los mismos nombres de animación.
+
+### Rendimiento
+
+- **Calidad** (`Quality.cs`): cuatro niveles, de alta a mínima. El 3D se dibuja como mucho a 1080 líneas aunque la pantalla tenga más; el texto va aparte y sale nítido. Si muchos frames llegan tarde, baja sola; si bajar del todo no ayuda, la devuelve. En Ajustes se puede dejar fija.
+- **F4** enseña los fps, el frame más lento del último segundo, lo que tarda la gráfica, el ping y la calidad en uso.
+- **Nada de basura en cada frame**: el recolector de C# para el juego unos 20 ms. Hay que guardar los `StringName` y `NodePath`, y no llamar a `Session.Players`, `Viewed` o `Enemies.All` por cada personaje. `PICTURES=0 tools/view3d.sh carpeta` dice cuánta se crea y los tirones.
+- **Primera vez** (`Warmup.cs`): al cargar un mapa se dibuja de todo bajo el suelo, para que la gráfica no compile a mitad de un tiroteo.
