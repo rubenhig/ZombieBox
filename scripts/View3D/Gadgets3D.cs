@@ -150,10 +150,12 @@ public partial class Gadgets3D : Node3D
 
     private void DrawCloud(CloudView c, float depth = 0)
     {
-        bool within = View.Replay.On ? View.Replay.KillerAt.DistanceTo(c.Position) < c.Radius : Session.Viewed != null && Session.Fog.Eyes.DistanceTo(c.Position) < c.Radius;
+        // La niebla ya cuenta como dentro los 3 píxeles de fuera: si aquí no, la nube se oscurecería de golpe al cruzar el borde.
+        float away = View.Replay.On ? View.Replay.KillerAt.DistanceTo(c.Position) : Session.Viewed != null ? Session.Fog.Eyes.DistanceTo(c.Position) : float.MaxValue;
+        float within = 1 - Mathf.SmoothStep(c.Radius + 3, c.Radius + 10, away);
         // Un poco mayor que la regla, para que quepa su sombra en el suelo. El color le lleva los datos al sombreador.
         Basis size = Space3D.Flat(0, Vector3.One * c.Radius * 2.7f);
-        var data = new Color(c.Radius / 256, c.Grown, c.Faded, within ? 1 : 0);
+        var data = new Color(c.Radius / 256, c.Grown, c.Faded, within);
         _clouds.Add(size, Space3D.At(c.Position, 1.4f - depth), data, c.Seed);
         _cloudTops.Add(size, Space3D.At(c.Position, Space3D.WallHeight + 0.6f - depth), data, c.Seed);
     }

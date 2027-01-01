@@ -14,7 +14,7 @@ varying vec3 look; // del suelo a la cámara
 varying flat float r;
 varying flat float grown;
 varying flat float faded;
-varying flat float within; // 1: se mira desde dentro
+varying flat float within; // 1: se mira desde dentro; cambia poco a poco al cruzar el borde
 varying flat float seed;
 varying flat vec2 center;
 
@@ -77,7 +77,7 @@ void fragment() {
 
 	// Encima de una pared, la misma luz que le da a la nube por el lado de quien mira: si no, saldría partida en dos.
 	vec2 toward = view3d_eyes.xy - center;
-	float unlit = on_walls ? min(shade_above(at, false), shade(center + normalize(toward) * min(length(toward), r * 0.92))) : shade(at);
+	float unlit = on_walls ? min(shade_above(at, false), shade(center + toward / max(length(toward), 1.0) * min(length(toward), r * 0.92))) : shade(at);
 	unlit *= 1.0 - within;
 	color = color * (0.86 + lamps(at) * 0.22) * mix(vec3(1.0), cold_tone * 0.56, unlit);
 
