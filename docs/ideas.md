@@ -10,18 +10,15 @@ Piezas que sirven para los dos modos.
 
 | Idea | Prioridad |
 |---|---|
-| **Barricada**: tapa la vista y las balas, y se rompe a tiros. Una tecla enseña la silueta delante de ti, clic y se monta; se alinea sola | Núcleo |
-| **Señuelo**: imita pasos o disparos en otro sitio | Núcleo |
+| **Humo**: corta la vista, no las balas | Hecho |
+| **Barricada**, **señuelo** y **alarma** | Se hicieron y se quitaron en favor de los aparatos que se lanzan ([D7](./decisions.md)) |
 | **Zombis atraídos por el ruido** | Solo en el modo Zombies |
 | **Caminar en silencio**: más lento, pero no se te oye | Segunda tanda |
-| **Alarma**: suena si alguien pasa cerca | Hecha |
-| **Bidón explosivo**: cobertura hasta que alguien le dispara | Hecho |
+| **Bidón explosivo**: cobertura hasta que alguien le dispara | Hecho, fijo en algunos mapas |
 | **Puertas** que se abren, se atrancan y chirrían | Más adelante |
 | **Paredes finas** que se pueden reventar | Más adelante |
-| Humo, maniquí que parece un jugador, apagar las luces de una zona | Sin priorizar |
+| Maniquí que parece un jugador, apagar las luces de una zona | Sin priorizar |
 | La caja cambia: se mueven paredes entre rondas | Sin priorizar |
-
-Si hay varios objetos: barra de 3 huecos (teclas 1, 2 y 3) y el mismo gesto para todos.
 
 ## 2. Multijugador
 

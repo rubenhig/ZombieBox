@@ -21,9 +21,9 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 | Ratón y click | Apuntar y disparar |
 | R | Recargar |
 | E | Zombies: comprar, abrir puertas y reanimar (mantener) |
-| Q | Cambiar de arma |
+| 1, 2 o la rueda | Cambiar de arma |
 | Shift | Caminar sin hacer ruido |
-| 1 o 2, y clic | Colocar uno de tus dos objetos (en Último en pie) |
+| Q y F | Aparatos, en Último en pie: mantén para apuntar y suelta para lanzar. Clic derecho cancela |
 | Tab | Marcador |
 | Esc | Ajustes y salir |
 

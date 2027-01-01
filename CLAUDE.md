@@ -7,7 +7,7 @@ For documentation index, see **[docs/README.md](docs/README.md)**.
 
 ## Project Overview
 
-**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). Deathmatch and Last Standing (rounds, closing box, items, round cards) and team matches are playable; Zombies is being built.
+**ZombieBox** is an online top-down shooter with several game modes on a shared base, built with Godot 4.x (C#/.NET) and server-authoritative dedicated servers. Planned order: Deathmatch (2-8 players) first, then co-op Zombies (2-4). Deathmatch and Last Standing (rounds, closing box, gadgets, round cards) and team matches are playable; Zombies is being built.
 
 **Tech Stack:** Godot 4.x Mono, C# / .NET 8.0+, ENet (UDP), GdUnit4 for testing.
 
@@ -50,6 +50,9 @@ tools/screens.sh [folder]
 
 # Change the keys from the settings screen with simulated mouse and keyboard, play with them, and save pictures (~20 s)
 tools/keys.sh [folder]
+
+# Pictures of the smoke (aiming, flight, outside, inside) and of the keys notice (~20 s)
+tools/smoke.sh [folder]
 
 # Same as the bench, with two bots shoving each other (add --bot-push through EXTRA)
 EXTRA="--bot-push" tools/netcode-bench.sh
@@ -109,11 +112,14 @@ tools/integration.sh
 | scripts/Progress/ | Achievements, bullet trails and the local profile; the server decides who earns what |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls. `KeyMap.cs`: every key of the game, as data |
-| scripts/Core/VisibilityMap.cs | Line of sight: server filtering and client fog |
+| scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range and smoke. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |
+| scripts/Core/VisibilityMap.cs | Line of sight through walls |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
 | scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |
 | scripts/Core/Gaze.cs | Field of view: sharp ahead, fading at the sides, nothing behind (client and bots) |
+| scripts/Core/Gadgets.cs, Smoke.cs, scripts/Systems/GadgetSystem.cs | Gadgets: slots, throwing rules and smoke. Each mode lists its own in `GameMode.Gadgets` |
+| scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 
