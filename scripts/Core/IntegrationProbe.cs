@@ -59,6 +59,7 @@ public partial class IntegrationProbe : Node
                 case "online-mate": await OnlineMate(); break;
                 case "online-intruder": await OnlineIntruder(); break;
                 case "single": await SinglePlayer(); break;
+                case "practice": await Practice(); break;
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "z-measure": await MeasureWaves(); break;
@@ -384,7 +385,7 @@ public partial class IntegrationProbe : Node
         await Until("acaba la preparación", () =>
         {
             if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
-            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
+            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health || p.Health == 0 && p.Deaths == 0); // quien llega tarde espera caído
             return false;
         });
         Check("nadie ha disparado ni recibido daño antes", quiet);
@@ -1105,6 +1106,46 @@ public partial class IntegrationProbe : Node
         await Until("me muevo", () => Me.GlobalPosition.DistanceTo(start) > 100);
         await Until("disparo y mato", () => Me.Kills > 0);
         Check("gano puntos", Me.Points > 0);
+    }
+
+    /// <summary>Desde el menú: una práctica de cada modo. La primera, hasta el final y con revancha.</summary>
+    private async Task Practice()
+    {
+        await Until("veo el menú", () => Menu != null);
+        await ShotIfVisible("menu");
+        int matches = Profile.Get("matches");
+        var page = new PracticeScreen();
+        Menu.AddChild(page);
+        await ShotIfVisible("practica");
+        page.QueueFree();
+        bool first = true;
+        foreach (string mode in RoomSettings.Modes.Where(m => m != GameMode.Zombies))
+        {
+            GetNode<NetworkSystem>("/root/NetworkSystem").StartSinglePlayer(new RoomSettings { Mode = mode, Bots = first ? 7 : 3 });
+            await Until($"{mode}: juego con los bots", () => Me != null && State == GameState.Playing && Session.Setup.Mode == mode && Session.Players.Count() == (first ? 8 : 4));
+            Check($"{mode}: en uno de sus mapas ({Session.Setup.Map})", MapInfo.Versus.Any(m => m.Id == Session.Setup.Map));
+            var from = Session.Players.Where(p => p != Me).ToDictionary(p => p, p => p.GlobalPosition);
+            var moved = new System.Collections.Generic.HashSet<Player>();
+            await Until($"{mode}: los bots se mueven", () =>
+            {
+                foreach (var (bot, start) in from)
+                    if (bot.GlobalPosition.DistanceTo(start) > 60) moved.Add(bot);
+                return moved.Count > from.Count / 2; // en Dominio, alguno guarda su zona desde el principio
+            });
+            if (first)
+            {
+                await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
+                Session.RequestRestart();
+                await Until("hay revancha", () => State == GameState.Playing && Session.Players.Count() == 8);
+            }
+            else await ShotIfVisible(mode);
+            first = false;
+            GetNode<NetworkSystem>("/root/NetworkSystem").Leave();
+            await Until($"{mode}: vuelvo al menú", () => Menu != null && Session == null);
+        }
+        Check("no cuenta para las estadísticas", Profile.Get("matches") == matches);
+        GetNode<NetworkSystem>("/root/NetworkSystem").StartSinglePlayer();
+        await Until("y Zombies sigue siendo Zombies, yo solo", () => Me != null && State == GameState.Playing && Session.Setup.Mode == GameMode.Zombies && Session.Players.Count() == 1);
     }
 
     private async Task Until(string what, Func<bool> condition, double timeout = StepTimeout)

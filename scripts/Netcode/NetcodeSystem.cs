@@ -104,6 +104,7 @@ namespace ZombieBox.Netcode
         private readonly Dictionary<int, BotControls> _bots = new();
         private IEnumerable<int> Listeners => _queues.Keys.Concat(_bots.Keys);
 
+        public bool IsBot(int id) => _bots.ContainsKey(id);
         public void AddBot(int id, BotControls controls) => _bots[id] = controls;
         public void RemoveBot(int id)
         {

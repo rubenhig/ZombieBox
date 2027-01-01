@@ -173,32 +173,10 @@ public partial class RoomPage : Control
     private void ShowSettings(RoomSettings s, bool can)
     {
         Ui.Clear(_settings);
-        Ui.Title(_settings, "Modo", 20, Ui.Muted);
-        GridContainer modes = Grid(4);
-        foreach (string mode in RoomSettings.Modes)
-        {
-            VBoxContainer column = Pick(modes, 92, mode == s.Mode, can, () => Online.ChangeSettings(new { mode }));
-            column.AddChild(new ModeIcon(mode));
-            Ui.Label(column, GameMode.TitleOf(mode), 17, mode == s.Mode ? Ui.Accent : null, HorizontalAlignment.Center);
-        }
-        Ui.Label(_settings, s.Summary, 20, Ui.Text);
-
-        Ui.Title(_settings, "Mapa", 20, Ui.Muted);
-        GridContainer maps = Grid(4);
-        IEnumerable<string> all = s.Maps.Select(m => m.Id);
-        // Con un solo mapa no hay nada que sortear.
-        foreach (string map in s.Maps.Length > 1 ? all.Append("") : all)
-        {
-            bool chosen = map == s.Map || s.Maps.Length == 1;
-            VBoxContainer column = Pick(maps, 122, chosen, can, () => Online.ChangeSettings(new { map }));
-            var preview = new MapPreview { CustomMinimumSize = new Vector2(0, 76) };
-            column.AddChild(preview);
-            preview.Show(map);
-            Ui.Label(column, map == "" ? "Al azar" : MapInfo.Get(map).Title, 17, chosen ? Ui.Accent : null, HorizontalAlignment.Center);
-        }
+        Choices(_settings, s, RoomSettings.Modes, can, mode => Online.ChangeSettings(new { mode }), map => Online.ChangeSettings(new { map }));
 
         Ui.Spring(_settings);
-        GridContainer rest = Grid(2);
+        GridContainer rest = Grid(_settings, 2);
         rest.AddThemeConstantOverride("h_separation", 28);
         if (s.Mode != GameMode.Zombies) Setting(rest, s.Goal.Title, $"{s.Score}", can, step => new { score = s.Score + step * s.Goal.Step });
         if (s.Mode is not GameMode.Zombies and not GameMode.LastStanding) Setting(rest, "Tiempo", $"{s.Minutes} min", can, step => new { minutes = s.Minutes + step });
@@ -206,12 +184,40 @@ public partial class RoomPage : Control
         Setting(rest, "Entra", s.IsPublic ? "cualquiera" : "con código", can, _ => new { isPublic = !s.IsPublic });
     }
 
-    private GridContainer Grid(int columns)
+    /// <summary>Casillas para elegir modo y mapa. También las usa PracticeScreen.</summary>
+    public static void Choices(Node parent, RoomSettings s, IEnumerable<string> offered, bool can, Action<string> pickMode, Action<string> pickMap)
+    {
+        Ui.Title(parent, "Modo", 20, Ui.Muted);
+        GridContainer modes = Grid(parent, 4);
+        foreach (string mode in offered)
+        {
+            VBoxContainer column = Pick(modes, 92, mode == s.Mode, can, () => pickMode(mode));
+            column.AddChild(new ModeIcon(mode));
+            Ui.Label(column, GameMode.TitleOf(mode), 17, mode == s.Mode ? Ui.Accent : null, HorizontalAlignment.Center);
+        }
+        Ui.Label(parent, s.Summary, 20, Ui.Text);
+
+        Ui.Title(parent, "Mapa", 20, Ui.Muted);
+        GridContainer maps = Grid(parent, 4);
+        IEnumerable<string> all = s.Maps.Select(m => m.Id);
+        // Con un solo mapa no hay nada que sortear.
+        foreach (string map in s.Maps.Length > 1 ? all.Append("") : all)
+        {
+            bool chosen = map == s.Map || s.Maps.Length == 1;
+            VBoxContainer column = Pick(maps, 122, chosen, can, () => pickMap(map));
+            var preview = new MapPreview { CustomMinimumSize = new Vector2(0, 76) };
+            column.AddChild(preview);
+            preview.Show(map);
+            Ui.Label(column, map == "" ? "Al azar" : MapInfo.Get(map).Title, 17, chosen ? Ui.Accent : null, HorizontalAlignment.Center);
+        }
+    }
+
+    private static GridContainer Grid(Node parent, int columns)
     {
         var grid = new GridContainer { Columns = columns };
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
-        _settings.AddChild(grid);
+        parent.AddChild(grid);
         return grid;
     }
 

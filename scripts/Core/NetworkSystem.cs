@@ -48,8 +48,10 @@ public partial class NetworkSystem : Node
         Multiplayer.ServerDisconnected += () => ReturnToMenu("Se ha perdido la conexión con el servidor.");
     }
 
-    public void StartSinglePlayer()
+    /// <param name="practice">A qué se juega contra bots. Sin él, Zombies en solitario.</param>
+    public void StartSinglePlayer(RoomSettings practice = null)
     {
+        LaunchOptions.Override(practice?.Practice() ?? new());
         IsDedicatedServer = false;
         Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer();
         GetNode<Master>("/root/Master").LoadGame();
@@ -147,6 +149,7 @@ public partial class NetworkSystem : Node
     /// <summary>Cierra la conexión y vuelve al menú.</summary>
     public void Leave()
     {
+        LaunchOptions.Override(new());
         Multiplayer.MultiplayerPeer?.Close();
         Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer();
         GetNode<Master>("/root/Master").LoadMenu();
