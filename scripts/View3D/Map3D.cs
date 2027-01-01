@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 /// <summary>
 /// El mapa levantado en 3D a partir de las paredes del nivel. La luz de las lámparas y la
@@ -251,21 +252,24 @@ public partial class Map3D : Node3D
         int w = Mathf.CeilToInt(Area.Size.X / LightTexel), h = Mathf.CeilToInt(Area.Size.Y / LightTexel);
         var light = new float[w * h];
         Color color = _theme.Lamp;
-        foreach (var (at, way) in lamps)
+        // Desde varios puntos, para que la sombra tenga el borde suave.
+        var spots = lamps.Select(l => (l.At, Sources: new[] { -14f, -5f, 5f, 14f }.Select(s => l.At + l.Out * 10 + l.Out.Orthogonal() * s).ToArray())).ToArray();
+        // Son solo cuentas: una fila por núcleo.
+        Parallel.For(0, h, y =>
         {
-            // Desde varios puntos, para que la sombra tenga el borde suave.
-            Vector2[] sources = new[] { -14f, -5f, 5f, 14f }.Select(s => at + way * 10 + way.Orthogonal() * s).ToArray();
-            Vector2I low = ToTexel(at - Vector2.One * LampReach), high = ToTexel(at + Vector2.One * LampReach);
-            for (int y = Math.Max(0, low.Y); y <= Math.Min(h - 1, high.Y); y++)
-                for (int x = Math.Max(0, low.X); x <= Math.Min(w - 1, high.X); x++)
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 point = Area.Position + new Vector2(x + 0.5f, y + 0.5f) * LightTexel;
+                if (_walls.Walls.Any(r => r.HasPoint(point))) continue;
+                foreach (var (at, sources) in spots)
                 {
-                    Vector2 point = Area.Position + new Vector2(x + 0.5f, y + 0.5f) * LightTexel;
                     float far = point.DistanceTo(at);
-                    if (far >= LampReach || _walls.Walls.Any(r => r.HasPoint(point))) continue;
+                    if (far >= LampReach) continue;
                     float reach = 1 - far / LampReach, strength = reach * reach / (1 + far * far / (125f * 125f)) * 1.7f;
                     light[y * w + x] += strength * sources.Count(s => _walls.LineOfSight(s, point)) / sources.Length;
                 }
-        }
+            }
+        });
         var image = Image.CreateEmpty(w, h, false, Image.Format.Rgb8);
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -274,8 +278,6 @@ public partial class Map3D : Node3D
                 image.SetPixel(x, y, new Color(Math.Min(1, l * color.R), Math.Min(1, l * color.G), Math.Min(1, l * color.B)));
             }
         return ImageTexture.CreateFromImage(Spread(image, w, h));
-
-        Vector2I ToTexel(Vector2 p) => (Vector2I)((p - Area.Position) / LightTexel).Floor();
     }
 
     /// <summary>Lleva la luz un punto dentro de las paredes: al leerla junto al borde no se mezcla con lo negro de dentro.</summary>
@@ -302,7 +304,8 @@ public partial class Map3D : Node3D
     {
         int w = Mathf.CeilToInt(Area.Size.X / WallTexel), h = Mathf.CeilToInt(Area.Size.Y / WallTexel);
         var data = new byte[w * h];
-        for (int y = 0; y < h; y++)
+        Parallel.For(0, h, y =>
+        {
             for (int x = 0; x < w; x++)
             {
                 var point = new Vector2(x + 0.5f, y + 0.5f) * WallTexel;
@@ -320,6 +323,7 @@ public partial class Map3D : Node3D
                     }
                 data[y * w + x] = (byte)Math.Clamp(127.5f + (solid ? -best : best) * 255 / 128f, 0, 255);
             }
+        });
         return ImageTexture.CreateFromImage(Image.CreateFromData(w, h, false, Image.Format.R8, data));
     }
 }

@@ -6,7 +6,7 @@ using System.Linq;
 /// <summary>Los aparatos en 3D: la ayuda para apuntar, lo que va por el aire y el humo. Solo lee de GadgetSystem.</summary>
 public partial class Gadgets3D : Node3D
 {
-    private static readonly Color ReadyColor = new("fff1cf"), Short = new("ffa62b"), NotYet = new("ff5a48"), Band = new("e8e2d2");
+    private static readonly Color ReadyColor = new("fff1cf"), Short = new("ffa62b"), NotYet = new("ff5a48"), Off = new("9aa3ad"), Band = new("e8e2d2");
     private const int MaxClouds = 16, WarmFrames = 8;
     private const float ShadowHeight = 1.2f, DashGap = 30, HandHeight = 39;
 
@@ -17,6 +17,14 @@ public partial class Gadgets3D : Node3D
     private Marks3D _marks, _landings;
     private Batch3D _clouds, _cloudTops, _dashes, _grenades, _shadows, _trail;
     private Batch3D[] _batches;
+    private const int MaxCameras = 16;
+    private const float CameraScale = 1.9f, WreckSeconds = 5;
+    private Batch3D _flashes, _cameras, _lights;
+    private Reaches3D _reaches;
+    private readonly List<Mark3D> _feet = new();
+    private readonly List<(Vector2 At, float Age)> _wrecks = new();
+    private int _watching; // las que van en este frame
+    private float _fizz;
     private ShaderMaterial[] _smoke;
     private float _clock;
     private int _warming = WarmFrames;
@@ -52,7 +60,19 @@ public partial class Gadgets3D : Node3D
             m.SetShaderParameter("near", SmokeField.Near);
             m.SetShaderParameter("puffs", puffs);
         }
-        _batches = new[] { _clouds, _cloudTops, _dashes, _shadows, _trail, _grenades };
+        AddChild(_reaches = new Reaches3D { Name = "Reaches", View = View });
+        _flashes = Batch(Guns3D.Thrown(Gadget.Flash), "prop", 16, 0);
+        _cameras = Batch(Guns3D.Thrown(Gadget.Camera), "prop", MaxCameras, 0);
+        foreach (Batch3D thing in new[] { _flashes, _cameras })
+        {
+            thing.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+            ((ShaderMaterial)thing.MaterialOverride).SetShaderParameter("readable", 1);
+        }
+        _lights = Batch(sheet, "glow", 48, 21);
+        ((ShaderMaterial)_lights.MaterialOverride).SetShaderParameter("shape", 1);
+        _batches = new[] { _clouds, _cloudTops, _dashes, _shadows, _trail, _grenades, _flashes, _cameras, _lights };
+        Session.Cameras.Broke += Break;
+        Session.GameState.RoundStarted += _wrecks.Clear;
     }
 
     /// <summary>
@@ -105,6 +125,7 @@ public partial class Gadgets3D : Node3D
         foreach (Batch3D batch in _batches) batch.Begin();
         _marks.Begin((float)delta);
         _landings.Begin((float)delta);
+        _reaches.Begin((float)delta);
         if (_warming > 0 && Session.Level != null)
         {
             // Todo una vez bajo el suelo: así el primer humo no da un tirón (ver Warmup).
@@ -115,16 +136,21 @@ public partial class Gadgets3D : Node3D
             Dash(Space3D.At(at, -40), Vector3.Right, 20, 6, ReadyColor);
             _trail.Add(Basis.Identity, Space3D.At(at, -40), Band);
             _shadows.Add(Basis.Identity, Space3D.At(at, -40), Colors.Black);
-            _grenades.Add(Basis.Identity, Space3D.At(at, -40), Colors.White);
+            foreach (Batch3D thing in new[] { _grenades, _flashes, _cameras, _lights }) thing.Add(Basis.Identity, Space3D.At(at, -60), Colors.White);
         }
         IEnumerable<CloudView> clouds = View.Replay.On ? View.Replay.Clouds : Session.Gadgets.Clouds;
         foreach (CloudView c in clouds) DrawCloud(c);
         TellWalls(clouds);
+        _watching = 0;
         if (!View.Replay.On)
         {
             foreach (FlightView f in Session.Gadgets.Flights) DrawFlight(f);
+            DrawFlashes(Session.Gadgets.Flashes);
+            DrawCameras((float)delta);
             if (Session.Gadgets.Aiming() is { } aim) DrawAim(aim);
         }
+        for (int i = _watching; i < _feet.Count; i++) _feet[i].Visible = false;
+        _reaches.End();
         _marks.End();
         _landings.End();
         foreach (Batch3D batch in _batches) batch.End();
@@ -150,32 +176,132 @@ public partial class Gadgets3D : Node3D
 
     private void DrawCloud(CloudView c, float depth = 0)
     {
-        bool within = View.Replay.On ? View.Replay.KillerAt.DistanceTo(c.Position) < c.Radius : Session.Viewed != null && Session.Fog.Eyes.DistanceTo(c.Position) < c.Radius;
+        // La niebla ya cuenta como dentro los 3 píxeles de fuera: si aquí no, la nube se oscurecería de golpe al cruzar el borde.
+        float away = View.Replay.On ? View.Replay.KillerAt.DistanceTo(c.Position) : Session.Viewed != null ? Session.Fog.Eyes.DistanceTo(c.Position) : float.MaxValue;
+        float within = 1 - Mathf.SmoothStep(c.Radius + 3, c.Radius + 10, away);
         // Un poco mayor que la regla, para que quepa su sombra en el suelo. El color le lleva los datos al sombreador.
         Basis size = Space3D.Flat(0, Vector3.One * c.Radius * 2.7f);
-        var data = new Color(c.Radius / 256, c.Grown, c.Faded, within ? 1 : 0);
+        var data = new Color(c.Radius / 256, c.Grown, c.Faded, within);
         _clouds.Add(size, Space3D.At(c.Position, 1.4f - depth), data, c.Seed);
         _cloudTops.Add(size, Space3D.At(c.Position, Space3D.WallHeight + 0.6f - depth), data, c.Seed);
     }
 
     private void DrawFlight(FlightView f)
     {
-        Vector3 at = Arc(f.From, f.To, f.Progress);
-        float angle = (f.To - f.From).Angle(), high = f.Height;
-        var turn = new Basis(Vector3.Up, -angle) * new Basis(Vector3.Forward, f.Progress * 15);
-        _grenades.Add(turn.Scaled(Vector3.One * 1.5f), at, Colors.White);
-        _shadows.Add(Space3D.Flat(0, Vector3.One * (38 + 22 * high)), Space3D.At(f.Position, ShadowHeight), new Color(0, 0, 0, 0.9f - 0.35f * high));
+        Throw(_grenades, f.From, f.To, f.Position, f.Progress, 15, 1.5f);
+        // Dónde va a caer y cuánto falta: el relleno llega al borde justo al abrirse.
+        _landings.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Smoke.Radius, new Color(Band, 0.7f + 0.3f * f.Progress), Fill: 0.24f, Edge: 4, Dashes: 18, Progress: f.Progress));
+    }
+
+    /// <summary>Algo por el aire: dando vueltas, con su sombra y una estela corta.</summary>
+    private void Throw(Batch3D thing, Vector2 from, Vector2 to, Vector2 position, float progress, float spins, float scale)
+    {
+        Vector3 at = Arc(from, to, progress);
+        float angle = (to - from).Angle(), high = Mathf.Sin(progress * Mathf.Pi);
+        var turn = new Basis(Vector3.Up, -angle) * new Basis(Vector3.Forward, progress * spins);
+        thing.Add(turn.Scaled(Vector3.One * scale), at, Colors.White);
+        _shadows.Add(Space3D.Flat(0, Vector3.One * (38 + 22 * high)), Space3D.At(position, ShadowHeight), new Color(0, 0, 0, 0.9f - 0.35f * high));
         // Una estela corta, para seguirla con la vista.
         Basis facing = View.Camera.GlobalBasis;
         for (int i = 1; i <= 9; i++)
         {
-            float back = f.Progress - i * 0.028f;
+            float back = progress - i * 0.028f;
             if (back < 0) break;
             float size = (20 + i * 2.5f) / Space3D.PixelsPerUnit;
-            _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Arc(f.From, f.To, back), new Color(1.6f, 1.5f, 1.35f, 0.75f * (1 - i / 10f)));
+            _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Arc(from, to, back), new Color(1.6f, 1.5f, 1.35f, 0.75f * (1 - i / 10f)));
         }
-        // Dónde va a caer y cuánto falta: el relleno llega al borde justo al abrirse.
-        _landings.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Smoke.Radius, new Color(Band, 0.7f + 0.3f * f.Progress), Fill: 0.24f, Edge: 4, Dashes: 18, Progress: f.Progress));
+    }
+
+    // --- Cegadoras ---
+
+    private void DrawFlashes(FlashSystem flashes)
+    {
+        foreach (FlashView f in flashes.Flights)
+        {
+            Color color = f.Harmless ? TeamLook.Paint(TeamLook.Own) : Ui.Accent;
+            if (f.Progress < 1)
+            {
+                Throw(_flashes, f.From, f.To, f.Position, f.Progress, 19, 1.5f);
+                continue;
+            }
+            // En el suelo: hasta dónde va a cegar y un aro que se cierra. Parpadea cada vez más deprisa.
+            _flashes.Add(new Basis(Vector3.Up, f.To.X).Scaled(Vector3.One * 1.5f), Space3D.At(f.To, 7), Colors.White);
+            _reaches.Show(new Reach(f.To, Flash.Radius, new Color(color, 0.5f + 0.4f * f.Fuse), 0.1f, 4, Rays: true), Session.Level.Visibility);
+            _landings.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * (16 + 44 * (1 - f.Fuse)), color, Fill: 0.2f, Edge: 4.5f));
+            float blink = Mathf.PosMod(f.Fuse * (3 + 4 * f.Fuse), 1) < 0.5f ? 1 : 0.25f;
+            _lights.Add(Space3D.Flat(0, Vector3.One * 54), Space3D.At(f.To, 20), new Color(color, 0.7f * blink));
+        }
+        foreach (FlashPopView p in flashes.Pops)
+        {
+            // Sin destello: un aro que se abre y hollín oscuro que se va.
+            float grown = Mathf.Sqrt(p.Age), left = 1 - p.Age, radius = p.Drowned ? Smoke.Radius : p.Radius;
+            _landings.Show(new Mark(MarkShape.Circle, p.Position, Vector2.One * Mathf.Max(8, radius * grown), new Color(p.Drowned ? Band : Ui.Accent, 0.8f * left), Fill: 0.1f, Edge: 7));
+            Basis facing = View.Camera.GlobalBasis;
+            for (int i = 0; i < 12; i++)
+            {
+                Vector2 at = p.Position + Vector2.FromAngle(i * 2.4f) * (12 + i * 7) * grown;
+                float size = (34 + 46 * grown) / Space3D.PixelsPerUnit;
+                _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Space3D.At(at, 16 + 40 * grown), new Color(0.1f, 0.095f, 0.11f, 0.75f * left * left));
+            }
+        }
+    }
+
+    // --- Cámaras ---
+
+    /// <summary>Las de los míos enseñan lo que ven y lo que les queda. De la de un rival solo se ve que está ahí.</summary>
+    private void DrawCameras(float delta)
+    {
+        foreach (CameraView c in Session.Cameras.Views)
+        {
+            if (c.Clarity < 0.3f) continue;
+            if (c.Flight < 1)
+            {
+                Throw(_cameras, c.From, c.To, c.Position, c.Flight, 12, CameraScale * 0.8f);
+                continue;
+            }
+            int kind = c.Rival ? TeamLook.Rival : TeamLook.Own;
+            Color color = TeamLook.Paint(kind);
+            // Encendida gira despacio, como si buscara; apagada se queda con la cabeza caída.
+            Basis pose = c.On ? new Basis(Vector3.Up, _clock * 0.9f + c.Id) : new Basis(Vector3.Up, c.Id) * new Basis(Vector3.Right, 0.55f);
+            _cameras.Add(pose.Scaled(Vector3.One * CameraScale), Space3D.At(c.Position), c.On ? Colors.White : new Color(0.45f, 0.47f, 0.52f));
+            _shadows.Add(Space3D.Flat(0, Vector3.One * 62), Space3D.At(c.Position, ShadowHeight), new Color(0, 0, 0, 0.7f));
+            Foot().Show(c.Position, kind, c.On ? color : Off, c.Rival ? 0 : c.Life, c.On ? color : Off);
+            if (c.On) _lights.Add(Space3D.Flat(0, Vector3.One * 40), Space3D.At(c.Position, 50), new Color(color, 0.45f + 0.35f * Mathf.Sin(_clock * 5 + c.Id)));
+            else if ((_fizz += delta) > 0.35f)
+            {
+                _fizz = 0;
+                View.Effects.Crackle(c.Position, 40, 4, 0);
+            }
+            if (c.Rival) continue;
+            _reaches.Show(new Reach(c.Position, SpyCamera.Range, new Color(c.On ? color : Off, c.Mine ? 0.85f : 0.55f), c.On ? 0.17f : 0.06f, c.Mine ? 3.5f : 2.5f, Waves: c.On), Session.Level.Visibility);
+        }
+        // Las rotas se quedan un momento en el suelo.
+        for (int i = _wrecks.Count - 1; i >= 0; i--)
+        {
+            var (at, age) = _wrecks[i];
+            if ((age += delta) > WreckSeconds) { _wrecks.RemoveAt(i); continue; }
+            _wrecks[i] = (at, age);
+            if (!Session.Effects.InSight(at) || Session.Effects.Clarity(at) < 0.3f) continue;
+            _cameras.Add((new Basis(Vector3.Up, at.X) * new Basis(Vector3.Right, 1.45f * Mathf.Min(1, age * 5))).Scaled(Vector3.One * CameraScale), Space3D.At(at, 5 - 40 * Mathf.Max(0, age - WreckSeconds + 0.5f)), new Color(0.3f, 0.3f, 0.33f));
+        }
+    }
+
+    private Mark3D Foot()
+    {
+        if (_watching == _feet.Count)
+        {
+            var foot = new Mark3D(View, 30, 7, 0, 0.18f);
+            AddChild(foot);
+            _feet.Add(foot);
+        }
+        return _feet[_watching++];
+    }
+
+    private void Break(SpyCamera camera)
+    {
+        // Quien la ve romperse, la ve. Si es propia y está lejos, lo cuenta el HUD.
+        _wrecks.Add((camera.Position, 0));
+        View.Effects.Crackle(camera.Position, 30, 16, 10);
     }
 
     private void Dash(Vector3 at, Vector3 along, float length, float wide, Color color)
@@ -195,7 +321,13 @@ public partial class Gadgets3D : Node3D
     {
         Color color = !aim.Ready ? NotYet : aim.Blocked ? Short : ReadyColor;
         _marks.Show(new Mark(MarkShape.Circle, aim.From, Vector2.One * aim.Reach, new Color(aim.Ready ? ReadyColor : NotYet, 0.5f), Fill: 0.05f, Edge: 2.5f));
-        _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * aim.Radius, color, Fill: 0.26f, Edge: 4.5f, Hatched: !aim.Ready));
+        // El humo ocupa todo su círculo; lo que ve una cámara y lo que alcanza una cegadora se para en las paredes.
+        if (aim.Gadget is Gadget.Flash or Gadget.Camera)
+        {
+            _reaches.Show(new Reach(aim.To, aim.Radius, color, aim.Ready ? 0.2f : 0.1f, 4.5f, Waves: aim.Gadget == Gadget.Camera && aim.Ready, Rays: aim.Gadget == Gadget.Flash), Session.Level.Visibility);
+            _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * 26, color, Fill: 0.3f, Edge: 3.5f, Hatched: !aim.Ready));
+        }
+        else _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * aim.Radius, color, Fill: 0.26f, Edge: 4.5f, Hatched: !aim.Ready));
         _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * 9, color, Fill: 1, Edge: 9));
         // Una pared lo acorta: una cruz donde choca y, más allá, adónde se quería.
         if (aim.Blocked) Cross(Space3D.At(aim.To + (aim.Wanted - aim.To).Normalized() * 18, 24), color);

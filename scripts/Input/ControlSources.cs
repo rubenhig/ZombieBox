@@ -71,7 +71,7 @@ public class KeyboardMouseControls : IControlSource
 
     /// <param name="ground">Al suelo, y no a la altura a la que vuelan las balas.</param>
     public static Vector2 ToCursor(Player player, bool ground) =>
-        (View3D.Current is { } view ? view.Under(player.GetViewport().GetMousePosition(), ground ? 0 : Space3D.GunHeight) : player.GetGlobalMousePosition()) - player.GlobalPosition;
+        (View3D.Current is { } view ? view.Under(view.Mouse, ground ? 0 : Space3D.GunHeight) : player.GetGlobalMousePosition()) - player.GlobalPosition;
 
     private void ReadGadget(Player player, bool click, bool cancel, ref ControlState state)
     {

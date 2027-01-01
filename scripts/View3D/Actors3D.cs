@@ -217,6 +217,7 @@ public partial class Actors3D : Node3D
         foreach (Track t in _players.Values) Ground(t);
         foreach (Track t in _enemies.Values) Ground(t);
         _contact.End();
+        bool blind = _viewed != null && !View.Replay.On && Session.Netcode.Sight.Blind.IsBlind(_viewed.PeerId, Session.Netcode.ViewTick);
         for (int i = _corpses.Count - 1; i >= 0; i--)
         {
             Corpse c = _corpses[i];
@@ -229,7 +230,7 @@ public partial class Actors3D : Node3D
             }
             float left = c.Life - c.Age;
             c.Body.Sink(Mathf.Max(0, 0.7f - left) * 0.8f);
-            c.Body.Shade(Mathf.Min(1, left / 0.8f) * View.InFrame(c.At), true, dt);
+            c.Body.Shade(Mathf.Min(1, left / 0.8f) * View.InFrame(c.At) * (blind ? BlindField.Clarity(Session.Fog.Eyes, c.At) : 1), true, dt);
         }
     }
 
@@ -285,7 +286,7 @@ public partial class Actors3D : Node3D
         }
         t.Body.Hold(p.Weapons.Current);
         t.Body.Reload(p.Weapons.Reloading || p.Visuals.RemoteReloading);
-        t.Body.Carry(p == Session.LocalPlayer && p.Input.Holding > 0 ? Guns3D.Thrown(Gadget.Smoke) : null);
+        t.Body.Carry(p == Session.LocalPlayer && p.Input.Holding > 0 && p.Gadgets[p.Input.Holding] is not Gadget.None and var held ? Guns3D.Thrown(held) : null);
         t.Body.Pose(t.Place, t.Angle, p.Velocity, p.Downed, delta, _helping.Contains(p));
         float blink = p.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0 ? 0.35f : 1;
         // La niebla no tapa a uno mismo, a los compañeros ni a quien solo ven ellos.

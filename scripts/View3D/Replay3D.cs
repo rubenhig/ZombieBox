@@ -102,7 +102,7 @@ public partial class Replay3D : Node3D
             _barrels.Add((barrel, node));
         }
         _smokes.Remove(_ => true);
-        for (int i = 0; i < replay.Smokes.Count; i++) _smokes.Add(new Smoke { Id = i * 23 + 5, Position = replay.Smokes[i].Position, PopTick = replay.Smokes[i].Popped });
+        for (int i = 0; i < replay.Smokes.Count; i++) _smokes.Add(new Smoke { Id = i * 23 + 5, Position = replay.Smokes[i].Position, PopTick = replay.Smokes[i].Popped, ClearedTick = replay.Smokes[i].Cleared });
         WeaponData[] weapons = killer.Weapons.Weapons;
         _flights = replay.Shots.Select(s => Measure(s, weapons[Mathf.Min(s.Weapon, weapons.Length - 1)])).ToArray();
         if (replay.BlastRadius <= 0) _last = Killing();

@@ -19,7 +19,7 @@ public partial class View3D : Node3D
     /// Alto del suelo que entra en pantalla, en píxeles del juego, y cuánto más se ve hacia arriba.
     /// En 2D son 1080: aquí entra algo más de alto y algo menos de ancho, la misma superficie.
     /// </summary>
-    private const float GazeHeight = 175, GazeReach = 1250; // alta, para que las sombras sean cortas
+    private const float GazeHeight = 175; // alta, para que las sombras sean cortas
     private const float GroundHeight = 1150, GroundShift = 15;
     /// <summary>La niebla se lee un poco más allá de la pantalla 2D, para que el borde sea suave.</summary>
     private const float FogMargin = 80;
@@ -54,6 +54,8 @@ public partial class View3D : Node3D
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // cada pieza ya reparte el movimiento entre dos ticks
         ProcessPriority = 10; // después de la niebla y de la sesión
         ProcessPhysicsPriority = 102;
+        System.Func<Vector2, Vector2> flat = Session.Cameras.ToScreen;
+        Session.Cameras.ToScreen = at => Current == this ? Edge(at) : flat(at);
         HideFlatWorld();
         BuildStage();
         AddChild(Effects = new Effects3D { Name = "Effects", View = this });
@@ -65,6 +67,7 @@ public partial class View3D : Node3D
         AddChild(Replay = new Replay3D { Name = "Replay", View = this });
         AddChild(new Gadgets3D { Name = "Gadgets", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
+        _labels.AddChild(new Blind3D { Name = "Blind", View = this });
         _labels.AddChild(new Labels3D { View = this });
         AddChild(Quality = new Quality { Name = "Quality", View = this });
         AddChild(_warmup = new Warmup { Name = "Warmup", View = this });
@@ -96,14 +99,22 @@ public partial class View3D : Node3D
     private float _sheets = 1;
     private static Vector2 SheetSize => new Vector2(1920, 1080) + Vector2.One * FogMargin * 2;
 
-    /// <summary>Lo que tarda la tarjeta gráfica en un frame. Solo se mide mientras se mira.</summary>
+    /// <summary>Lo que tarda la tarjeta gráfica en un frame. Solo se mide mientras se mira, o mientras la calidad es automática.</summary>
     public void Measure(bool on)
     {
-        _measuring = on;
-        foreach (Viewport v in new[] { GetViewport(), _fog, _flat }) RenderingServer.ViewportSetMeasureRenderTime(v.GetViewportRid(), on);
+        _watched = on;
+        _measuring = on || Quality.Automatic;
+        foreach (Viewport v in new[] { GetViewport(), _fog, _flat }) RenderingServer.ViewportSetMeasureRenderTime(v.GetViewportRid(), _measuring);
     }
-    private bool _measuring;
-    public float GpuMilliseconds => !_measuring ? 0 : (float)new[] { GetViewport(), _fog, _flat }.Sum(v => RenderingServer.ViewportGetMeasuredRenderTimeGpu(v.GetViewportRid()));
+    /// <summary>Ha cambiado la calidad: puede que haya que empezar a medir, o dejarlo.</summary>
+    public void MeasureAgain() => Measure(_watched);
+    private bool _measuring, _watched;
+    public float GpuMilliseconds => !_measuring ? 0 : GpuOf(GetViewport()) + GpuOf(_fog) + GpuOf(_flat);
+    private static float GpuOf(Viewport v) => (float)RenderingServer.ViewportGetMeasuredRenderTimeGpu(v.GetViewportRid());
+    /// <summary>Por separado: el 3D, la niebla y lo pintado en el suelo.</summary>
+    public float[] GpuParts() => new[] { GetViewport(), _fog, _flat }.Select(GpuOf).ToArray();
+    /// <summary>Lo que ha tardado en levantarse el último mapa.</summary>
+    public double LoadSeconds { get; private set; }
 
     private DirectionalLight3D _key;
     private OmniLight3D _gaze; // sale de quien mira
@@ -163,26 +174,10 @@ public partial class View3D : Node3D
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
 
         AddChild(Camera = new Camera3D { Fov = FieldOfView, Near = 30, Far = 110, Current = true });
-        AddChild(_gaze = new OmniLight3D
-        {
-            LightColor = new Color("fff6ea"), OmniRange = GazeReach / Space3D.PixelsPerUnit, OmniAttenuation = 0.6f, LightEnergy = 0.36f, ShadowEnabled = true, ShadowOpacity = 0.75f, ShadowBlur = 1.6f, LightSize = 0.3f,
-            OmniShadowMode = OmniLight3D.ShadowMode.Cube, ShadowCasterMask = ~Character3D.Crowd, Visible = false,
-        });
-        AddChild(_key = new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-52, -38, 0), LightColor = new Color("ffeeda"), LightEnergy = 0.48f, ShadowEnabled = true, ShadowBlur = 1.2f, ShadowOpacity = 0.8f,
-            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 82, DirectionalShadowFadeStart = 1,
-        });
-        AddChild(new WorldEnvironment
-        {
-            Environment = _air = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("020203"),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("8f96b0"), AmbientLightEnergy = 0.62f,
-                TonemapMode = Godot.Environment.ToneMapper.Linear, TonemapExposure = 1f,
-                GlowEnabled = true, GlowIntensity = 0.7f, GlowBloom = 0.02f, GlowHdrThreshold = 0.95f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
-            },
-        });
+        AddChild(_gaze = Stage3D.Gaze());
+        AddChild(_key = Stage3D.Key());
+        AddChild(new WorldEnvironment { Environment = _air = Stage3D.Air() });
+        _gaze.Visible = false;
     }
 
     /// <summary>Da a un material la niebla y la luz del mapa, ahora y en cada frame.</summary>
@@ -215,12 +210,32 @@ public partial class View3D : Node3D
     public float InFrame(Vector2 at) => 1 - Mathf.SmoothStep(15, 50, at.DistanceTo(at.Clamp(Frame.Position, Frame.End)));
 
     /// <summary>A qué punto del juego señala el ratón: donde su rayo corta el plano por el que vuelan las balas.</summary>
-    public Vector2 Cursor() => Under(GetViewport().GetMousePosition(), Space3D.GunHeight);
+    public Vector2 Cursor() => Under(Mouse, Space3D.GunHeight);
+
+    /// <summary>
+    /// El ratón en la pantalla: el último sitio que ha dicho el sistema. Preguntárselo en cada frame obliga en
+    /// algunos a esperar la respuesta. Fuera de la ventana no avisa, y ahí sí se pregunta.
+    /// </summary>
+    public Vector2 Mouse => _mouse ?? GetViewport().GetMousePosition();
+    private Vector2? _mouse;
+
+    public override void _Input(InputEvent @event) { if (@event is InputEventMouse mouse) _mouse = mouse.Position; }
+    public override void _Notification(int what) { if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut) _mouse = null; }
 
     public Vector2 Under(Vector2 screen, float height)
     {
         Vector3 from = Camera.ProjectRayOrigin(screen), way = Camera.ProjectRayNormal(screen);
         return Space3D.Flat(from + way * ((height / Space3D.PixelsPerUnit - from.Y) / way.Y));
+    }
+
+    /// <summary>Dónde cae en la pantalla. Lo que no se dibuja por estar más allá de Frame, siempre fuera de ella: así sale su flecha.</summary>
+    private Vector2 Edge(Vector2 at)
+    {
+        Vector2 half = GetViewport().GetVisibleRect().Size / 2;
+        // Muy por detrás de la cámara saldría del revés.
+        Vector2 way = OnScreen(at.Clamp(Frame.Position - Frame.Size, Frame.End + Frame.Size), Space3D.GunHeight) - half;
+        float out_ = Mathf.Max(Mathf.Abs(way.X) / half.X, Mathf.Abs(way.Y) / half.Y);
+        return InFrame(at) > 0.5f || out_ >= 1 || out_ <= 0 ? half + way : half + way / out_ * 1.01f;
     }
 
     public Vector2 OnScreen(Vector2 at, float height) => Camera.UnprojectPosition(Space3D.At(at, height));
@@ -252,6 +267,7 @@ public partial class View3D : Node3D
 
     private void LoadMap(Level level)
     {
+        ulong began = Time.GetTicksUsec();
         _level = level;
         level.VisibilityLayer = Flat | Hidden;
         level.SelfModulate = Current == this ? Colors.Transparent : Colors.White; // el suelo 2D
@@ -267,8 +283,9 @@ public partial class View3D : Node3D
         _map.Build(level, Session.Setup.Map);
         foreach (ShaderMaterial material in _map.Materials) _shared.Add(material);
         foreach (ShaderMaterial material in new List<ShaderMaterial>(_shared)) Share(material);
-        Quality.Restart();
+        Quality.Rest();
         _warmup.Start();
+        LoadSeconds = (Time.GetTicksUsec() - began) / 1e6;
     }
 
     private Player _viewed, _shaken;

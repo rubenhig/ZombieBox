@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Rifle"
-Description = "Dos tiros bastan, pero hay que pararse a apuntar"
+Description = "De lejos, dos aciertos bastan"
+Weakness = "Hay que pararse para acertar"
 Damage = 70
 ShotsPerSecond = 0.9
 BulletSpeed = 1700.0
@@ -17,3 +18,4 @@ Sound = "rifle"
 BarrelLength = 17.0
 BarrelWidth = 4.0
 BarrelColor = Color(0.16, 0.18, 0.2, 1)
+BestDistance = 650.0

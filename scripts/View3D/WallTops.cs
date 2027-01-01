@@ -60,12 +60,15 @@ public class WallTops
         _image = Image.CreateFromData(size.X, size.Y, false, Image.Format.R8, _data);
         _texture = ImageTexture.CreateFromImage(_image);
     }
+    private int _turn;
     private readonly Image _image; // siempre la misma: una por frame da trabajo al recolector
 
     /// <param name="clarity">Con qué claridad se mira hacia un punto, sin contar paredes.</param>
     public void Update(Vector2 eyes, VisibilityMap walls, Func<Vector2, float> clarity, float delta)
     {
-        for (int i = 0; i < _faces.Count; i++)
+        // Media lista en cada frame: la luz ya va suave de un valor a otro, y no se nota.
+        _turn = 1 - _turn;
+        for (int i = _turn; i < _faces.Count; i += 2)
         {
             Face f = _faces[i];
             Vector2 to = eyes - f.At;

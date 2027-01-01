@@ -44,10 +44,11 @@ namespace ZombieBox.Netcode
             /// Para quien no sabe dónde está el que dispara: como si saliera ahora de donde se ve, y de nadie.
             /// Lo que le queda va exacto, para que en pantalla no llegue más lejos que de verdad. De ahí se
             /// puede sacar de dónde salió, pero también del rato que pasa entre oír el disparo y ver la bala.
+            /// Una silenciada no se oye: se dice siempre su vuelo entero, aunque en pantalla llegue más lejos.
             /// </summary>
             public BulletNews Anonymous() => this with
             {
-                Shooter = Nobody, ShotTick = ShotTick + Age, Pellet = 0, Age = 0, Life = Life - Age, Rewind = (Rewind + RewindStep / 2) / RewindStep * RewindStep,
+                Shooter = Nobody, ShotTick = ShotTick + Age, Pellet = 0, Age = 0, Life = Weapon.Silent ? Weapon.LifetimeTicks : Life - Age, Rewind = (Rewind + RewindStep / 2) / RewindStep * RewindStep,
             };
         }
         public const int Nobody = 0;
@@ -83,6 +84,9 @@ namespace ZombieBox.Netcode
         public event Action<int, float, WeaponData, bool> ShotShown;
         /// <summary>Una bala que se descubre más tarde que esto salió de alguien que no se veía.</summary>
         private const int FreshShotTicks = 8;
+
+        /// <summary>Servidor: el trozo que acaba de recorrer una bala, y de quién es. Para lo que se rompe sin pararla.</summary>
+        public event Action<int, Vector2, Vector2> Flew;
 
         /// <summary>Lo fija el modo de juego: si una bala de alguien puede dar a otro.</summary>
         public Func<int, Player, bool> CanHit { get; set; } = (_, _) => true;
@@ -163,6 +167,7 @@ namespace ZombieBox.Netcode
         {
             Advance(null, bullet =>
             {
+                Flew?.Invoke(bullet.Shooter, bullet.From, bullet.Position);
                 Node2D best = null;
                 Vector2 seenAt = default;
                 float bestDistance = float.MaxValue;
@@ -361,7 +366,7 @@ namespace ZombieBox.Netcode
                 _bullets[i] = b;
                 while (count-- > 0 && StepOne(i, space, hitsSomeone, stops)) { }
             }
-            QueueRedraw();
+            if (View3D.Current == null) QueueRedraw(); // en 3D no se ve
         }
 
         /// <summary>Un paso de una bala. False si ya no sigue.</summary>

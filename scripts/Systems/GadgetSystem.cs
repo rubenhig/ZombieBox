@@ -20,7 +20,7 @@ public readonly record struct FlightView(Vector2 From, Vector2 To, Vector2 Posit
 
 /// <summary>Lo que se está apuntando: de dónde sale, dónde cae, hasta dónde se llega, lo que ocupará y si ya se puede lanzar.</summary>
 /// <param name="Wanted">Dónde caería sin paredes.</param>
-public readonly record struct AimView(Vector2 From, Vector2 To, float Reach, float Radius, bool Ready, Vector2 Wanted)
+public readonly record struct AimView(Vector2 From, Vector2 To, float Reach, float Radius, bool Ready, Vector2 Wanted, Gadget Gadget = Gadget.Smoke)
 {
     /// <summary>Una pared lo acorta.</summary>
     public bool Blocked => Wanted.DistanceSquaredTo(To) > 36;
@@ -51,6 +51,8 @@ void fragment() {
 }";
 
     public Sight Sight { get; set; }
+    /// <summary>Las cegadoras, que van aparte.</summary>
+    public FlashSystem Flashes { get; set; }
     /// <summary>Tick en que se ven los demás, con decimales.</summary>
     public Func<float> ViewTick { get; set; } = () => 0;
     /// <summary>Cliente: quién soy, dónde se dibujan mis ojos y qué estoy apuntando.</summary>
@@ -108,6 +110,7 @@ void fragment() {
     {
         Sight.Smokes.Remove(_ => true);
         _foreseen.Clear();
+        Flashes.Clear();
     }
 
     public void Forget(float tick) => Sight.Smokes.Remove(s => s.IsOver(tick));
@@ -119,13 +122,14 @@ void fragment() {
     {
         Sight.Smokes.Remove(s => s.IsBefore(tick));
         _foreseen.Clear();
+        Flashes.ForgetBefore(tick);
     }
 
     /// <summary>Cliente: lo que de verdad le queda a uno mismo, sin lo que ha lanzado y el servidor aún no ha descontado.</summary>
     public GadgetSlots WithoutForeseen(GadgetSlots slots)
     {
         foreach (Smoke s in _foreseen) if (slots.Left(s.Slot) > 0) slots = slots.Spend(s.Slot);
-        return slots;
+        return Flashes.WithoutForeseen(slots);
     }
 
     /// <summary>Servidor.</summary>
@@ -170,6 +174,7 @@ void fragment() {
             // Las que se descubren ya abiertas no suenan.
             if (tick < s.PopTick + Smoke.GrowTicks) Popped?.Invoke(s);
         }
+        if (View3D.Current != null) return; // en 3D no se ve
         QueueRedraw();
         _clouds.QueueRedraw();
         _aim.QueueRedraw();

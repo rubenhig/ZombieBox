@@ -75,7 +75,7 @@ public partial class Labels3D : Node2D
     private void Arrange(float delta)
     {
         Player me = Session.LocalPlayer;
-        Vector2 aim = Crosshair.Fixed ?? GetViewport().GetMousePosition();
+        Vector2 aim = Crosshair.Fixed ?? View.Mouse;
         bool aiming = me is { IsAlive: true };
         Vector2 muzzle = aiming ? View.OnScreen(View.Actors.PlaceOf(me), Space3D.GunHeight) : aim;
         Font font = ThemeDB.FallbackFont;
@@ -147,6 +147,8 @@ public partial class Labels3D : Node2D
         if (Session.Level == null) return;
         Player me = Session.LocalPlayer;
         int size = Mathf.RoundToInt(TextSize * _scale);
+        BlindField blinds = Session.Netcode.Sight.Blind;
+        float tick = Session.Netcode.ViewTick;
         // Del más lejano a la mirilla al más cercano, que queda encima.
         for (int i = _order.Count - 1; i >= 0; i--)
         {
@@ -156,6 +158,8 @@ public partial class Labels3D : Node2D
             Rect2 box = BoxOf(tag, tag.Lift);
             Color color = me == null || tag.Of.Team == 0 ? Ui.Text : tag.Mate ? Ui.Mate : Ui.Rival;
             Text(new Vector2(box.GetCenter().X, box.Position.Y + TextSize * _scale), tag.Name, size, new Color(color, seen));
+            // Cegado: se marca a quien ya se ve, mientras lo está de verdad.
+            if (blinds.IsBlind(tag.Of.PeerId, tick)) Blinded(new Vector2(box.GetCenter().X, box.Position.Y - 20 * _scale), tag.Clarity);
             if (!tag.Mate) continue;
             // La vida, solo la de los compañeros: la de un rival sería una ventaja.
             float full = 52 * _scale, health = Mathf.Clamp(tag.Of.Health / (float)tag.Of.FullHealth, 0, 1);
@@ -163,10 +167,12 @@ public partial class Labels3D : Node2D
             DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, 0.75f * seen));
             DrawRect(new Rect2(bar.Position, new Vector2(full * health, bar.Size.Y)), new Color(health > 0.6f ? Ui.Good : health > 0.34f ? Ui.Accent : Ui.Danger, seen));
         }
+        bool dark = Session.Gadgets.Flashes.Blindness.Strength > 0; // cegado, ni lo escrito en el suelo de lejos
+        bool Reads(Vector2 at) => View.Frame.HasPoint(at) && (!dark || BlindField.Reaches(Session.Fog.Eyes, at));
         foreach (var (at, height, text, color) in View.Props.Tags())
-            if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, size, color);
+            if (Reads(at)) Text(View.OnScreen(at, height), text, size, color);
         foreach (var (at, height, text, color) in View.Objectives.Tags())
-            if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, Mathf.RoundToInt(24 * _scale), color);
+            if (Reads(at)) Text(View.OnScreen(at, height), text, Mathf.RoundToInt(24 * _scale), color);
         if (me is { IsAlive: true }) foreach (var (angle, born) in _wounds) DrawWound(View.Actors.PlaceOf(me), angle, (float)((_now - born) / WoundSeconds));
     }
 
@@ -188,6 +194,20 @@ public partial class Labels3D : Node2D
         Vector2 tip = View.OnScreen(at + Vector2.FromAngle(angle) * (far + 24), Space3D.GunHeight * 0.5f);
         Vector2 left = View.OnScreen(at + Vector2.FromAngle(angle - 0.11f) * (far + 7), Space3D.GunHeight * 0.5f), right = View.OnScreen(at + Vector2.FromAngle(angle + 0.11f) * (far + 7), Space3D.GunHeight * 0.5f);
         DrawColoredPolygon(new[] { tip, left, right }, new Color(Ui.Danger, fade));
+    }
+
+    /// <summary>Un ojo tachado.</summary>
+    private void Blinded(Vector2 at, float clarity)
+    {
+        float s = _scale;
+        Color eye = new(Colors.White, clarity), back = new(0.05f, 0.06f, 0.09f, 0.85f * clarity);
+        DrawCircle(at, 18 * s, back, true, -1, true);
+        DrawArc(at, 18 * s, 0, Mathf.Tau, 32, new Color(Ui.Accent, clarity), 2.5f * s, true);
+        DrawArc(at + new Vector2(0, 8) * s, 14 * s, Mathf.Pi * 1.2f, Mathf.Pi * 1.8f, 14, eye, 2.8f * s, true);
+        DrawArc(at - new Vector2(0, 8) * s, 14 * s, Mathf.Pi * 0.2f, Mathf.Pi * 0.8f, 14, eye, 2.8f * s, true);
+        DrawCircle(at, 3.6f * s, eye, true, -1, true);
+        DrawLine(at + new Vector2(-10, 10) * s, at + new Vector2(10, -10) * s, back, 7 * s, true);
+        DrawLine(at + new Vector2(-10, 10) * s, at + new Vector2(10, -10) * s, new Color(Ui.Danger, clarity), 3.6f * s, true);
     }
 
     private void Text(Vector2 at, string text, int size, Color color)

@@ -28,6 +28,8 @@ public static class LaunchOptions
     public static bool Bot => Has("--bot");
     /// <summary>Zombis de mentira al medir la vista 3D (ver Film).</summary>
     public static int Crowd => Whole("--crowd") ?? 0;
+    /// <summary>Nubes de humo que se mantienen alrededor de quien mira, para medirlas (ver Film).</summary>
+    public static int Clouds => Whole("--clouds") ?? 0;
     /// <summary>Por equipos, cada uno con su color, para comparar (ver TeamLook.Suits).</summary>
     public static bool OwnSuits => Has("--own-suits");
     /// <summary>Dibuja la partida en 3D con la cámara inclinada. Solo cambia lo que se ve (ver View3D).</summary>
@@ -44,8 +46,12 @@ public static class LaunchOptions
     public static int Bots => Math.Min(Whole("--bots") ?? 0, NetworkSystem.MaxPlayers);
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>
     public static bool BotPush => Has("--bot-push");
+    /// <summary>Arma principal de los bots de este proceso, por el nombre de su recurso: --main rifle. Sin ella, variadas.</summary>
+    public static string Main => Value("--main");
     /// <summary>Servidor: usos de cada aparato en cualquier modo, para probarlos.</summary>
     public static int? Gadgets => Whole("--gadgets");
+    /// <summary>Cliente tramposo: no dice qué lleva hasta que lo pide la prueba, a ver si así recupera lo gastado.</summary>
+    public static bool LateChoices => Has("--late-choices");
     public static bool BotPeaceful => Has("--bot-peaceful");
     /// <summary>Modo del servidor: deathmatch, last-standing o zombies. Sin él, se sortea en cada partida.</summary>
     public static string Mode => Value("--mode");

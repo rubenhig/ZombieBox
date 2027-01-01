@@ -112,7 +112,7 @@ public partial class BarrelSystem : Node2D
 
     // --- Dibujo ---
 
-    public override void _Process(double delta) => QueueRedraw();
+    public override void _Process(double delta) { if (View3D.Current == null) QueueRedraw(); } // en 3D no se ve
 
     public override void _Draw()
     {

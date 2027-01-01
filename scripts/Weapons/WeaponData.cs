@@ -4,6 +4,9 @@ using Godot;
 [GlobalClass]
 public partial class WeaponData : Resource
 {
+    /// <summary>El nombre de su recurso: "rifle".</summary>
+    public string Id => ResourcePath.GetFile().GetBaseName();
+
     /// <summary>
     /// Todas, guardadas mientras el juego esté abierto. Si no, al acabar una partida las libera el recolector
     /// de C#, en otro hilo, justo cuando la siguiente puede estar cargándolas: el juego se cerraba de golpe (#108).
@@ -13,8 +16,10 @@ public partial class WeaponData : Resource
     private const string Folder = "res://resources/weapons/";
 
     [Export] public string DisplayName { get; set; } = "";
+    /// <summary>Para qué es buena y cuál es su punto débil, tal como se lee en «Personalizar».</summary>
     [Export] public string Description { get; set; } = "";
-    /// <summary>Si se puede llevar de casa. Las demás solo se consiguen en la partida.</summary>
+    [Export] public string Weakness { get; set; } = "";
+    /// <summary>Si se puede elegir como principal. La pistola va siempre; las demás solo se consiguen en la partida.</summary>
     [Export] public bool Selectable { get; set; } = true;
     /// <summary>El daño de cada proyectil.</summary>
     [Export] public int Damage { get; set; } = 10;
@@ -31,6 +36,13 @@ public partial class WeaponData : Resource
     /// <summary>True: dispara mientras se mantiene pulsado. False: una vez por pulsación.</summary>
     [Export] public bool Automatic { get; set; } = false;
     [Export] public float RangeSeconds { get; set; } = 1.5f;
+    /// <summary>A cuántos píxeles de un rival rinde más. Es la distancia que buscan los bots.</summary>
+    [Export] public float BestDistance { get; set; } = 370;
+    /// <summary>Quien no ve a quien dispara no recibe ningún aviso (ver D2).</summary>
+    [Export] public bool Silent { get; set; }
+    /// <summary>Lo que queda de la velocidad al disparar y durante SlowSeconds después.</summary>
+    [Export] public float FiringSpeedShare { get; set; } = 1;
+    [Export] public float SlowSeconds { get; set; }
     [Export] public string Sound { get; set; } = "pistol";
     [Export] public string Pose { get; set; } = "gun";
 
@@ -50,5 +62,6 @@ public partial class WeaponData : Resource
     [Export] public Color BulletColor { get; set; } = new(1f, 0.9f, 0.35f);
     public int CooldownTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / ShotsPerSecond);
     public int ReloadTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * ReloadSeconds);
+    public int SlowTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * SlowSeconds);
     public int LifetimeTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * RangeSeconds);
 }

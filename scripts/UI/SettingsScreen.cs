@@ -18,6 +18,7 @@ public partial class SettingsScreen : Control
 
     public override void _Ready()
     {
+        Keyboard.Forget();
         VBoxContainer page = Ui.Overlay(this, "Ajustes", "Volver", QueueFree);
         HBoxContainer columns = Ui.Row(page, 28);
         columns.SizeFlagsVertical = SizeFlags.ExpandFill;

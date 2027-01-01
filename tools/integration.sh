@@ -2,7 +2,8 @@
 # Prueba el juego real sin interfaz. A la vez: zombies con dos clientes, un jugador y
 # un Deathmatch con cuatro bots y mala red, un Último en pie en el que uno entra tarde y otro
 # se va, tres partidas sorteadas seguidas, una
-# persona contra bots del servidor y errores de conexión desde el menú.
+# persona contra bots del servidor, una que pide la revancha y vuelve a entrar sin cerrar la conexión
+# anterior, y errores de conexión desde el menú.
 # Uso: tools/integration.sh   (GODOT=/ruta/a/godot para elegir binario; NO_BUILD=1 si ya está compilado)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,7 +34,6 @@ run raffle-server --server --port "$((port + 4))" --min-players 2 --rounds 1 --r
 run bots-server --server --mode last-standing --map patio --bots 4 --port "$((port + 5))" --rounds 9 --round-seconds 15 "${bad_net[@]}"
 run tdm-server --server --mode teams --port "$((port + 6))" --min-players 4 --kill-limit 6 --match-seconds 40 "${bad_net[@]}"
 run single --single-player --bot
-run practice --kill-limit 3 --match-seconds 40
 sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 run leaves --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
@@ -50,6 +50,13 @@ sleep 6
 run raffle-late --connect 127.0.0.1 --port "$((port + 4))" --bot "${bad_net[@]}"
 run bots-2 --connect 127.0.0.1 --port "$((port + 5))" --bot "${bad_net[@]}"
 run ls-late --connect 127.0.0.1 --port "$((port + 3))" --bot --round-seconds 20 "${bad_net[@]}"
+
+# Lo que no comparte partida con nadie, al acabar lo demás: las máquinas de GitHub no dan para todo a la vez.
+for p in "${pids[@]}"; do while kill -0 "$p" 2>/dev/null; do sleep 0.5; done; done
+run return-server --server --mode teams --map patio --bots 4 --port "$((port + 7))" --match-seconds 20 "${bad_net[@]}"
+run practice --kill-limit 3 --match-seconds 40
+sleep 2
+run return-client --port "$((port + 7))" "${bad_net[@]}"
 
 failed=0
 for i in "${!pids[@]}"; do

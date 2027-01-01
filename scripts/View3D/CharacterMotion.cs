@@ -23,6 +23,9 @@ public static class CharacterMotion
     public static AnimationNodeBlendTree Person => _person ??= BuildPerson();
     public static AnimationNodeBlendTree Enemy => _enemy ??= BuildEnemy();
 
+    /// <summary>El giro de cadera con el que cuentan las animaciones de apuntar (ver TorsoAim).</summary>
+    public static float AimTurn { get; private set; }
+
     /// <summary>Las animaciones de un archivo, con las que se repiten ya marcadas.</summary>
     public static AnimationLibrary Library(string path)
     {
@@ -30,6 +33,7 @@ public static class CharacterMotion
         Node scene = GD.Load<PackedScene>(path).Instantiate();
         library = scene.GetNode<AnimationPlayer>("AnimationPlayer").GetAnimationLibrary("");
         foreach (string name in Loops.Where(n => library.HasAnimation(n))) library.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
+        if (path == CharacterModels.Animations) AimTurn = TorsoAim.Prepare(library, scene.GetNode<Skeleton3D>("Rig/Skeleton3D"), "2H_Ranged_Aiming", "Hit_A", "Throw", "Interact");
         scene.Free();
         return Libraries[path] = library;
     }
