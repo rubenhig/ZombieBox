@@ -74,7 +74,8 @@ public partial class GadgetBar : VBoxContainer
             key.Text = KeyMap.Label($"gadget_{i + 1}");
             key.Modulate = left > 0 ? Ui.Accent : Ui.Muted;
             uses.Text = left > 1 ? $"×{left}" : "";
-            frame.BorderColor = holding == i + 1 ? Ui.Accent : Ui.Line;
+            Color border = holding == i + 1 ? Ui.Accent : Ui.Line;
+            if (frame.BorderColor != border) frame.BorderColor = border; // ponerlo, aunque sea igual, vuelve a dibujar el hueco
         }
         bool spent = me.Gadgets.First != Gadget.None && me.Gadgets.FirstLeft + me.Gadgets.SecondLeft == 0;
         Help = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : "";

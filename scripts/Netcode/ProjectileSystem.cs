@@ -361,7 +361,7 @@ namespace ZombieBox.Netcode
                 _bullets[i] = b;
                 while (count-- > 0 && StepOne(i, space, hitsSomeone, stops)) { }
             }
-            QueueRedraw();
+            if (View3D.Current == null) QueueRedraw(); // en 3D no se ve
         }
 
         /// <summary>Un paso de una bala. False si ya no sigue.</summary>

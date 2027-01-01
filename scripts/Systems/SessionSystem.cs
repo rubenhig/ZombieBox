@@ -31,7 +31,10 @@ public partial class SessionSystem : Node
     public ReplayView Replay { get; private set; }
 
     public SoundSystem Sound { get; private set; }
-    public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
+    public Player LocalPlayer => _local ??= _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
+    // Se preguntan muchas veces por frame. Se olvidan en cuanto entra o sale alguien.
+    private Player _local;
+    private Player[] _roster;
 
     /// <summary>A quién seguimos: a nosotros mismos o, al caer, a quien diga el servidor.</summary>
     public Player Viewed => LocalPlayer is not { IsAlive: false } me ? LocalPlayer : _playersContainer.GetNodeOrNull<Player>(Netcode.ViewedId.ToString()) ?? me;
@@ -64,7 +67,7 @@ public partial class SessionSystem : Node
     // Se cuenta en el momento, en lugar de llevar un contador que haya que mantener
     // al día con cada muerte, desconexión o reinicio.
     public IEnumerable<Player> Players =>
-        _playersContainer.GetChildren().OfType<Player>().Where(p => !p.IsQueuedForDeletion());
+        (_roster ??= _playersContainer.GetChildren().OfType<Player>().ToArray()).Where(p => !p.IsQueuedForDeletion());
     public int AlivePlayers => Players.Count(p => p.IsAlive);
     public IEnumerable<Player> Ranking => Players.OrderByDescending(p => p.Team == 0 ? 0 : Mode.TeamScore(p.Team)).ThenBy(p => p.Team).ThenByDescending(p => Mode.Score(p)).ThenBy(p => p.Deaths).ThenBy(p => p.PeerId);
 
@@ -80,6 +83,8 @@ public partial class SessionSystem : Node
         GetNode("UI").AddChild(_raffle);
         _gameState = GetNode<GameStateManager>("Managers/GameStateManager");
         _playersContainer = GetNode("World/Entities/Players");
+        _playersContainer.ChildOrderChanged += () => (_local, _roster) = (null, null);
+        Keyboard.Forget();
         _projectiles = GetNode<ProjectileSystem>("World/Projectiles");
         Netcode = GetNode<NetcodeSystem>("Managers/NetcodeSystem");
         Node enemies = GetNode("World/Entities/Enemies");

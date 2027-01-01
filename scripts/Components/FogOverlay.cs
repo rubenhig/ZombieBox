@@ -123,6 +123,12 @@ void fragment() {
         QueueRedraw();
     }
 
+    // Los mismos de un frame a otro, para no dar trabajo al recolector.
+    private readonly List<Vector2> _edge = new();
+    private Vector2[] _points = Array.Empty<Vector2>();
+    private Color[] _colors;
+    private int[] _indices;
+
     public override void _Draw()
     {
         if (!Active) return;
@@ -138,14 +144,13 @@ void fragment() {
         if (smokes.Length > 0) _gaze.SetShaderParameter("smokes", smokes);
         _gaze.SetShaderParameter("time", Time.GetTicksMsec() / 1000f);
 
-        List<Vector2> edge = Map.Polygon(Eyes);
+        List<Vector2> edge = Map.Polygon(Eyes, _edge);
         int n = edge.Count;
 
         // Cada par de puntos seguidos del contorno proyecta su sombra hacia fuera y, hacia dentro,
         // cierra un triángulo con los ojos. Nada se pisa, así que la oscuridad es uniforme.
-        var points = new Vector2[n * 3 + 1];
-        var colors = new Color[n * 3 + 1];
-        var indices = new int[n * 9];
+        if (_points.Length != n * 3 + 1) (_points, _colors, _indices) = (new Vector2[n * 3 + 1], new Color[n * 3 + 1], new int[n * 9]);
+        var (points, colors, indices) = (_points, _colors, _indices);
         points[n * 3] = Eyes;
         colors[n * 3] = Colors.Transparent;
         for (int i = 0; i < n; i++)

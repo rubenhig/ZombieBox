@@ -96,7 +96,7 @@ public partial class PlayerVisuals : Node
         // En el suelo: encogido y de lado.
         Sprite.Rotation = Mathf.Sin(_walked / StepLength * Mathf.Pi) * 0.06f + (PlayerRef.Downed ? 1.2f : 0);
         Sprite.Scale = Vector2.One * (PlayerRef.Downed ? 0.85f : 1);
-        _feet.QueueRedraw();
+        if (View3D.Current == null) _feet.QueueRedraw(); // en 3D no se ven
     }
 
     private void DrawBarrel()

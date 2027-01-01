@@ -106,6 +106,7 @@ public partial class EffectsSystem : Node2D
         _shake = Mathf.MoveToward(_shake, 0, (float)delta * 35);
         if (Viewed()?.GetNodeOrNull<Camera2D>("Camera") is { } camera)
             camera.Offset = new Vector2(GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 2 * (PlayerSettings.Shake ? _shake : 0);
+        if (View3D.Current != null) return; // en 3D no se ve
         QueueRedraw();
         _ground.QueueRedraw();
     }

@@ -170,6 +170,7 @@ void fragment() {
             // Las que se descubren ya abiertas no suenan.
             if (tick < s.PopTick + Smoke.GrowTicks) Popped?.Invoke(s);
         }
+        if (View3D.Current != null) return; // en 3D no se ve
         QueueRedraw();
         _clouds.QueueRedraw();
         _aim.QueueRedraw();

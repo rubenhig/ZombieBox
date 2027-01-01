@@ -225,7 +225,8 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _perks.Text = string.Join("  ·  ", PerkInfo.All.Where(p => me.Has(p.Perk)).Select(p => p.Title));
         _health.MaxValue = me.FullHealth;
         _health.Value = me.Health;
-        _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
+        Color level = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
+        if (_healthFill.BgColor != level) _healthFill.BgColor = level; // ponerlo, aunque sea igual, vuelve a dibujar la barra
 
         WeaponHolder weapons = me.Weapons;
         _gadgets.Show(me);
