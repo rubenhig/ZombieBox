@@ -36,6 +36,15 @@ public class RoomSettings
     public MapInfo[] Maps => Mode == GameMode.Zombies ? MapInfo.Coop : MapInfo.Versus;
     public string MapTitle => Map == "" ? "Al azar" : MapInfo.Get(Map).Title;
     public int MaxPlayers => Mode == GameMode.Zombies ? 4 : 8;
+
+    /// <summary>Los argumentos de una práctica sin conexión contra Bots rivales. Lo demás, como viene en cada modo.</summary>
+    public Dictionary<string, string> Practice() => new()
+    {
+        ["--practice"] = "",
+        ["--mode"] = Mode,
+        ["--map"] = Map != "" ? Map : Maps[System.Random.Shared.Next(Maps.Length)].Id,
+        ["--bots"] = (Bots + 1).ToString(),
+    };
 }
 
 public class RoomMember

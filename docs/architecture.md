@@ -145,9 +145,9 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Bots** (`--bots N`): completan la sala hasta N jugadores. Los mueve el servidor con `BotControls`, solo apuntan a quien verían en su pantalla y reciben los mismos ruidos aproximados que una persona en su sitio. Ceden el puesto a quien entra.
 
-**Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance y humo en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
+**Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance, humo y ceguera en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
 
-**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje.
+**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje. Las cegadoras van aparte, en `FlashSystem` (`Flights`, `Pops`, `Blindness` y `BlindedPlayers`), con la regla en `Flash` y su red en `NetcodeSystem.Flash.cs`.
 
 **Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición, `X` bidón) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 
@@ -166,7 +166,7 @@ Una entidad tiene estado, física y señales. No conoce a los sistemas ni la int
 
 Los demás jugadores y los enemigos los coloca `NetcodeSystem`. En un jugador, un mismo proceso hace de servidor y de cliente dueño.
 
-**Armas y daño** ([D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
+**Armas y daño** ([D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. Si un arma frena al disparar, sale de los ticks de sus disparos y se aplica en `PlayerController.Move`, igual al predecir y al repetir. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
 
 ### Dependencias
 

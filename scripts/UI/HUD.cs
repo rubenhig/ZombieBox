@@ -97,7 +97,7 @@ public partial class HUD : CanvasLayer
         Ui.Label(pause, "La partida sigue en marcha", 20, Ui.Muted, HorizontalAlignment.Center);
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
-        _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
+        _change = Ui.Button(pause, "Cambiar de arma", () => _pause.AddChild(new LoadoutScreen { Note = "El arma cambia en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
         Ui.Button(pause, "Ajustes", () => _pause.AddChild(new SettingsScreen()));
         Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
@@ -206,7 +206,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
 
         WeaponHolder weapons = me.Weapons;
-        _gadgets.Show(me);
+        _gadgets.Show(me, _session.Netcode.Tick, _session.Mode?.NextTurn ?? "");
         _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint($"weapon_{(weapons.Index == weapons.Carried.First ? 2 : 1)}")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";

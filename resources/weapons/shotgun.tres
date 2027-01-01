@@ -5,10 +5,11 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Escopeta"
-Description = "Letal de cerca, inútil de lejos"
-Damage = 13
+Description = "De cerca, un solo disparo basta"
+Weakness = "A media distancia apenas hiere"
+Damage = 15
 Pellets = 8
-ShotsPerSecond = 1.1
+ShotsPerSecond = 1.5
 BulletSpeed = 850.0
 SpreadDegrees = 9.0
 MovingSpreadDegrees = 3.0
@@ -20,3 +21,4 @@ Sound = "shotgun"
 BarrelLength = 7.0
 BarrelWidth = 7.0
 BarrelColor = Color(0.42, 0.26, 0.14, 1)
+BestDistance = 100.0

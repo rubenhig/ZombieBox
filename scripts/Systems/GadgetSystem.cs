@@ -46,6 +46,8 @@ void fragment() {
 }";
 
     public Sight Sight { get; set; }
+    /// <summary>Las cegadoras, que van aparte.</summary>
+    public FlashSystem Flashes { get; set; }
     /// <summary>Tick en que se ven los demás, con decimales.</summary>
     public Func<float> ViewTick { get; set; } = () => 0;
     /// <summary>Cliente: quién soy, dónde se dibujan mis ojos y qué estoy apuntando.</summary>
@@ -57,7 +59,7 @@ void fragment() {
     public event Action<Smoke> Launched, Popped;
 
     public int Thrown { get; private set; }
-    private int _nextId;
+    private readonly Random _random = new();
     private Node2D _clouds, _aim;
     /// <summary>Cliente: los que acaba de lanzar y el servidor aún no ha confirmado. Solo vuelan: no tapan nada.</summary>
     private readonly List<Smoke> _foreseen = new();
@@ -85,7 +87,7 @@ void fragment() {
         get
         {
             float tick = ViewTick();
-            return Smokes.Where(s => s.RadiusAt(tick) > 0).Select(s => new CloudView(s.Position, s.RadiusAt(tick), s.GrownAt(tick), s.FadedAt(tick), s.Id % 64 / 64f));
+            return Smokes.Where(s => s.RadiusAt(tick) > 0).Select(s => new CloudView(s.Position, s.RadiusAt(tick), s.GrownAt(tick), s.FadedAt(tick), s.Id / 64f));
         }
     }
 
@@ -103,20 +105,35 @@ void fragment() {
     {
         Sight.Smokes.Remove(_ => true);
         _foreseen.Clear();
+        Flashes.Clear();
     }
 
     public void Forget(float tick) => Sight.Smokes.Remove(s => s.IsOver(tick));
-    /// <summary>Cliente: olvida lo de rondas anteriores.</summary>
-    public void ForgetBefore(int tick) => Sight.Smokes.Remove(s => s.PopTick - GadgetRules.FlightTicks < tick);
+    /// <summary>
+    /// Cliente: empieza una ronda en ese tick y olvida lo de las anteriores. Lo que haya lanzado sin confirmar,
+    /// todo: si lo lanzó antes de enterarse de la ronda nueva, el servidor lo ha rechazado aunque el tick sea posterior.
+    /// </summary>
+    public void ForgetBefore(int tick)
+    {
+        Sight.Smokes.Remove(s => s.IsBefore(tick));
+        _foreseen.Clear();
+        Flashes.ForgetBefore(tick);
+    }
+
+    /// <summary>Cliente: lo que de verdad le queda a uno mismo, sin lo que ha lanzado y el servidor aún no ha descontado.</summary>
+    public GadgetSlots WithoutForeseen(GadgetSlots slots)
+    {
+        foreach (Smoke s in _foreseen) if (slots.Left(s.Slot) > 0) slots = slots.Spend(s.Slot);
+        return Flashes.WithoutForeseen(slots);
+    }
 
     /// <summary>Servidor.</summary>
-    /// <param name="viewTick">Tick que veía quien lanza: en su pantalla sale entonces.</param>
-    public Smoke Throw(Player player, float aim, float distance, int tick, int viewTick)
+    public Smoke Throw(Player player, float aim, float distance, int tick)
     {
         Thrown++;
         var smoke = new Smoke
         {
-            Id = ++_nextId, Owner = player.PeerId, From = player.Position.Round(), StartTick = Math.Clamp(viewTick, tick - ZombieBox.Netcode.ProjectileSystem.MaxRewindTicks, tick),
+            Id = _random.Next(64), Owner = player.PeerId, From = player.Position.Round(), StartTick = tick,
             Position = GadgetRules.Landing(Sight.Walls, player.Position, aim, distance), PopTick = tick + GadgetRules.FlightTicks,
         };
         Sight.Smokes.Add(smoke);
@@ -133,9 +150,9 @@ void fragment() {
     }
 
     /// <summary>Cliente: enseña ya el que acaba de lanzar, sin esperar al servidor.</summary>
-    public void Foresee(Vector2 from, Vector2 to, int tick, int viewTick)
+    public void Foresee(int slot, Vector2 from, Vector2 to, int tick, int viewTick)
     {
-        var smoke = new Smoke { From = from, StartTick = viewTick, Position = to, PopTick = tick + GadgetRules.FlightTicks };
+        var smoke = new Smoke { Slot = slot, From = from, StartTick = viewTick, Position = to, PopTick = tick + GadgetRules.FlightTicks };
         _foreseen.Add(smoke);
         Launched?.Invoke(smoke);
     }

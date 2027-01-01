@@ -7,7 +7,7 @@ public static class LaunchOptions
     private static readonly string[] Args = OS.GetCmdlineUserArgs();
 
     private static System.Collections.Generic.Dictionary<string, string> _overrides = new();
-    /// <summary>Valores que mandan sobre los de arranque: los pone la sala que encarga una partida.</summary>
+    /// <summary>Valores que mandan sobre los de arranque: los pone la sala que encarga una partida, o la práctica con bots.</summary>
     public static void Override(System.Collections.Generic.Dictionary<string, string> values) => _overrides = values;
 
     public static bool Server => Has("--server");
@@ -20,6 +20,8 @@ public static class LaunchOptions
     /// <summary>Dónde está la web, para probar el aviso de versión nueva.</summary>
     public static string Web => Value("--web");
     public static bool SinglePlayer => Has("--single-player");
+    /// <summary>Práctica sin conexión: no cuenta para las estadísticas ni los logros.</summary>
+    public static bool Practice => Value("--practice") != null;
     /// <summary>Se conecta sin pasar por el menú: --connect 127.0.0.1 (o --client-test).</summary>
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
@@ -28,8 +30,12 @@ public static class LaunchOptions
     public static int Bots => Math.Min(Whole("--bots") ?? 0, NetworkSystem.MaxPlayers);
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>
     public static bool BotPush => Has("--bot-push");
+    /// <summary>Arma principal de los bots de este proceso, por el nombre de su recurso: --main rifle. Sin ella, variadas.</summary>
+    public static string Main => Value("--main");
     /// <summary>Servidor: usos de cada aparato en cualquier modo, para probarlos.</summary>
     public static int? Gadgets => Whole("--gadgets");
+    /// <summary>Cliente tramposo: no dice qué lleva hasta que lo pide la prueba, a ver si así recupera lo gastado.</summary>
+    public static bool LateChoices => Has("--late-choices");
     public static bool BotPeaceful => Has("--bot-peaceful");
     /// <summary>Modo del servidor: deathmatch, last-standing o zombies. Sin él, se sortea en cada partida.</summary>
     public static string Mode => Value("--mode");

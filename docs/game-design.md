@@ -74,7 +74,7 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 - Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si no camina despacio.
 - Un arco rojo indica de dónde viene cada disparo que recibes.
 
-La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
+La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre, salvo los de la silenciada, y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
 
 ### 3.4 Armas
 
@@ -82,13 +82,15 @@ Cada arma cambia cómo disparas sin cambiar cómo te mueves ni apuntas.
 
 | Arma | Disparo | Particularidad |
 |------|---------|----------------|
-| **Pistola** | Semi-automático, un proyectil | Arma base. Fiable, munición infinita |
-| **Metralleta** | Automático, ráfaga rápida | Mucho volumen de fuego, menos daño por bala |
+| **Pistola** | Semi-automático, un proyectil | Precisa y siempre a mano, pero elimina más lento que una principal en su distancia |
+| **Metralleta** | Automático, ráfaga rápida | La mejor de cerca sin dejar de moverse. De lejos se dispersa |
 | **Escopeta** | Semi-automático, cono de 8 proyectiles | Devastadora de cerca, inútil de lejos |
 | **Rifle** | Semi-automático, lento y muy rápido de bala | Dos impactos bastan, pero solo es preciso si te paras |
+| **Silenciada** | Automático, poco daño por bala | Quien no te ve no sabe que disparas ni desde dónde. Necesita más impactos |
+| **Ametralladora pesada** | Automático, 60 balas | Cierra un paso o barre el humo. Te frena al disparar y tarda en recargar |
 | **Lanzacohetes** | Semi-automático, proyectil con explosión de área | Daño masivo pero **puede matar a compañeros** en los modos con fuego amigo |
 
-**Solo se llevan dos encima.** Cómo se consiguen depende del modo: en el multijugador las elige cada uno en «Personalizar», junto con su personaje; en Zombies se compran. Se pueden cambiar durante la partida, pero valen desde la siguiente vida. El lanzacohetes queda para Zombies: en el multijugador premiaría disparar sin apuntar.
+**Solo se llevan dos encima.** En el multijugador, cada uno elige **una principal** en «Personalizar» y todos llevan la pistola: así nadie cubre todas las distancias y hacen falta los aparatos y los compañeros ([D5](./decisions.md)). En Zombies se empieza con la pistola y se compran. La principal se puede cambiar durante la partida, pero vale desde la siguiente vida. El lanzacohetes queda para Zombies: en el multijugador premiaría disparar sin apuntar.
 
 ### 3.5 Daño, equipos y fuego amigo
 
@@ -104,7 +106,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Último en pie |
+| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Todos |
 | E | Comprar, abrir puertas y reanimar | Zombies |
 
 Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
@@ -141,7 +143,7 @@ De 5.1 a 5.3, el Deathmatch mínimo, el primer modo que se construyó. Si no div
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
 | **Victoria** | Más bajas al acabar el tiempo, o primero en llegar al límite |
-| **Armas** | Las dos que elija cada uno entre pistola, metralleta, escopeta y rifle |
+| **Armas** | Una principal a elegir entre metralleta, escopeta, rifle, silenciada y ametralladora pesada, y la pistola |
 | **Muerte** | Reapareces lejos de los enemigos, con una breve invulnerabilidad que se pierde al disparar |
 | **Marcador** | Bajas y muertes, visible durante la partida |
 | **Final** | Resultados y revancha sin salir del servidor |
@@ -163,16 +165,16 @@ Los hay de dos tamaños, y cada uno pide jugar de otra manera:
 | **Pasillos** | 2-4 | Líneas largas y puertas |
 | **Cruce** | 2-4 | Cuatro esquinas cerradas; el camino corto pasa por el centro |
 
-Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. `test/MapTest.cs` lo comprueba en cada mapa.
+Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. En los de 8, nadie ve a un rival al empezar por equipos. Si varios salen del mismo punto, se colocan al lado, nunca dentro de una pared. `test/MapTest.cs` lo comprueba en cada mapa.
 
-**Calle Mayor y Estación** se han hecho para jugar por equipos con aparatos. Son iguales para los dos lados (girando el mapa media vuelta), nadie ve a un rival al aparecer y desde ningún punto se ve más de una cuarta parte. Cada sitio tiene un nombre para avisarse, guardado en el propio mapa (`Places`):
+**Calle Mayor y Estación** se han hecho para jugar por equipos con aparatos. Son iguales para los dos lados (girando el mapa media vuelta) y desde ningún punto se ve más de una cuarta parte. Cada sitio tiene un nombre para avisarse, guardado en el propio mapa (`Places`):
 
 - **Calle Mayor**: el equipo del *portal* contra el del *garaje*. Lo más corto es la calle, 10 s entre el *autobús*, la *plaza* y el *camión*: tramos largos, con coches para avanzar por pasos. Las tiendas cuestan 2 o 3 s más: *panadería*, *bar* y *farmacia* a un lado; *banco*, *peluquería* y *ferretería* al otro. Detrás quedan el *callejón* y la *obra*. El humo sirve para salir de la base y para cruzar la plaza; la cegadora, para entrar en una tienda.
 - **Estación**: el equipo del *vestíbulo* contra el de la *sala de espera*. Por dentro del *tren* se tarda 12 s, a corta distancia. Rodear por las *taquillas* y la *cafetería*, o por los *tornos*, la *oficina* y el *almacén*, cuesta 1 s más. Los dos *andenes* son los tramos largos, y las puertas del tren, los pasos que abre un humo. Quedan la *salida*, la *consigna* y los *aseos*.
 
 Planos: [Calle Mayor](maps/CalleMayor.png) y [Estación](maps/Estacion.png).
 
-`tools/map_report.py` mide cualquier mapa: cuánto se ve desde cada casilla, tramos largos y cortos, rutas entre bases, segundos hasta el primer contacto y equilibrio entre lados. Con `--draw carpeta` guarda un plano. Conviene pasarlo antes de dar por bueno un mapa.
+`tools/map_report.py` mide cualquier mapa: cuánto se ve desde cada casilla, tramos largos y cortos, rutas entre bases, segundos hasta el primer contacto y equilibrio entre lados. Con `--draw carpeta` guarda un plano. Conviene pasarlo antes de dar por bueno un mapa. Después, `MAP=street tools/gadgets-measure.sh` juega partidas enteras con bots en todos los modos y dice cuánto duran, qué parte del mapa se pisa y dónde se atasca alguien.
 
 ### 5.3 Fuera de esta versión
 
@@ -185,7 +187,7 @@ Armas repartidas por el mapa, equipos, progresión y matchmaking.
 | | |
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
-| **Preparación** | 5 segundos para moverse, sin disparos, aparatos ni daño. Siempre los mismos, sea cual sea la carta |
+| **Preparación** | 5 segundos para moverse, sin disparos ni daño; de los aparatos, solo se puede poner la cámara. Siempre los mismos, sea cual sea la carta |
 | **Ronda** | Una vida. La caja empieza a cerrarse a los 40 segundos y termina a los 100 |
 | **Fuera de la caja** | Se pierde vida poco a poco |
 | **Victoria** | Un punto por ronda para el último en pie. Gana quien llegue a 5 |
@@ -208,13 +210,30 @@ Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo.
 
 ### 5.5 Aparatos
 
-Se llevan en dos huecos, como las armas, y se reponen en cada ronda. Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrada, humo y cegadora). Están los tres en todos los modos entre jugadores; en Zombies, de momento, solo el humo. Cuándo vuelve uno gastado:
 
-| Aparato | Por ronda | Qué hace |
-|---|---|---|
-| **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| Modo | Vuelve |
+|---|---|
+| Con reaparición (Deathmatch, equipos y objetivos) | Cuando acaba su efecto, más 30 s el humo y la cegadora y 40 s la cámara. Si la rompen, cuenta desde entonces |
+| Último en pie | En la siguiente ronda |
+| Zombies | En la siguiente oleada |
 
-El segundo hueco va vacío hasta que llegue otro. Cada modo decide qué aparatos tiene.
+La espera es del hueco: no la saltan morir, cambiar de aparato ni salir y volver. Bajo el icono se lee cuándo vuelve. Lo saben su dueño y sus compañeros, nunca un rival.
+
+Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+
+| Aparato | Qué hace |
+|---|---|
+| **Humo** | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| **Cegadora** | Cae y estalla medio segundo después. A quien la tuviera delante a menos de 350 px y sin nada en medio, le deja ver solo a 170 px durante 1,2 segundos. Se evita dándole la espalda o cubriéndose |
+| **Cámara** | Ve 320 px a la redonda durante 40 segundos, y lo que ve lo sabe todo el equipo. No atraviesa paredes ni humo, pita a los rivales cercanos y se rompe de un disparo. Una por jugador; se puede poner en la preparación ([D7](./decisions.md)) |
+
+**Entre ellos**:
+
+- El humo tapa lo que ve una cámara.
+- La cegadora apaga 5 s las cámaras a menos de 350 px y sin nada en medio, también las propias. No ciega a los compañeros de quien la lanza; a él, sí.
+- Un cegado no ve nada por sus cámaras ni por sus compañeros.
+- Si la cegadora cae dentro de una nube, la deshace y no ciega ni apaga nada. Así el humo también tiene quien le gane.
 
 **Bidones**: cuatro fijos en Almacén y en Mercado, que vuelven en cada ronda. Cubren de las balas, pero dejan ver. Con 40 de daño explotan: hasta 110 en 170 px, también a quien disparó, y hacen estallar a otros. Una pared protege.
 
@@ -428,10 +447,10 @@ Los clásicos, con dos equipos que comparten lo que ven y ajustes en la sala. La
 | Modo | Reglas |
 |---|---|
 | **Capturar la bandera** | Llevar la bandera rival a la base propia, con la tuya en casa. Gana quien haga 3. Al caer se queda en el suelo; un compañero la devuelve tocándola, o vuelve sola a los 20 s. Se aparece en la mitad propia |
-| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 100 |
+| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 200 |
 | **Baja confirmada** | Quien cae deja una placa 30 s. Si la coge un rival, punto; si la coge un compañero, se anula. Gana quien llegue a 20 |
 
-**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve.
+**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve. Salvo que la lleve más de 30 s seguidos: entonces, cada 5 s, los rivales ven en qué casilla de 256 px anda. Esconderse con ella no puede salir gratis.
 
 ### 7.1 Duelo por equipos
 

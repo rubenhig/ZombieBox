@@ -83,6 +83,18 @@ public partial class BarrelSystem : Node2D
         if (id < _all.Length) (_all[id].Health, _all[id].GoneTick) = (health, goneTick);
     }
 
+    // Se guarda: cargarlo en cada uso puede tirar el juego cuando el recolector lo libera.
+    private readonly WeaponData _blast = Blast.Barrel;
+    /// <summary>A menos de esto no conviene romper uno: su alcance y lo que se anda mientras revienta.</summary>
+    public float SafeDistance => _blast.BlastRadius + 60;
+
+    /// <summary>Si un disparo desde ahí daría en un bidón que alcanzaría a quien dispara.</summary>
+    public bool WouldBackfire(Vector2 from, Vector2 aim)
+    {
+        Vector2 to = from + aim.Normalized() * SafeDistance;
+        return _all.Any(b => !b.Broken && b.Position.DistanceTo(from) < SafeDistance && Geometry2D.GetClosestPointToSegment(b.Position, from, to).DistanceTo(b.Position) < Barrel.Size * 0.75f);
+    }
+
     // --- Servidor ---
 
     /// <summary>Daño a lo que haya parado una bala, si era un bidón.</summary>

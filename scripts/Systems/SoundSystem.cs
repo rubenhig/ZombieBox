@@ -63,13 +63,13 @@ public partial class SoundSystem : Node2D
         voice.Stream = Load(sound);
         voice.GlobalPosition = position;
         voice.Bus = hidden ? Muffled : "Master";
-        voice.MaxDistance = IsShot(sound) ? ShotRange : sound == "step" ? StepRange : sound == "explosion" ? BlastRange : OtherRange;
+        voice.MaxDistance = sound == "silenced" ? OtherRange : IsShot(sound) ? ShotRange : sound == "step" ? StepRange : sound == "explosion" ? BlastRange : OtherRange;
         voice.Attenuation = 1.6f;
         voice.PitchScale = (float)GD.RandRange(0.94, 1.06); // que no suene a metrónomo
         voice.Play();
     }
 
-    public static bool IsShot(string sound) => sound is "pistol" or "machine_gun" or "shotgun" or "rifle";
+    public static bool IsShot(string sound) => sound is "pistol" or "machine_gun" or "shotgun" or "rifle" or "silenced" or "heavy";
 
     /// <summary>Avisos para el jugador, sin posición.</summary>
     public void Play(string sound)

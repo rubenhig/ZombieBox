@@ -26,6 +26,11 @@ public class MatchLog
     private readonly List<(double Seconds, float Distance, bool Answered, bool AlreadyHurt, string Killer, string Victim, string Weapon)> _deaths = new();
     private readonly List<string> _left = new();
     private int _start;
+    // Muestras de cuánto humo hay: con alguno, cuántos en total y qué parte de la gente está a oscuras dentro de uno.
+    private readonly Dictionary<Gadget, int> _kinds = new();
+    private int _samples, _smoky, _clouds, _alive, _inside;
+    /// <summary>Muertes que no son la baja de otro: por un bidón propio, por ejemplo.</summary>
+    public int OwnDeaths { get; private set; }
 
     private Stats Of(Player p) => _players.TryGetValue(p, out var s) ? s : _players[p] = new Stats();
     private static double Seconds(int ticks) => ticks / TicksPerSecond;
@@ -36,7 +41,10 @@ public class MatchLog
         _players.Clear();
         _deaths.Clear();
         _left.Clear();
+        OwnDeaths = 0;
         _start = tick;
+        _kinds.Clear();
+        _samples = _smoky = _clouds = _alive = _inside = 0;
     }
 
     public void Born(Player player, int tick)
@@ -61,7 +69,29 @@ public class MatchLog
     /// <summary>Humos que han tapado a alguien en lo que va de partida.</summary>
     public int Cuts => _players.Values.Sum(s => s.Cuts);
 
-    public void GadgetUsed(Player player) => Of(player).Gadgets++;
+    /// <summary>Lo que hay en un momento cualquiera.</summary>
+    /// <param name="inside">De los vivos, cuántos están dentro de un humo.</param>
+    public void Look(int clouds, int alive, int inside)
+    {
+        _samples++;
+        if (clouds > 0) _smoky++;
+        (_clouds, _alive, _inside) = (_clouds + clouds, _alive + alive, _inside + inside);
+    }
+
+    /// <summary>Cuánto se usan y cuánto tapan, en una línea.</summary>
+    public string Pace(int tick)
+    {
+        int uses = _players.Values.Sum(s => s.Gadgets), lives = _players.Values.Sum(s => s.Lives);
+        string kinds = string.Join(", ", _kinds.OrderBy(k => k.Key).Select(k => $"{GadgetInfo.Title(k.Key).ToLower()} {k.Value}"));
+        return $"{uses} ({kinds}) en {N(Seconds(tick - _start), "0")} s ({N(uses * 60 / Math.Max(1, Seconds(tick - _start)))} por minuto, {N(uses / (double)Math.Max(1, lives), "0.00")} por vida), {Cuts} taparon a alguien; " +
+            $"con humo el {Percent(_smoky, _samples)} del tiempo, {N(_clouds / (double)Math.Max(1, _samples), "0.00")} nubes de media, dentro de una el {Percent(_inside, _alive)} de la gente";
+    }
+
+    public void GadgetUsed(Player player, Gadget gadget)
+    {
+        Of(player).Gadgets++;
+        _kinds[gadget] = _kinds.GetValueOrDefault(gadget) + 1;
+    }
     /// <summary>Un humo suyo ha tapado la vista a alguien.</summary>
     public void SmokeCut(Player owner) => Of(owner).Cuts++;
 
@@ -83,6 +113,7 @@ public class MatchLog
 
     public void Death(Player victim, Player killer, WeaponData weapon, int tick)
     {
+        if (killer == null || killer == victim) OwnDeaths++;
         Stats v = Of(victim);
         v.Lifetimes.Add(Seconds(tick - v.BornTick));
         if (killer == null || weapon == null) return;
@@ -141,6 +172,7 @@ public class MatchLog
         text.AppendLine($"  Víctimas que llegaron a disparar tras el primer impacto: {Percent(fresh.Count(d => d.Answered), fresh.Count)}");
         text.AppendLine();
         text.AppendLine("APARATOS");
+        text.AppendLine($"  Ritmo: {Pace(tick)}");
         text.AppendLine($"  Personas: {Gadgets(bots: false)}");
         text.AppendLine($"  Bots: {Gadgets(bots: true)}");
         text.AppendLine();
