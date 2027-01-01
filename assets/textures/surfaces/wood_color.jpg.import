@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6xsids4bf8ou"
-path.s3tc="res://.godot/imported/wood_color.jpg-9891079df53cabc356f09f537d3caca4.s3tc.ctex"
-path.etc2="res://.godot/imported/wood_color.jpg-9891079df53cabc356f09f537d3caca4.etc2.ctex"
+path.s3tc="res://.godot/imported/wood_color.jpg-bb4b70c76fa6745a9683452e8675c1b8.s3tc.ctex"
+path.etc2="res://.godot/imported/wood_color.jpg-bb4b70c76fa6745a9683452e8675c1b8.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/realistic/wood_color.jpg"
-dest_files=["res://.godot/imported/wood_color.jpg-9891079df53cabc356f09f537d3caca4.s3tc.ctex", "res://.godot/imported/wood_color.jpg-9891079df53cabc356f09f537d3caca4.etc2.ctex"]
+source_file="res://assets/textures/surfaces/wood_color.jpg"
+dest_files=["res://.godot/imported/wood_color.jpg-bb4b70c76fa6745a9683452e8675c1b8.s3tc.ctex", "res://.godot/imported/wood_color.jpg-bb4b70c76fa6745a9683452e8675c1b8.etc2.ctex"]
 
 [params]
 

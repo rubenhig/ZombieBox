@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mj8arq7ula66"
-path.s3tc="res://.godot/imported/plaster_normal.jpg-ac4c7a584c9573478b2aa7efa06a0336.s3tc.ctex"
-path.etc2="res://.godot/imported/plaster_normal.jpg-ac4c7a584c9573478b2aa7efa06a0336.etc2.ctex"
+uid="uid://b8w12je1eo11v"
+path.s3tc="res://.godot/imported/concrete_color.jpg-137fe7aee71acc2bbc17d60b40a1778b.s3tc.ctex"
+path.etc2="res://.godot/imported/concrete_color.jpg-137fe7aee71acc2bbc17d60b40a1778b.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/realistic/plaster_normal.jpg"
-dest_files=["res://.godot/imported/plaster_normal.jpg-ac4c7a584c9573478b2aa7efa06a0336.s3tc.ctex", "res://.godot/imported/plaster_normal.jpg-ac4c7a584c9573478b2aa7efa06a0336.etc2.ctex"]
+source_file="res://assets/textures/surfaces/concrete_color.jpg"
+dest_files=["res://.godot/imported/concrete_color.jpg-137fe7aee71acc2bbc17d60b40a1778b.s3tc.ctex", "res://.godot/imported/concrete_color.jpg-137fe7aee71acc2bbc17d60b40a1778b.etc2.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

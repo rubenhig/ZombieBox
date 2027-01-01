@@ -23,7 +23,7 @@ void fragment() {
 	vec2 at = place.xz * PX;
 	hidden = shade(at) * under_fog;
 	float lit = 1.0 - hidden * mix(0.8, 0.3, readable);
-	ALBEDO = toned(color, hidden) * corner(at);
+	ALBEDO = toned(color, hidden, 1.0) * corner(at);
 	EMISSION = ALBEDO * (lamps(at) * 0.6 + 0.04 + glance(at, hidden)) + glow * lit;
 	EMISSION = mix(EMISSION, flash.rgb, flash.a);
 	ROUGHNESS = 0.55;

@@ -139,6 +139,8 @@ public partial class Character3D : Node3D
     }
     private bool _reloading;
 
+    private void Fallen(float on) { foreach (ShaderMaterial material in _materials) material.SetShaderParameter("fallen", on); }
+
     public void TakeHit()
     {
         _flash = 1;
@@ -153,6 +155,7 @@ public partial class Character3D : Node3D
 
     public void Die()
     {
+        Fallen(1);
         _dead = true;
         _flash = 0.7f;
         _tree.Active = false;
@@ -163,6 +166,7 @@ public partial class Character3D : Node3D
     /// <summary>Como nuevo, para volver a usarlo.</summary>
     public void Revive()
     {
+        Fallen(0);
         _dead = false;
         (_flash, _kick, _down, _reloading, _stride) = (0, 0, 0, false, Vector2.Zero);
         _clips.Stop();

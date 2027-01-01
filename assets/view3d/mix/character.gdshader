@@ -9,6 +9,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform vec4 flash : source_color = vec4(1.0, 0.25, 0.15, 0.0);
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec3 mark : source_color = vec3(0.0); // su color, bien visible desde arriba
+uniform float fallen = 0.0; // un cuerpo en el suelo, fuera de lo que se ve, no debe llamar la atención
 uniform float clarity = 1.0; // se desvanece a los lados de la mirada
 uniform float under_fog = 1.0; // 0: uno mismo y lo que ve el equipo
 
@@ -48,12 +49,13 @@ void fragment() {
 	hidden = shade(at) * under_fog;
 	float over = smoothstep(0.25, 0.9, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * step(0.001, dot(mark, mark));
 	color = mix(color, mark * mix(0.75, 1.1, dot(color, vec3(0.333))), over * 0.5);
-	float lit = 1.0 - hidden * 0.45;
-	ALBEDO = toned(color, hidden);
+	float lit = 1.0 - hidden * mix(0.45, 0.9, fallen);
+	ALBEDO = toned(color, hidden, 1.0);
+	ALBEDO = mix(ALBEDO, vec3(0.17, 0.14, 0.12) * dim, hidden * fallen * 0.7);
 	// Un canto claro los despega del suelo.
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
 	vec3 around = lamps(at);
-	EMISSION = ALBEDO * (around * 0.4 + 0.08 + glance(at, hidden) * 0.6) + rim * (mix(vec3(0.42, 0.38, 0.32), vec3(0.16, 0.2, 0.28), hidden) + around * 0.3) * lit + glow * lit;
+	EMISSION = ALBEDO * (around * 0.4 + 0.08 + warm_tone * fill * (1.0 - hidden) * 0.7) + rim * (mix(vec3(0.5, 0.46, 0.4), vec3(0.16, 0.2, 0.28), hidden) + around * 0.3) * lit + glow * lit;
 	EMISSION = mix(EMISSION, flash.rgb, flash.a);
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.3;

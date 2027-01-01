@@ -40,11 +40,15 @@ public partial class Actors3D : Node3D
     private readonly Dictionary<Enemy, Track> _enemies = new();
     private readonly List<Corpse> _corpses = new();
     private readonly Dictionary<CharacterModel, Stack<Character3D>> _spare = new();
+    private Batch3D _contact; // la sombra que los pega al suelo
 
     public override void _Ready()
     {
         ProcessPriority = 11;
         ProcessPhysicsPriority = 102; // después de que NetcodeSystem coloque a todos
+        ShaderMaterial soft = View.Material("stain");
+        soft.SetShaderParameter("shape", 2);
+        AddChild(_contact = new Batch3D(new PlaneMesh { Size = Vector2.One }, soft, 128));
         Session.Projectiles.ShotShown += (id, _, _, _) => { if (Session.FindPlayer(id) is { } p && _players.TryGetValue(p, out Track t)) t.Body?.Shoot(); };
         Session.Projectiles.ImpactShown += OnImpact;
         Session.GameState.StateChanged += _ => Clear();
@@ -133,6 +137,18 @@ public partial class Actors3D : Node3D
     };
     private static Texture2D _ring;
 
+    /// <summary>El de la mezcla: fino y con el canto oscuro, para que se lea también sobre el suelo iluminado.</summary>
+    private static Texture2D EdgedRing => _edged ??= new GradientTexture2D
+    {
+        Width = 192, Height = 192, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = Vector2.One / 2, FillTo = new Vector2(1, 0.5f),
+        Gradient = new Gradient
+        {
+            Offsets = new[] { 0.66f, 0.755f, 0.8f, 0.87f, 0.915f, 1 },
+            Colors = new[] { new Color(0, 0, 0, 0), new Color(0.1f, 0.06f, 0.03f, 0.55f), Colors.White, Colors.White, new Color(0.1f, 0.06f, 0.03f, 0.6f), new Color(0, 0, 0, 0) },
+        },
+    };
+    private static Texture2D _edged;
+
     private Track Meet(Enemy enemy)
     {
         var track = new Track();
@@ -180,6 +196,11 @@ public partial class Actors3D : Node3D
             track.Blend(now);
             Show(enemy, track, dt);
         }
+        _contact.Begin();
+        if (Look.Current.Mixed)
+            foreach (Track t in _players.Values.Concat(_enemies.Values))
+                if (t.Body != null && t.Clarity > 0.1f) _contact.Add(Space3D.Flat(0, Vector3.One * 92 * t.Body.Size), Space3D.At(t.Place, 0.8f), new Color(0, 0, 0, 0.85f * t.Clarity * t.Clarity));
+        _contact.End();
         for (int i = _corpses.Count - 1; i >= 0; i--)
         {
             Corpse c = _corpses[i];
@@ -220,7 +241,10 @@ public partial class Actors3D : Node3D
 
         Color ring = me ? new Color(Self, 0.75f) : p.Team == 0 ? new Color(0, 0, 0, 0) : Session.Viewed?.IsMate(p) == true ? Ui.Mate : Ui.Rival;
         t.Ring.Visible &= ring.A > 0;
-        ((StandardMaterial3D)t.Ring.MaterialOverride).AlbedoColor = new Color(ring, ring.A * t.Clarity);
+        var paint = (StandardMaterial3D)t.Ring.MaterialOverride;
+        bool mixed = Look.Current.Mixed;
+        paint.AlbedoTexture = mixed ? EdgedRing : RingTexture;
+        paint.AlbedoColor = new Color(mixed && me ? new Color("fff3da") : ring, (mixed && me ? 0.9f : ring.A) * t.Clarity);
         t.Ring.Position = Space3D.At(t.Place, 1.5f);
     }
 

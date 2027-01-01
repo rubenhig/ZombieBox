@@ -33,9 +33,9 @@ void fragment() {
 	vec3 color, line = edge;
 	float bump = 0.0, rough = 0.82, inside = above ? -to_wall(at) : 0.0;
 	if (metal) {
-		float wave = abs(fract((above ? at.x : along) / 10.667) - 0.5) * 2.0, rust = smoothstep(0.62, 0.74, noise(uv * 0.05) * 0.7 + noise(uv * 0.2) * 0.3);
+		float wave = abs(fract((above ? at.x : along) / 10.667) - 0.5) * 2.0, rust = smoothstep(0.7, 0.86, noise(uv * 0.05) * 0.6 + noise(uv * 0.2) * 0.4);
 		color = block.rgb * mix(0.72, 1.05, smoothstep(0.2, 0.55, wave)) * mix(0.85, 1.15, luma(texture(coat, uv / 260.0).rgb));
-		color = mix(color, vec3(0.2, 0.1, 0.055), rust * 0.6);
+		color = mix(color, vec3(0.2, 0.1, 0.055), rust * 0.45);
 		bump = smoothstep(0.2, 0.6, wave) * 2.6;
 		rough = mix(0.4, 0.85, rust);
 		line = mix(block.rgb, edge, 0.5);
@@ -78,7 +78,7 @@ void fragment() {
 		float rim = 1.0 - smoothstep(3.0, 5.5, inside);
 		color = mix(color * mix(0.74, 1.0, smoothstep(5.0, 14.0, inside)), line, rim * 0.8);
 		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(out_dir.x * rim * 0.9, 1.0, out_dir.y * rim * 0.9)), 0.0)).xyz);
-		unlit = shade_above(at);
+		unlit = shade_above(at, metal || crate);
 		near = lamps(at + out_dir * 14.0) * rim * 0.45;
 	} else {
 		vec2 front = at + facing.xz * 9.0;
@@ -89,8 +89,8 @@ void fragment() {
 	}
 	NORMAL = raised(NORMAL, VERTEX, bump / PX);
 	hidden = unlit;
-	ALBEDO = toned(color, unlit) * corner(at);
-	EMISSION = ALBEDO * (near * mix(0.7, 0.5, unlit) + glance(at, unlit) * (above ? 0.9 : 0.8) + 0.04);
+	ALBEDO = toned(color, unlit, crate ? 0.3 : 1.0) * (crate ? mix(vec3(1.0, 0.97, 0.94), vec3(1.05, 1.0, 0.92), unlit) * (above ? 0.9 : 1.0) : vec3(1.0)) * corner(at);
+	EMISSION = ALBEDO * (near * mix(0.7, 0.5, unlit) + glance(at, unlit) * (above ? 0.65 : 0.8) + 0.04);
 	ROUGHNESS = rough;
 }
 #include "lit.gdshaderinc"

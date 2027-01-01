@@ -39,7 +39,7 @@ void fragment() {
 
 	hidden = shade(at);
 	NORMAL = raised(NORMAL, VERTEX, (smoothstep(0.0, 3.4, joint) * 1.5 + worn * 0.7 + piece * 0.3) / PX);
-	ALBEDO = toned(color, hidden) * corner(at);
+	ALBEDO = toned(color, hidden, 1.0) * corner(at);
 	EMISSION = ALBEDO * (lamps(at) * mix(0.5, 0.4, hidden) + glance(at, hidden));
 	ROUGHNESS = mix(0.56, 0.8, grain) + 0.15 * (1.0 - smoothstep(0.3, 2.0, joint));
 }

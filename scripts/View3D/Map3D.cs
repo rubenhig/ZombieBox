@@ -17,6 +17,7 @@ public partial class Map3D : Node3D
     public Rect2 Area { get; private set; }
     public Texture2D LampLight { get; private set; }
     public Texture2D WallDistance { get; private set; }
+    public WallTops Tops { get; private set; }
 
     private readonly HashSet<Vector2I> _solid = new();
     private VisibilityMap _walls;
@@ -39,6 +40,7 @@ public partial class Map3D : Node3D
         List<(Vector2 At, Vector2 Out)> lamps = PlaceLamps();
         LampLight = BakeLamps(lamps);
         WallDistance = MeasureWalls();
+        Tops = new WallTops(_solid, _size);
 
         ShaderMaterial floor = Space3D.Material("floor");
         floor.SetShaderParameter("style", _theme.Floor);
@@ -81,7 +83,7 @@ public partial class Map3D : Node3D
         AddLampBodies(lamps);
     }
 
-    private static Texture2D Texture(string name) => GD.Load<Texture2D>($"res://assets/textures/realistic/{name}_color.jpg");
+    private static Texture2D Texture(string name) => GD.Load<Texture2D>($"res://assets/textures/surfaces/{name}_color.jpg");
 
     private bool Solid(int x, int y) => _solid.Contains(new Vector2I(x, y));
     private bool Inside(int x, int y) => x >= 0 && y >= 0 && x < _size.X && y < _size.Y;

@@ -141,7 +141,7 @@ public partial class View3D : Node3D
         AddChild(Camera = new Camera3D { Fov = FieldOfView, Near = 30, Far = 110, Current = true });
         AddChild(_gaze = new OmniLight3D
         {
-            LightColor = new Color("fff6ea"), OmniRange = GazeReach / Space3D.PixelsPerUnit, OmniAttenuation = 0.45f, ShadowEnabled = true, ShadowOpacity = 0.75f, ShadowBlur = 1.6f, LightSize = 0.3f,
+            LightColor = new Color("fff6ea"), OmniRange = GazeReach / Space3D.PixelsPerUnit, OmniAttenuation = 0.6f, ShadowEnabled = true, ShadowOpacity = 0.75f, ShadowBlur = 1.6f, LightSize = 0.3f,
             OmniShadowMode = OmniLight3D.ShadowMode.Cube, Visible = false,
         });
         AddChild(_key = new DirectionalLight3D
@@ -171,6 +171,7 @@ public partial class View3D : Node3D
         if (_map == null) return;
         material.SetShaderParameter("lamp_light", _map.LampLight);
         material.SetShaderParameter("wall_distance", _map.WallDistance);
+        material.SetShaderParameter("wall_tops", _map.Tops.Texture);
         material.SetShaderParameter("map_area", AsVector(_map.Area));
     }
 
@@ -205,10 +206,11 @@ public partial class View3D : Node3D
         if (Session.Level is not { } level) return;
         if (level != _level) LoadMap(level);
         Follow();
-        bool watching = Session.Viewed is { IsAlive: true };
+        bool watching = Session.Viewed != null;
         Vector2 eyes = Session.Fog.Eyes;
         _gaze.Visible = watching && Look.Current.Gaze > 0;
         _gaze.Position = Space3D.At(eyes, GazeHeight);
+        if (Look.Current.Mixed) _map.Tops.Update(eyes, level.Visibility, at => watching ? Session.Fog.ClarityAt(at) * InFrame(at) : 0, (float)delta);
         foreach (ShaderMaterial material in _shared)
         {
             material.SetShaderParameter("fog_area", AsVector(_covered));
