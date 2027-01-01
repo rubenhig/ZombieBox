@@ -54,6 +54,8 @@ public partial class View3D : Node3D
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // cada pieza ya reparte el movimiento entre dos ticks
         ProcessPriority = 10; // después de la niebla y de la sesión
         ProcessPhysicsPriority = 102;
+        System.Func<Vector2, Vector2> flat = Session.Cameras.ToScreen;
+        Session.Cameras.ToScreen = at => Current == this ? Edge(at) : flat(at);
         HideFlatWorld();
         BuildStage();
         AddChild(Effects = new Effects3D { Name = "Effects", View = this });
@@ -65,6 +67,7 @@ public partial class View3D : Node3D
         AddChild(Replay = new Replay3D { Name = "Replay", View = this });
         AddChild(new Gadgets3D { Name = "Gadgets", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
+        _labels.AddChild(new Blind3D { Name = "Blind", View = this });
         _labels.AddChild(new Labels3D { View = this });
         AddChild(Quality = new Quality { Name = "Quality", View = this });
         AddChild(_warmup = new Warmup { Name = "Warmup", View = this });
@@ -223,6 +226,16 @@ public partial class View3D : Node3D
     {
         Vector3 from = Camera.ProjectRayOrigin(screen), way = Camera.ProjectRayNormal(screen);
         return Space3D.Flat(from + way * ((height / Space3D.PixelsPerUnit - from.Y) / way.Y));
+    }
+
+    /// <summary>Dónde cae en la pantalla. Lo que no se dibuja por estar más allá de Frame, siempre fuera de ella: así sale su flecha.</summary>
+    private Vector2 Edge(Vector2 at)
+    {
+        Vector2 half = GetViewport().GetVisibleRect().Size / 2;
+        // Muy por detrás de la cámara saldría del revés.
+        Vector2 way = OnScreen(at.Clamp(Frame.Position - Frame.Size, Frame.End + Frame.Size), Space3D.GunHeight) - half;
+        float out_ = Mathf.Max(Mathf.Abs(way.X) / half.X, Mathf.Abs(way.Y) / half.Y);
+        return InFrame(at) > 0.5f || out_ >= 1 || out_ <= 0 ? half + way : half + way / out_ * 1.01f;
     }
 
     public Vector2 OnScreen(Vector2 at, float height) => Camera.UnprojectPosition(Space3D.At(at, height));

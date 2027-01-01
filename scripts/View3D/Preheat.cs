@@ -12,7 +12,7 @@ public partial class Preheat : CanvasLayer
 {
     /// <summary>A lo que le dan las luces: cambia de sombreador con el primer fogonazo, así que va dos veces.</summary>
     private static readonly string[] Lit = { "floor", "wall", "scenery", "marking", "character", "gun", "hatch", "prop", "cloth" };
-    private static readonly string[] Plain = { "behind", "flat", "curtain", "marker", "outside", "glow" };
+    private static readonly string[] Plain = { "behind", "flat", "curtain", "marker", "outside", "glow", "reach" };
     /// <summary>Lo que se dibuja en copias (ver Batch3D).</summary>
     private static readonly string[] Many = { "glow", "mark", "stain", "smoke", "puff", "dash" };
     /// <summary>Si tarda menos, no se enseña nada.</summary>

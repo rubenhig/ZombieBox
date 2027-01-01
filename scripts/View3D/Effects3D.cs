@@ -160,6 +160,15 @@ public partial class Effects3D : Node3D
         if (Marks(from)) Splat(at, radius * 0.75f, new Color(Scorch, 0.8f));
     }
 
+    /// <summary>Chispas y, si son muchas, algún trozo: una cámara que falla o que se rompe.</summary>
+    public void Crackle(Vector2 at, float height, int sparks, int pieces)
+    {
+        Source from = Happens(at);
+        var place = new Vector3(at.X, height, at.Y);
+        for (int i = 0; i < sparks; i++) Fly(Shape.Spark, place, Space3D.Direction(Chance(0, Mathf.Tau)) * Chance(40, 210) + Vector3.Up * Chance(30, 200), 2.6f, Chance(0.1f, 0.3f), 520, Fire, from);
+        for (int i = 0; i < pieces; i++) Fly(Shape.Chunk, place, Space3D.Direction(Chance(0, Mathf.Tau)) * Chance(40, 190) + Vector3.Up * Chance(80, 240), Chance(3, 6), Chance(0.4f, 0.8f), 620, Scorch.Lightened(0.25f), from);
+    }
+
     /// <summary>
     /// Si deja mancha en el suelo. Entre jugadores no: en 2D un golpe se borra al momento, y una
     /// mancha diría por dónde anda un rival. Tampoco si no se estaba mirando.

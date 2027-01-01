@@ -27,6 +27,7 @@ public partial class Objectives3D : Node3D
 
     /// <summary>Lo que lleva letrero: cuánto falta para que vuelva una bandera caída.</summary>
     public IReadOnlyList<(Vector2 At, float Height, string Text, Color Color)> Tags() => _tags;
+    private Marks3D _marks;
 
     public override void _Process(double delta)
     {
@@ -47,9 +48,11 @@ public partial class Objectives3D : Node3D
         }
         Batch3D[] all = { _poles, _cloths, _plinths, _coins, _plates, _halos };
         foreach (Batch3D batch in all) batch.Begin();
+        _marks.Begin((float)delta);
         if (_mode is CaptureFlagMode capture) ShowFlags(capture);
         if (_mode is DominationMode domination) ShowZones(domination);
         if (_mode is KillConfirmedMode) ShowTags();
+        _marks.End();
         foreach (Batch3D batch in all) batch.End();
     }
 
@@ -57,6 +60,7 @@ public partial class Objectives3D : Node3D
     {
         ShaderMaterial solid = View.Material("prop");
         solid.SetShaderParameter("readable", 1);
+        AddChild(_marks = new Marks3D { Name = "Marks", View = View });
         Batch3D Batch(Mesh mesh, Material material, int capacity, bool shadow = true)
         {
             var batch = new Batch3D(mesh, material, capacity) { CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
@@ -95,6 +99,13 @@ public partial class Objectives3D : Node3D
     private void ShowFlags(CaptureFlagMode mode)
     {
         GameStateManager state = Session.GameState;
+        // Quien la lleva demasiado se delata, solo por casillas. Lo ve aquel a quien se la han quitado.
+        if (Session.LocalPlayer is { Team: > 0 } me && mode.Holder(me.Team) != null && mode.Seen(me.Team) is { } seen)
+        {
+            const float cell = CaptureFlagMode.SeenCell;
+            _marks.Show(new Mark(MarkShape.Lane, seen - new Vector2(cell / 2, 0), Vector2.One * cell, TeamLook.Paint(TeamLook.Rival), Fill: 0.16f, Edge: 5, Hatched: true));
+            _tags.Add((seen, 0, "Tu bandera, por aquí", Ui.Rival));
+        }
         for (int team = 1; team <= 2; team++)
         {
             int i = team - 1, kind = KindOf(team);
