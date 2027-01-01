@@ -8,6 +8,27 @@ namespace ZombieBox.Test
     [RequireGodotRuntime]
     public class GazeTest
     {
+        private readonly float _degrees = GameSettings.Current.VisionDegrees;
+
+        // El juego usa 360; las cuentas de los lados solo se notan con menos.
+        [BeforeTest]
+        public void Narrow() => GameSettings.Current.VisionDegrees = 210;
+
+        [AfterTest]
+        public void Restore() => GameSettings.Current.VisionDegrees = _degrees;
+
+        [TestCase]
+        public void TheGameShowsEverythingAround()
+        {
+            Restore();
+            AssertThat(_degrees).IsEqual(360f);
+            foreach (float degrees in new[] { 0f, 90, -120, 180 })
+            {
+                AssertThat(At(degrees, 800)).IsEqual(1f);
+                AssertThat(Gaze.Reaches(Vector2.Zero, 1, Vector2.FromAngle(1 + Mathf.DegToRad(degrees)) * 1500)).IsTrue();
+            }
+        }
+
         private static float At(float degrees, float distance, float facing = 0) =>
             Gaze.Clarity(new Vector2(50, 80), facing, new Vector2(50, 80) + Vector2.FromAngle(facing + Mathf.DegToRad(degrees)) * distance);
 
