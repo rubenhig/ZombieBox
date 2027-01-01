@@ -20,12 +20,13 @@ for i in "${!pids[@]}"; do
   n="${names[$i]}"
   wait "${pids[$i]}" || failed=1
   grep -E "^PROBE $n: (OK|FAIL)" "$logs/$n" || failed=1
-  if sed "/^PROBE $n: OK/q" "$logs/$n" | grep -E '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' | grep -vE 'max channels: 0|fontconfig'; then failed=1; fi
+  if sed "/^PROBE $n: OK/q" "$logs/$n" | grep -E '^(ERROR|SCRIPT ERROR|FATAL|FUGA)|Unhandled|Exception' | grep -vE 'max channels: 0|fontconfig'; then failed=1; fi
 done
 grep -h '^RANKING' "$logs"/* | sort | uniq -c
 [ "$(grep -h '^RANKING' "$logs"/* | sort -u | wc -l)" -eq 1 ] || { echo "marcadores distintos"; failed=1; }
 echo "siguieron a otro al caer: $(grep -h 'he seguido a otro al caer: True' "$logs"/* | wc -l) de $players"
-grep -h '^LastStandingMode\|: humos' "$logs/ls-server" || true
+grep -h '^LastStandingMode\|: humos\|: cegadoras\|: cámaras' "$logs/ls-server" || true
+grep -h 'cámaras rivales' "$logs"/* || true
 grep -h '^RESULT' "$logs"/* | grep -oE 'server|corrections=[^)]*\)|leaks=[0-9]+|tick(Avg|Max)=[^ ]+' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
 # Más del 2 % de los snapshots con corrección es una desincronización, no un choque.
 grep -h '^RESULT rtt' "$logs"/* | grep -oE 'corrections=[0-9]+ \([0-9.]+' | awk -F'(' '$2 > 2 { print "desincronización: " $0 ")"; bad = 1 } END { exit bad }' || failed=1

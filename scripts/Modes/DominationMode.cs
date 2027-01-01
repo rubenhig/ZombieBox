@@ -15,7 +15,7 @@ public class DominationMode : ObjectiveMode
     private int _ticks;
 
     public override string Summary => $"Toma las zonas y mantenlas: gana el equipo que llegue a {Session.ScoreLimit} puntos";
-    public override int ScoreLimit { get; } = LaunchOptions.KillLimit ?? 100;
+    public override int ScoreLimit { get; } = LaunchOptions.KillLimit ?? 200;
     public override string ScoreName => "puntos";
     public override int Score(Player player) => player.Wins;
     public override ScoreColumn[] Columns { get; } = { new("Zonas", p => p.Wins), new("Bajas", p => p.Kills) };
@@ -92,6 +92,19 @@ public class DominationMode : ObjectiveMode
         var mates = Alive.Where(p => p.IsMate(bot)).ToList();
         int zone = Enumerable.Range(0, Zones).MinBy(z => (Owner(z) == bot.Team ? 1600 : 0) + bot.Position.DistanceTo(Spots[z]) + 500 * mates.Count(m => m.Position.DistanceTo(Spots[z]) < Radius * 1.5f));
         return new EventGoal(Spots[zone], Radius * 0.6f, false);
+    }
+
+    /// <summary>La zona en la que está, mientras no sea suya.</summary>
+    public override Vector2? CoverFor(Player bot)
+    {
+        foreach (int z in Enumerable.Range(0, Zones)) if (Owner(z) != bot.Team && bot.Position.DistanceTo(Spots[z]) < Radius * 2.5f) return Spots[z];
+        return null;
+    }
+
+    public override (Vector2 Center, float Radius)? ZoneAt(Vector2 at)
+    {
+        foreach (Vector2 spot in Spots) if (at.DistanceTo(spot) < Radius + Smoke.Radius) return (spot, Radius);
+        return null;
     }
 
     public override Notice Notice(int tick, Player me)

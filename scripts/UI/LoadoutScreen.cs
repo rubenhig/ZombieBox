@@ -16,6 +16,8 @@ public partial class LoadoutScreen : Control
 
     private TextureRect _portrait;
     private Button[] _weapons;
+    private (Button Tile, Label Title)[] _gadgets;
+    private GadgetSlots _pickedGadgets = PlayerSettings.Gadgets;
     private Loadout _picked = PlayerSettings.Loadout;
     private int _skin = PlayerSettings.Skin, _trail = PlayerSettings.Trail, _badge = PlayerSettings.Badge;
     private Button _trailButton, _badgeButton;
@@ -49,11 +51,10 @@ public partial class LoadoutScreen : Control
         ((Control)guns.GetParent()).SizeFlagsStretchRatio = 1.7f;
         GridContainer grid = Grid(guns);
         _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon.DisplayName, weapon.Description, () => Pick(i), weapon) : null).ToArray();
-        // Todavía no hay entre qué elegir: se enseña lo que se lleva, sin botones.
-        VBoxContainer gadgets = Ui.Card(right, "Aparatos  ·  en Último en pie, una vez por ronda");
-        HBoxContainer slots = Ui.Row(gadgets, 14);
-        slots.SizeFlagsVertical = SizeFlags.ExpandFill;
-        for (int slot = 1; slot <= 2; slot++) Slot(slots, slot, PlayerSettings.Gadgets[slot]);
+        VBoxContainer gadgets = Ui.Card(right, "Dos aparatos  ·  mantén su tecla para apuntar y suelta para lanzar");
+        HBoxContainer row = Ui.Row(gadgets, 14);
+        row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _gadgets = GadgetInfo.All.Select(gadget => GadgetTile(row, gadget, () => Pick(gadget))).ToArray();
 
         if (Note != "") Ui.Label(page, Note, 20, Ui.Muted, HorizontalAlignment.Center);
         Refresh();
@@ -68,20 +69,20 @@ public partial class LoadoutScreen : Control
         return grid;
     }
 
-    private static void Slot(Node parent, int slot, Gadget gadget)
+    private static (Button, Label) GadgetTile(Node parent, Gadget gadget, Action pressed)
     {
-        bool empty = gadget == Gadget.None;
-        var box = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        box.AddThemeStyleboxOverride("panel", Ui.Framed(new Color(Ui.Raised, empty ? 0.35f : 1), new Color(Ui.Line, empty ? 0.5f : 1), 16));
-        parent.AddChild(box);
-        HBoxContainer row = Ui.Row(box, 16);
-        row.AddChild(new GadgetIcon { Gadget = gadget, CustomMinimumSize = new Vector2(64, 64), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        Button tile = Ui.Tile(parent, Vector2.Zero, false, pressed);
+        (tile.SizeFlagsHorizontal, tile.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
+        var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
+        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 16);
+        HBoxContainer row = Ui.Row(margin, 14);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(new GadgetIcon { Gadget = gadget, CustomMinimumSize = new Vector2(64, 64), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
         VBoxContainer text = Ui.Column(row, 4);
-        text.Alignment = BoxContainer.AlignmentMode.Center;
-        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        string key = KeyMap.Hint($"gadget_{slot}");
-        Ui.Title(text, empty ? $"{key} Vacío" : $"{key} {GadgetInfo.Title(gadget)}", 24, empty ? Ui.Muted : null);
-        Ui.Label(text, empty ? "El segundo aparato llegará más adelante" : GadgetInfo.Description(gadget), 18, Ui.Muted).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        (text.Alignment, text.MouseFilter, text.SizeFlagsHorizontal) = (BoxContainer.AlignmentMode.Center, MouseFilterEnum.Ignore, SizeFlags.ExpandFill);
+        Label title = Ui.Title(text, GadgetInfo.Title(gadget), 24);
+        Ui.Label(text, GadgetInfo.Description(gadget), 18, Ui.Muted).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return (tile, title);
     }
 
     private static Button Choice(Node parent, string title, string description, Action pressed, WeaponData weapon)
@@ -131,6 +132,12 @@ public partial class LoadoutScreen : Control
         Refresh();
     }
 
+    public void Pick(Gadget gadget)
+    {
+        _pickedGadgets = _pickedGadgets.Pick(gadget);
+        Refresh();
+    }
+
     private void Refresh()
     {
         _trailButton.Text = $"Balas: {Trail.All[_trail].Title}";
@@ -138,6 +145,12 @@ public partial class LoadoutScreen : Control
         _badgeButton.Text = $"Título: {(_badge == 0 ? "ninguno" : Achievement.All[_badge - 1].Title)}";
         _portrait.Texture = CharacterSkins.Portrait(_skin, Catalog[_picked.First].Pose);
         for (int i = 0; i < _weapons.Length; i++) Mark(_weapons[i], _picked.Has(i));
+        for (int i = 0; i < _gadgets.Length; i++)
+        {
+            Gadget gadget = GadgetInfo.All[i];
+            Mark(_gadgets[i].Tile, _pickedGadgets.Has(gadget));
+            _gadgets[i].Title.Text = (_pickedGadgets.Has(gadget) ? KeyMap.Hint($"gadget_{(_pickedGadgets.First == gadget ? 1 : 2)}") + " " : "") + GadgetInfo.Title(gadget);
+        }
     }
 
     private static void Mark(Button button, bool chosen)
@@ -147,7 +160,7 @@ public partial class LoadoutScreen : Control
 
     public void Close()
     {
-        (PlayerSettings.Loadout, PlayerSettings.Skin) = (_picked, _skin);
+        (PlayerSettings.Loadout, PlayerSettings.Gadgets, PlayerSettings.Skin) = (_picked, _pickedGadgets, _skin);
         (PlayerSettings.Trail, PlayerSettings.Badge) = (_trail, _badge);
         PlayerSettings.Save();
         Closed();
