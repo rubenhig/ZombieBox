@@ -55,38 +55,29 @@ public class GadgetFilm
         (_state.Aim, _state.Distance) = (Vector2.FromAngle(way), 330);
         await Seconds(0.3);
         _state.Throw = true;
-        await Frames(3);
-        (_state.Throw, _state.Holding) = (false, 0);
-        await Until(() => Session.Gadgets.Flights.Any(f => f.Progress > 0.42f), 2);
-        await Shot("3-vuelo");
-        await Until(() => Session.Gadgets.Flights.Any(f => f.Progress > 0.8f), 2);
-        await Shot("3-vuelo-final");
-        (_state.Holding, _state.Distance) = (1, 250);
-        await Seconds(0.15);
+        await Until(() => Session.Gadgets.Flights.Any(), 3);
+        _state.Throw = false;
+        await Seconds(0.1);
         await Shot("2-no-listo");
         _state.Holding = 0;
-        await Seconds(1.2);
-        await Shot("4-fuera");
+        await Seconds(0.3);
 
-        // Las demás las pone esta pantalla, en el instante que interesa.
-        Session.Gadgets.Clear();
-        Vector2 at = Me.Position + Vector2.FromAngle(way) * 250;
-        Cloud(at, 9);
-        await Shot("4-creciendo");
-        Session.Gadgets.Clear();
-        Cloud(at, Smoke.GrowTicks + Smoke.FullTicks + 20);
-        await Shot("6-deshaciendose");
-        Session.Gadgets.Clear();
+        // Las demás las pone esta pantalla, con el tiempo parado en el instante que interesa.
+        Vector2 at = GadgetRules.Landing(Session.Level.Visibility, Me.Position, way, 280);
+        await Frozen("3-vuelo", at, -17);
+        await Frozen("3-vuelo-final", at, -6);
+        await Frozen("4-creciendo", at, 9);
+        await Frozen("4-fuera", at, 200);
+        await Frozen("6-deshaciendose", at, Smoke.GrowTicks + Smoke.FullTicks + 24);
 
         // Dentro, con alguien pegado.
         puppet.Does = me => Rivals(700).FirstOrDefault() is { } rival
             ? new ControlState { Move = me.Position.DistanceTo(rival.Position) > 62 ? (rival.Position - me.Position).Normalized() : Vector2.Zero, Aim = rival.Position - me.Position }
             : new ControlState { Move = legs.Read(me).Move, Aim = Vector2.Down };
         await Until(() => Rivals(68).Any(), 20);
-        if (Rivals(75).FirstOrDefault() is { } close) Cloud(Me.Position.Lerp(close.Position, 0.5f) + new Vector2(18, -12), 200);
-        else GD.Print("GADGETS nadie cerca");
-        await Shot("5-dentro");
-        Session.Gadgets.Clear();
+        Player close = Rivals(75).FirstOrDefault();
+        if (close == null) GD.Print("GADGETS nadie cerca");
+        await Frozen("5-dentro", Me.Position.Lerp(close?.Position ?? Me.Position, 0.5f) + new Vector2(18, -12), 200);
 
         // Seis a la vez, para ver lo que cuestan.
         puppet.Does = _ => default;
@@ -99,23 +90,35 @@ public class GadgetFilm
         await Task.WhenAll(_saving);
     }
 
+    /// <summary>Una nube con esa edad, en ticks desde que se abre: negativa, aún en el aire.</summary>
+    private async Task Frozen(string name, Vector2 at, int age)
+    {
+        Session.Gadgets.Clear();
+        float now = Session.Netcode.ViewTick;
+        Session.Gadgets.ViewTick = () => now;
+        Cloud(at, age);
+        await Shot(name);
+        Session.Gadgets.ViewTick = () => Session.Netcode.ViewTick;
+        Session.Gadgets.Clear();
+    }
+
     private async Task<double> Cost()
     {
         View3D.Current.Measure(true);
-        await Frames(20);
+        await Frames(5);
         double sum = 0;
-        for (int i = 0; i < 90; i++)
+        for (int i = 0; i < 10; i++)
         {
             await Frames(1);
             sum += View3D.Current.GpuMilliseconds;
         }
-        return sum / 90;
+        return sum / 10;
     }
 
     private void Cloud(Vector2 at, int age)
     {
         int pop = (int)Session.Netcode.ViewTick - age;
-        Session.Gadgets.Add(new Smoke { Id = ++_nextId, Owner = -1, From = at, StartTick = pop - GadgetRules.FlightTicks, Position = at, PopTick = pop });
+        Session.Gadgets.Add(new Smoke { Id = ++_nextId, Owner = -1, From = Me.Position, StartTick = pop - GadgetRules.FlightTicks, Position = at, PopTick = pop });
     }
 
     private IEnumerable<Player> Rivals(float reach) => Session.Players.Where(p => p != Me && p.Visible && p.IsAlive && p.Visuals.Clarity > 0.9f && p.Position.DistanceTo(Me.Position) < reach).OrderBy(p => p.Position.DistanceTo(Me.Position));

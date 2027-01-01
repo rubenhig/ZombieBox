@@ -10,6 +10,6 @@ trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 "$GODOT" --headless --path . -- --server --mode deathmatch --map "${MAP:-warehouse}" --sandbox --gadgets 15 --bots 6 --bot-push --min-players 1 --port "$port" >"$out/server.txt" 2>&1 &
 sleep 1.5
 code=0
-timeout 100 "$GODOT" --audio-driver Dummy --path . --windowed --resolution 1920x1080 -- --probe gadgets3d --view3d --connect 127.0.0.1 --port "$port" --playtest-dir "$out" >"$out/log.txt" 2>&1 || code=$?
+timeout 200 "$GODOT" --audio-driver Dummy --path . --windowed --resolution 1920x1080 -- --probe gadgets3d --view3d --connect 127.0.0.1 --port "$port" --playtest-dir "$out" >"$out/log.txt" 2>&1 || code=$?
 grep -E 'PROBE|GADGETS|OFFSCREEN|ERROR|Exception' "$out/log.txt" | sort | uniq -c | head -20 || true
 exit $code
