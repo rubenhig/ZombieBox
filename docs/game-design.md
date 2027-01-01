@@ -74,7 +74,7 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 - Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si no camina despacio.
 - Un arco rojo indica de dónde viene cada disparo que recibes.
 
-La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
+La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre, salvo los de la silenciada, y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
 
 ### 3.4 Armas
 
@@ -82,13 +82,15 @@ Cada arma cambia cómo disparas sin cambiar cómo te mueves ni apuntas.
 
 | Arma | Disparo | Particularidad |
 |------|---------|----------------|
-| **Pistola** | Semi-automático, un proyectil | Arma base. Fiable, munición infinita |
-| **Metralleta** | Automático, ráfaga rápida | Mucho volumen de fuego, menos daño por bala |
+| **Pistola** | Semi-automático, un proyectil | Precisa y siempre a mano, pero elimina más lento que una principal en su distancia |
+| **Metralleta** | Automático, ráfaga rápida | La mejor de cerca sin dejar de moverse. De lejos se dispersa |
 | **Escopeta** | Semi-automático, cono de 8 proyectiles | Devastadora de cerca, inútil de lejos |
 | **Rifle** | Semi-automático, lento y muy rápido de bala | Dos impactos bastan, pero solo es preciso si te paras |
+| **Silenciada** | Automático, poco daño por bala | Quien no te ve no sabe que disparas ni desde dónde. Necesita más impactos |
+| **Ametralladora pesada** | Automático, 60 balas | Cierra un paso o barre el humo. Te frena al disparar y tarda en recargar |
 | **Lanzacohetes** | Semi-automático, proyectil con explosión de área | Daño masivo pero **puede matar a compañeros** en los modos con fuego amigo |
 
-**Solo se llevan dos encima.** Cómo se consiguen depende del modo: en el multijugador las elige cada uno en «Personalizar», junto con su personaje; en Zombies se compran. Se pueden cambiar durante la partida, pero valen desde la siguiente vida. El lanzacohetes queda para Zombies: en el multijugador premiaría disparar sin apuntar.
+**Solo se llevan dos encima.** En el multijugador, cada uno elige **una principal** en «Personalizar» y todos llevan la pistola: así nadie cubre todas las distancias y hacen falta los aparatos y los compañeros ([D5](./decisions.md)). En Zombies se empieza con la pistola y se compran. La principal se puede cambiar durante la partida, pero vale desde la siguiente vida. El lanzacohetes queda para Zombies: en el multijugador premiaría disparar sin apuntar.
 
 ### 3.5 Daño, equipos y fuego amigo
 
@@ -141,7 +143,7 @@ De 5.1 a 5.3, el Deathmatch mínimo, el primer modo que se construyó. Si no div
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
 | **Victoria** | Más bajas al acabar el tiempo, o primero en llegar al límite |
-| **Armas** | Las dos que elija cada uno entre pistola, metralleta, escopeta y rifle |
+| **Armas** | Una principal a elegir entre metralleta, escopeta, rifle, silenciada y ametralladora pesada, y la pistola |
 | **Muerte** | Reapareces lejos de los enemigos, con una breve invulnerabilidad que se pierde al disparar |
 | **Marcador** | Bajas y muertes, visible durante la partida |
 | **Final** | Resultados y revancha sin salir del servidor |

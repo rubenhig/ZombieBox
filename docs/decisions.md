@@ -99,7 +99,7 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 | ¿Visión de equipo? | Compartida: el servidor envía a cada uno lo que ven él o sus compañeros vivos, y nada más |
 | ¿Y en Zombies? | Misma regla, con visión compartida entre compañeros |
 | ¿Las balas se ven en la sombra? | No. Aparecen al entrar en tu zona visible |
-| ¿Qué se oye? | Disparos siempre, con posición aproximada. Pasos solo de cerca |
+| ¿Qué se oye? | Disparos siempre, con posición aproximada, salvo los de la silenciada. Pasos solo de cerca |
 
 **Trampas**: el servidor **no envía** la posición de rivales que no ves. Si solo los tapara el cliente, un programa externo podría mostrarlos.
 
@@ -108,6 +108,22 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 **Sin apariciones bruscas**: el servidor da por visible a un rival un poco antes de que asome, con un margen de unos 150 ms de movimiento. El cliente decide el momento exacto de dibujarlo. Al reaparecer se vacía su historial de interpolación, para que no se deslice desde el último sitio donde se le vio.
 
 **Cómo está hecho**: `VisibilityMap` calcula las líneas de visión con las paredes del mapa. La usan el servidor para filtrar y el cliente para dibujar la sombra. `Gaze` calcula cuánto se distingue algo según la distancia y, si el ángulo es menor de 360, hacia dónde se mira; la usan también los bots. Una bala ajena se envía cuando entra en tu vista, no cuando se dispara, porque su origen delataría al tirador. Lo que se oye sin verse llega situado en el centro de una casilla (256 px los disparos, 96 px los pasos, que solo se oyen a menos de 450 px), sin decir de quién es, y suena apagado.
+
+### Lo que se sabe de una silenciada
+
+**Decisión** ([#176](https://github.com/rubenhig/ZombieBox/issues/176)): a un rival que no ve a quien dispara no se le envía nada del disparo. Ni el sitio aproximado ni que lo ha habido, esté a la distancia que esté.
+
+| Quién | Qué recibe |
+|---|---|
+| Rival que no ve a quien dispara | Nada |
+| El mismo, si la bala entra en su vista | La bala y su dirección, como con cualquier arma: ni quién es ni cuánto llevaba volando |
+| A quien le da | El daño y el arco rojo con la dirección. Saber de qué lado viene es lo mínimo para poder responder |
+| Rival que ve a quien dispara | Todo, también el sonido. En el instante en que el servidor ya lo cuenta y aún no ha asomado, no suena |
+| Compañeros | Todo, como siempre |
+
+Al morir se dice quién ha sido y con qué arma, y en los modos de una vida se ve la repetición: para entonces ya no ayuda a quien ha caído.
+
+**Comprobado**: en `tools/teams8.sh` la mitad lleva la silenciada, y cada cliente falla si le llega un ruido suyo o el nombre de un tirador que no ve (`SilenceCheck`). Quitando cada regla en el servidor, la prueba falla; también si no ha habido disparos con que comprobarla.
 
 **Coste**: con 8 jugadores son 28 parejas, unas pocas líneas de visión por pareja y tick. Asumible.
 
@@ -162,18 +178,56 @@ La vida pasa a una escala de **100**. Con 3 puntos no se puede diferenciar armas
 
 | Arma | Daño | Cadencia | Bala | Dispersión quieto / corriendo | Cargador | Recarga | Mata en |
 |------|------|----------|------|------------|----------|---------|---------|
-| Pistola | 34 | 4 por segundo | 900 px/s | 0 / 3 grados | 8 | 1,1 s | 3 impactos, 0,5 s |
-| Metralleta | 13 | 9 por segundo, automática | 800 px/s | 2 / 11 grados | 24 | 1,9 s | 8 impactos, 0,8 s |
-| Escopeta | 13 × 8 | 1,1 por segundo | 850 px/s, llega a 357 px | 9 / 12 grados | 5 | 2,2 s | 1 disparo a quemarropa, 2 a media distancia |
+| Pistola | 26 | 4 por segundo | 900 px/s | 0 / 3 grados | 8 | 1,1 s | 4 impactos, 0,75 s |
+| Metralleta | 17 | 9 por segundo, automática | 800 px/s | 2 / 4 grados | 24 | 1,9 s | 6 impactos, 0,6 s |
+| Escopeta | 15 × 8 | 1,5 por segundo | 850 px/s, llega a 357 px | 9 / 12 grados | 5 | 2,2 s | 1 disparo hasta unos 145 px, 2 a media distancia |
 | Rifle | 70 | 0,9 por segundo | 1700 px/s | 0 / 14 grados | 4 | 2,3 s | 2 impactos, 1,1 s |
+| Silenciada | 14 | 7,5 por segundo, automática | 1100 px/s | 0,5 / 2,5 grados | 20 | 1,7 s | 8 impactos, 0,9 s |
+| Ametralladora pesada | 20 | 8 por segundo, automática | 900 px/s | 3 / 10 grados | 60 | 4 s | 5 impactos, 0,5 s |
 
-La pistola premia la puntería; la metralleta perdona fallos. La munición total es infinita, pero hay cargador y recarga, y moverse abre la dispersión.
+La munición total es infinita, pero hay cargador y recarga, y moverse abre la dispersión.
 
 **Por qué**: en la primera prueba (29-12-2026) lo mejor era no soltar el gatillo. Ahora disparar y correr tienen un coste. Son valores de partida: se ajustan jugando con el panel (`F2`) y el resumen de cada partida.
 
 **La dispersión cuenta los últimos 200 ms** ([#138](https://github.com/rubenhig/ZombieBox/issues/138)): es la media de lo que pedía moverse en los últimos 12 ticks. Pararse tarda 200 ms en dar toda la precisión y arrancar tarda lo mismo en quitarla; la mirilla enseña ese valor. Antes solo contaba el tick del disparo, y una macro que soltara la tecla un instante disparaba corriendo sin fallar.
 
 Sale de los comandos, no de la posición ni de la velocidad, así que servidor y cliente obtienen lo mismo sin enviarse nada, y no le afectan los choques, las correcciones ni reaparecer. Solo difieren si el servidor repite un movimiento perdido justo al arrancar o al pararse; como no se guarda nada más que esos 12 ticks, se iguala solo.
+
+### Una principal y la pistola
+
+**Decisión** ([#176](https://github.com/rubenhig/ZombieBox/issues/176)): en el multijugador cada uno elige **un arma principal** y todos llevan la pistola. El servidor rechaza cualquier otra combinación. A quien tenía guardadas dos armas le queda la primera que fuera principal. Zombies no cambia: se empieza con la pistola y se compran hasta dos.
+
+**Por qué**: con dos principales se cubren todas las distancias y no hacen falta ni los aparatos ni los compañeros. Con una, cada uno tiene un punto débil que tapar. Además, la pistola ganaba a la metralleta a cualquier distancia.
+
+Cada principal gana en una distancia y flojea en otra. Segundos hasta eliminar a alguien que se mueve de lado, quieto / andando quien dispara, en la distancia de cada una:
+
+| Principal | Su distancia | Ella | La pistola | Punto débil |
+|---|---|---|---|---|
+| Escopeta | 100 px | 0,12 / 0,12 | 1,09 / 1,07 | A 300 px tarda más de 5 s |
+| Metralleta, andando | 200 px | 1,04 / 1,12 | 1,23 / 1,27 | A 600 px, más de 4 s |
+| Ametralladora pesada, quieta | 320 px | 1,11 / 2,90 (a 300) | 1,46 / 1,62 | Frena y tarda 4 s en recargar |
+| Silenciada, andando | 450 px | 1,97 / 2,30 | 2,10 / 2,96 | Necesita 8 impactos |
+| Rifle, quieto | 650 px | 2,23 / 12,77 (a 600) | 3,14 / 5,51 | Andando no acierta |
+
+**Qué cambió y por qué**
+- **Pistola**, de 34 a 26 de daño: cuatro impactos en vez de tres. Sigue matando de uno al zombi de 26 de vida, así que las primeras oleadas son igual de duras.
+- **Metralleta**, de 13 a 17 de daño y de +9 a +2 grados al moverse: es la que se usa sin parar, y corriendo no acertaba ni de cerca.
+- **Escopeta**, de 13 a 15 por perdigón y de 1,1 a 1,5 disparos por segundo: su único disparo bueno fallaba con un perdigón desviado. No mata de uno a 170 px, lo que quedará a la vista con la futura cegadora.
+- **Rifle**, igual.
+
+**La pesada frena al disparar**: al 35 % de la velocidad, desde cada disparo hasta medio segundo después. Es un dato del arma (`FiringSpeedShare`, `SlowSeconds`) y vale para cualquiera. Lo calculan servidor y cliente con los ticks de los disparos, dentro del mismo movimiento que se repite al corregir, así que no se envía nada nuevo.
+
+**Duelos entre bots** (`tools/weapons-measure.sh 20`): % que gana cada una contra todas las demás. Margen de ±5 a ±6; en cada pareja, de ±10 a ±11.
+
+| | Desde dos puntos del mapa | Cara a cara, a 150-250 px |
+|---|---|---|
+| Rifle | 65 | 48 |
+| Silenciada | 57 | 59 |
+| Ametralladora pesada | 52 | 50 |
+| Metralleta | 47 | 53 |
+| Escopeta | 30 | 40 |
+
+Ninguna gana a todas. La escopeta pierde porque casi todos empiezan más lejos de sus 145 px y los bots van de frente: no rodean ni usan humo para acercarse. Los bots no son personas: sirve para comparar un cambio con lo de antes.
 
 | Deathmatch | Valor |
 |---|---|
