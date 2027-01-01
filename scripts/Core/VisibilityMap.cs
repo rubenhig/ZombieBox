@@ -45,7 +45,13 @@ public class VisibilityMap
 
     public bool HasWalls => _walls.Length > 0;
 
-    public bool IsInsideWall(Vector2 point, float margin = 0) => _walls.Concat(_low).Any(r => r.Grow(margin).HasPoint(point));
+    /// <summary>Sin LINQ: al cambiar algo se pregunta por todas las casillas, y con una cadena de bidones eso pasa muchas veces seguidas.</summary>
+    public bool IsInsideWall(Vector2 point, float margin = 0)
+    {
+        foreach (Rect2 r in _walls) if (r.Grow(margin).HasPoint(point)) return true;
+        foreach (Rect2 r in _low) if (r.Grow(margin).HasPoint(point)) return true;
+        return false;
+    }
 
     public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
 
