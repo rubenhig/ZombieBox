@@ -29,6 +29,8 @@ namespace ZombieBox.Netcode
         public int RewindSum, RewindMax, ServerShots;
         /// <summary>Rivales vivos que no llegaron por estar ocultos, y los que llegaron sin deber.</summary>
         public int HiddenRivals, Leaks;
+        /// <summary>Servidor: disparos de silenciadas que no se han contado a alguien porque no los veía.</summary>
+        public int SilentUntold;
         /// <summary>Servidor: milisegundos que lleva simular y enviar un tick. Hay 16,7 disponibles.</summary>
         public double TickMsSum, TickMsMax;
         public int Ticks;

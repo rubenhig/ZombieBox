@@ -85,6 +85,8 @@ namespace ZombieBox.Netcode
         public int Tick { get => _clock.Tick; private set => _clock.Tick = value; }
         private readonly ClientClock _clock = new();
         public NetStats Stats { get; private set; } = new();
+        /// <summary>Cliente: vigila que no llegue nada de más sobre las silenciadas.</summary>
+        public SilenceCheck Silence { get; } = new();
         private bool Playing => _gameState.CurrentState == GameState.Playing;
 
         // Servidor
@@ -123,6 +125,11 @@ namespace ZombieBox.Netcode
             _isServer = NetworkUtils.IsServer();
             _link = new NetLink((SceneMultiplayer)Multiplayer);
             Multiplayer.PeerDisconnected += OnPeerDisconnected;
+            Silence.Leaked += what =>
+            {
+                Stats.Leaks++;
+                GD.Print($"FUGA de silenciada: {what}");
+            };
         }
 
         public override void _ExitTree()
@@ -294,7 +301,8 @@ namespace ZombieBox.Netcode
                         w.Write((byte)rewind);
                     }));
                 foreach (var (position, weapon) in _projectiles.UnseenShots(peer).ToList())
-                    if (position.DistanceTo(viewer.Position) < SoundSystem.ShotRange)
+                    if (weapon.Silent) Stats.SilentUntold++; // ni siquiera que ha habido un disparo
+                    else if (position.DistanceTo(viewer.Position) < SoundSystem.ShotRange)
                         SendNoise(peer, position, ShotNoiseCell, (byte)Array.IndexOf(viewer.Weapons.Weapons, weapon));
             }
         }
@@ -532,7 +540,9 @@ namespace ZombieBox.Netcode
             Stats.AddHit(hit.SeenAt.DistanceTo(hit.Target.Position), !Visibility.CanSee(hit.From, hit.Target.Position, 0, ProjectileSystem.PlayerRadius));
             foreach (int peer in Listeners)
             {
-                if (!hit.KnownBy.Contains(peer) && (hit.Target as Player)?.PeerId != peer) continue;
+                if (!hit.KnownBy.ContainsKey(peer) && (hit.Target as Player)?.PeerId != peer) continue;
+                // La misma bala que se le contó. Si es silenciada y no llegó a verla, un 0: su tick diría de cuán lejos viene.
+                (int shotTick, int pellet) = hit.KnownBy.TryGetValue(peer, out var known) ? known : hit.Weapon.Silent ? default : (hit.ShotTick, hit.Pellet);
                 // A quien lo recibe se le dice de dónde viene, aunque no viera al tirador.
                 bool victim = (hit.Target as Player)?.PeerId == peer;
                 Vector2 back = hit.From - hit.Position;
@@ -540,8 +550,8 @@ namespace ZombieBox.Netcode
                 Send(peer, Message.Hit, w =>
                 {
                     w.Write(hit.Shooter);
-                    w.Write(hit.ShotTick);
-                    w.Write((byte)hit.Pellet);
+                    w.Write(shotTick);
+                    w.Write((byte)pellet);
                     w.Write(hit.Position.X);
                     w.Write(hit.Position.Y);
                     w.Write(victim);
@@ -659,6 +669,7 @@ namespace ZombieBox.Netcode
                     case Message.Noise:
                         var place = new Vector2(reader.ReadInt16(), reader.ReadInt16());
                         byte what = reader.ReadByte();
+                        if (me != null && what < me.Weapons.Weapons.Length) Silence.Noise(me.Weapons.Weapons[what]);
                         if (me != null) NoiseHeard?.Invoke(place, what switch { StepNoise => "step", BuildNoise => "build", BreakNoise => "break", ExplosionNoise => "explosion", AlarmNoise => "alarm", GroanNoise => "groan", _ => me.Weapons.Weapons[what].Sound });
                         break;
                     case Message.Barricade: ReceiveBarricade(reader); break;
@@ -734,6 +745,7 @@ namespace ZombieBox.Netcode
                 if (player != null) player.Visuals.RemoteReloading = (state & ReloadingFlag) != 0;
                 History(_remotePlayers, id).Record(tick, position, rotation);
             }
+            if (Playing) Silence.Snapshot(tick, received.Keys);
             (_eyes, _eyesTick) = (eyes, Playing && sameCard && eyes.Count > 0 ? tick : -1);
             RecordHidden(tick, received, eyes, sameCard);
         }
@@ -794,6 +806,7 @@ namespace ZombieBox.Netcode
             // Un enemigo no lleva armas: su disparo está en la lista de cualquiera.
             if ((FindPlayer(shooter) ?? (ProjectileSystem.IsEnemy(shooter) ? FindPlayer(Multiplayer.GetUniqueId()) : null)) is { } player)
                 _projectiles.Fire(shooter, tick, position, angle, player.Weapons.Weapons[weapon & 15], rewind: rewind, age: age, pellet: weapon >> 4);
+            if (FindPlayer(shooter) is { } seen) Silence.Shot(seen.Weapons.Weapons[weapon & 15], shooter, tick, age);
         }
 
         /// <summary>Cliente: olvida lo de la partida anterior.</summary>

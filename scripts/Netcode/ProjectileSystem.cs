@@ -37,8 +37,8 @@ namespace ZombieBox.Netcode
             public int Shooter, ShotTick, Pellet, Age, Rewind;
             public WeaponData Weapon;
             public Vector2 From, Position, Direction;
-            /// <summary>Servidor: quién sabe ya que existe esta bala.</summary>
-            public HashSet<int> KnownBy;
+            /// <summary>Servidor: quién sabe ya que existe esta bala, y con qué tick y número la conoce.</summary>
+            public Dictionary<int, (int Tick, int Pellet)> KnownBy;
             /// <summary>Cliente: lo que ha recorrido en este tick, para dibujar la estela.</summary>
             public float Streak;
             /// <summary>Cliente: viene hacia mí, así que se dibuja en mi mismo instante.</summary>
@@ -49,7 +49,7 @@ namespace ZombieBox.Netcode
 
         /// <summary>Servidor: una bala ha dado a alguien. SeenAt es dónde lo veía quien disparó.</summary>
         public event Action<HitEvent> Hit;
-        public readonly record struct HitEvent(int Shooter, int ShotTick, int Pellet, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy, Vector2 From, Vector2 SeenAt);
+        public readonly record struct HitEvent(int Shooter, int ShotTick, int Pellet, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyDictionary<int, (int Tick, int Pellet)> KnownBy, Vector2 From, Vector2 SeenAt);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
         /// <summary>Servidor: una bala ha chocado con una pared o barricada.</summary>
@@ -58,6 +58,11 @@ namespace ZombieBox.Netcode
         public event Action<int, float, WeaponData, bool> ShotShown;
         /// <summary>Una bala que se descubre más tarde que esto salió de alguien que no se veía.</summary>
         private const int FreshShotTicks = 8;
+        /// <summary>
+        /// Edad que se dice de toda bala silenciada cuya salida no se vio. La de verdad, o el tick en que salió,
+        /// darían la distancia a la que está quien dispara. Con más de FreshShotTicks nadie enseña un fogonazo.
+        /// </summary>
+        public const int HiddenAge = FreshShotTicks + 1;
 
         /// <summary>Lo fija el modo de juego: si una bala de alguien puede dar a otro.</summary>
         public Func<int, Player, bool> CanHit { get; set; } = (_, _) => true;
@@ -87,7 +92,7 @@ namespace ZombieBox.Netcode
         {
             _bullets.Add(new Bullet
             {
-                Shooter = shooter, ShotTick = tick, Pellet = pellet, Age = age, KnownBy = new HashSet<int> { shooter }, Weapon = weapon, Rewind = Math.Clamp(rewind, 0, _maxRewind),
+                Shooter = shooter, ShotTick = tick, Pellet = pellet, Age = age, KnownBy = new() { [shooter] = (tick, pellet) }, Weapon = weapon, Rewind = Math.Clamp(rewind, 0, _maxRewind),
                 From = position, Position = position, Direction = Vector2.FromAngle(angle),
             });
             if (own) _ownShots[(tick, pellet)] = (false, false);
@@ -163,17 +168,22 @@ namespace ZombieBox.Netcode
         /// </summary>
         public void Reveal(int peer, Func<Vector2, bool> sees, Action<int, int, int, Vector2, float, WeaponData, int, int> send)
         {
+            int hidden = 0;
             foreach (Bullet b in _bullets)
             {
-                if (b.KnownBy.Contains(peer) || !sees(b.Position)) continue;
-                b.KnownBy.Add(peer);
-                send(b.Shooter, b.ShotTick, b.Pellet, b.Position, b.Direction.Angle(), b.Weapon, b.Age, b.Rewind);
+                if (b.KnownBy.ContainsKey(peer) || !sees(b.Position)) continue;
+                (int tick, int pellet, int age) = (b.ShotTick, b.Pellet, b.Age);
+                // Tick y edad suman lo mismo que los de verdad: es lo que usa el cliente para saber si le da.
+                // El número evita que dos descubiertas a la vez se confundan; las demás silenciadas llevan el 0.
+                if (b.Weapon.Silent && age > 0) (tick, pellet, age) = (tick + age - HiddenAge, 15 - hidden++ % 15, HiddenAge);
+                b.KnownBy[peer] = (tick, pellet);
+                send(b.Shooter, tick, pellet, b.Position, b.Direction.Angle(), b.Weapon, age, b.Rewind);
             }
         }
 
         /// <summary>Balas recién disparadas que este jugador no ve. Tras llamar a Reveal.</summary>
         public IEnumerable<(Vector2 Position, WeaponData Weapon)> UnseenShots(int peer) =>
-            _bullets.Where(b => b.Age == 0 && b.Pellet == 0 && !b.KnownBy.Contains(peer)).Select(b => (b.Position, b.Weapon));
+            _bullets.Where(b => b.Age == 0 && b.Pellet == 0 && !b.KnownBy.ContainsKey(peer)).Select(b => (b.Position, b.Weapon));
 
         // ------------------------------------------------------------ Cliente
 
