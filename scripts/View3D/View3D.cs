@@ -63,6 +63,7 @@ public partial class View3D : Node3D
         AddChild(new ClosingBox3D { Name = "ClosingBox", View = this });
         AddChild(new Events3D { Name = "Events", View = this });
         AddChild(Replay = new Replay3D { Name = "Replay", View = this });
+        AddChild(new Gadgets3D { Name = "Gadgets", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
         _labels.AddChild(new Labels3D { View = this });
         AddChild(Quality = new Quality { Name = "Quality", View = this });
@@ -136,8 +137,6 @@ public partial class View3D : Node3D
         world.GetNode<CanvasItem>("Level").VisibilityLayer = Flat;
         Session.Fog.VisibilityLayer = Fog;
         world.GetNode<CanvasItem>("Box").VisibilityLayer = Hidden; // la dibuja ClosingBox3D
-        Session.Alarms.VisibilityLayer = Flat;
-        Session.Decoys.VisibilityLayer = Flat;
     }
 
     private SubViewport Sheet(string name, uint layer, float scale)
@@ -237,10 +236,11 @@ public partial class View3D : Node3D
         _flatSheet.Visible = !Replay.On;
         _gaze.Visible = watching;
         _gaze.Position = Space3D.At(eyes, GazeHeight);
-        // Lo mismo que Fog.ClarityAt, sin volver a buscar a quien mira en cada tramo de pared.
-        float facing = fog.Facing, range = _viewed != null ? Session.Mode.SightOf(_viewed) : 0;
+        // La misma cuenta que Sight, humo incluido, sin volver a buscar a quien mira en cada tramo de pared.
+        var looking = new Eyes(eyes, fog.Facing, _viewed != null ? Session.Mode.SightOf(_viewed) : 0);
+        float tick = Session.Netcode.ViewTick;
         bool dark = walls.HasWalls;
-        _map.Tops.Update(eyes, walls, at => !watching ? 0 : InFrame(at) * (dark ? Gaze.Clarity(eyes, facing, at, range) : 1), (float)delta);
+        _map.Tops.Update(eyes, walls, at => !watching ? 0 : InFrame(at) * (Replay.On ? dark ? Replay.Clarity(at) : 1 : Session.Netcode.Sight.Clarity(tick, looking, at, null)), (float)delta);
         // Iguales para todos los materiales: se ponen una vez.
         RenderingServer.GlobalShaderParameterSet(FogArea, AsVector(_covered));
         RenderingServer.GlobalShaderParameterSet(ViewArea, AsVector(Frame));

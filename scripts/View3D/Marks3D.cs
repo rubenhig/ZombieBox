@@ -1,53 +1,87 @@
 using Godot;
+using System.Collections.Generic;
 
-/// <summary>Un círculo marcado en el suelo, con su cortina de luz baja si la lleva. Para bases, zonas y lo que se carga.</summary>
-public partial class Mark3D : Node3D
+public enum MarkShape { Circle, Cone, Lane }
+
+/// <summary>Una marca en el suelo, en píxeles del juego. El borde de fuera mide exactamente Size.</summary>
+/// <param name="At">El centro del círculo, la punta del cono o el principio del carril.</param>
+/// <param name="Size">El radio en X; en el carril, largo y ancho.</param>
+/// <param name="Angle">Hacia dónde apunta.</param>
+/// <param name="Spread">Medio ángulo del cono.</param>
+/// <param name="Dashes">Trozos en que se parte el borde; 0, seguido.</param>
+/// <param name="Hatched">Rayada: no se puede.</param>
+/// <param name="Progress">De 0 a 1, un relleno que crece desde el centro.</param>
+public record struct Mark(MarkShape Shape, Vector2 At, Vector2 Size, Color Color, float Angle = 0, float Spread = 0, float Fill = 0.2f, float Edge = 4,
+    float Dashes = 0, bool Hatched = false, float Progress = 0);
+
+/// <summary>
+/// Marcas en el suelo: hasta dónde llega algo y cuánto ocupa. Sirve para cualquier aparato: se pide cada una en
+/// cada frame con Show. Se pintan en el suelo y sobre los tejados, y nunca encima de los personajes.
+/// </summary>
+public partial class Marks3D : Node3D
 {
-    private const float Margin = 16;
-    private static readonly StringName Tone = "tone", Gain = "gain", Share = "share", Kind = "kind", Bars = "bars";
+    private const float Margin = 6;
+    private static readonly Mesh Sheet = new PlaneMesh { Size = Vector2.One };
 
-    private readonly ShaderMaterial _floor, _light;
-    private (int, Color, Color, float) _shown = (-1, default, default, -1);
+    private class Piece { public MeshInstance3D Floor, Top; public ShaderMaterial[] Paints; }
 
-    public Mark3D() { }
-    /// <param name="radius">En píxeles del juego.</param>
-    /// <param name="track">Ancho del carril por el que avanza, o 0.</param>
-    /// <param name="curtain">Alto de la cortina, o 0.</param>
-    public Mark3D(View3D view, float radius, float track, float curtain, float inside = 0.1f)
+    public View3D View { get; set; }
+    private readonly List<Piece> _pieces = new();
+    private int _used;
+    private float _clock;
+
+    /// <summary>Antes de pedir las de este frame.</summary>
+    public void Begin(float delta)
     {
-        _floor = view.Material("marker");
-        _floor.SetShaderParameter("radius", radius);
-        _floor.SetShaderParameter("extent", radius + Margin);
-        _floor.SetShaderParameter("track", track);
-        _floor.SetShaderParameter("inside", inside);
-        AddChild(new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = Vector2.One * (radius + Margin) * 2 / Space3D.PixelsPerUnit }, MaterialOverride = _floor,
-            Position = Vector3.Up * 1.2f / Space3D.PixelsPerUnit, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-        if (curtain <= 0) return;
-        _light = view.Material("curtain");
-        float around = radius / Space3D.PixelsPerUnit, height = curtain / Space3D.PixelsPerUnit;
-        AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = around, BottomRadius = around, Height = 1, RadialSegments = 48, Rings = 0, CapTop = false, CapBottom = false },
-            MaterialOverride = _light, Scale = new Vector3(1, height, 1), Position = Vector3.Up * height / 2, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        _used = 0;
+        _clock += delta;
     }
 
-    /// <summary>De quién es y cuánto ha avanzado, de 0 a 1, quien lo está tomando.</summary>
-    public void Show(Vector2 at, int kind, Color tone, float share = 0, Color? gain = null)
+    public void End()
     {
-        Visible = true;
-        Position = Space3D.At(at);
-        var now = (kind, tone, gain ?? tone, share);
-        if (now == _shown) return;
-        _shown = now;
-        _floor.SetShaderParameter(Kind, kind);
-        _floor.SetShaderParameter(Tone, tone);
-        _floor.SetShaderParameter(Gain, gain ?? tone);
-        _floor.SetShaderParameter(Share, share);
-        _light?.SetShaderParameter(Tone, new Color(tone, kind == TeamLook.Nobody ? 0.25f : 0.6f));
-        _light?.SetShaderParameter(Bars, kind == TeamLook.Rival ? 1 : 0);
+        for (int i = _used; i < _pieces.Count; i++) _pieces[i].Floor.Visible = _pieces[i].Top.Visible = false;
+    }
+
+    /// <param name="depth">Cuánto se hunde bajo el suelo, para prepararla sin que se vea.</param>
+    public void Show(in Mark mark, float depth = 0)
+    {
+        if (_used == _pieces.Count) _pieces.Add(Make(_used));
+        Piece piece = _pieces[_used++];
+        // El carril se dibuja desde su principio: la lámina, centrada ahí, mide el doble.
+        Vector2 sheet = (mark.Shape == MarkShape.Lane ? new Vector2(mark.Size.X * 2, mark.Size.Y) : Vector2.One * mark.Size.X * 2) + Vector2.One * Margin * 2;
+        foreach (ShaderMaterial paint in piece.Paints)
+        {
+            paint.SetShaderParameter("shape", (int)mark.Shape);
+            paint.SetShaderParameter("size", mark.Size);
+            paint.SetShaderParameter("spread", mark.Spread);
+            paint.SetShaderParameter("sheet", sheet);
+            paint.SetShaderParameter("tint", mark.Color);
+            paint.SetShaderParameter("fill", mark.Fill);
+            paint.SetShaderParameter("edge", mark.Edge);
+            paint.SetShaderParameter("dashes", mark.Dashes);
+            paint.SetShaderParameter("hatch", mark.Hatched ? 1f : 0);
+            paint.SetShaderParameter("progress", mark.Progress);
+            paint.SetShaderParameter("clock", _clock);
+        }
+        Basis basis = Space3D.Flat(mark.Angle, new Vector3(sheet.X, 1, sheet.Y));
+        piece.Floor.Transform = new Transform3D(basis, Space3D.At(mark.At, 1.6f - depth));
+        piece.Top.Transform = new Transform3D(basis, Space3D.At(mark.At, Space3D.WallHeight + 1 - depth));
+        piece.Floor.Visible = piece.Top.Visible = true;
+    }
+
+    private Piece Make(int order)
+    {
+        var piece = new Piece { Paints = new ShaderMaterial[2] };
+        MeshInstance3D Layer(int i)
+        {
+            ShaderMaterial paint = piece.Paints[i] = View.Material("mark");
+            paint.SetShaderParameter("on_walls", i == 1);
+            paint.RenderPriority = 3 + order; // en el orden en que se piden
+            var layer = new MeshInstance3D { Mesh = Sheet, MaterialOverride = paint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            AddChild(layer);
+            return layer;
+        }
+        (piece.Floor, piece.Top) = (Layer(0), Layer(1));
+        return piece;
     }
 }

@@ -32,26 +32,26 @@ public partial class Replay3D : Node3D
     public Vector2 KillerAt { get; private set; }
     public Vector2 VictimAt { get; private set; }
 
-    /// <summary>
-    /// Nubes de humo en un tick: dónde, de qué radio y desde hace cuántos ticks. Vacío hasta que lleguen en
-    /// Replay: entonces basta con ponerlo aquí y en Fog, que es quien sabe lo que tapan.
-    /// </summary>
-    public Func<Replay, float, IEnumerable<(Vector2 At, float Radius, float Age)>> Smokes { get; set; } = (_, _) => Array.Empty<(Vector2, float, float)>();
+    /// <summary>Las nubes que había entonces. Las dibuja Gadgets3D, como las de la partida.</summary>
+    public IEnumerable<CloudView> Clouds => _smokes.All.Where(s => s.RadiusAt(Tick) > 0).Select(s => new CloudView(s.Position, s.RadiusAt(Tick), s.GrownAt(Tick), s.FadedAt(Tick), s.Id % 64 / 64f));
+    private readonly SmokeField _smokes = new();
+
+    /// <summary>Con qué claridad veía quien disparó un sitio, sin contar las paredes.</summary>
+    public float Clarity(Vector2 at) => (Map.HasWalls ? Gaze.Clarity(KillerAt, Fog.Facing, at, Fog.SightRange()) : 1) * _smokes.Clarity(Tick, KillerAt, at);
 
     /// <summary>Un disparo ya medido: hasta dónde llega, cuándo y si da al otro.</summary>
     private record Flight(ReplayShot Shot, WeaponData Weapon, float Length, float Arrives, bool Hits);
 
     private readonly Dictionary<(CharacterModel, bool), Character3D> _bodies = new();
-    private readonly List<(ReplayBlock Block, MeshInstance3D Node)> _blocks = new();
+    private readonly List<(ReplayBarrel Barrel, MeshInstance3D Node)> _barrels = new();
     private Flight[] _flights = Array.Empty<Flight>();
     private Flight _last;
     private Replay _replay;
     private Character3D _killer, _victim;
     private ShaderMaterial _prop;
     private Batch3D[] _batches;
-    private Batch3D _streaks, _dots, _waves, _shadows, _rings, _splats, _chunks, _puffs;
+    private Batch3D _streaks, _dots, _waves, _shadows, _rings, _splats, _chunks;
     private float _shown;
-    private int _standing = -1;
     private bool _fell;
 
     /// <summary>El disparo que acabó con él, o null si fue una explosión.</summary>
@@ -74,7 +74,7 @@ public partial class Replay3D : Node3D
         _batches = new[]
         {
             _shadows = Batch(sheet, "stain", 2, 4), _rings = Batch(sheet, "stain", 1, 4), _splats = Batch(sheet, "stain", 0, 4),
-            _chunks = Batch(new BoxMesh { Size = Vector3.One }, "prop", -1, 120), _puffs = Batch(sheet, "puff", -1, 400),
+            _chunks = Batch(new BoxMesh { Size = Vector3.One }, "prop", -1, 120),
             _streaks = Batch(sheet, "glow", 0, 200), _dots = Batch(sheet, "glow", 1, 200), _waves = Batch(sheet, "glow", 2, 4),
         };
         _prop = View.Material("prop");
@@ -83,22 +83,24 @@ public partial class Replay3D : Node3D
         Fog = new FogOverlay { Name = "ReplayFog", Visible = false, VisibilityLayer = View.Session.Fog.VisibilityLayer, SightRange = () => View.Session.Fog.SightRange() };
         View.Session.GetNode("World").AddChild(Fog);
         Fog.ProcessPriority = 9;
+        Fog.Smokes = () => Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
         Fog.ProcessMode = ProcessModeEnum.Disabled;
     }
 
     public void Play(Replay replay, Level level, Player killer, Player victim)
     {
         _replay = replay;
-        (Tick, After, _shown, _standing, _fell, _last, Seen, _ghost) = (0, 0, 0, -1, false, null, 1, 1);
+        (Tick, After, _shown, _fell, _last, Seen, _ghost) = (0, 0, 0, false, null, 1, 1);
         Map = new VisibilityMap(level.Visibility.Walls) { Doors = level.Visibility.Doors };
         Fog.Map = Map;
-        foreach (ReplayBlock block in replay.Blocks)
+        foreach (ReplayBarrel barrel in replay.Barrels)
         {
-            var node = new MeshInstance3D { Mesh = block.Barrel ? Props3D.BarrelMesh() : Props3D.BarricadeMesh(), MaterialOverride = _prop, Position = Space3D.At(block.Rect.GetCenter()) };
-            if (block.Rect.Size.Y > block.Rect.Size.X) node.Rotation = new Vector3(0, Mathf.Pi / 2, 0);
+            var node = new MeshInstance3D { Mesh = Props3D.BarrelMesh(), MaterialOverride = _prop, Position = Space3D.At(barrel.Position) };
             AddChild(node);
-            _blocks.Add((block, node));
+            _barrels.Add((barrel, node));
         }
+        _smokes.Remove(_ => true);
+        for (int i = 0; i < replay.Smokes.Count; i++) _smokes.Add(new Smoke { Id = i * 23 + 5, Position = replay.Smokes[i].Position, PopTick = replay.Smokes[i].Popped });
         WeaponData[] weapons = killer.Weapons.Weapons;
         _flights = replay.Shots.Select(s => Measure(s, weapons[Mathf.Min(s.Weapon, weapons.Length - 1)])).ToArray();
         if (replay.BlastRadius <= 0) _last = Killing();
@@ -112,8 +114,8 @@ public partial class Replay3D : Node3D
     public void Stop()
     {
         if (!On) return;
-        foreach (var (_, node) in _blocks) node.QueueFree();
-        _blocks.Clear();
+        foreach (var (_, node) in _barrels) node.QueueFree();
+        _barrels.Clear();
         Show(false);
     }
 
@@ -148,7 +150,6 @@ public partial class Replay3D : Node3D
     /// <summary>La sigue hasta la pared o hasta el otro, que se mueve mientras tanto.</summary>
     private Flight Measure(ReplayShot shot, WeaponData weapon)
     {
-        Map.Extra = _replay.Blocks.Where(b => !b.Barrel && shot.Tick >= b.Built && shot.Tick < b.Gone).Select(b => b.Rect).ToArray();
         float perTick = weapon.BulletSpeed / Engine.PhysicsTicksPerSecond;
         Vector2 way = Vector2.FromAngle(shot.Angle);
         float length = Map.FreeDistance(shot.Position, way * perTick * weapon.LifetimeTicks);
@@ -194,10 +195,10 @@ public partial class Replay3D : Node3D
         float passed = (Tick - _shown) / Engine.PhysicsTicksPerSecond;
         (KillerAt, VictimAt) = (killer.Position, victim.Position);
 
-        ShowBlocks();
+        foreach (var (barrel, node) in _barrels) node.Visible = Tick < barrel.Gone;
         Fog.Held = (killer.Position, killer.Rotation);
         bool open = Map.CanSee(killer.Position, victim.Position, 0, ProjectileSystem.PlayerRadius);
-        Seen = open ? Gaze.Clarity(killer.Position, killer.Rotation, victim.Position, Fog.SightRange()) : 0;
+        Seen = open ? Gaze.Clarity(killer.Position, killer.Rotation, victim.Position, Fog.SightRange()) * _smokes.Clarity(Tick, killer.Position, victim.Position) : 0;
 
         Move(_killer, _replay.Killer, killer, passed);
         _killer.Shade(1, false, passed);
@@ -230,7 +231,6 @@ public partial class Replay3D : Node3D
         }
         foreach (Flight f in _flights) Draw(f);
         if (Tick >= Replay.Ticks) DrawEnd();
-        foreach (var (at, radius, age) in Smokes(_replay, Tick)) DrawSmoke(at, radius, age);
         foreach (Batch3D batch in _batches) batch.End();
         _shown = Tick;
     }
@@ -244,20 +244,6 @@ public partial class Replay3D : Node3D
         const float around = Replay.Step * 1.5f;
         Vector2 speed = Replay.At(track, Tick - around) is { } a && Replay.At(track, Tick + around) is { } b ? (b.Position - a.Position) / (2 * around) * Engine.PhysicsTicksPerSecond : Vector2.Zero;
         body.Pose(now.Position, now.Rotation, speed, false, passed);
-    }
-
-    private void ShowBlocks()
-    {
-        int standing = 0;
-        for (int i = 0; i < _blocks.Count; i++)
-        {
-            bool up = Tick >= _blocks[i].Block.Built && Tick < _blocks[i].Block.Gone;
-            _blocks[i].Node.Visible = up;
-            if (up) standing = standing * 31 + i + 1;
-        }
-        if (standing == _standing) return;
-        _standing = standing;
-        Map.Extra = _blocks.Where(b => b.Node.Visible && !b.Block.Barrel).Select(b => b.Block.Rect).ToArray();
     }
 
     // Todo sale del tick, sin guardar nada entre frames: así vale a cualquier velocidad.
@@ -336,19 +322,5 @@ public partial class Replay3D : Node3D
         Basis facing = View.Camera.GlobalBasis;
         float size = _replay.BlastRadius * 2 * (1 - t) / Space3D.PixelsPerUnit;
         if (t < 1) _dots.Add(new Basis(facing.X * size, facing.Z, -facing.Y * size), Space3D.At(_replay.BlastAt, 22), new Color(Hot, 1 - t));
-    }
-
-    private void DrawSmoke(Vector2 at, float radius, float age)
-    {
-        Basis facing = View.Camera.GlobalBasis;
-        // Bolas repartidas en espiral, que giran despacio. Dejan adivinar lo que hay dentro.
-        const int count = 34;
-        for (int i = 0; i < count; i++)
-        {
-            float far = Mathf.Sqrt((i + 0.5f) / count), turn = i * 2.4f + age * 0.004f * (i % 2 == 0 ? 1 : -1);
-            float size = radius * (0.75f - 0.25f * far) * 1.3f / Space3D.PixelsPerUnit;
-            Vector2 place = at + Vector2.FromAngle(turn) * radius * far * 0.82f;
-            _puffs.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Space3D.At(place, 16 + 26 * (1 - far) + i % 5 * 5), new Color(0.72f, 0.75f, 0.8f, 0.3f));
-        }
     }
 }

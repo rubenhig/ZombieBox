@@ -16,20 +16,18 @@ public class VisibilityMap
     public const float PeekMargin = 65;
     private const float Far = 6000;
 
-    /// <summary>Paredes del mapa, sin contar las que se añaden durante la partida.</summary>
+    /// <summary>Paredes del mapa, sin contar las puertas.</summary>
     public IReadOnlyList<Rect2> Walls { get; }
-    private Rect2[] _walls, _extra = Array.Empty<Rect2>();
+    private Rect2[] _walls;
     private Vector2[] _corners;
 
-    /// <summary>Lo que tapa ahora además de las paredes: las barricadas en pie.</summary>
-    public Rect2[] Extra { get => _extra; set { _extra = value; Rebuild(); } }
     private Rect2[] _doors = Array.Empty<Rect2>();
     /// <summary>Puertas cerradas.</summary>
     public Rect2[] Doors { get => _doors; set { _doors = value; Rebuild(); } }
     private Rect2[] _low = Array.Empty<Rect2>();
     /// <summary>Lo que estorba el paso pero no la vista: los bidones.</summary>
     public Rect2[] Low { get => _low; set { _low = value; Version++; } }
-    /// <summary>Cambia cada vez que lo hace lo que tapa.</summary>
+    /// <summary>Cambia cada vez que lo hace lo que tapa o estorba.</summary>
     public int Version { get; private set; }
 
     public VisibilityMap(IEnumerable<Rect2> walls)
@@ -41,7 +39,7 @@ public class VisibilityMap
     private void Rebuild()
     {
         Version++;
-        _walls = Walls.Concat(_doors).Concat(_extra).ToArray();
+        _walls = Walls.Concat(_doors).ToArray();
         _corners = _walls.SelectMany(r => new[] { r.Position, r.End, new Vector2(r.End.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y) }).Distinct().ToArray();
     }
 
@@ -62,8 +60,9 @@ public class VisibilityMap
     {
         if (!HasWalls || LineOfSight(viewer, target)) return true;
         Vector2 side = (target - viewer).Normalized().Orthogonal();
-        for (int v = -1; v <= 1; v++)
-            for (int t = -1; t <= 1; t++)
+        int viewers = viewerMargin > 0 ? 1 : 0, targets = targetMargin > 0 ? 1 : 0;
+        for (int v = -viewers; v <= viewers; v++)
+            for (int t = -targets; t <= targets; t++)
                 if (LineOfSight(viewer + side * v * viewerMargin, target + side * t * targetMargin)) return true;
         return false;
     }

@@ -15,7 +15,7 @@ public class MatchLog
 
     private class Stats
     {
-        public int Shots, Hits, Lives;
+        public int Shots, Hits, Lives, Gadgets, Cuts;
         public readonly Dictionary<string, int> ShotsBy = new(), HitsBy = new(), KillsBy = new();
         public readonly List<double> FirstFight = new(), Lifetimes = new();
         public int BornTick, LastShotTick = -1, FirstDamageTick = -1, LastDamageTick = -1;
@@ -57,6 +57,13 @@ public class MatchLog
         string weapon = player.Weapons.Current.DisplayName;
         s.ShotsBy[weapon] = s.ShotsBy.GetValueOrDefault(weapon) + player.Weapons.Current.Pellets;
     }
+
+    /// <summary>Humos que han tapado a alguien en lo que va de partida.</summary>
+    public int Cuts => _players.Values.Sum(s => s.Cuts);
+
+    public void GadgetUsed(Player player) => Of(player).Gadgets++;
+    /// <summary>Un humo suyo ha tapado la vista a alguien.</summary>
+    public void SmokeCut(Player owner) => Of(owner).Cuts++;
 
     public void Hit(Player attacker, Player victim, WeaponData weapon, int tick)
     {
@@ -101,7 +108,17 @@ public class MatchLog
             $"vida media {(s.Lifetimes.Count == 0 ? "-" : N(s.Lifetimes.Average()))} s, primer combate a los {Median(s.FirstFight)} s de aparecer");
         foreach (string weapon in s.ShotsBy.Keys.OrderBy(k => k))
             text.AppendLine($"    {weapon}: {s.ShotsBy[weapon]} disparos, puntería {Percent(s.HitsBy.GetValueOrDefault(weapon), s.ShotsBy[weapon])}, {s.KillsBy.GetValueOrDefault(weapon)} bajas");
+        if (s.Gadgets > 0) text.AppendLine($"    Aparatos: {Used(s.Gadgets, s.Lives, s.Cuts)}");
         return text.ToString();
+    }
+
+    private static string Used(int uses, int lives, int cuts) => $"{uses} usos en {lives} vidas ({N(uses / (double)Math.Max(1, lives), "0.00")} por vida), {cuts} humos taparon a alguien";
+
+    /// <summary>Lo de las personas aparte: los bots los usan a su manera y no dicen si gustan.</summary>
+    private string Gadgets(bool bots)
+    {
+        var who = _players.Where(p => p.Key.PeerId < 0 == bots).Select(p => p.Value).ToList();
+        return who.Count == 0 ? "-" : Used(who.Sum(s => s.Gadgets), who.Sum(s => s.Lives), who.Sum(s => s.Cuts));
     }
 
     /// <summary>Guarda lo de quien se va antes de acabar.</summary>
@@ -122,6 +139,10 @@ public class MatchLog
         text.AppendLine($"  Del primer impacto a la muerte: {Median(fresh.Select(d => d.Seconds), "0.00")} s");
         text.AppendLine($"  Distancia: {Median(_deaths.Select(d => (double)d.Distance), "0")} px");
         text.AppendLine($"  Víctimas que llegaron a disparar tras el primer impacto: {Percent(fresh.Count(d => d.Answered), fresh.Count)}");
+        text.AppendLine();
+        text.AppendLine("APARATOS");
+        text.AppendLine($"  Personas: {Gadgets(bots: false)}");
+        text.AppendLine($"  Bots: {Gadgets(bots: true)}");
         text.AppendLine();
         text.AppendLine("JUGADORES");
         foreach (Player p in ranking) text.Append(Line(p));

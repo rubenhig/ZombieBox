@@ -32,7 +32,7 @@ public partial class Objectives3D : Node3D
     {
         _tags.Clear();
         bool on = Session.Mode is ObjectiveMode && Session.Level != null && Session.GameState.CurrentState is GameState.Playing or GameState.GameOver;
-        Visible = on;
+        Visible = on && !View.Replay.On;
         if (!on) return;
         _time += (float)delta;
         if (_poles == null) Build();

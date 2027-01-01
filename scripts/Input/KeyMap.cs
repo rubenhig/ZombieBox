@@ -29,12 +29,12 @@ public class KeyMap
         new("move_right", "Derecha", "", Key.D, Key.L),
         // A la derecha no vale Shift: mantener ocho segundos el derecho abre un aviso de Windows.
         new("walk", "Caminar sin ruido", "Caminar", Key.Shift, Near: new[] { Key.Semicolon, Key.Apostrophe, Key.Slash }),
-        new("shoot", "Disparar", "Disparar", Key.Space), // además del ratón; el pulgar llega desde cualquier sitio
         new("reload", "Recargar", "Recargar", Key.R, Key.Y),
-        new("switch_weapon", "Cambiar de arma", "Arma", Key.Q, Key.O),
         new("interact", "Usar o reanimar", "Usar", Key.E, Key.U),
-        new("item_1", "Primer objeto", "Objeto 1", Key.Key1, Key.Key9),
-        new("item_2", "Segundo objeto", "Objeto 2", Key.Key2, Key.Key8),
+        new("gadget_1", "Primer aparato", "Aparato 1", Key.Q, Key.O),
+        new("gadget_2", "Segundo aparato", "Aparato 2", Key.F, Key.H),
+        new("weapon_1", "Primera arma", "Arma 1", Key.Key1, Key.Key9),
+        new("weapon_2", "Segunda arma", "Arma 2", Key.Key2, Key.Key8),
         new("scoreboard", "Marcador", "Marcador", Key.Tab, Near: Key.Backspace),
     };
 
@@ -42,7 +42,7 @@ public class KeyMap
     private const int RightHalf = 5;
 
     public static readonly KeyMap Default = Preset(false);
-    /// <summary>Para la mano derecha: como en un espejo, para que al meñique le toque lo mismo que al de la izquierda. La H, espejo de la F, queda libre.</summary>
+    /// <summary>Para la mano derecha: como en un espejo, para que al meñique le toque lo mismo que al de la izquierda.</summary>
     public static readonly KeyMap LeftHanded = Preset(true);
 
     private readonly Dictionary<string, Key> _keys;
@@ -142,14 +142,23 @@ public class KeyMap
             InputMap.ActionEraseEvents(k.Action);
             InputMap.ActionAddEvent(k.Action, new InputEventKey { PhysicalKeycode = this[k.Action] });
         }
-        InputMap.ActionAddEvent("shoot", new InputEventMouseButton { ButtonIndex = ShootButton });
+        // El ratón: disparar y, con la rueda, la otra arma.
+        foreach (var (action, button) in new[] { (Shoot, ShootButton), (NextWeapon, MouseButton.WheelUp), (NextWeapon, MouseButton.WheelDown) })
+        {
+            if (!InputMap.HasAction(action)) InputMap.AddAction(action);
+            if (button != MouseButton.WheelDown) InputMap.ActionEraseEvents(action);
+            InputMap.ActionAddEvent(action, new InputEventMouseButton { ButtonIndex = button });
+        }
     }
+
+    /// <summary>Acciones del ratón, que no se cambian de sitio.</summary>
+    public const string Shoot = "shoot", NextWeapon = "next_weapon";
 
     public static MouseButton ShootButton => PlayerSettings.SwapMouse ? MouseButton.Right : MouseButton.Left;
     public static MouseButton CancelButton => PlayerSettings.SwapMouse ? MouseButton.Left : MouseButton.Right;
     /// <summary>Cómo se llama en los textos el clic de disparar.</summary>
     public static string ShootClick => PlayerSettings.SwapMouse ? "Clic derecho" : "Clic";
-    public static string CancelClick => PlayerSettings.SwapMouse ? "clic izquierdo" : "clic derecho";
+    public static string CancelClick => PlayerSettings.SwapMouse ? "Clic izquierdo" : "Clic derecho";
 
     /// <summary>Lo que pone en la tecla de esa acción, para los textos.</summary>
     public static string Label(string action) => Keyboard.Label(PlayerSettings.Keys[action]);

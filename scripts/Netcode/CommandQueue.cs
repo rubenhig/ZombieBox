@@ -42,7 +42,7 @@ namespace ZombieBox.Netcode
 
         /// <summary>
         /// Comando del tick indicado. Si no ha llegado, sigue moviéndose igual, pero sin
-        /// disparar ni colocar nada.
+        /// disparar ni lanzar nada.
         /// </summary>
         public PlayerCommand Take(int tick)
         {
@@ -57,7 +57,7 @@ namespace ZombieBox.Netcode
             _last.ViewTick += tick - _last.Tick;
             _last.Tick = tick;
             _last.Fire = false;
-            _last.Use = Item.None;
+            _last.Use = Use.Nothing;
             return _last;
         }
     }

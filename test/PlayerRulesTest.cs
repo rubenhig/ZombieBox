@@ -56,9 +56,11 @@ namespace ZombieBox.Test
                 other.Position = new Vector2(t, 0);
                 system.RecordHistory(t);
             }
-            float At(int view) => system.RivalsAt(-1, view, 101).Single().Position.X;
+            float At(int view) => system.RivalsAt(-1, view, 101, (_, _) => true).Single().Position.X;
             AssertThat(At(66)).IsEqual(66f); // 35 ticks: más de lo que se permite a una bala
             AssertThat(At(0)).IsEqual(101f - ProjectileSystem.MaxTouchRewindTicks); // pero no cualquier cosa
+            // Con quien no se le ha enviado no choca: en su pantalla no hay nadie.
+            AssertThat(system.RivalsAt(-1, 66, 101, (_, tick) => tick != 66).Any()).IsFalse();
             system.Free();
             players.Free();
             enemies.Free();

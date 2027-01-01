@@ -47,6 +47,7 @@ public partial class Effects3D : Node3D
         {
             ShaderMaterial material = View.Material(shader);
             if (shape >= 0) material.SetShaderParameter("shape", shape);
+            if (shader is "glow" or "puff") material.RenderPriority = 2; // por encima del humo: si no se debe ver, ya no se dibuja
             var batch = new Batch3D(mesh, material, capacity);
             AddChild(batch);
             return batch;

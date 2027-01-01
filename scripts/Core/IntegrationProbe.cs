@@ -34,6 +34,7 @@ public partial class IntegrationProbe : Node
                 case "tdm-server": await TeamServer(); break;
                 case "tdm-1": case "tdm-2": case "tdm-3": case "tdm-4": case "tdm-5": case "tdm-6": case "tdm-7": case "tdm-8": await TeamClient(); break;
                 case "screens-rounds": await RoundScreens(); break;
+                case "screens-smoke": await SmokeScreens(); break;
                 case "ls-server": await RoundsServer(); break;
                 case "ls-late": await RoundsClient(late: true); break;
                 case "ls-leaves": await RoundsClient(leaves: true); break;
@@ -64,6 +65,7 @@ public partial class IntegrationProbe : Node
                 case "measure": await Measure(); break;
                 case "film": await new Film(this).Run(); break;
                 case "replay": await new ReplayShots(this).Run(); break;
+                case "gadgets3d": await new GadgetFilm(this).Run(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
             }
             GD.Print($"PROBE {LaunchOptions.Probe}: OK");
@@ -182,7 +184,7 @@ public partial class IntegrationProbe : Node
             await Until("empieza la partida", () => Session != null && State == GameState.Playing);
             // Lo que solo se dibuja u oye no cambia nada y es lo que más tarda.
             foreach (string path in new[] { "World/Fog", "World/Effects", "UI/HUD", "Sound" }) Session.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
-            if (Me.Input.Controls is not BotControls) Me.Input.Controls = new BotControls(peaceful: false, plansItems: true);
+            if (Me.Input.Controls is not BotControls) Me.Input.Controls = new BotControls(peaceful: false, plansGadgets: true);
             int start = Session.Netcode.Tick, began = start, wave = 0, empty = 0, calm = 0, mostEmpty = 0, mostCalm = 0, mostNear = 0, falls = 0;
             var seen = new bool[EnemyKind.All.Length];
             var down = new System.Collections.Generic.HashSet<Player>();
@@ -397,11 +399,9 @@ public partial class IntegrationProbe : Node
             Check("puntúa quien queda vivo", round.RoundWinner == (Session.Players.FirstOrDefault(p => p.IsAlive)?.DisplayName ?? ""));
             await Until("empieza otra con todos vivos", () => !round.RoundOver && Session.Players.All(p => p.IsAlive && p.Health == Session.Mode.Card.Health) || State != GameState.Playing);
         }
-        GD.Print($"PROBE ls-server: barricadas puestas {Session.Barricades.Placed}, rotas {Session.Barricades.Destroyed}; señuelos {Session.Decoys.Thrown}; alarmas {Session.Alarms.Placed}, saltaron {Session.Alarms.Triggered}");
-        Check("se han puesto alarmas y bidones", LaunchOptions.Probe != "ls-server" || LaunchOptions.Card != null || Session.Alarms.Placed > 0 && Session.Barricades.Barrels > 0);
+        GD.Print($"PROBE ls-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
-        Check("se han puesto barricadas", LaunchOptions.Card != null || Session.Barricades.Placed > 0);
-        Check("se han lanzado señuelos", LaunchOptions.Card != null || Session.Decoys.Thrown > 0);
+        Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
@@ -419,18 +419,20 @@ public partial class IntegrationProbe : Node
         await Until("juego una ronda", () => Me.IsAlive && Session.Mode.CanShoot(Session.Netcode.Tick), LaunchOptions.RoundSeconds.Value * 2);
         if (leaves) { await Seconds(2); return; }
 
-        bool watched = false, closed = false, barricade = false;
+        bool watched = false, closed = false, smoke = false;
         await Until("acaba la partida", () =>
         {
             if (Session.Viewed is { } v && v != Me && v.Visible) watched = true;
-            barricade |= Session.Barricades.All.Any();
+            smoke |= Session.Gadgets.Smokes.Count > 0;
             closed |= Session.Mode.SafeArea(Session.Netcode.Tick) is { } area && area != Session.Level.Bounds;
             return State == GameState.GameOver;
         }, 240);
         await Seconds(1);
         // Quien llega tarde puede jugar solo la última ronda, y que acabe antes de que se cierre.
         Check("he visto cerrarse la caja", late || closed);
-        Check("he visto alguna barricada", barricade || Session.Mode.Card.ItemRefills == 0);
+        Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
+        // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
+        Check("no sé qué les queda a mis rivales", Session.Players.All(p => p == Me || p.Gadgets == default));
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
@@ -491,7 +493,7 @@ public partial class IntegrationProbe : Node
         await Until("se va y vuelve el bot", () => Session.Players.Count() == 4 && Bots() == 3, 90);
         // Bajas no se exigen: con rondas tan cortas, la caja suele matar antes de que acabe un duelo.
         Check("los bots disparan", shots > 0);
-        GD.Print($"PROBE bots-server: barricadas {Session.Barricades.Placed}, señuelos {Session.Decoys.Thrown}");
+        GD.Print($"PROBE bots-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         await Until("se van todos, también los bots", () => State == GameState.WaitingToStart && !Session.Players.Any(), 90);
     }
@@ -603,23 +605,19 @@ public partial class IntegrationProbe : Node
         recorder.GetRecording().SaveToWav(System.IO.Path.Combine(LaunchOptions.PlaytestDir, "audio.wav"));
     }
 
-    /// <summary>Lo que se ve en una partida por rondas. Con --items se eligen los objetos.</summary>
+    /// <summary>Lo que se ve en una partida por rondas. El bot cliente lanza humo cada pocos segundos.</summary>
     private async Task RoundScreens()
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Session.Mode is LastStandingMode, 60);
         int Tick() => Session.Netcode.Tick;
-        await Until("elijo dónde poner el primer objeto", () => Me.Input.Holding == Me.Pockets.First && Me.Input.Holding != Item.None);
+        await Until("apunto el humo en la preparación", () => Me.Input.Holding > 0);
         await Seconds(0.3);
         await Shot("ronda-preparacion");
-        await Until("la tengo montada", () => Session.Barricades.All.Any(b => b.IsUp(Tick())));
-        await Seconds(0.3);
-        await Shot("ronda-barricada");
-        await Until("voy a usar el segundo", () => Me.Input.Holding == Me.Pockets.Second || !Me.IsAlive);
-        await Seconds(0.3);
-        await Shot("ronda-segundo-apuntar");
-        await Until("ya funciona", () => Session.Decoys.All.Any(d => Tick() > d.StartTick) || Session.Alarms.All.Any(a => Tick() > a.PlacedTick + 60) || !Me.IsAlive);
-        await Seconds(0.3);
-        await Shot("ronda-segundo");
+        await Until("puedo lanzarlo", () => Me.Input.Holding > 0 && Session.Mode.CanUse(Gadget.Smoke, Tick()) || !Me.IsAlive);
+        await Seconds(0.2);
+        await Shot("ronda-apuntar");
+        await Until("hay humo", () => Session.Gadgets.Smokes.Any(s => s.RadiusAt(Session.Netcode.ViewTick) == Smoke.Radius) || !Me.IsAlive);
+        await Shot("ronda-humo");
         await Until("la caja se está cerrando", () => Session.Mode.SafeArea(Tick()) is { } a && a.Size.X < Session.Level.Bounds.Value.Size.X * 0.7f, 120);
         await Shot("ronda-caja");
         await Until("caigo y sigo a otro", () => !Me.IsAlive && Session.Viewed != Me || State != GameState.Playing, 120);
@@ -636,6 +634,66 @@ public partial class IntegrationProbe : Node
         await Until("acaba la partida", () => State == GameState.GameOver, 240);
         await Seconds(0.5);
         await Shot("ronda-resultados");
+    }
+
+    /// <summary>El humo al apuntar, en el aire, desde fuera y desde dentro, con teclado y ratón simulados. Lo usa tools/smoke.sh.</summary>
+    private async Task SmokeScreens()
+    {
+        (PlayerSettings.Keys, PlayerSettings.SwapMouse) = (KeyMap.Default, false);
+        PlayerSettings.Keys.Apply();
+        await Until("veo el menú", () => Menu != null);
+        var notice = new KeysNotice();
+        Menu.AddChild(notice);
+        await Shot("aviso-teclas");
+        notice.QueueFree();
+        Connect("Ana");
+        await Until("juego", () => Me != null && State == GameState.Playing && Me.Gadgets.Left(1) > 0, 60);
+        await Seconds(1);
+        bool Open() => Session.Gadgets.Smokes.Any(s => s.Owner == Me.PeerId && s.RadiusAt(Session.Netcode.ViewTick) == Smoke.Radius);
+        // Se maneja desde aquí: el cursor es el de verdad y puede estar en cualquier sitio.
+        Session.GetNode("UI").FindChildren("*", "", true, false).OfType<Crosshair>().First().Modulate = Colors.Transparent;
+        ControlState state = new() { Aim = Session.Level.Bounds.Value.GetCenter() - Me.Position, Holding = 1, Distance = 330 };
+        Me.Input.Controls = new Puppet(_ =>
+        {
+            ControlState now = state;
+            state.Throw = false; // una sola vez
+            return now;
+        });
+        await Seconds(0.3);
+        await Shot("humo-apuntar");
+        await Seconds(0.5); // guardar la imagen para el juego un momento, y lo que se hace entonces llega tarde
+        state.Throw = true;
+        await Until("lo lanza", () => !state.Throw);
+        state.Holding = 0;
+        await Seconds(0.15);
+        await Shot("humo-vuelo");
+        await Until("se abre", Open);
+        await Shot("humo-fuera");
+        await Until("se deshace", () => !Open());
+        await Seconds(0.3);
+        await Shot("humo-deshaciendose");
+
+        // Se pega a un rival y lo echa a los pies de los dos.
+        var legs = new BotControls(peaceful: false);
+        Player Near(float reach) => Session.Players.Where(p => p != Me && p.Visible && p.IsAlive).FirstOrDefault(p => p.Position.DistanceTo(Me.Position) < reach);
+        int next = 0;
+        Me.Input.Controls = new Puppet(me =>
+        {
+            if (Near(600) is not { } rival) return new ControlState { Move = legs.Read(me).Move, Aim = Vector2.Down };
+            Vector2 to = rival.Position - me.Position;
+            bool now = Session.Netcode.Tick >= next && to.Length() < 75;
+            if (now) next = Session.Netcode.Tick + 240; // por si se separan antes de que se abra
+            return new ControlState { Move = to.Normalized(), Aim = to, Holding = now ? 1 : 0, Distance = to.Length() / 2, Throw = now };
+        });
+        await Until("estoy dentro con un rival al lado", () => Open() && Near(78) != null && Session.Gadgets.Smokes.Any(s => s.Position.DistanceTo(Me.Position) < 70), 60);
+        await Shot("humo-dentro");
+    }
+
+    private sealed class Puppet : IControlSource
+    {
+        private readonly Func<Player, ControlState> _read;
+        public Puppet(Func<Player, ControlState> read) => _read = read;
+        public ControlState Read(Player player) => _read(player);
     }
 
     /// <summary>Cambia las teclas desde la pausa, con ratón y teclado simulados, y juega con ellas. Lo usa tools/keys.sh.</summary>
@@ -661,7 +719,7 @@ public partial class IntegrationProbe : Node
         }
         Button(MouseButton.Left, false);
         await Until("arrastro el bloque seis columnas", () => PlayerSettings.Keys.Offset == 6);
-        Check("conserva la forma", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.P && PlayerSettings.Keys["walk"] == Key.Semicolon);
+        Check("conserva la forma", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.P && PlayerSettings.Keys["gadget_2"] == Key.Semicolon && PlayerSettings.Keys["walk"] == Key.Apostrophe);
         await ShotIfVisible("teclas-arrastradas");
         await Click(Named("Zurdos"));
         Check("la de zurdos va en espejo", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.Y && PlayerSettings.Keys["scoreboard"] == Key.Backspace);
@@ -673,13 +731,13 @@ public partial class IntegrationProbe : Node
         await Tap(Key.U);
         Check("si la tecla era de otra, se cambian", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["interact"] == Key.Y);
         await ShotIfVisible("teclas-una-cambiada");
-        await Click(Find<Label>(l => l.Text == "Primer objeto").GetParent<Control>());
+        await Click(Find<Label>(l => l.Text == "Primer aparato").GetParent<Control>());
         await Tap(Key.Up);
         await ShotIfVisible("teclas-flecha");
         await Click(Named("Disparar:"));
         await Click(Named("Caminar:"));
         PlayerSettings.Load();
-        Check("queda guardado", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["item_1"] == Key.Up && PlayerSettings.Keys.IsMirrored && PlayerSettings.SwapMouse && PlayerSettings.WalkToggles);
+        Check("queda guardado", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["gadget_1"] == Key.Up && PlayerSettings.Keys.IsMirrored && PlayerSettings.SwapMouse && PlayerSettings.WalkToggles);
         await Tap(Key.Escape);
         await Tap(Key.Escape);
 
@@ -712,9 +770,14 @@ public partial class IntegrationProbe : Node
         Press(Key.U, true);
         await Until("recargo con la tecla nueva", () => Me.Weapons.Reloading);
         Press(Key.U, false);
-        int weapon = Me.Weapons.Index;
-        await Tap(Key.O);
-        await Until("cambio de arma", () => Me.Weapons.Index != weapon);
+        await Until("acabo de recargar", () => !Me.Weapons.Reloading);
+        await Tap(Key.Key8);
+        await Until("el 8 saca la segunda arma", () => Me.Weapons.Index == Me.Weapons.Carried.Second);
+        await Tap(Key.Key9);
+        await Until("el 9, la primera", () => Me.Weapons.Index == Me.Weapons.Carried.First);
+        await Hold(MouseButton.WheelDown);
+        await Until("la rueda cambia", () => Me.Weapons.Index == Me.Weapons.Carried.Second);
+        await TryGadget();
         bool Scoreboard() => Session.GetNode("UI").FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == "Jugador" && l.IsVisibleInTree());
         Press(Key.Tab, true);
         await Seconds(0.1);
@@ -724,6 +787,47 @@ public partial class IntegrationProbe : Node
         await Until("Borrar, sí", Scoreboard);
         await ShotIfVisible("teclas-partida");
         Press(Key.Backspace, false);
+    }
+
+    /// <summary>El gesto de los aparatos, con la flecha de arriba puesta y los botones del ratón cambiados.</summary>
+    private async Task TryGadget()
+    {
+        int Left() => Me.Gadgets.Left(1);
+        int had = Left(), ammo = Me.Weapons.Ammo;
+        Check("llevo humo", had > 1);
+        await Tap(Key.Space);
+        Check("el espacio no dispara", Me.Weapons.Ammo == ammo);
+        await Tap(Key.Up);
+        await Seconds(0.3);
+        Check("un toque no gasta nada", Left() == had && Me.Input.Holding == 0);
+        Check("pero dice cómo se usa", Session.GetNode("UI").FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.IsVisibleInTree() && l.Text.StartsWith("Mantén")));
+        Press(Key.Up, true);
+        await Seconds(0.3);
+        Check("mantener apunta", Me.Input.Holding == 1);
+        await Hold(MouseButton.Left);
+        Check("el botón de cancelar lo deja", Me.Input.Holding == 0);
+        Press(Key.Up, false);
+        await Seconds(0.3);
+        Check("sin gastarlo", Left() == had);
+        Press(Key.Up, true);
+        await Seconds(0.3);
+        Press(Key.Up, false);
+        await Until("al soltar se lanza", () => Left() == had - 1);
+        await Until("y se abre", () => Session.Gadgets.Smokes.Any(s => s.HasPopped));
+        Press(Key.Up, true);
+        await Seconds(0.1);
+        Button(MouseButton.Right, true);
+        await Until("con el clic también, aunque sea enseguida", () => Left() == had - 2);
+        await Seconds(0.3);
+        Check("y ese clic no dispara", Me.Weapons.Ammo == ammo);
+        Button(MouseButton.Right, false);
+        Press(Key.Up, false);
+        await Seconds(0.3);
+        Check("ni soltar la tecla lanza otro", Left() == had - 2);
+        Press(Key.H, true);
+        await Seconds(0.3);
+        Check("el segundo hueco está vacío y no hace nada", Me.Input.Holding == 0);
+        Press(Key.H, false);
     }
 
     private async Task Tap(Key key)

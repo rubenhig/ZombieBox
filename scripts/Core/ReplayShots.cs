@@ -33,9 +33,6 @@ public class ReplayShots
             if (Session?.Replay is not { Playing: true } replay) { if (Session?.Viewed != null) before = Cost(); continue; }
             taken++;
             GD.Print($"REPLAY {taken} antes: {before}");
-            // Aún no llegan nubes en la repetición: en la segunda se pone una de prueba.
-            if (View3D.Current?.Replay is { } stage)
-                stage.Smokes = taken != 2 ? (_, _) => System.Array.Empty<(Vector2, float, float)>() : (r, tick) => new[] { ((r.Killer[^1].Value.Position + r.Victim[^1].Value.Position) / 2, 110f, tick) };
             foreach (float at in new[] { 0.35f, 0.7f, 0.9f, 0.97f, 1f })
             {
                 while (replay.Playing && replay.Progress < at) await Frame();
@@ -76,7 +73,9 @@ public class ReplayShots
             replay.Victim[i] = (victim, run.Angle());
         }
         foreach (int tick in new[] { 118, 130, 142 }) replay.Shots.Add(new ReplayShot(tick, true, from, (Replay.At(replay.Victim, tick + 8).Value.Position - from).Angle(), 0));
-        replay.Blocks.Add(new ReplayBlock(new Rect2(from + (to - from).Orthogonal().Normalized() * 90 - Vector2.One * 20, Vector2.One * 40), true, 0, 255));
+        replay.Barrels.Add(new ReplayBarrel(from + (to - from).Orthogonal().Normalized() * 90, 255));
+        // En la segunda, disparó a través del humo; en la tercera lo tumbó una explosión.
+        if (which == 1) replay.Smokes.Add(new ReplaySmoke((from + to) / 2, 40));
         if (which == 2) (replay.BlastAt, replay.BlastRadius) = (to + new Vector2(50, 20), 170);
         return replay;
     }

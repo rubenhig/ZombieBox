@@ -33,7 +33,7 @@ public partial class ClosingBox3D : Node3D
     public override void _Process(double delta)
     {
         int tick = Session.Netcode.Tick;
-        Visible = Session.GameState.CurrentState == GameState.Playing && Session.Level?.Bounds != null && Session.Mode?.SafeArea(tick) != null;
+        Visible = !View.Replay.On && Session.GameState.CurrentState == GameState.Playing && Session.Level?.Bounds != null && Session.Mode?.SafeArea(tick) != null;
         if (!Visible) return;
         if (_floor == null) Build();
         Rect2 full = Session.Level.Bounds.Value, now = Session.Mode.SafeArea(tick).Value, before = Session.Mode.SafeArea(tick - 1) ?? now;

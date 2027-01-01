@@ -47,3 +47,10 @@ float noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+
+// El muro de alrededor del mapa, de una casilla, y lo que hay más allá: ahí no se juega.
+const float BORDER = 64.0;
+bool outside(vec2 at) {
+	vec2 from = at - map_area.xy - BORDER, left = map_area.zw - 2.0 * BORDER - from;
+	return min(min(from.x, from.y), min(left.x, left.y)) < 0.0;
+}

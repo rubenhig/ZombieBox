@@ -28,11 +28,13 @@ public class BotControls : IControlSource
     /// <summary>Lo activan las pruebas para pedir un cambio de arma.</summary>
     public bool SwitchWeapon { get; set; }
 
-    /// <param name="plansItems">Usa los objetos cuando le convienen; si no, cada pocos segundos, para probarlos.</param>
-    public BotControls(bool peaceful, bool plansItems = false) => (_peaceful, _plansItems) = (peaceful, plansItems);
+    /// <param name="plansGadgets">Usa los aparatos cuando le convienen; si no, cada pocos segundos, para probarlos.</param>
+    public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets) = (peaceful, plansGadgets);
 
-    private readonly bool _plansItems;
-    private int _heardTick = -10000, _itemsAt;
+    private readonly bool _plansGadgets;
+    private int _heardTick = -10000, _seenTick = -10000;
+    /// <summary>Hasta cuándo huye tras su humo y hasta cuándo dispara a quien ha perdido detrás de uno.</summary>
+    private int _fleeUntil, _blindFireUntil;
 
     /// <summary>Un ruido de alguien a quien no ve: si no tiene nada mejor, va a mirar.</summary>
     public void Hear(Vector2 at)
@@ -42,43 +44,44 @@ public class BotControls : IControlSource
         _path.Clear();
     }
 
-    /// <summary>Barricada para recargar o curarse de un mal duelo, y en la preparación; señuelo si hay alguien cerca sin localizar.</summary>
-    private void PlanItems(Player player, SessionSystem session, ref ControlState state)
+    /// <summary>Humo para escapar si está herido y lo ven, o para acercarse en campo abierto a alguien que sabe por dónde anda. No siempre: depende de la suerte.</summary>
+    private void PlanGadget(Player player, SessionSystem session, ref ControlState state)
     {
-        if (_tick < _itemsAt) return;
-        Item item = Item.None;
+        int slot = player.Gadgets.Left(1) > 0 ? 1 : player.Gadgets.Left(2) > 0 ? 2 : 0;
+        if (slot == 0 || session?.Mode?.CanUse(player.Gadgets[slot], session.Netcode.Tick) != true) return;
         Vector2 toRival = _lastSeen - player.Position;
-        bool preparing = session?.Mode?.CanShoot(session.Netcode.Tick) == false;
-        if (_seenSince >= 0 && toRival.Length() > NearDistance && (player.Weapons.Reloading || player.Health < 60)) (item, state.Aim) = (Item.Barricade, toRival);
-        // Lo que se deja preparado, antes de que empiece o con calma.
-        else if (_seenSince < 0 && _rng.Next(preparing ? 200 : 900) == 0) item = _rng.Next(2) == 0 ? Item.Barrel : Item.Alarm;
-        else if (preparing && _rng.Next(500) == 0) item = Item.Barricade;
-        else if (!preparing && _seenSince < 0 && _tick - _heardTick < RememberTicks && _rng.Next(90) == 0)
-            (item, state.Aim) = (Item.Decoy, Vector2.FromAngle((float)(_rng.NextDouble() * Math.Tau)));
-        if (player.Pockets.Left(item) == 0) return;
-        (state.Holding, state.Use, state.Fire) = (item, true, false);
-        _itemsAt = _tick + 90;
+        float distance = toRival.Length();
+        bool escapes = _seenSince >= 0 && player.Health < player.FullHealth / 2 && distance > NearDistance && _rng.Next(25) == 0;
+        bool crosses = _seenSince < 0 && _tick - Math.Max(_heardTick, _seenTick) < RememberTicks && distance is > 350 and < 900
+            && session.Level.Visibility.LineOfSight(player.Position, _lastSeen) && _rng.Next(150) == 0;
+        if (!escapes && !crosses) return;
+        if (escapes) _fleeUntil = _tick + 120;
+        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, distance * 0.45f, true, false);
+    }
+
+    /// <summary>Lo lanza cada cuatro segundos, a una distancia distinta, para probarlo.</summary>
+    private void TestGadget(Player player, ref ControlState state)
+    {
+        if (player.Gadgets.Left(1) == 0 || _tick % 240 is < 40 or > 100) return;
+        (state.Holding, state.Distance, state.Throw) = (1, 100 + _tick / 240 % 4 * 100, _tick % 240 == 100);
     }
 
     public ControlState Read(Player player)
     {
         ControlState state = Decide(player);
-        if (LaunchOptions.BotPush) return state;
         var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
-        if (_plansItems) PlanItems(player, session, ref state);
-        else
-        {
-            Item next = player.Pockets[_tick / 240 % 3 == 1 ? 1 : 0];
-            if (player.Pockets.Left(next) > 0 && _tick % 240 is >= 40 and <= 100) (state.Holding, state.Use) = (next, _tick % 240 == 100);
-        }
+        if (_plansGadgets) PlanGadget(player, session, ref state);
+        else TestGadget(player, ref state);
+        if (LaunchOptions.BotPush) return state;
         if (_peaceful) return state;
         if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && !JoinEvent(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
         else if (session?.Mode is ObjectiveMode objective && player.IsAlive) JoinEvent(player, objective, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
-        if (state.Fire && session?.Barricades.All.FirstOrDefault(b => b.Kind == Item.Barrel && !b.Broken && b.Rect.GetCenter().DistanceTo(_lastSeen) < 110) is { } barrel
-            && barrel.Rect.GetCenter().DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Rect.GetCenter() - player.Position;
+        if (state.Fire && session?.Barrels.All.FirstOrDefault(b => !b.Broken && b.Position.DistanceTo(_lastSeen) < 110) is { } barrel
+            && barrel.Position.DistanceTo(player.Position) > Blast.Barrel.BlastRadius) state.Aim = barrel.Position - player.Position;
         // Con un ruido cerca se acerca sin hacerlo él.
         if (_seenSince < 0 && _tick - _heardTick < RememberTicks && _lastSeen.DistanceTo(player.Position) < 500) state.Move *= Footsteps.WalkShare;
+        if (_tick < _fleeUntil) state.Move = ((player.Position - _lastSeen).Normalized() + _strafe * 0.4f).LimitLength(1);
         // Lo primero es no quedarse fuera de la caja.
         bool outside = session?.Mode?.SafeArea(session.Netcode.Tick) is { } area && !area.Grow(-120).HasPoint(player.Position)
             && player.Position.DistanceTo(session.GameState.BoxCenter) > 60 && area != session.Level.Bounds;
@@ -155,7 +158,8 @@ public class BotControls : IControlSource
         var state = new ControlState { SwitchWeapon = SwitchWeapon || !_peaceful && _rng.Next(900) == 0 };
         SwitchWeapon = false;
 
-        CharacterBody2D target = FindTarget(player);
+        SessionSystem session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
+        CharacterBody2D target = FindTarget(player, session);
         if (LaunchOptions.BotPush && target != null)
         {
             // Empuja con un vaivén lateral, como quien intenta pasar.
@@ -164,16 +168,19 @@ public class BotControls : IControlSource
         }
         if (target == null)
         {
+            // Lo acaba de perder detrás del humo: a veces dispara a ciegas un momento a donde estaba. Luego va a mirar.
+            if (_seenSince >= 0 && session?.Netcode.Sight.Smokes.Between(session.Netcode.SeenTick, player.Position, _lastSeen) != null && _rng.Next(2) == 0) _blindFireUntil = _tick + 45;
             _seenSince = -1;
             state.Move = Patrol(player);
             // Si acaba de oír algo, mira hacia allí: puede estar a su espalda.
             state.Aim = _tick - _heardTick < 60 ? _lastSeen - player.Position : state.Move;
-            state.Reload = !_peaceful && player.Weapons.Ammo < player.Weapons.Current.MagazineSize / 2;
+            if (_tick < _blindFireUntil) (state.Aim, state.Fire) = ((_lastSeen - player.Position).Rotated(_aimError), !_peaceful && (player.Weapons.Current.Automatic || _tick % 20 < 3));
+            else state.Reload = !_peaceful && player.Weapons.Ammo < player.Weapons.Current.MagazineSize / 2;
             return state;
         }
 
         if (_seenSince < 0) _seenSince = _tick;
-        (_lastSeen, _lastSeenTick) = (target.Position, _tick);
+        (_lastSeen, _lastSeenTick, _seenTick) = (target.Position, _tick, _tick);
         Vector2 offset = target.Position - player.Position;
         float distance = offset.Length();
         if (_peaceful)
@@ -247,14 +254,16 @@ public class BotControls : IControlSource
                 _grid.SetPointSolid(new Vector2I(x, y), level.Visibility.IsInsideWall((new Vector2(x, y) + Vector2.One / 2) * cell, 21));
     }
 
-    private static CharacterBody2D FindTarget(Player player)
+    /// <summary>A quién ve, con las mismas paredes, mirada y humo que una persona.</summary>
+    private static CharacterBody2D FindTarget(Player player, SessionSystem session)
     {
-        var space = player.GetWorld2D().DirectSpaceState;
-        float range = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession")?.Mode?.SightOf(player) ?? 0;
-        bool InSight(Vector2 to) => space.IntersectRay(PhysicsRayQueryParameters2D.Create(player.Position, to, 1)).Count == 0;
+        if (session?.Mode == null) return null;
+        (Sight sight, int tick) = (session.Netcode.Sight, session.Netcode.SeenTick);
+        var eyes = new Eyes(player.Position, player.Rotation, session.Mode.SightOf(player));
+        bool Sees(CharacterBody2D b) => b is Player p ? p.IsAlive && !p.IsMate(player) && sight.Clarity(tick, eyes, p.Position, 0) > 0.3f : sight.IsOpen(tick, eyes.Position, b.Position, 0);
         return player.GetTree().GetNodesInGroup("enemies").Concat(player.GetTree().GetNodesInGroup("players")).OfType<CharacterBody2D>()
-            .Where(b => b != player && b.Visible && (b is not Player p || p.IsAlive && !p.IsMate(player) && Gaze.Clarity(player.Position, player.Rotation, p.Position, range) > 0.3f))
+            .Where(b => b != player && b.Visible)
             .OrderBy(b => b is Enemy ? 0 : 1).ThenBy(b => b.Position.DistanceSquaredTo(player.Position))
-            .FirstOrDefault(b => (b.Position - player.Position).Abs() is var d && d.X < HalfScreen.X && d.Y < HalfScreen.Y && InSight(b.Position));
+            .FirstOrDefault(b => (b.Position - player.Position).Abs() is var d && d.X < HalfScreen.X && d.Y < HalfScreen.Y && Sees(b));
     }
 }
