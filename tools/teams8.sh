@@ -12,8 +12,7 @@ players="${PLAYERS:-8}"; seconds="${1:-45}"; port="${PORT:-7775}"
 [ -n "${NO_BUILD:-}" ] || dotnet build --nologo -v quiet
 logs="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$logs"' EXIT
-# Sin tope de bajas a mano: si acaba a los pocos segundos, no da tiempo a ver cegadoras.
-args=(--port "$port" --match-seconds "$seconds" --kill-limit 500 --sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
+args=(--port "$port" --match-seconds "$seconds" --sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
 names=(tdm-server $(seq -f 'tdm-%g' "$players")); pids=()
 run() { "$GODOT" --headless --path . -- --probe "$1" "${@:2}" "${args[@]}" >"$logs/$1" 2>&1 & pids+=($!); }
 run tdm-server --server --mode teams --map "${MAP:-warehouse}" --min-players "$players" --gadgets "${GADGETS:-15}"
