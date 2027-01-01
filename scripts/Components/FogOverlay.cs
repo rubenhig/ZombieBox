@@ -50,6 +50,9 @@ void fragment() {
 
     private bool Active => Map is { HasWalls: true } && Viewed() != null;
 
+    /// <summary>Hacia dónde se dibuja mirando.</summary>
+    public float Facing => _facing;
+
     /// <summary>Con qué claridad se ve ese punto según hacia dónde se mira, sin contar paredes.</summary>
     public float ClarityAt(Vector2 position) => Active ? Gaze.Clarity(Eyes, _facing, position, SightRange()) : 1;
 

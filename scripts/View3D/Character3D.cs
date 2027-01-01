@@ -78,7 +78,7 @@ public partial class Character3D : Node3D
     private ShaderMaterial Cloth(BaseMaterial3D source, bool glows)
     {
         ShaderMaterial material = Space3D.Material("character");
-        material.SetShaderParameter("skin", source?.AlbedoTexture);
+        material.SetShaderParameter("skin", Model.Paint is { } paint && !glows ? GD.Load<Texture2D>(paint) : source?.AlbedoTexture);
         material.SetShaderParameter("garment_hue", Model.Hue);
         material.SetShaderParameter("garment", Model.Garment);
         material.SetShaderParameter("metal", Model.Metal);

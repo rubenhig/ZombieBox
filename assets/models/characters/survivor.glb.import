@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bquehqs7ef5ep"
-path="res://.godot/imported/Rogue_Hooded.glb-d396250ffb1ada3978a24aef89043a36.scn"
+uid="uid://b7260g0usl86a"
+path="res://.godot/imported/survivor.glb-cb9168d4fd749f555fbda04bbff1121a.scn"
 
 [deps]
 
-source_file="res://assets/models/characters/Rogue_Hooded.glb"
-dest_files=["res://.godot/imported/Rogue_Hooded.glb-d396250ffb1ada3978a24aef89043a36.scn"]
+source_file="res://assets/models/characters/survivor.glb"
+dest_files=["res://.godot/imported/survivor.glb-cb9168d4fd749f555fbda04bbff1121a.scn"]
 
 [params]
 

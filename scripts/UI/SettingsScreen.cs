@@ -35,6 +35,7 @@ public partial class SettingsScreen : Control
             Tell();
         };
         Tell();
+        if (LaunchOptions.View3D) QualityButton(left);
         Ui.Spring(left);
         if (Logout != null) Ui.Button(left, "Cerrar sesión", Logout);
 
@@ -69,6 +70,22 @@ public partial class SettingsScreen : Control
         foreach (GameKey k in KeyMap.All) _tiles[k.Action] = Tile(grid, k);
         Ui.Label(right, "El ratón apunta  ·  Esc es la pausa  ·  En los menús se pulsa siempre con el botón izquierdo", 18, Ui.Muted, HorizontalAlignment.Center);
         Refresh();
+    }
+
+    /// <summary>La de la vista 3D: automática o una fija.</summary>
+    private static void QualityButton(Node parent)
+    {
+        Button button = Ui.Button(parent, "", () => { });
+        void Tell() => button.Text = "Calidad: " + (PlayerSettings.Quality < 0 ? "automática" : Quality.All[PlayerSettings.Quality].Name);
+        button.Pressed += () =>
+        {
+            PlayerSettings.Quality = PlayerSettings.Quality == Quality.All.Length - 1 ? -1 : PlayerSettings.Quality + 1;
+            PlayerSettings.Save();
+            View3D.Current?.Quality.Choose();
+            Tell();
+        };
+        Tell();
+        Ui.Label(parent, "F3 cambia entre 3D y 2D, y F4 enseña los fps", 18, Ui.Muted).AutowrapMode = TextServer.AutowrapMode.WordSmart;
     }
 
     private (Button, Label) Tile(Node parent, GameKey k)

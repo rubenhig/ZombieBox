@@ -22,7 +22,6 @@ public partial class Warmup : Node
     /// <summary>Al cargar un mapa.</summary>
     public void Start()
     {
-        if (OS.GetEnvironment("NOWARM") != "") return; // TEMPORAL
         IReadOnlyList<WeaponData> guns = View.Session.LocalPlayer?.Weapons.Weapons.ToList() ?? new List<WeaponData>();
         int i = 0;
         foreach (CharacterModel model in CharacterModels.People) _waiting.Enqueue((model, false, guns.Count > 0 ? guns[i++ % guns.Count] : null));

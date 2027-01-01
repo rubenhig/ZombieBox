@@ -17,6 +17,8 @@ public partial class Actors3D : Node3D
     {
         public Character3D Body;
         public MeshInstance3D Ring;
+        public StandardMaterial3D Paint;
+        public Color Painted;
         public Vector2 Before, Now, Place;
         public float AngleBefore, AngleNow, Angle, Clarity, Age, BiteIn;
         public int Health;
@@ -65,6 +67,8 @@ public partial class Actors3D : Node3D
     public Vector3? MuzzleOf(Player player) => _players.TryGetValue(player, out Track t) && t.Body.Visible ? t.Body.Muzzle : null;
     /// <summary>Dónde se dibuja en este frame.</summary>
     public Vector2 PlaceOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Place : player.Position;
+    /// <summary>Los jugadores de la partida, se vean o no.</summary>
+    public IReadOnlyCollection<Player> People => _players.Keys;
     public float ClarityOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Clarity : 0;
 
     // --- Altas y bajas ---
@@ -108,12 +112,11 @@ public partial class Actors3D : Node3D
         var track = new Track { Health = player.Health };
         _players[player] = track;
         track.Ring = new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * 62 / Space3D.PixelsPerUnit }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
-        var paint = new StandardMaterial3D
+        track.Ring.MaterialOverride = track.Paint = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoTexture = RingTexture,
             DisableReceiveShadows = true,
         };
-        track.Ring.MaterialOverride = paint;
         AddChild(track.Ring);
         player.HealthChanged += health =>
         {
@@ -175,7 +178,10 @@ public partial class Actors3D : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta, now = (float)Engine.GetPhysicsInterpolationFraction();
-        foreach (Player gone in _players.Keys.Where(p => !IsInstanceValid(p) || p.IsQueuedForDeletion() || !p.IsInsideTree()).ToList())
+        _viewed = Session.Viewed;
+        _gone.Clear();
+        foreach (Player p in _players.Keys) if (!IsInstanceValid(p) || p.IsQueuedForDeletion() || !p.IsInsideTree()) _gone.Add(p);
+        foreach (Player gone in _gone)
         {
             if (_players[gone].Body != null) Return(_players[gone].Body);
             _players[gone].Ring.QueueFree();
@@ -192,8 +198,8 @@ public partial class Actors3D : Node3D
             Show(enemy, track, dt);
         }
         _contact.Begin();
-        foreach (Track t in _players.Values.Concat(_enemies.Values))
-            if (t.Body != null && t.Clarity > 0.1f) _contact.Add(Space3D.Flat(0, Vector3.One * 92 * t.Body.Size), Space3D.At(t.Place, 0.8f), new Color(0, 0, 0, 0.85f * t.Clarity * t.Clarity));
+        foreach (Track t in _players.Values) Ground(t);
+        foreach (Track t in _enemies.Values) Ground(t);
         _contact.End();
         for (int i = _corpses.Count - 1; i >= 0; i--)
         {
@@ -211,9 +217,24 @@ public partial class Actors3D : Node3D
         }
     }
 
+    // Se preguntan una vez por frame: cada consulta a la sesión recorre nodos y deja basura, y la basura son tirones.
+    private Player _viewed;
+    private readonly List<Player> _gone = new();
+
+    private void Ground(Track t)
+    {
+        if (t.Body != null && t.Clarity > 0.1f) _contact.Add(Space3D.Flat(0, Vector3.One * 92 * t.Body.Size), Space3D.At(t.Place, 0.8f), new Color(0, 0, 0, 0.85f * t.Clarity * t.Clarity));
+    }
+
+    private bool AnyoneNear(Vector2 at, float reach)
+    {
+        foreach (Player p in _players.Keys) if (p.Standing && p.Visible && p.Position.DistanceTo(at) < reach) return true;
+        return false;
+    }
+
     private void Show(Player p, Track t, float delta)
     {
-        bool me = p == Session.Viewed;
+        bool me = p == _viewed;
         t.Clarity = p.IsAlive && p.Visible ? p.Visuals.Clarity * (me ? 1 : View.InFrame(t.Place)) : 0;
         t.Ring.Visible = t.Clarity > 0.02f;
         if (!p.IsAlive)
@@ -233,10 +254,11 @@ public partial class Actors3D : Node3D
         // La niebla no tapa a uno mismo, a los compañeros ni a quien solo ven ellos.
         t.Body.Shade(t.Clarity * blink, !me && p.ZIndex == 0, delta);
 
-        Color ring = me ? Self : p.Team == 0 ? new Color(0, 0, 0, 0) : Session.Viewed?.IsMate(p) == true ? Ui.Mate : Ui.Rival;
+        Color ring = me ? Self : p.Team == 0 ? new Color(0, 0, 0, 0) : _viewed?.IsMate(p) == true ? Ui.Mate : Ui.Rival;
         t.Ring.Visible &= ring.A > 0;
-        var paint = (StandardMaterial3D)t.Ring.MaterialOverride;
-        paint.AlbedoColor = new Color(ring, ring.A * t.Clarity);
+        if (!t.Ring.Visible) return;
+        var painted = new Color(ring, ring.A * t.Clarity);
+        if (painted != t.Painted) t.Paint.AlbedoColor = t.Painted = painted;
         t.Ring.Position = Space3D.At(t.Place, 1.5f);
     }
 
@@ -257,7 +279,7 @@ public partial class Actors3D : Node3D
         // El mordisco no viaja por la red: se ve a quien está pegado a alguien a la vista.
         t.BiteIn -= delta;
         if (t.Clarity <= 0 || t.BiteIn > 0 || e.Kind.Behaviour != EnemyBehaviour.Chaser) return;
-        if (!Session.Players.Any(p => p.Standing && p.Visible && p.Position.DistanceTo(t.Place) < e.Radius + ProjectileSystem.PlayerRadius + 14)) return;
+        if (!AnyoneNear(t.Place, e.Radius + ProjectileSystem.PlayerRadius + 14)) return;
         t.Body.Attack();
         t.BiteIn = 1;
     }

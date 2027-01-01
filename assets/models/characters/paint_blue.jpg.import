@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hgyngne26edl"
-path="res://.godot/imported/Skeleton_Warrior_skeleton_texture.png-66c57b76e95467b6ce503b8825ef03ca.ctex"
+uid="uid://655rluh5w0qc"
+path="res://.godot/imported/paint_blue.jpg-93d57a9cb8fbd59d2e290d0b21ebce38.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "661544b1e8ba10b5a0c98b638eae6d0b"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/Skeleton_Warrior_skeleton_texture.png"
-dest_files=["res://.godot/imported/Skeleton_Warrior_skeleton_texture.png-66c57b76e95467b6ce503b8825ef03ca.ctex"]
+source_file="res://assets/models/characters/paint_blue.jpg"
+dest_files=["res://.godot/imported/paint_blue.jpg-93d57a9cb8fbd59d2e290d0b21ebce38.ctex"]
 
 [params]
 
@@ -40,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
