@@ -218,7 +218,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 | Pregunta | Respuesta |
 |---|---|
 | ¿Y el margen de 65 px por el que se avisa antes de que alguien asome? | Solo para las paredes. Con humo, quien está dentro asomaría siempre |
-| Entonces, ¿quien sale del humo aparece tarde? | No: se ve todo en el mismo tick, también el humo. Solo se adelanta a quien mira, lo que él ya lleva andado en su pantalla |
+| Entonces, ¿quien sale del humo aparece tarde? | No: se ve todo en el mismo tick, también el humo. Solo se adelanta a quien mira, lo que él ya lleva andado en su pantalla: como mucho 48 px, con el retraso que mide el servidor y solo si de verdad ha avanzado |
 | ¿Y si chocan dentro? | A 80 px ya se conocen, así que el choque se predice como siempre |
 | ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde |
 | ¿Delatan los disparos? | La bala se ve al salir del humo. Aceptado |
