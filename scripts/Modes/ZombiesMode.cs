@@ -11,6 +11,8 @@ public class ZombiesMode : GameMode
     public const int Heart = 34;
     /// <summary>Nadie sale del suelo más cerca que esto, si hay otro sitio.</summary>
     private const float SpawnDistance = 380;
+    /// <summary>Entre dos del mismo grupo: salen en fila, no uno encima de otro.</summary>
+    private const int FileTicks = 10;
 
     public override string Summary => "Aguantad juntos todas las oleadas que podáis";
     public override string DefaultMap => MapInfo.Laboratory;
@@ -28,16 +30,25 @@ public class ZombiesMode : GameMode
     private readonly Random _random = new();
     private readonly Queue<int> _waiting = new();
     private int _nextSpawn, _restUntil, _boxUses;
+    private readonly WaveDirector _director;
+    private readonly Dictionary<Player, Tension> _tensions = new();
+    /// <summary>Del grupo que está saliendo: cuántos faltan y por dónde.</summary>
+    private int _leaving;
+    private readonly List<Vector2> _hatches = new();
     private List<Station> _stations = new();
     private readonly Dictionary<Player, int> _pressed = new();
 
     private readonly Rescue _rescue = new();
 
+    public ZombiesMode() => _director = new WaveDirector(_random);
+
     // --- Eventos ---
 
     private const int AnnounceMs = 4500;
+    private readonly WeaponData _potatoBlast = GD.Load<WeaponData>("res://resources/weapons/potato.tres");
     private WaveEvent[] _events;
-    private int _lastEvent, _announced;
+    private (int Before, int Last) _recent;
+    private int _announced;
     private ulong _announcedAt;
 
     private WaveEvent[] Events => _events ??= WaveEvent.Create(new EventStage
@@ -50,7 +61,7 @@ public class ZombiesMode : GameMode
         Explode = (at, by) =>
         {
             int before = Session.Enemies.All.Count();
-            Session.Explode(at, by, GD.Load<WeaponData>("res://resources/weapons/potato.tres"));
+            Session.Explode(at, by, _potatoBlast);
             return before - Session.Enemies.All.Count();
         },
         Earn = (player, id) => Session.Feats.Earned(player, id),
@@ -63,12 +74,15 @@ public class ZombiesMode : GameMode
     private void StartEvent()
     {
         StopEvent();
+        bool themed = WavePlan.HasTheme(State.Wave);
         List<int> options = Enumerable.Range(1, Events.Length).Where(i => Events[i - 1].MinPlayers <= Session.Players.Count()).ToList();
         if (LaunchOptions.Event is { } id) options.RemoveAll(i => Events[i - 1].Id != id);
-        else if (!WavePlan.HasEvent(State.Wave)) return;
-        else options.Remove(_lastEvent);
+        else if (!themed && !WavePlan.HasEvent(State.Wave)) return;
+        // Se alternan evento y tema: el anterior de cada uno es de los dos últimos.
+        else options.RemoveAll(i => i == _recent.Before || i == _recent.Last || Events[i - 1] is WaveTheme != themed || Events[i - 1].FromWave > State.Wave);
         if (options.Count == 0) return;
-        _lastEvent = State.Event = options[_random.Next(options.Count)];
+        State.Event = options[_random.Next(options.Count)];
+        _recent = (_recent.Last, State.Event);
         Event.Start();
         GD.Print($"ZombiesMode: Event {Event.Id}");
     }
@@ -98,6 +112,7 @@ public class ZombiesMode : GameMode
     private void ClearWave(Vector2 at)
     {
         _waiting.Clear();
+        _leaving = 0;
         foreach (Enemy e in Session.Enemies.All.ToList()) e.QueueFree();
         Session.Netcode.SendExplosion(at, SacrificeZone.Radius);
     }
@@ -130,6 +145,7 @@ public class ZombiesMode : GameMode
     public override void Begin()
     {
         _waiting.Clear();
+        _leaving = 0;
         State.Wave = 0;
         State.Doors = 0;
         StopEvent();
@@ -163,15 +179,38 @@ public class ZombiesMode : GameMode
             return;
         }
         if (Event?.Step() == false) StopEvent();
-        int alive = Session.Enemies.All.Count();
-        if (_waiting.Count > 0)
+        List<Enemy> enemies = Session.Enemies.All.ToList();
+        float tension = HighestTension(enemies);
+        if (_waiting.Count == 0)
         {
-            if (Now < _nextSpawn || alive >= WavePlan.MaxAlive) return;
-            _nextSpawn = Now + WavePlan.Interval(State.Wave);
-            Session.SpawnEnemy(HatchFor(), _waiting.Dequeue());
+            if (enemies.Count == 0) EndWave();
+            return;
         }
-        else if (alive == 0) EndWave();
+        if (_director.Step(Now, _waiting.Count - _leaving, enemies.Count + _leaving, tension) is > 0 and var group)
+        {
+            _leaving += group;
+            _hatches.Clear();
+        }
+        if (_leaving == 0 || Now < _nextSpawn) return;
+        _nextSpawn = Now + FileTicks;
+        Session.SpawnEnemy(NextHatch(), _waiting.Dequeue());
+        _leaving--;
     }
+
+    /// <summary>La del jugador más apurado: con uno en las últimas, el grupo entero necesita el respiro.</summary>
+    private float HighestTension(List<Enemy> enemies)
+    {
+        float highest = 0;
+        foreach (Player p in Session.Players.Where(p => p.IsAlive))
+        {
+            Tension tension = TensionOf(p);
+            tension.Step(p.Health, p.Downed, enemies.Any(e => e.Position.DistanceTo(p.Position) < Tension.Near));
+            highest = Mathf.Max(highest, tension.Value);
+        }
+        return highest;
+    }
+
+    private Tension TensionOf(Player player) => _tensions.TryGetValue(player, out Tension t) ? t : _tensions[player] = new Tension();
 
     private void StartWave()
     {
@@ -179,9 +218,11 @@ public class ZombiesMode : GameMode
         State.Wave = Math.Max(State.Wave + 1, LaunchOptions.Wave);
         // Quien cayó vuelve con la oleada, y con lo puesto.
         foreach (Player p in Session.Players.Where(p => !p.IsAlive).ToList()) p.Respawn(SpawnPosition(p), Engine.PhysicsTicksPerSecond * 2);
-        foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random)) _waiting.Enqueue(kind);
-        GD.Print($"ZombiesMode: Wave {State.Wave}, {_waiting.Count} enemies");
         StartEvent();
+        foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random, Event as WaveTheme)) _waiting.Enqueue(kind);
+        _tensions.Clear();
+        _director.Start(State.Wave, Session.Players.Count(), Now);
+        GD.Print($"ZombiesMode: Wave {State.Wave}, {_waiting.Count} enemies");
     }
 
     private void EndWave()
@@ -193,8 +234,17 @@ public class ZombiesMode : GameMode
         Rest(RestSeconds);
     }
 
-    /// <summary>Una trampilla desde la que se pueda llegar a alguien. Mejor si nadie la tiene al lado.</summary>
-    private Vector2 HatchFor()
+    /// <summary>Por dónde sale el siguiente: cada grupo usa una o dos trampillas, y las cambia si alguien se acerca.</summary>
+    private Vector2 NextHatch()
+    {
+        List<Vector2> usable = UsableHatches();
+        _hatches.RemoveAll(h => !usable.Contains(h));
+        if (_hatches.Count == 0) _hatches.AddRange(usable.OrderBy(_ => _random.Next()).Take(_random.Next(1, 3)));
+        return _hatches[_leaving % _hatches.Count];
+    }
+
+    /// <summary>Las trampillas desde las que se puede llegar a alguien y que nadie tiene al lado. Si no hay, la más lejana.</summary>
+    private List<Vector2> UsableHatches()
     {
         Session.Enemies.Refresh();
         List<Vector2> reachable = Session.Level.EnemySpawns.Where(h => float.IsFinite(Session.Enemies.PathLength(h))).ToList();
@@ -202,13 +252,14 @@ public class ZombiesMode : GameMode
         List<Vector2> players = Session.Players.Where(p => p.IsAlive).Select(p => p.Position).ToList();
         float Nearest(Vector2 hatch) => players.Count == 0 ? 0 : players.Min(p => p.DistanceTo(hatch));
         List<Vector2> far = reachable.Where(h => Nearest(h) > SpawnDistance).ToList();
-        return far.Count > 0 ? far[_random.Next(far.Count)] : reachable.MaxBy(Nearest);
+        return far.Count > 0 ? far : new List<Vector2> { reachable.MaxBy(Nearest) };
     }
 
     public override void EnemyKilled(Player attacker, Enemy enemy)
     {
         attacker.Kills++;
         attacker.Points += enemy.Kind.Points;
+        if (attacker.Position.DistanceTo(enemy.Position) < Tension.CloseKill) TensionOf(attacker).KilledClose();
     }
 
     // --- Compras ---

@@ -60,6 +60,7 @@ public partial class IntegrationProbe : Node
                 case "single": await SinglePlayer(); break;
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
+                case "z-measure": await MeasureWaves(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "measure": await Measure(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -133,7 +134,7 @@ public partial class IntegrationProbe : Node
         GD.Print($"OLEADAS de {first} a {Session.GameState.Wave}, hasta {most} a la vez, tipos {Convert.ToString(kinds, 2)}, bajas {string.Join(" ", Session.Players.Select(p => $"{p.Kills}/{p.Deaths}/{p.Points}"))}");
         GD.Print($"CAÍDAS {falls}, reanimados {saved}");
         GD.Print($"EVENTOS {Convert.ToString(eventsSeen >> 1, 2)}, cambia de manos {holders} veces, valor máximo {value}");
-        if (LaunchOptions.Event != null) Check("se juega el evento", eventsSeen > 1 && holders + value > 0);
+        if (LaunchOptions.Event != null) Check("se juega el evento", eventsSeen > 1 && (holders + value > 0 || WaveTheme.All.Any(t => t.Id == LaunchOptions.Event)));
         if (easy) Check("levantan al que cae", saved > 0);
         GD.Print($"COMPRAS puertas {Convert.ToString(Session.GameState.Doors, 2)}, armas {string.Join(" ", Session.Players.Select(p => p.Weapons.Carried))}, ventajas {string.Join(" ", Session.Players.Select(p => (Perk)p.Perks))}");
         Check("caen enemigos y dan puntos", Session.Players.Sum(p => p.Kills) > 0 && (LaunchOptions.Points > 0 || Session.Players.Any(p => p.Points > 0 || p.Weapons.Carried.Count == 2)));
@@ -167,6 +168,67 @@ public partial class IntegrationProbe : Node
         GD.Print($"LOGROS {string.Join(", ", Session.EarnedNow)}");
     }
 
+    /// <summary>Partidas enteras de bots, tan rápido como se pueda. Cuenta en ticks, no en segundos de verdad. Lo usa tools/zombies-measure.sh.</summary>
+    private async Task MeasureWaves()
+    {
+        const int near = 500, maxTicks = 30 * 60 * 60;
+        int matches = LaunchOptions.Rounds ?? 10;
+        var reached = new System.Collections.Generic.List<int>();
+        var firsts = EnemyKind.All.Select(_ => new System.Collections.Generic.List<double>()).ToArray();
+        var waves = new System.Collections.Generic.SortedDictionary<int, System.Collections.Generic.List<(double Seconds, double Empty, double Calm, int Near, int Falls, bool Lost)>>();
+        for (int match = 0; match < matches; match++)
+        {
+            await Until("empieza la partida", () => Session != null && State == GameState.Playing);
+            // Lo que solo se dibuja u oye no cambia nada y es lo que más tarda.
+            foreach (string path in new[] { "World/Fog", "World/Effects", "UI/HUD", "Sound" }) Session.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
+            if (Me.Input.Controls is not BotControls) Me.Input.Controls = new BotControls(peaceful: false, plansGadgets: true);
+            int start = Session.Netcode.Tick, began = start, wave = 0, empty = 0, calm = 0, mostEmpty = 0, mostCalm = 0, mostNear = 0, falls = 0;
+            var seen = new bool[EnemyKind.All.Length];
+            var down = new System.Collections.Generic.HashSet<Player>();
+            void Close(bool lost)
+            {
+                if (wave == 0) return;
+                if (!waves.TryGetValue(wave, out var list)) waves[wave] = list = new();
+                list.Add(((Session.Netcode.Tick - began) / 60.0, mostEmpty / 60.0, mostCalm / 60.0, mostNear, falls, lost));
+                wave = 0;
+            }
+            void Look()
+            {
+                if (State != GameState.Playing) return;
+                if (Session.GameState.Resting) { Close(false); return; }
+                if (wave == 0) (wave, began, empty, calm, mostEmpty, mostCalm, mostNear, falls) = (Session.GameState.Wave, Session.Netcode.Tick, 0, 0, 0, 0, 0, 0);
+                var enemies = Session.Enemies.All.ToList();
+                foreach (Enemy e in enemies)
+                {
+                    int kind = Array.IndexOf(EnemyKind.All, e.Kind);
+                    if (!seen[kind]) firsts[kind].Add((Session.Netcode.Tick - start) / 60.0);
+                    seen[kind] = true;
+                }
+                int close = enemies.Count(e => Session.Players.Any(p => p.Standing && p.Position.DistanceTo(e.Position) < near));
+                mostEmpty = Math.Max(mostEmpty, empty = enemies.Count == 0 ? empty + 1 : 0);
+                mostCalm = Math.Max(mostCalm, calm = close == 0 ? calm + 1 : 0);
+                mostNear = Math.Max(mostNear, close);
+                foreach (Player p in Session.Players)
+                    if (!p.Downed) down.Remove(p);
+                    else if (down.Add(p)) falls++;
+            }
+            // Sin esperar a cada frame: con cientos de miles de esperas, Godot acaba fallando.
+            GetTree().PhysicsFrame += Look;
+            while (State == GameState.Playing && Session.Netcode.Tick - start < maxTicks) await Seconds(1);
+            GetTree().PhysicsFrame -= Look;
+            reached.Add(Session.GameState.Wave);
+            Close(true);
+            Check("la partida acaba", State == GameState.GameOver);
+            Session.RequestRestart();
+        }
+        reached.Sort();
+        GD.Print($"MEDIDA oleada alcanzada: {string.Join(" ", reached)} (media {reached.Average():0.0})");
+        for (int k = 0; k < firsts.Length; k++) GD.Print($"MEDIDA {EnemyKind.All[k].Title}: lo ven en {firsts[k].Count} de {matches}, a los {(firsts[k].Count == 0 ? 0 : firsts[k].Average()):0} s");
+        GD.Print("MEDIDA oleada | partidas | acaban aquí | dura | caídas | sin enemigos, máx | sin nadie cerca, máx | cerca a la vez, máx");
+        foreach (var (wave, all) in waves)
+            GD.Print($"MEDIDA {wave} | {all.Count} | {all.Count(w => w.Lost)} | {all.Average(w => w.Seconds):0} s | {all.Average(w => w.Falls):0.0} | {all.Average(w => w.Empty):0.0} s | {all.Average(w => w.Calm):0.0} s | {all.Average(w => w.Near):0}");
+    }
+
     /// <summary>Lo que se ve en Zombies.</summary>
     private async Task ZombieScreens()
     {
@@ -185,8 +247,12 @@ public partial class IntegrationProbe : Node
             await Until("se anuncia el evento", () => Session.GameState.Event != 0, 60);
             await Seconds(1);
             await Shot($"evento-{LaunchOptions.Event}-anuncio");
-            await Until("alguien participa", () => Session.GameState.EventHolder != 0 || LaunchOptions.Event == "zone" && Session.GameState.EventValue > 30, 60);
-            await Seconds(3);
+            if (WaveTheme.All.Any(t => t.Id == LaunchOptions.Event)) await Until("llegan", () => Session.Enemies.All.Count(e => e.Visible && e.Modulate.A > 0.8f && e.Position.DistanceTo(Me.Position) < 500) >= 3, 60);
+            else
+            {
+                await Until("alguien participa", () => Session.GameState.EventHolder != 0 || LaunchOptions.Event == "zone" && Session.GameState.EventValue > 30, 60);
+                await Seconds(3);
+            }
             await Shot($"evento-{LaunchOptions.Event}");
         }
         await Until("alguien cae", () => Session.Players.Any(p => p.Downed), 120);
@@ -285,6 +351,7 @@ public partial class IntegrationProbe : Node
         await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
         await Seconds(1);
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
+        await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
@@ -365,6 +432,7 @@ public partial class IntegrationProbe : Node
         Check("no sé qué les queda a mis rivales", Session.Players.All(p => p == Me || p.Gadgets == default));
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
+        await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("no recibo a nadie oculto", Session.Netcode.Stats.Leaks == 0);

@@ -20,6 +20,8 @@ public partial class SessionSystem : Node
     private ProjectileSystem _projectiles;
     private FogOverlay _fog;
     private EffectsSystem _effects;
+    /// <summary>La explosión de un explosivo.</summary>
+    private WeaponData _enemyBurst;
     public EnemySystem Enemies { get; private set; }
     public BarrelSystem Barrels { get; private set; }
     public GadgetSystem Gadgets { get; private set; }
@@ -93,7 +95,9 @@ public partial class SessionSystem : Node
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
         Netcode.GadgetUsed += player => Log.GadgetUsed(player);
-        WeaponData barrelBlast = Blast.Barrel;
+        // Se guardan: si se cargan en cada uso, el recolector puede liberarlos a la vez y el servidor se cae.
+        WeaponData barrelBlast = Blast.Barrel, spit = GD.Load<WeaponData>("res://resources/weapons/spit.tres");
+        _enemyBurst = GD.Load<WeaponData>("res://resources/weapons/burst.tres");
         Netcode.BarrelExploded += barrel => Explode(barrel.Position, FindPlayer(barrel.BrokenBy), barrelBlast);
         Netcode.ExplosionShown += (position, radius) =>
         {
@@ -141,7 +145,7 @@ public partial class SessionSystem : Node
                 victim.TakeDamage(new DamageInfo(enemy.Kind.Damage, null, enemy.Position));
                 Mode.Bitten(victim);
             },
-            Spit = (enemy, angle) => Netcode.FireFromEnemy(enemy, angle, GD.Load<WeaponData>("res://resources/weapons/spit.tres")),
+            Spit = (enemy, angle) => Netcode.FireFromEnemy(enemy, angle, spit),
             Burst = enemy => enemy.TakeDamage(new DamageInfo(enemy.Health, null, enemy.Position)),
         };
         AddChild(Enemies);
@@ -648,7 +652,7 @@ public partial class SessionSystem : Node
         enemy.Died += (dead, damage) =>
         {
             if (damage.Attacker != null) Mode.EnemyKilled(damage.Attacker, dead);
-            if (dead.Kind.Behaviour == EnemyBehaviour.Bomber) Explode(dead.Position, damage.Attacker, GD.Load<WeaponData>("res://resources/weapons/burst.tres"));
+            if (dead.Kind.Behaviour == EnemyBehaviour.Bomber) Explode(dead.Position, damage.Attacker, _enemyBurst);
         };
     }
 
