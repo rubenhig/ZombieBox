@@ -24,6 +24,11 @@ public static class LaunchOptions
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
+    /// <summary>Dibuja la partida en 3D con la cámara inclinada. Solo cambia lo que se ve (ver View3D).</summary>
+    public static bool View3D => Has("--view3d");
+    /// <summary>Prueba "film": vídeo que se graba, y cada cuántos segundos se guarda una imagen (ver Film).</summary>
+    public static string Video => Value("--video");
+    public static double PictureEvery => Number("--picture-every");
     /// <summary>Servidor: rellena con bots hasta que haya tantos jugadores.</summary>
     public static int Bots => Math.Min(Whole("--bots") ?? 0, NetworkSystem.MaxPlayers);
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>

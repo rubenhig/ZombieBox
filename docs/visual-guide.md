@@ -27,3 +27,13 @@ Para el MVP. El estilo definitivo se decide en M9. Para ver el resultado: `tools
 | Retratos grandes | Los mismos personajes, sacados de su versión vectorial | CC0 |
 | Sonidos | Generados con `tools/make_sounds.py` | Propios |
 | Efectos, mirilla e interfaz | Dibujados por código | Propios |
+| Personajes de la vista 3D | [KayKit Adventurers y Skeletons, de Kay Lousberg](https://kaylousberg.com) (`assets/models/characters/`, aligerados con `tools/slim_glb.py`) | CC0 |
+
+## Vista 3D (prueba)
+
+Con `--view3d` el cliente dibuja la misma partida en 3D: `PLAY_ARGS="--view3d" tools/play.sh 0 7`. F3 pasa de 3D a 2D sin dejar de jugar. Imágenes y vídeo con bots: `tools/view3d.sh carpeta`.
+
+- **Solo dibujo** (`scripts/View3D/`): lee el estado 2D. Reglas, física, red y servidor no cambian.
+- **No enseña nada nuevo**: la niebla es la misma de 2D, proyectada, y nadie se dibuja fuera de lo que cabría en la pantalla 2D.
+- **Apuntar**: las balas se dibujan a la altura del arma y el ratón se busca en ese mismo plano. La bala pasa por la mirilla.
+- **Personajes**: qué modelo lleva cada aspecto está solo en `CharacterModels.cs`. Vale cualquiera con el esqueleto de KayKit.

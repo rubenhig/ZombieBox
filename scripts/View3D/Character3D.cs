@@ -1,0 +1,235 @@
+using Godot;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>Un personaje en pantalla: modelo, arma y animaciones. No sabe a quién representa.</summary>
+public partial class Character3D : Node3D
+{
+    private const float RunSpeed = 240;
+    /// <summary>A los zombis se les mueve 30 veces por segundo: con cuarenta a la vez es lo que más cuesta, y no se nota.</summary>
+    private const float EnemyStep = 1 / 31f;
+    private static readonly Color Hurt = new(1f, 0.28f, 0.16f);
+
+    public CharacterModel Model { get; }
+    /// <summary>Tamaño respecto al del modelo.</summary>
+    public float Size { get; set; } = 1;
+    /// <summary>Dónde está la boca del arma, en el mundo.</summary>
+    public Vector3 Muzzle => _gun.GlobalTransform * new Vector3(0, 0.1f, _muzzle);
+
+    private readonly bool _enemy;
+    private readonly List<ShaderMaterial> _materials = new();
+    private readonly List<MeshInstance3D> _meshes = new();
+    private AnimationPlayer _clips;
+    private AnimationTree _tree;
+    private Node3D _body, _gunSlot;
+    private MeshInstance3D _gun;
+    private ShaderMaterial _gunMaterial;
+    private WeaponData _weapon;
+    private Vector2 _stride;
+    private float _muzzle, _flash, _kick, _down, _waited, _shown = -1, _fogged = -1, _flashed = -1;
+    private bool _dead, _shadow = true;
+
+    public Character3D() { }
+    public Character3D(CharacterModel model, bool enemy) => (Model, _enemy) = (model, enemy);
+
+    public IEnumerable<ShaderMaterial> Materials => _materials;
+
+    public override void _Ready()
+    {
+        _body = GD.Load<PackedScene>(Model.Path).Instantiate<Node3D>();
+        AddChild(_body);
+        foreach (string name in Model.Hidden) if (_body.FindChild(name, true, false) is Node3D part) part.Visible = false;
+        if (Model.Trim is { } trim && _body.FindChild(trim.Mesh, true, false) is Node3D big) big.Scale *= trim.Scale;
+        CharacterMeshes.Join(Model, _body);
+        foreach (MeshInstance3D mesh in _body.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) Dress(mesh);
+        if (!_enemy) AddGun();
+
+        _clips = _body.GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
+        if (_clips == null)
+        {
+            _body.AddChild(_clips = new AnimationPlayer { Name = "AnimationPlayer" });
+            _clips.AddAnimationLibrary("", CharacterMotion.Library(_enemy ? CharacterModels.EnemyAnimations : CharacterModels.Animations));
+        }
+        else CharacterMotion.Library(Model.Path); // marca las que se repiten
+        _tree = new AnimationTree { TreeRoot = _enemy ? CharacterMotion.Enemy : CharacterMotion.Person, AnimPlayer = "../AnimationPlayer" };
+        _body.AddChild(_tree);
+        if (_enemy)
+        {
+            _tree.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+            _waited = GD.Randf() * EnemyStep; // que no les toque a todos en el mismo frame
+        }
+        else Set("torso/blend_amount", 1);
+        Revive();
+    }
+
+    private void Dress(MeshInstance3D mesh)
+    {
+        _meshes.Add(mesh);
+        if (_enemy) mesh.LodBias = 0.35f; // son muchos y se ven pequeños
+        for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+        {
+            var source = mesh.Mesh.SurfaceGetMaterial(i) as BaseMaterial3D;
+            bool glows = source is { EmissionEnabled: true };
+            mesh.SetSurfaceOverrideMaterial(i, glows ? _eyes ??= Cloth(source, glows) : _cloth ??= Cloth(source, glows));
+        }
+    }
+
+    /// <summary>Uno por personaje, y otro si le brillan los ojos: el resto de sus mallas comparten textura.</summary>
+    private ShaderMaterial Cloth(BaseMaterial3D source, bool glows)
+    {
+        ShaderMaterial material = Space3D.Material("character");
+        material.SetShaderParameter("skin", source?.AlbedoTexture);
+        material.SetShaderParameter("garment_hue", Model.Hue);
+        material.SetShaderParameter("garment", Model.Garment);
+        material.SetShaderParameter("metal", Model.Metal);
+        material.SetShaderParameter("tint", Model.Tint);
+        if (glows) material.SetShaderParameter("glow", Model.Eyes * 2.5f);
+        _materials.Add(material);
+        return material;
+    }
+    private ShaderMaterial _cloth, _eyes;
+
+    private void AddGun()
+    {
+        var skeleton = _body.GetNode<Skeleton3D>("Rig/Skeleton3D");
+        var hand = new BoneAttachment3D { BoneName = "handslot.r" };
+        skeleton.AddChild(hand);
+        // El hueso mira de lado: con este giro el cañón sale hacia delante.
+        hand.AddChild(_gunSlot = new Node3D { Transform = new Transform3D(new Basis(Vector3.Forward, Vector3.Up, Vector3.Right), Vector3.Zero) });
+        _gunMaterial = Space3D.Material("prop");
+        _gunSlot.Scale = Vector3.One * 1.25f; // algo grande: desde arriba tiene que reconocerse
+        _gunSlot.AddChild(_gun = new MeshInstance3D { MaterialOverride = _gunMaterial });
+        _meshes.Add(_gun);
+        _materials.Add(_gunMaterial);
+    }
+
+    private void Set(string parameter, Variant value) => _tree.Set("parameters/" + parameter, value);
+    private void Fire(string shot) => Set(shot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Fire);
+
+    // --- Lo que le pasa ---
+
+    public void Hold(WeaponData weapon)
+    {
+        if (weapon == _weapon) return;
+        _weapon = weapon;
+        Guns3D.Gun gun = Guns3D.For(weapon);
+        (_gun.Mesh, _muzzle) = (gun.Mesh, gun.Muzzle);
+        foreach (string blend in new[] { "hold", "shot", "load" }) Set(blend + "/blend_amount", gun.TwoHands ? 1 : 0);
+        Set("shotpace/scale", 1.6f);
+    }
+
+    public void Shoot()
+    {
+        _kick = 1;
+        Fire("shoot");
+    }
+
+    /// <summary>Empieza o deja de recargar. Dura lo que tarda el arma.</summary>
+    public void Reload(bool on)
+    {
+        if (on == _reloading) return;
+        _reloading = on;
+        if (on)
+        {
+            Set("loadpace/scale", (Guns3D.For(_weapon).TwoHands ? 1.6f : 1.17f) / _weapon.ReloadSeconds);
+            Fire("reload");
+        }
+        else Set("reload/request", (int)AnimationNodeOneShot.OneShotRequest.FadeOut);
+    }
+    private bool _reloading;
+
+    public void TakeHit()
+    {
+        _flash = 1;
+        Fire("hit");
+    }
+
+    public void Attack()
+    {
+        Set("bitepace/scale", 2.2f);
+        Fire("attack");
+    }
+
+    public void Die()
+    {
+        _dead = true;
+        _flash = 0.7f;
+        _tree.Active = false;
+        if (_gun != null) _gun.Visible = false;
+        _clips.Play(_enemy && _clips.HasAnimation("Death_C_Skeletons") && GD.Randf() < 0.6f ? "Death_C_Skeletons" : "Death_A", 0.1);
+    }
+
+    /// <summary>Como nuevo, para volver a usarlo.</summary>
+    public void Revive()
+    {
+        _dead = false;
+        (_flash, _kick, _down, _reloading, _stride) = (0, 0, 0, false, Vector2.Zero);
+        _clips.Stop();
+        _tree.Active = true;
+        _body.Position = Vector3.Zero;
+        if (_gun != null) _gun.Visible = true;
+    }
+
+    // --- Cada frame ---
+
+    /// <param name="velocity">En píxeles por segundo, en el mundo.</param>
+    public void Pose(Vector2 at, float angle, Vector2 velocity, bool downed, float delta)
+    {
+        Position = Space3D.At(at);
+        Rotation = new Vector3(0, Space3D.Yaw(angle), 0);
+        Scale = Vector3.One * Model.Scale * Size;
+        float speed = velocity.Length();
+        if (_enemy)
+        {
+            _waited += delta;
+            if (_waited < EnemyStep || !_tree.Active) return;
+            _stride.X = Mathf.MoveToward(_stride.X, speed < 8 ? 0 : speed < 160 ? 1 : 2, _waited * 6);
+            Set("move/blend_position", _stride.X);
+            Set("pace/scale", speed < 8 ? 1 : speed < 160 ? Mathf.Clamp(speed / 62, 0.8f, 2.6f) : speed / 200);
+            _tree.Advance(_waited);
+            _waited = 0;
+        }
+        else
+        {
+            // Respecto a donde apunta: hacia delante, hacia atrás o de lado.
+            Vector2 local = (velocity / RunSpeed).LimitLength(1).Rotated(-angle);
+            _stride = _stride.Lerp(new Vector2(local.Y, local.X), 1 - Mathf.Exp(-14 * delta));
+            Set("move/blend_position", _stride);
+            Set("pace/scale", speed < 8 ? 1 : 1.15f + 0.45f * Mathf.Max(0, -_stride.Y));
+            _down = Mathf.MoveToward(_down, downed ? 1 : 0, delta * 4);
+            Set("down/blend_amount", _down);
+            _kick = Mathf.MoveToward(_kick, 0, delta * 9);
+            _gun.Position = new Vector3(0, 0, -0.16f * _kick);
+            _gun.Visible = !downed;
+        }
+    }
+
+    /// <summary>Sube del suelo o se hunde en él, en unidades.</summary>
+    public void Sink(float depth) => _body.Position = Vector3.Down * depth;
+
+    /// <param name="clarity">De 0 a 1, cuánto se distingue.</param>
+    /// <param name="fogged">Si la niebla lo oscurece.</param>
+    public void Shade(float clarity, bool fogged, float delta)
+    {
+        _flash = Mathf.MoveToward(_flash, 0, delta * 5);
+        Visible = clarity > 0.02f;
+        // Lo que no se ve no se mueve: cuesta bastante con muchos zombis.
+        if (!_dead && _tree.Active != Visible) _tree.Active = Visible;
+        if (!Visible) return;
+        bool shadow = clarity > 0.6f;
+        if (shadow != _shadow)
+        {
+            _shadow = shadow;
+            foreach (MeshInstance3D mesh in _meshes) mesh.CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        float fog = fogged ? 1 : 0;
+        if (clarity == _shown && fog == _fogged && _flash == _flashed) return;
+        (_shown, _fogged, _flashed) = (clarity, fog, _flash);
+        foreach (ShaderMaterial material in _materials)
+        {
+            material.SetShaderParameter("clarity", clarity >= 1 ? 2 : clarity);
+            material.SetShaderParameter("under_fog", fog);
+            material.SetShaderParameter("flash", new Color(Hurt, _flash * 0.75f));
+        }
+    }
+}

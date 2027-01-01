@@ -29,7 +29,7 @@ public class KeyboardMouseControls : IControlSource
 
     public ControlState Read(Player player)
     {
-        Vector2 toCursor = player.GetGlobalMousePosition() - player.GlobalPosition;
+        Vector2 toCursor = (View3D.Current?.Cursor() ?? player.GetGlobalMousePosition()) - player.GlobalPosition;
         // Con el ratón sobre un panel, el click es para el panel.
         bool click = Input.IsActionPressed("shoot") && player.GetViewport().GuiGetHoveredControl() == null;
         if (!click) _untilReleased = false;

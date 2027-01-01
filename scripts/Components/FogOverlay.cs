@@ -10,7 +10,7 @@ using System.Collections.Generic;
 public partial class FogOverlay : Node2D
 {
     public const int Layer = 10;
-    private static readonly Color Darkness = new(0.05f, 0.06f, 0.1f, 0.72f);
+    public static readonly Color Darkness = new(0.05f, 0.06f, 0.1f, 0.72f);
     private const float Far = 6000;
 
     // La opacidad de cada vértice dice si una pared lo tapa. La mirada es la misma cuenta que Gaze.Clarity.

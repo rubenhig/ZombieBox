@@ -20,6 +20,9 @@ public partial class SessionSystem : Node
     private ProjectileSystem _projectiles;
     private FogOverlay _fog;
     private EffectsSystem _effects;
+    public ProjectileSystem Projectiles => _projectiles;
+    public FogOverlay Fog => _fog;
+    public EffectsSystem Effects => _effects;
     public EnemySystem Enemies { get; private set; }
     public BarricadeSystem Barricades { get; private set; }
     public DecoySystem Decoys { get; private set; }
@@ -176,6 +179,8 @@ public partial class SessionSystem : Node
 
         if (NetworkUtils.IsServer()) _gameState.Setup = FirstSetup().ToString();
         else if (_gameState.Setup != "") LoadSetup(_gameState.Setup);
+
+        if (LaunchOptions.View3D && DisplayServer.GetName() != "headless" && !GetNode<NetworkSystem>("/root/NetworkSystem").IsDedicatedServer) AddChild(new View3D { Name = "View3D", Session = this });
 
         _gameState.Initialize(GetNode("World"));
         OnGameStateChanged((long)_gameState.CurrentState);

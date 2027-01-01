@@ -9,6 +9,8 @@ public partial class Crosshair : Control
     private float _gap = 10, _hit;
 
     public Player Player { get; set; }
+    /// <summary>Al grabar a un bot, que no tiene ratón: dónde se dibuja, en píxeles de la pantalla.</summary>
+    public static Vector2? Fixed { get; set; }
 
     public void Hit() => _hit = 1;
 
@@ -20,7 +22,7 @@ public partial class Crosshair : Control
             WeaponData weapon = p.Weapons.Current;
             float moving = Mathf.Min(1, p.Velocity.Length() / GameSettings.Current.PlayerSpeed);
             float degrees = weapon.SpreadDegrees + weapon.MovingSpreadDegrees * moving;
-            float distance = p.GetGlobalTransformWithCanvas().Origin.DistanceTo(GetViewport().GetMousePosition());
+            float distance = View3D.Current?.Cursor().DistanceTo(p.Position) ?? p.GetGlobalTransformWithCanvas().Origin.DistanceTo(GetViewport().GetMousePosition());
             _gap = Mathf.Lerp(_gap, 7 + distance * Mathf.Tan(Mathf.DegToRad(degrees)), 1 - Mathf.Exp(-18 * (float)delta));
         }
         QueueRedraw();
@@ -28,7 +30,7 @@ public partial class Crosshair : Control
 
     public override void _Draw()
     {
-        Vector2 center = GetLocalMousePosition();
+        Vector2 center = Fixed ?? GetLocalMousePosition();
         foreach (var (color, width, extra) in new[] { (new Color(0, 0, 0, 0.7f), 6f, 1.5f), (Colors.White, 3f, 0f) })
         {
             for (int i = 0; i < 4; i++)

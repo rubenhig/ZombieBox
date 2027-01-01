@@ -1,0 +1,243 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+
+/// <summary>
+/// La partida dibujada en 3D (--view3d). Solo lee: reglas, física y red siguen siendo las de
+/// siempre, en dos dimensiones. El mundo 2D se sigue calculando pero no se enseña, salvo la
+/// niebla y lo que se pinta en el suelo, que se dibujan aparte y se proyectan sobre el 3D: así
+/// la vista no puede enseñar nada que el juego 2D tape.
+/// </summary>
+public partial class View3D : Node3D
+{
+    /// <summary>La que está en marcha, o null si el juego se ve en 2D.</summary>
+    public static View3D Current { get; private set; }
+
+    public const float Pitch = 60, FieldOfView = 30;
+    /// <summary>
+    /// Alto del suelo que entra en pantalla, en píxeles del juego, y cuánto más se ve hacia arriba.
+    /// En 2D son 1080: aquí entra algo más de alto y algo menos de ancho, la misma superficie.
+    /// </summary>
+    private const float GroundHeight = 1150, GroundShift = 15;
+    /// <summary>La niebla se lee un poco más allá de la pantalla 2D, para que el borde sea suave.</summary>
+    private const float FogMargin = 80;
+    // Capas de dibujo 2D que no usa nadie más: oculta, niebla y suelo.
+    private const uint Hidden = 1u << 17, Fog = 1u << 18, Flat = 1u << 19;
+
+    public SessionSystem Session { get; set; }
+    public Camera3D Camera { get; private set; }
+    public Actors3D Actors { get; private set; }
+    public Effects3D Effects { get; private set; }
+
+    /// <summary>Lo que enseñaría la pantalla en 2D. Fuera de aquí no se dibuja a nadie.</summary>
+    public Rect2 Frame { get; private set; } = new(0, 0, 1920, 1080);
+
+    private readonly HashSet<ShaderMaterial> _shared = new();
+    private Rect2 _covered;
+    private SubViewport _fog, _flat;
+    private MeshInstance3D _flatSheet;
+    private Level _level;
+    private Map3D _map;
+    private uint _rootMask;
+    private Viewport.Msaa _rootMsaa;
+
+    public override void _EnterTree() => Current = this;
+
+    public override void _Ready()
+    {
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off; // cada pieza ya reparte el movimiento entre dos ticks
+        ProcessPriority = 10; // después de la niebla y de la sesión
+        ProcessPhysicsPriority = 102;
+        HideFlatWorld();
+        BuildStage();
+        AddChild(Effects = new Effects3D { Name = "Effects", View = this });
+        AddChild(Actors = new Actors3D { Name = "Actors", View = this });
+        AddChild(new Props3D { Name = "Props", View = this });
+        AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
+        _labels.AddChild(new Labels3D { View = this });
+    }
+    private CanvasLayer _labels;
+
+    /// <summary>F3 pasa de 3D a 2D y vuelta sin dejar de jugar, para comparar.</summary>
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F3 }) ShowFlat(Current == this);
+    }
+
+    public void ShowFlat(bool flat)
+    {
+        Current = flat ? null : this;
+        GetViewport().CanvasCullMask = flat ? _rootMask : _rootMask & ~(Hidden | Fog | Flat);
+        GetViewport().Disable3D = flat;
+        _labels.Visible = !flat;
+        if (_level != null) _level.SelfModulate = flat ? Colors.White : Colors.Transparent;
+        _fog.RenderTargetUpdateMode = _flat.RenderTargetUpdateMode = flat ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+    }
+
+    public override void _ExitTree()
+    {
+        if (Current == this) Current = null;
+        (GetViewport().CanvasCullMask, GetViewport().Msaa3D, GetViewport().Disable3D) = (_rootMask, _rootMsaa, false);
+    }
+
+    /// <summary>Aparta el dibujo 2D a capas que la pantalla no enseña.</summary>
+    private void HideFlatWorld()
+    {
+        _rootMask = GetViewport().CanvasCullMask;
+        GetViewport().CanvasCullMask = _rootMask & ~(Hidden | Fog | Flat);
+        var world = Session.GetNode<Node2D>("World");
+        world.VisibilityLayer = Hidden | Fog | Flat;
+        foreach (Node child in world.GetChildren())
+            if (child is CanvasItem item) item.VisibilityLayer = Hidden;
+        world.GetNode<CanvasItem>("Level").VisibilityLayer = Flat;
+        Session.Fog.VisibilityLayer = Fog;
+        world.GetNode<CanvasItem>("Box").VisibilityLayer = Flat;
+        Session.Alarms.VisibilityLayer = Flat;
+        Session.Decoys.VisibilityLayer = Flat;
+    }
+
+    private SubViewport Sheet(string name, uint layer, float scale)
+    {
+        var sheet = new SubViewport
+        {
+            Name = name, World2D = GetViewport().World2D, CanvasCullMask = layer, TransparentBg = true, Disable3D = true,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Size = (Vector2I)((new Vector2(1920, 1080) + Vector2.One * FogMargin * 2) * scale),
+        };
+        AddChild(sheet);
+        return sheet;
+    }
+
+    private void BuildStage()
+    {
+        _fog = Sheet("Fog", Fog, 0.5f);
+        _flat = Sheet("Flat", Flat, 1);
+
+        ShaderMaterial picture = Space3D.Material("flat");
+        picture.SetShaderParameter("picture", _flat.GetTexture());
+        AddChild(_flatSheet = new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One }, MaterialOverride = picture, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+        _rootMsaa = GetViewport().Msaa3D;
+        GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
+        RenderingServer.DirectionalShadowAtlasSetSize(4096, true);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
+
+        AddChild(Camera = new Camera3D { Fov = FieldOfView, Near = 30, Far = 110, Current = true });
+        AddChild(new DirectionalLight3D
+        {
+            RotationDegrees = new Vector3(-52, -38, 0), LightColor = new Color("ffeeda"), LightEnergy = 0.6f, ShadowEnabled = true, ShadowBlur = 1.2f, ShadowOpacity = 0.8f,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 82, DirectionalShadowFadeStart = 1,
+        });
+        AddChild(new WorldEnvironment
+        {
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("020203"),
+                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("8f96b0"), AmbientLightEnergy = 0.4f,
+                TonemapMode = Godot.Environment.ToneMapper.Linear, TonemapExposure = 1f,
+                GlowEnabled = true, GlowIntensity = 0.7f, GlowBloom = 0.02f, GlowHdrThreshold = 0.95f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
+            },
+        });
+    }
+
+    /// <summary>Da a un material la niebla y la luz del mapa, ahora y en cada frame.</summary>
+    public void Share(ShaderMaterial material)
+    {
+        _shared.Add(material);
+        material.SetShaderParameter("fog_mask", _fog.GetTexture());
+        if (_map == null) return;
+        material.SetShaderParameter("lamp_light", _map.LampLight);
+        material.SetShaderParameter("wall_distance", _map.WallDistance);
+        material.SetShaderParameter("map_area", AsVector(_map.Area));
+    }
+
+    public void Forget(ShaderMaterial material) => _shared.Remove(material);
+
+    /// <summary>Un material que ya conoce la niebla y la luz.</summary>
+    public ShaderMaterial Material(string shader)
+    {
+        ShaderMaterial material = Space3D.Material(shader);
+        Share(material);
+        return material;
+    }
+
+    private static Vector4 AsVector(Rect2 r) => new(r.Position.X, r.Position.Y, r.Size.X, r.Size.Y);
+
+    /// <summary>De 0 a 1, si ese sitio entra en la pantalla 2D. Quien juega en 3D no ve más lejos.</summary>
+    public float InFrame(Vector2 at) => 1 - Mathf.SmoothStep(15, 50, at.DistanceTo(at.Clamp(Frame.Position, Frame.End)));
+
+    /// <summary>A qué punto del juego señala el ratón: donde su rayo corta el plano por el que vuelan las balas.</summary>
+    public Vector2 Cursor() => Under(GetViewport().GetMousePosition(), Space3D.GunHeight);
+
+    public Vector2 Under(Vector2 screen, float height)
+    {
+        Vector3 from = Camera.ProjectRayOrigin(screen), way = Camera.ProjectRayNormal(screen);
+        return Space3D.Flat(from + way * ((height / Space3D.PixelsPerUnit - from.Y) / way.Y));
+    }
+
+    public Vector2 OnScreen(Vector2 at, float height) => Camera.UnprojectPosition(Space3D.At(at, height));
+
+    public override void _Process(double delta)
+    {
+        if (Session.Level is not { } level) return;
+        if (level != _level) LoadMap(level);
+        Follow();
+        foreach (ShaderMaterial material in _shared)
+        {
+            material.SetShaderParameter("fog_area", AsVector(_covered));
+            material.SetShaderParameter("view_area", AsVector(Frame));
+        }
+    }
+
+    private void LoadMap(Level level)
+    {
+        _level = level;
+        level.VisibilityLayer = Flat | Hidden;
+        level.SelfModulate = Current == this ? Colors.Transparent : Colors.White; // el suelo 2D
+        foreach (Node child in level.GetChildren())
+            if (child is CanvasItem item) item.VisibilityLayer = child is ObjectiveView or EventView or RescueView ? Flat : Hidden;
+        if (_map != null)
+        {
+            _shared.ExceptWith(_map.Materials);
+            _map.QueueFree();
+        }
+        _map = new Map3D { Name = "Map" };
+        AddChild(_map);
+        _map.Build(level, Session.Setup.Map);
+        foreach (ShaderMaterial material in _map.Materials) _shared.Add(material);
+        foreach (ShaderMaterial material in _shared) Share(material);
+    }
+
+    /// <summary>La cámara mira a donde miraría la de 2D, con sus mismos límites y sacudidas.</summary>
+    private void Follow()
+    {
+        float zoom = GameSettings.Current.CameraZoom;
+        // De los dos rayos de arriba y abajo de la pantalla salen la altura y la distancia.
+        float far = 1 / Mathf.Tan(Mathf.DegToRad(Pitch - FieldOfView / 2)), near = 1 / Mathf.Tan(Mathf.DegToRad(Pitch + FieldOfView / 2));
+        float ground = GroundHeight / zoom, height = ground / (far - near);
+
+        Vector2 size = new Vector2(1920, 1080) / zoom, eyes = Session.Viewed == null ? size / 2 : Session.Fog.Eyes, center = size / 2;
+        if (_level.Bounds is { } bounds)
+        {
+            Vector2 Within(Vector2 view)
+            {
+                Vector2 room = (bounds.Size - view).Max(Vector2.Zero) / 2;
+                return eyes.Clamp(bounds.GetCenter() - room, bounds.GetCenter() + room);
+            }
+            Frame = new Rect2(Within(size) - size / 2, size);
+            // Con la cámara inclinada, abajo cabe menos ancho: se arrima más al borde del mapa para no dejar fuera a nadie.
+            float narrow = 2 * height / Mathf.Sin(Mathf.DegToRad(Pitch + FieldOfView / 2)) * Mathf.Sin(Mathf.DegToRad(FieldOfView / 2)) * size.Aspect();
+            center = new Vector2(Within(new Vector2(narrow - 20, size.Y)).X, Within(size).Y);
+        }
+        else Frame = new Rect2(Vector2.Zero, size);
+        _covered = Frame.Grow(FogMargin / zoom);
+        if (Session.Viewed?.GetNodeOrNull<Camera2D>("Camera") is { } flat) center += flat.Offset;
+
+        Camera.Position = Space3D.At(center + Vector2.Down * (ground / 2 - GroundShift + height * near), height);
+        Camera.Rotation = new Vector3(-Mathf.DegToRad(Pitch), 0, 0);
+
+        foreach (var (sheet, scale) in new[] { (_fog, 0.5f), (_flat, 1f) })
+            sheet.CanvasTransform = new Transform2D(0, Vector2.One * scale * zoom, 0, -_covered.Position * scale * zoom);
+        _flatSheet.Position = Space3D.At(_covered.GetCenter(), 1);
+        _flatSheet.Scale = new Vector3(_covered.Size.X, 1, _covered.Size.Y) / Space3D.PixelsPerUnit;
+    }
+}
