@@ -227,3 +227,19 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 **Por qué has muerto**: el servidor añade la causa cuando no era evidente (a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima.
 
 **Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes.
+
+---
+
+## D8. Marcas para el equipo
+
+**Decisión** ([#158](https://github.com/rubenhig/ZombieBox/issues/158)): con T se señala a los compañeros lo que hay bajo el cursor. Mantenerla 0,2 s abre una rueda con Peligro, Voy, Ayuda y Atacad. La marca dura 5 s, dice quién la ha puesto y, si no cabe en la pantalla, sale una flecha en el borde.
+
+- **El cliente dice dónde, no qué.** Lo decide el servidor: un rival que ese jugador tuviera en pantalla, también por los ojos de un compañero; un compañero caído; algo del modo (bandera, zona, placa, compra); un humo suyo; o el suelo.
+- **Marcar donde se esconde alguien dice «aquí»**, igual que si no hubiera nadie. Solo cuentan los rivales ya enviados a ese jugador y que veía en ese momento, sin el margen con el que se avisa antes de que alguien asome.
+- **«Enemigo» no sigue a nadie**: se queda donde se le vio.
+- **Una bandera que alguien lleva no se puede señalar**: no todos saben dónde está.
+- **Tres cada cinco segundos** por jugador, dentro del mapa. Las demás se descartan sin avisar.
+- **Los muertos no marcan, en ningún modo.** En Último en pie miran por los ojos de quien los mató, así que contarían lo que los suyos no saben. Hoy allí no hay equipos y la tecla no hace nada; si los hubiera, un muerto recibiría las marcas de los suyos, pero no podría poner ninguna. Un caído en Zombies sigue vivo y sí puede.
+- **Los bots** a menos de 900 px van a mirar, salvo que tengan a alguien delante o lleven una bandera. Ante «Peligro» miran sin acercarse, y «Voy» no les pide nada.
+
+**Comprobado**: en `tools/teams8.sh` los 8 clientes marcan sin parar, también muertos y pidiendo tipos que no pueden elegir. Falla si a alguien le llega una marca de un rival.

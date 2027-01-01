@@ -106,6 +106,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
 | Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Último en pie |
 | E | Comprar, abrir puertas y reanimar | Zombies |
+| T | Marcar: un toque señala lo que hay bajo el cursor y mantener abre la rueda de mensajes | Con compañeros |
 
 Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
 

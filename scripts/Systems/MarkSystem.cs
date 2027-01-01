@@ -29,7 +29,9 @@ public partial class MarkSystem : Node
     }
 
     /// <summary>La rueda de mensajes, si está abierta.</summary>
-    public WheelView? Wheel => LocalPlayer() is { } me && MarkRules.CanMark(me) ? (me.Input.Controls as KeyboardMouseControls)?.Marks.Wheel : null;
+    public WheelView? Wheel => LocalPlayer() is { } me && MarkRules.CanMark(me) ? WheelOf(me) : null;
+    /// <summary>De dónde sale. Las pruebas la sustituyen: el cursor es el de verdad y no se puede mover.</summary>
+    public Func<Player, WheelView?> WheelOf { get; set; } = player => (player.Input.Controls as KeyboardMouseControls)?.Marks.Wheel;
 
     public void Add(Mark mark)
     {

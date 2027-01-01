@@ -65,7 +65,7 @@ public class KeyboardMouseControls : IControlSource
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
         ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
-        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), player.GetViewport().GetMousePosition(), player.GetGlobalMousePosition());
+        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), player.GetViewport().GetMousePosition(), player.GetGlobalMousePosition());
         if (Marks.Wheel != null) state.Aim = Vector2.Zero; // el ratón elige el mensaje: se sigue apuntando a donde estaba
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;

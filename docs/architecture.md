@@ -149,6 +149,8 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje.
 
+**Marcas**: las reglas están en `Marks.cs`, el gesto de la tecla en `MarkGesture`, y en `NetcodeMarks.cs` el servidor decide qué se ha señalado y lo cuenta solo al equipo. `MarkSystem.All` da lo que hay que dibujar (sitio, tipo, texto, autor y vida) y `MarkSystem.Wheel`, la rueda. `MarkOverlay` es el dibujo en 2D.
+
 **Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición, `X` bidón) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 
 ---

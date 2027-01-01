@@ -40,6 +40,7 @@ public partial class IntegrationProbe : Node
                 case "ls-leaves": await RoundsClient(leaves: true); break;
                 case "ls-1": case "ls-2": case "ls-3": case "ls-4": case "ls-5": case "ls-6": case "ls-7": case "ls-8": await RoundsClient(); break;
                 case "screens-teams": await TeamScreens(); break;
+                case "screens-marks": await MarkScreens(); break;
                 case "screens-raffle": await RaffleScreens(); break;
                 case "bots-server": await BotsServer(); break;
                 case "bots-1": await BotsClient(asks: false); break;
@@ -380,6 +381,49 @@ public partial class IntegrationProbe : Node
         await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
         await Seconds(0.5);
         await Shot("equipos-resultados");
+    }
+
+    /// <summary>Marcas y rueda en Dominio, con la tecla simulada. Lo usa tools/marks.sh.</summary>
+    private async Task MarkScreens()
+    {
+        PlayerSettings.Keys = KeyMap.Default;
+        PlayerSettings.Keys.Apply();
+        await Until("juego con compañeros", () => Me != null && State == GameState.Playing && Session.Players.Any(p => p.IsMate(Me)), 60);
+        await Seconds(1);
+        var got = new System.Collections.Generic.List<Mark>();
+        Session.Netcode.MarkShown += got.Add;
+        await Tap(Key.T);
+        await Until("un toque marca", () => got.Count == 1 && got[0].Author == Me.PeerId, 3);
+        // La tecla mantenida abre la rueda y sin elegir nada no marca.
+        Press(Key.T, true);
+        await Until("mantenerla abre la rueda", () => Session.Marks.Wheel != null, 3);
+        await Seconds(0.1);
+        Session.Marks.WheelOf = _ => new WheelView(GetViewport().GetVisibleRect().GetCenter(), MarkKind.Help);
+        await ShotIfVisible("marcas-rueda");
+        Session.Marks.WheelOf = _ => null;
+        Press(Key.T, false);
+        await Seconds(5.2);
+        got.Clear();
+        Vector2 middle = DominationMode.SpotsOf(Session.Level.PlayerSpawns, Session.Level.Visibility)[1];
+        await Until("estoy vivo", () => Me.IsAlive);
+        Session.Netcode.AskMark(MarkKind.Here, middle + new Vector2(20, 0));
+        Session.Netcode.AskMark(MarkKind.Attack, Me.Position + (Session.Level.Bounds.Value.GetCenter() - Me.Position).LimitLength(200));
+        await Until("la zona se reconoce", () => got.Any(m => m.Kind == MarkKind.Goal && m.Position.DistanceTo(middle) < 2), 3);
+        await Until("un compañero acude", () => Session.Players.Any(p => p.IsMate(Me) && p.IsAlive && got.Any(m => p.Position.DistanceTo(m.Position) < 90)), 8);
+        await ShotIfVisible("marcas-zona");
+        await Seconds(5);
+        got.Clear();
+        int next = 0;
+        await Until("marco a un rival", () =>
+        {
+            if (Me.IsAlive && Session.Netcode.Tick >= next && Session.Players.FirstOrDefault(p => p.Visible && p.IsAlive && p.Team != Me.Team && p.Visuals.Clarity > 0.9f) is { } rival)
+            {
+                next = Session.Netcode.Tick + 120;
+                Session.Netcode.AskMark(MarkKind.Here, rival.Position);
+            }
+            return got.Any(m => m.Kind == MarkKind.Enemy);
+        }, 60);
+        await ShotIfVisible("marcas-enemigo");
     }
 
     private async Task RoundsServer()

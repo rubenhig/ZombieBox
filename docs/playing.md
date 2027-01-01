@@ -24,6 +24,7 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 | 1, 2 o la rueda | Cambiar de arma |
 | Shift | Caminar sin hacer ruido |
 | Q y F | Aparatos, en Último en pie: mantén para apuntar y suelta para lanzar. Clic derecho cancela |
+| T | Con equipo: un toque marca lo que hay bajo el cursor; mantener abre una rueda con Peligro, Voy, Ayuda y Atacad |
 | Tab | Marcador |
 | Esc | Ajustes y salir |
 
