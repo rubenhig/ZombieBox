@@ -19,6 +19,8 @@ public partial class Character3D : Node3D
     /// <summary>Se anima al ritmo del delta que recibe Pose: la repetición va más despacio al final.</summary>
     public bool Paced { get; init; }
     /// <summary>Dónde está la boca del arma, en el mundo.</summary>
+    /// <summary>Hacia dónde apunta el cañón, en el suelo. Para comprobar que es hacia donde salen las balas.</summary>
+    public float Aim => Space3D.Flat(_gun.GlobalBasis.Z).Angle();
     public Vector3 Muzzle => _gun.GlobalTransform * new Vector3(0, 0.1f, _muzzle);
 
     private readonly bool _enemy;
@@ -72,9 +74,13 @@ public partial class Character3D : Node3D
             Set("droppace/scale", 2.6f);
             Set("standpace/scale", 2f);
             if (Paced) _tree.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+            var skeleton = _body.GetNode<Skeleton3D>("Rig/Skeleton3D");
+            skeleton.AddChild(_aim = new TorsoAim { Meant = CharacterMotion.AimTurn });
         }
         Revive();
     }
+
+    private TorsoAim _aim;
 
     private void Dress(MeshInstance3D mesh)
     {
@@ -235,6 +241,7 @@ public partial class Character3D : Node3D
 
     public void Die()
     {
+        if (_aim != null) _aim.Share = 0;
         Fallen(1);
         _dead = true;
         _flash = 0.7f;
@@ -296,6 +303,7 @@ public partial class Character3D : Node3D
             _help = Mathf.MoveToward(_help, helping ? 1 : 0, delta * 6);
             _tree.Set(Help, _help);
             _busy -= delta;
+            _aim.Share = 1 - _down;
             _kick = Mathf.MoveToward(_kick, 0, delta * 9);
             _gun.Position = new Vector3(0, 0, -0.16f * _kick);
             _gun.Visible = !downed && !helping && _busy <= 0;

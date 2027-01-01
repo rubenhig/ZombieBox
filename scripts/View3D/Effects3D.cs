@@ -101,14 +101,20 @@ public partial class Effects3D : Node3D
         if (!Session.Effects.InSight(at)) return;
         Source from = Happens(at);
         Vector3 muzzle = View.Actors.MuzzleOf(shooter) is { } m ? m * Space3D.PixelsPerUnit : new Vector3(at.X, Space3D.GunHeight, at.Y);
-        float size = weapon.Pellets > 1 || weapon.Damage >= 70 ? 1.5f : 1;
+        Vector3 way = Space3D.Direction(angle), side = Space3D.Direction(angle + Mathf.Pi / 2);
+        Fly(Shape.Chunk, muzzle - way * 18, side * Chance(50, 100) + Vector3.Up * Chance(110, 170) - way * 20, 3.2f, 0.8f, 620, Brass, from);
+        for (int i = 0; i < 2; i++) Fly(Shape.Puff, muzzle, way * Chance(20, 70) + Vector3.Up * Chance(10, 30), Chance(9, 16), Chance(0.25f, 0.5f), -20, new Color(Dust, 0.3f), from);
+        if (weapon.Silent)
+        {
+            // Solo humo y un destello mínimo, sin luz en el suelo.
+            _flares.Add(new Flare(muzzle, angle, 20, 0, 0.05f, from, false, weapon.BulletColor));
+            return;
+        }
+        float size = weapon.Pellets > 1 || weapon.Damage >= 70 || weapon.FiringSpeedShare < 1 ? 1.5f : 1; // la pesada, también
         _flares.Add(new Flare(muzzle, angle, 58 * size, 0, 0.07f, from, false, Fire));
         Light(muzzle, Fire, 5.5f * size, 230 * size, 0.08f, from);
-        Vector3 way = Space3D.Direction(angle), side = Space3D.Direction(angle + Mathf.Pi / 2);
         for (int i = 0; i < 4 * size; i++)
             Fly(Shape.Spark, muzzle, (way + side * Chance(-0.35f, 0.35f) + Vector3.Up * Chance(-0.1f, 0.4f)) * Chance(200, 520), 3, Chance(0.06f, 0.16f), 200, Fire, from);
-        for (int i = 0; i < 2; i++) Fly(Shape.Puff, muzzle, way * Chance(20, 70) + Vector3.Up * Chance(10, 30), Chance(9, 16), Chance(0.25f, 0.5f), -20, new Color(Dust, 0.3f), from);
-        Fly(Shape.Chunk, muzzle - way * 18, side * Chance(50, 100) + Vector3.Up * Chance(110, 170) - way * 20, 3.2f, 0.8f, 620, Brass, from);
     }
 
     /// <summary>Uno de cada, bajo el suelo: no se ven, pero así ya están listos (ver Warmup).</summary>

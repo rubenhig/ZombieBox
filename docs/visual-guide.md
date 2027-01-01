@@ -45,7 +45,8 @@ Es como se ve el juego en todos los modos. F3 pasa a la de antes, en 2D, y vuelv
 - **Alcances** (cegadora, cámara): un trozo de suelo recortado por las paredes, con rayos la cegadora y ondas la cámara (`reach.gdshader`, `Reaches3D`). Ámbar si puede cegarte, azul si es de los tuyos, gris si está apagada. Lo que alcanza una cámara rival no se dibuja: solo se ve su pie, en rojo.
 - **Cegado**: casi negro todo menos lo de al lado, nunca blanco (`blind.gdshader`). Tapa el 3D entero, y además no se dibuja a nadie ni ninguna luz de fuera. Lo comprueba `PROBE=tricks3d tools/gadgets3d.sh`, que también hace las fotos.
 - **Junto al borde del mapa** la cámara se pasa de él para que quien juega no quede bajo lo escrito en pantalla (`View3D.StepAside`). Solo aparece lo de fuera.
-- **Armas**: `Guns3D.cs` carga el modelo con el nombre del recurso. Al añadir una, hay que poner dónde tiene la boca y cuántas manos pide.
+- **Armas**: `Guns3D.cs` carga el modelo con el nombre del recurso. Al añadir una, hay que poner dónde tiene la boca y cuántas manos pide. La Silenciada no echa fuego ni da luz: solo humo. De un rival se dibuja la que dice el servidor que lleva en la mano, y solo si se le ve.
+- **El cañón apunta a donde van las balas**: el torso y las piernas llevan animaciones distintas, y `TorsoAim.cs` descuenta el giro de la cadera. Lo mide `PROBE=guns3d MAIN=heavy tools/gadgets3d.sh`, que también fotografía todas las armas en fila.
 
 ### Rendimiento
 
