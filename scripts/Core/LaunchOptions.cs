@@ -71,6 +71,8 @@ public static class LaunchOptions
     public static double Seconds => Number("--seconds");
     /// <summary>Prueba de integración que debe ejecutar este proceso (ver tools/integration.sh).</summary>
     public static string Probe => Value("--probe");
+    /// <summary>Dibuja sin enseñarlo, para que el monitor apagado no lo frene (ver Offscreen). Las pruebas con ventana, siempre.</summary>
+    public static bool Offscreen => Has("--offscreen") || Probe != null;
 
     /// <summary>Se hace pasar por otra versión, para probar que el servidor la rechaza.</summary>
     public static string FakeVersion => Value("--fake-version");
