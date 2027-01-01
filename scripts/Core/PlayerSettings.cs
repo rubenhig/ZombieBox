@@ -41,7 +41,15 @@ public static class PlayerSettings
     public static void Load()
     {
         var file = new ConfigFile();
-        if (file.Load(Path) != Error.Ok) return;
+        if (file.Load(Path) != Error.Ok)
+        {
+            // Quien nunca tocó un ajuste no tiene este archivo, pero puede llevar tiempo jugando. Al nuevo se le
+            // guarda ya, para no confundirlo con él la próxima vez.
+            if (LaunchOptions.Probe != null || LaunchOptions.Server || LaunchOptions.Bot) return;
+            KeysChanged = FileAccess.FileExists("user://session.cfg") || FileAccess.FileExists("user://profile.cfg");
+            if (!KeysChanged) Save();
+            return;
+        }
         Name = file.GetValue(Section, "name", Name).AsString();
         Loadout = Loadout.FromSaved(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32(), LoadoutScreen.Catalog);
         Gadgets = GadgetSlots.Unpack(file.GetValue("player", "gadgets", Gadgets.Pack()).AsInt32());

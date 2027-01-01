@@ -16,7 +16,7 @@ namespace ZombieBox.Netcode
         private readonly CircularBuffer<HashSet<int>> _shown = new(128);
         private readonly Queue<(int Shooter, int Tick)> _pending = new();
 
-        /// <summary>Disparos de alguien a la vista, y balas que han entrado en la vista sin decir de dónde salieron.</summary>
+        /// <summary>Balas de alguien a la vista, y las que han entrado en ella sin decir de quién son.</summary>
         public int Seen { get; private set; }
         public int Passing { get; private set; }
         /// <summary>Ha llegado algo que no debía.</summary>
@@ -27,11 +27,11 @@ namespace ZombieBox.Netcode
             if (weapon.Silent) Leaked?.Invoke("se oye");
         }
 
-        public void Shot(WeaponData weapon, int shooter, int tick, int age)
+        /// <param name="tick">En el que entra en mi vista. Si se dice quién dispara, él también tiene que estar en ella.</param>
+        public void Shot(WeaponData weapon, int shooter, int tick)
         {
             if (!weapon.Silent) return;
-            if (age == ProjectileSystem.HiddenAge) Passing++;
-            else if (age > 0) Leaked?.Invoke($"dice que lleva {age} ticks volando");
+            if (shooter == ProjectileSystem.Nobody) Passing++;
             else
             {
                 Seen++;
@@ -39,7 +39,7 @@ namespace ZombieBox.Netcode
             }
         }
 
-        /// <param name="players">Quiénes venían en él. Si el tirador no está, no se le veía y el sitio del disparo no debió llegar.</param>
+        /// <param name="players">Quiénes venían en él. Si el tirador no está, no se le veía y no debió llegar que era suya.</param>
         public void Snapshot(int tick, IEnumerable<int> players)
         {
             _shown.Add((uint)tick, players.ToHashSet());

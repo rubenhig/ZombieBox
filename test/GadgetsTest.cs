@@ -90,6 +90,50 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void AThrowOnTheLastTickOfARoundDoesNotReachTheNext()
+        {
+            const int start = 500; // la ronda nueva empieza en el mismo tick en que acaba la vieja
+            Smoke Thrown(int tick) => new() { PopTick = tick + GadgetRules.FlightTicks };
+            AssertThat(Thrown(start - 1).IsBefore(start) && Thrown(start).IsBefore(start)).IsTrue();
+            AssertThat(Thrown(start + 1).IsBefore(start)).IsFalse();
+        }
+
+        [TestCase]
+        public void WhatHasJustBeenThrownIsAlreadySpent()
+        {
+            var gadgets = new GadgetSystem { Sight = new Sight(), Me = () => 5 };
+            GadgetSlots told = GadgetSlots.Full(Gadget.Smoke, Gadget.None, 2);
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 100, 90);
+            int waiting = gadgets.WithoutForeseen(told).Left(1);
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 103, 93);
+            gadgets.Foresee(1, Vector2.Zero, Vector2.Right, 106, 96);
+            int none = gadgets.WithoutForeseen(told).Left(1);
+            // El servidor confirma el primero y ya lo ha descontado él.
+            gadgets.Add(new Smoke { Owner = 5, PopTick = 100 + GadgetRules.FlightTicks });
+            int confirmed = gadgets.WithoutForeseen(told.Spend(1)).Left(1);
+            gadgets.ForgetBefore(200); // empieza otra ronda
+            int next = gadgets.WithoutForeseen(told).Left(1);
+            gadgets.Free();
+            AssertThat(new[] { waiting, none, confirmed, next }).ContainsExactly(1, 0, 0, 2);
+        }
+
+        [TestCase]
+        public void BotsDoNotShootABarrelNextToThem()
+        {
+            var level = GD.Load<PackedScene>(MapInfo.Get(MapInfo.Warehouse).Path).Instantiate<TextLevel>();
+            var barrels = new BarrelSystem();
+            barrels.Configure(level);
+            Barrel barrel = barrels.All[0];
+            Vector2 near = barrel.Position + new Vector2(-100, 0), far = barrel.Position + new Vector2(-barrels.SafeDistance - 20, 0);
+            bool through = barrels.WouldBackfire(near, Vector2.Right * 500), past = barrels.WouldBackfire(near, Vector2.Down * 500), fromFar = barrels.WouldBackfire(far, Vector2.Right * 500);
+            barrel.GoneTick = 10;
+            barrels.Free();
+            level.Free();
+            AssertThat(through).IsTrue();
+            AssertThat(past || fromFar).IsFalse();
+        }
+
+        [TestCase]
         public void BlastHurtsLessTowardsTheEdge()
         {
             WeaponData barrel = Blast.Barrel;

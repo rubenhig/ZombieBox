@@ -9,13 +9,17 @@ public class Smoke
     /// <summary>Lo que tarda en crecer, lo que dura entera y lo que tarda en deshacerse.</summary>
     public const int GrowTicks = 20, FullTicks = 480, VanishTicks = 45;
 
-    public int Id, Owner;
-    /// <summary>De dónde sale y cuándo. A quien no ve a quien la lanza se le cuenta solo el trozo de vuelo que ve.</summary>
+    /// <summary>De 0 a 63, al azar: solo para dibujarla distinta. Un número de orden diría cuántas se han gastado.</summary>
+    public int Id;
+    public int Owner;
+    /// <summary>De dónde sale y cuándo. En un cliente, desde donde la ve.</summary>
     public Vector2 From;
     public int StartTick;
     /// <summary>Dónde cae, y el tick en que empieza a salir el humo.</summary>
     public Vector2 Position;
     public int PopTick;
+    /// <summary>Cliente: el hueco del que ha salido, si aún no lo ha confirmado el servidor.</summary>
+    public int Slot;
     /// <summary>Servidor: quién sabe que existe.</summary>
     public readonly HashSet<int> KnownBy = new();
     /// <summary>Servidor: le ha tapado la vista a alguien.</summary>
@@ -39,10 +43,17 @@ public class Smoke
     public float FadedAt(float tick) => Faded(tick - PopTick);
     private static float Faded(float age) => Mathf.Clamp((age - GrowTicks - FullTicks) / VanishTicks, 0, 1);
 
+    /// <summary>Es de una ronda anterior. El último tick de una es el mismo en que empieza la siguiente, y lo de ese tick es de la vieja.</summary>
+    public bool IsBefore(int roundStart) => PopTick - GadgetRules.FlightTicks <= roundStart;
     public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks;
 
     /// <summary>Dónde va la granada en un tick del vuelo.</summary>
     public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));
+    /// <summary>Lo que ve caer quien no sabe de dónde sale, y desde qué distancia.</summary>
+    public const int FallTicks = 12;
+    private const float FallDistance = 150;
+    /// <summary>El final de un vuelo de mentira: misma dirección, pero lo mismo de largo venga de donde venga.</summary>
+    public Vector2 Falling(float tick) => (Position + (From - Position).Normalized() * FallDistance * Mathf.Clamp((PopTick - tick) / FallTicks, 0, 1)).Round();
     /// <summary>De 0 a 1, cuánto lleva de vuelo.</summary>
     public float ProgressAt(float tick) => Mathf.Clamp((tick - StartTick) / Mathf.Max(1, PopTick - StartTick), 0, 1);
 

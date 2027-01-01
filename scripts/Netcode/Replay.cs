@@ -22,6 +22,8 @@ namespace ZombieBox.Netcode
         public const int Ticks = 150, Step = 3, Samples = Ticks / Step + 1;
 
         public int KillerId, VictimId;
+        /// <summary>Servidor: con cuántos ticks de retraso veía quien lo eliminó.</summary>
+        public int Delay;
         /// <summary>Posición y giro cada Step ticks. Sin posición si aún no estaba en la partida.</summary>
         public readonly (Vector2 Position, float Rotation)?[] Killer = new (Vector2, float)?[Samples], Victim = new (Vector2, float)?[Samples];
         public readonly List<ReplayShot> Shots = new();
@@ -134,7 +136,7 @@ namespace ZombieBox.Netcode
         public Replay Build(int tick, int killer, int victim)
         {
             int delay = Math.Clamp(_delays.GetValueOrDefault(killer), 0, ProjectileSystem.MaxRewindTicks), start = tick - Replay.Ticks;
-            var replay = new Replay { KillerId = killer, VictimId = victim };
+            var replay = new Replay { KillerId = killer, VictimId = victim, Delay = delay };
             for (int i = 0; i < Replay.Samples; i++)
             {
                 int at = start + i * Replay.Step;

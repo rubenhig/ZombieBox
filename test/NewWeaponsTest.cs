@@ -84,37 +84,6 @@ namespace ZombieBox.Test
             AssertThat(slowed > 50).IsTrue(); // y que se haya frenado de verdad
         }
 
-        /// <summary>Lo que se cuenta de una bala a quien la ve pasar por x = 300, según de cuán lejos venga.</summary>
-        private static (int Tick, int Pellet, int Age) Told(string weapon, float from)
-        {
-            Node players = new(), enemies = new();
-            var system = new ProjectileSystem();
-            Node root = ((SceneTree)Engine.GetMainLoop()).Root;
-            foreach (Node node in new[] { players, enemies, system }) root.AddChild(node);
-            system.Configure(players, enemies);
-            (int, int, int) told = default;
-            int tick = 1000;
-            system.Fire(1, tick, new Vector2(from, 9000), 0, LoadoutScreen.Catalog[Weapon(weapon)], rewind: 0);
-            for (bool known = false; !known && tick < 1200; tick++)
-            {
-                system.Reveal(2, at => at.X >= 300, (_, when, pellet, _, _, _, age, _) => (told, known) = ((when - tick, pellet, age), true));
-                if (!known) system.ServerStep(tick);
-            }
-            foreach (Node node in new[] { players, enemies, system }) node.Free();
-            return told;
-        }
-
-        [TestCase]
-        public void ASilencedBulletDoesNotTellHowFarItComesFrom()
-        {
-            (int Tick, int Pellet, int Age) near = Told("silenced", 200), far = Told("silenced", -500), loud = Told("machine_gun", 200), loudFar = Told("machine_gun", -500);
-            AssertThat(near).IsEqual(far);
-            AssertThat(near.Age).IsEqual(ProjectileSystem.HiddenAge);
-            AssertThat(near.Tick + near.Age).IsEqual(0); // con esa suma calcula el cliente si le da
-            AssertThat(loud.Age < loudFar.Age).IsTrue();
-            AssertThat(Told("silenced", 300)).IsEqual((0, 0, 0)); // a quien ve al tirador, todo
-        }
-
         [TestCase]
         public void TheSilenceCheckCatchesEveryLeak()
         {
@@ -130,11 +99,10 @@ namespace ZombieBox.Test
             }
             AssertThat(Leaks(c => c.Noise(silenced))).IsEqual(1);
             AssertThat(Leaks(c => c.Noise(rifle))).IsEqual(0);
-            AssertThat(Leaks(c => c.Shot(silenced, 2, 100, 5))).IsEqual(1);
-            AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 0))).IsEqual(1); // el 3 no estaba a la vista
-            AssertThat(Leaks(c => c.Shot(silenced, 2, 100, 0))).IsEqual(0);
-            AssertThat(Leaks(c => c.Shot(silenced, 3, 100, ProjectileSystem.HiddenAge))).IsEqual(0);
-            AssertThat(Leaks(c => c.Shot(rifle, 3, 100, 5))).IsEqual(0);
+            AssertThat(Leaks(c => c.Shot(silenced, 3, 100))).IsEqual(1); // el 3 no estaba a la vista
+            AssertThat(Leaks(c => c.Shot(silenced, 2, 100))).IsEqual(0);
+            AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100))).IsEqual(0);
+            AssertThat(Leaks(c => c.Shot(rifle, 3, 100))).IsEqual(0);
         }
 
         /// <summary>Si al ajustar números una deja de tener su sitio, se nota aquí y no jugando. Valores: D5.</summary>

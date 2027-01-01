@@ -37,7 +37,7 @@ public partial class IntegrationProbe
         GameSettings.Current.RespawnSeconds = 100000; // los coloca esta prueba
         Player[] two = Session.Players.ToArray();
         var random = new Random(LaunchOptions.Port);
-        (int, int)[] pairs = Mains.SelectMany(a => Mains.Where(b => b > a).Select(b => (a, b))).Where(p => LaunchOptions.Main == null || Name(p.a) == LaunchOptions.Main || Name(p.b) == LaunchOptions.Main).ToArray();
+        (int, int)[] pairs = Mains.SelectMany(a => Mains.Where(b => b > a).Select(b => (a, b))).Where(p => LaunchOptions.Main == null || WeaponName(p.a) == LaunchOptions.Main || WeaponName(p.b) == LaunchOptions.Main).ToArray();
         int duel = -1, duels = 2 * pairs.Length * (LaunchOptions.Rounds ?? 50), start = 0, over = 0;
         // De cada arma, balas disparadas e impactos: dice si gana por puntería o por daño.
         var shots = new Dictionary<string, (int Fired, int Hit)>();
@@ -84,7 +84,7 @@ public partial class IntegrationProbe
             over = tick;
             Player winner = two.Count(p => p.IsAlive) == 1 ? two.First(p => p.IsAlive) : null;
             (int a, int b) = pairs[duel % pairs.Length];
-            GD.Print($"DUELO {(Close(duel) ? "cerca" : "lejos")} {Name(a)} {Name(b)} {(winner == null ? "nadie" : Name(winner.NextLoadout.First))} {two[0].Position.DistanceTo(two[1].Position):0} {(tick - start) / 60.0:0.0}");
+            GD.Print($"DUELO {(Close(duel) ? "cerca" : "lejos")} {WeaponName(a)} {WeaponName(b)} {(winner == null ? "nadie" : WeaponName(winner.NextLoadout.First))} {two[0].Position.DistanceTo(two[1].Position):0} {(tick - start) / 60.0:0.0}");
         }
         GetTree().PhysicsFrame += Look;
         while (duel < duels) await Seconds(1);
@@ -92,5 +92,5 @@ public partial class IntegrationProbe
         foreach (var (weapon, (fired, hit)) in shots) GD.Print($"PUNTERÍA {weapon} {fired} {hit}");
     }
 
-    private static string Name(int weapon) => LoadoutScreen.Catalog[weapon].Id;
+    private static string WeaponName(int weapon) => LoadoutScreen.Catalog[weapon].Id;
 }

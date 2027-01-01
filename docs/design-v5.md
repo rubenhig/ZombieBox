@@ -22,7 +22,7 @@ Dos armas y dos aparatos, los mismos para todos desde la primera partida, en tod
 
 - **Morir no lo rellena.** La espera es del hueco: cambiar de aparato no la salta, y salir y volver tampoco.
 - Bajo cada icono se lee cuándo vuelve: «18 s», «próxima ronda», «próxima oleada».
-- Lo que le queda a un rival no se envía a nadie. Hoy los bolsillos de todos llegan a todos, y hay que cambiarlo.
+- Lo que le queda a un rival no se envía a nadie.
 
 ## 3. Los tres primeros aparatos
 
@@ -88,14 +88,14 @@ Solo en **Último en pie** y como opción de la sala: cartas, pactos o nada.
 
 ## 8. Controles
 
-| Tecla | Acción | Hoy |
-|---|---|---|
-| WASD, R, Shift, clic izquierdo | Moverse, recargar, caminar, disparar | Igual |
-| **E** | Usar, comprar y reanimar | Igual |
-| **Q** y **F** | Aparatos 1 y 2 | Q cambia de arma |
-| **1 y 2**, o la rueda | Armas | Objetos |
-| T | Marcar un sitio al equipo | – |
-| Espacio | Libre | Dispara |
+| Tecla | Acción |
+|---|---|
+| WASD, R, Shift, clic izquierdo | Moverse, recargar, caminar, disparar |
+| **E** | Usar, comprar y reanimar |
+| **Q** y **F** | Aparatos 1 y 2 |
+| **1 y 2**, o la rueda | Armas |
+| T | Marcar un sitio al equipo |
+| Espacio | Libre |
 
 El bloque entero se arrastra por el teclado, y hay una posición para zurdos ya reflejada (IJKL). Los avisos enseñan siempre la tecla real. Teclas y aparatos cambian en la misma versión, con un aviso la primera vez.
 
@@ -104,7 +104,7 @@ El bloque entero se arrastra por el teclado, y hay una posición para zurdos ya 
 | Paso | Qué entra | |
 |---|---|---|
 | 0 | Fusionar lo que está a medias: controles, ritmo de Zombies y la vista 3D como opción | |
-| 1 | Teclas nuevas, **humo** y fuera los objetos, en Último en pie | Se juega |
+| 1 | Teclas nuevas, **humo** y fuera los objetos, en Último en pie | Hecho |
 | 2 | **Cegadora** y **cámara**; recarga en todos los modos con reaparición; causa de la muerte; tres conjuntos | **Se juega con amigos y se decide si seguir** |
 | 3 | Aparatos en Zombies | Se juega |
 | 4 | Estilo elegido y 3D definitivo. El arte de los aparatos se hace una vez, aquí | |

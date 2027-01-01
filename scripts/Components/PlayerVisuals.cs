@@ -46,7 +46,7 @@ public partial class PlayerVisuals : Node
         Sprite.AddChild(_barrel);
         PlayerRef.HealthChanged += health =>
         {
-            if (health < _lastHealth) _hurt = 1;
+            if (health < _lastHealth && PlayerRef.Visible) _hurt = 1; // no lo que le pasó mientras no se le veía
             _lastHealth = health;
         };
     }
