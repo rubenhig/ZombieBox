@@ -7,7 +7,7 @@ public static class LaunchOptions
     private static readonly string[] Args = OS.GetCmdlineUserArgs();
 
     private static System.Collections.Generic.Dictionary<string, string> _overrides = new();
-    /// <summary>Valores que mandan sobre los de arranque: los pone la sala que encarga una partida.</summary>
+    /// <summary>Valores que mandan sobre los de arranque: los pone la sala que encarga una partida, o la práctica con bots.</summary>
     public static void Override(System.Collections.Generic.Dictionary<string, string> values) => _overrides = values;
 
     public static bool Server => Has("--server");
@@ -20,6 +20,8 @@ public static class LaunchOptions
     /// <summary>Dónde está la web, para probar el aviso de versión nueva.</summary>
     public static string Web => Value("--web");
     public static bool SinglePlayer => Has("--single-player");
+    /// <summary>Práctica sin conexión: no cuenta para las estadísticas ni los logros.</summary>
+    public static bool Practice => Value("--practice") != null;
     /// <summary>Se conecta sin pasar por el menú: --connect 127.0.0.1 (o --client-test).</summary>
     public static string Connect => Value("--connect") ?? (Has("--client-test") ? "127.0.0.1" : null);
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
