@@ -31,6 +31,8 @@ public partial class View3D : Node3D
     public Actors3D Actors { get; private set; }
     public Effects3D Effects { get; private set; }
     public Props3D Props { get; private set; }
+    /// <summary>Mientras está en marcha, la cámara y la luz son las suyas.</summary>
+    public Replay3D Replay { get; private set; }
 
     /// <summary>Lo que enseñaría la pantalla en 2D. Fuera de aquí no se dibuja a nadie.</summary>
     public Rect2 Frame { get; private set; } = new(0, 0, 1920, 1080);
@@ -56,6 +58,7 @@ public partial class View3D : Node3D
         AddChild(Effects = new Effects3D { Name = "Effects", View = this });
         AddChild(Actors = new Actors3D { Name = "Actors", View = this });
         AddChild(Props = new Props3D { Name = "Props", View = this });
+        AddChild(Replay = new Replay3D { Name = "Replay", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
         _labels.AddChild(new Labels3D { View = this });
         AddChild(Quality = new Quality { Name = "Quality", View = this });
@@ -223,14 +226,17 @@ public partial class View3D : Node3D
         if (level != _level) LoadMap(level);
         _viewed = Session.Viewed;
         Follow();
-        bool watching = _viewed != null;
-        Vector2 eyes = Session.Fog.Eyes;
+        bool watching = _viewed != null || Replay.On;
+        FogOverlay fog = Replay.On ? Replay.Fog : Session.Fog;
+        VisibilityMap walls = Replay.On ? Replay.Map : level.Visibility;
+        Vector2 eyes = fog.Eyes;
+        _flatSheet.Visible = !Replay.On;
         _gaze.Visible = watching;
         _gaze.Position = Space3D.At(eyes, GazeHeight);
         // Lo mismo que Fog.ClarityAt, sin volver a buscar a quien mira en cada tramo de pared.
-        float facing = Session.Fog.Facing, range = watching ? Session.Mode.SightOf(_viewed) : 0;
-        bool dark = level.Visibility.HasWalls;
-        _map.Tops.Update(eyes, level.Visibility, at => !watching ? 0 : InFrame(at) * (dark ? Gaze.Clarity(eyes, facing, at, range) : 1), (float)delta);
+        float facing = fog.Facing, range = _viewed != null ? Session.Mode.SightOf(_viewed) : 0;
+        bool dark = walls.HasWalls;
+        _map.Tops.Update(eyes, walls, at => !watching ? 0 : InFrame(at) * (dark ? Gaze.Clarity(eyes, facing, at, range) : 1), (float)delta);
         // Iguales para todos los materiales: se ponen una vez.
         RenderingServer.GlobalShaderParameterSet(FogArea, AsVector(_covered));
         RenderingServer.GlobalShaderParameterSet(ViewArea, AsVector(Frame));
@@ -268,12 +274,12 @@ public partial class View3D : Node3D
     /// <summary>La cámara mira a donde miraría la de 2D, con sus mismos límites y sacudidas.</summary>
     private void Follow()
     {
-        float zoom = GameSettings.Current.CameraZoom;
+        float zoom = GameSettings.Current.CameraZoom * (Replay.On ? Replay.Zoom : 1);
         // De los dos rayos de arriba y abajo de la pantalla salen la altura y la distancia.
         float far = 1 / Mathf.Tan(Mathf.DegToRad(Pitch - FieldOfView / 2)), near = 1 / Mathf.Tan(Mathf.DegToRad(Pitch + FieldOfView / 2));
         float ground = GroundHeight / zoom, height = ground / (far - near);
 
-        Vector2 size = new Vector2(1920, 1080) / zoom, eyes = _viewed == null ? size / 2 : Session.Fog.Eyes, center = size / 2;
+        Vector2 size = new Vector2(1920, 1080) / zoom, eyes = Replay.On ? Replay.Center : _viewed == null ? size / 2 : Session.Fog.Eyes, center = size / 2;
         if (_level.Bounds is { } bounds)
         {
             Vector2 Within(Vector2 view)
@@ -289,7 +295,7 @@ public partial class View3D : Node3D
         else Frame = new Rect2(Vector2.Zero, size);
         _covered = Frame.Grow(FogMargin / zoom);
         if (_viewed != null && (_shaken != _viewed || !IsInstanceValid(_shake))) (_shaken, _shake) = (_viewed, _viewed.GetNodeOrNull<Camera2D>(CameraPath));
-        if (_viewed != null && IsInstanceValid(_shake)) center += _shake.Offset;
+        if (_viewed != null && !Replay.On && IsInstanceValid(_shake)) center += _shake.Offset;
 
         Camera.Position = Space3D.At(center + Vector2.Down * (ground / 2 - GroundShift + height * near), height);
         Camera.Rotation = new Vector3(-Mathf.DegToRad(Pitch), 0, 0);

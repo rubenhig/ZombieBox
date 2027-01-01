@@ -1,54 +1,191 @@
 using Godot;
 using System.Collections.Generic;
 
-/// <summary>Lo que se escribe en pantalla sobre el mundo 3D: nombres, precios y de dónde viene el disparo recibido.</summary>
+/// <summary>
+/// Lo que se escribe en pantalla sobre el mundo 3D: nombres, la vida de los compañeros, precios y de dónde
+/// viene el disparo recibido. Los nombres no se pisan: manda el más cercano a la mirilla y los demás se
+/// apartan hacia arriba. El de un compañero que estorba al apuntar se quita.
+/// </summary>
 public partial class Labels3D : Node2D
 {
-    private const float HeadHeight = 106, WoundSeconds = 1.2f;
+    private const float HeadHeight = 104, WoundSeconds = 1.2f;
+    private const int TextSize = 18;
+    /// <summary>A esta distancia de la mirilla, o de la línea de tiro, el nombre de un compañero estorba.</summary>
+    private const float AimRoom = 95, LineRoom = 46;
+    private const int MaxLifts = 4; // si ni así cabe, se queda sin nombre
 
     public View3D View { get; set; }
     private SessionSystem Session => View.Session;
     private readonly List<(float Angle, double Born)> _wounds = new();
     private double _now;
 
+    private class Tag
+    {
+        public Player Of;
+        public Vector2 Head;
+        public float Clarity, Near, Lift, Shown; // Lift y Shown se mueven poco a poco, para que nada salte
+        public float Width;
+        public string Name;
+        public bool Mate;
+    }
+    private readonly Dictionary<Player, Tag> _tags = new();
+    private readonly List<Tag> _order = new();
+    private readonly List<Rect2> _taken = new();
+    private readonly List<Player> _gone = new();
+    private readonly Vector2[] _arc = new Vector2[25];
+    private readonly Color[] _arcColors = new Color[25];
+    private float _scale = 1;
+
     public override void _Ready()
     {
         ProcessPriority = 13;
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Session.Netcode.Wounded += angle => _wounds.Add((angle, _now));
+        GetTree().Root.SizeChanged += Measure;
+        Measure();
     }
+
+    public override void _ExitTree() => GetTree().Root.SizeChanged -= Measure;
+
+    /// <summary>
+    /// Cuánto crece la letra. La pantalla siempre mide 1920 de ancho para el juego: en una ventana pequeña, o en un
+    /// Mac Retina, que junta dos píxeles en cada punto, la misma letra se queda en menos.
+    /// </summary>
+    private void Measure()
+    {
+        float points = GetTree().Root.Size.X / Mathf.Max(1, DisplayServer.ScreenGetScale());
+        _scale = TextScale(points);
+        foreach (Tag tag in _tags.Values) tag.Name = null;
+    }
+
+    public static float TextScale(float windowPoints) => Mathf.Clamp(1920 / Mathf.Max(1, windowPoints), 1, 1.4f);
 
     public override void _Process(double delta)
     {
+        Visible = !View.Replay.On;
         _now += delta;
         _wounds.RemoveAll(w => _now - w.Born > WoundSeconds);
+        if (!Visible || Session.Level == null) return;
+        Arrange((float)delta);
         QueueRedraw();
     }
+
+    // --- Quién lleva nombre y dónde ---
+
+    private void Arrange(float delta)
+    {
+        Player me = Session.LocalPlayer;
+        Vector2 aim = Crosshair.Fixed ?? GetViewport().GetMousePosition();
+        bool aiming = me is { IsAlive: true };
+        Vector2 muzzle = aiming ? View.OnScreen(View.Actors.PlaceOf(me), Space3D.GunHeight) : aim;
+        Font font = ThemeDB.FallbackFont;
+        int size = Mathf.RoundToInt(TextSize * _scale);
+
+        _gone.Clear();
+        foreach (Player p in _tags.Keys) if (!IsInstanceValid(p) || !p.IsInsideTree()) _gone.Add(p);
+        foreach (Player p in _gone) _tags.Remove(p);
+
+        _order.Clear();
+        foreach (Player p in View.Actors.People)
+        {
+            float clarity = p == me || !p.Visible || !p.IsAlive ? 0 : View.Actors.ClarityOf(p);
+            if (!_tags.TryGetValue(p, out Tag tag))
+            {
+                if (clarity <= 0) continue;
+                _tags[p] = tag = new Tag { Of = p };
+            }
+            tag.Clarity = clarity;
+            if (clarity <= 0) { tag.Shown = tag.Lift = 0; continue; } // nada se queda en pantalla de quien ya no se ve
+            if (tag.Name != p.DisplayName) (tag.Name, tag.Width) = (p.DisplayName, font.GetStringSize(p.DisplayName, HorizontalAlignment.Left, -1, size).X);
+            tag.Mate = me != null && p.Team != 0 && me.IsMate(p);
+            Vector2 place = View.Actors.PlaceOf(p), chest = View.OnScreen(place, Space3D.GunHeight);
+            tag.Head = View.OnScreen(place, HeadHeight);
+            tag.Near = chest.DistanceSquaredTo(aim);
+            _order.Add(tag);
+        }
+        _order.Sort((a, b) => a.Near.CompareTo(b.Near));
+
+        _taken.Clear();
+        foreach (Tag tag in _order)
+        {
+            Rect2 box = BoxOf(tag, 0);
+            Vector2 middle = box.GetCenter();
+            bool inTheWay = tag.Mate && aiming && (middle.DistanceTo(aim) < AimRoom + tag.Width / 4
+                || Geometry2D.GetClosestPointToSegment(middle, muzzle, aim).DistanceTo(middle) < LineRoom);
+            float lift = 0;
+            bool fits = false;
+            for (int i = 0; i <= MaxLifts && !fits && !inTheWay; i++)
+            {
+                fits = true;
+                foreach (Rect2 other in _taken)
+                {
+                    if (!BoxOf(tag, lift).Intersects(other)) continue;
+                    fits = false;
+                    lift = box.End.Y - other.Position.Y + 2; // justo encima del que estorba
+                    break;
+                }
+            }
+            if (fits) _taken.Add(BoxOf(tag, lift));
+            if (tag.Shown < 0.05f) tag.Lift = lift;
+            tag.Lift = Mathf.Lerp(tag.Lift, lift, 1 - Mathf.Exp(-16 * delta));
+            tag.Shown = Mathf.MoveToward(tag.Shown, fits ? 1 : 0, delta * 7);
+        }
+    }
+
+    private Rect2 BoxOf(Tag tag, float lift)
+    {
+        float tall = (TextSize + 4 + (tag.Mate ? 9 : 0)) * _scale, wide = Mathf.Max(tag.Width, tag.Mate ? 56 * _scale : 0) + 12;
+        // Que no se salga por arriba ni por los lados: en el borde es donde más falta hace.
+        float x = Mathf.Clamp(tag.Head.X, wide / 2 + 6, GetViewportRect().Size.X - wide / 2 - 6);
+        return new Rect2(x - wide / 2, Mathf.Max(6, tag.Head.Y - tall) - lift, wide, tall);
+    }
+
+    // --- Dibujo ---
 
     public override void _Draw()
     {
         if (Session.Level == null) return;
         Player me = Session.LocalPlayer;
-        foreach (Player p in View.Actors.People)
+        int size = Mathf.RoundToInt(TextSize * _scale);
+        // Del más lejano a la mirilla al más cercano, que queda encima.
+        for (int i = _order.Count - 1; i >= 0; i--)
         {
-            if (p == me || !p.Visible || !p.IsAlive) continue;
-            float clarity = View.Actors.ClarityOf(p);
-            if (clarity <= 0) continue;
-            Color color = me == null || p.Team == 0 ? Ui.Text : me.IsMate(p) ? Ui.Mate : Ui.Rival;
-            Text(View.OnScreen(View.Actors.PlaceOf(p), HeadHeight), p.DisplayName, 17, new Color(color, clarity));
+            Tag tag = _order[i];
+            float seen = tag.Clarity * tag.Shown;
+            if (seen <= 0.01f) continue;
+            Rect2 box = BoxOf(tag, tag.Lift);
+            Color color = me == null || tag.Of.Team == 0 ? Ui.Text : tag.Mate ? Ui.Mate : Ui.Rival;
+            Text(new Vector2(box.GetCenter().X, box.Position.Y + TextSize * _scale), tag.Name, size, new Color(color, seen));
+            if (!tag.Mate) continue;
+            // La vida, solo la de los compañeros: la de un rival sería una ventaja.
+            float full = 52 * _scale, health = Mathf.Clamp(tag.Of.Health / (float)tag.Of.FullHealth, 0, 1);
+            var bar = new Rect2(box.GetCenter().X - full / 2, box.End.Y - 7 * _scale, full, 5 * _scale);
+            DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, 0.75f * seen));
+            DrawRect(new Rect2(bar.Position, new Vector2(full * health, bar.Size.Y)), new Color(health > 0.6f ? Ui.Good : health > 0.34f ? Ui.Accent : Ui.Danger, seen));
         }
         foreach (var (at, height, text, color) in View.Props.Tags())
-            if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, 17, color);
+            if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, size, color);
+        if (me is { IsAlive: true }) foreach (var (angle, born) in _wounds) DrawWound(View.Actors.PlaceOf(me), angle, (float)((_now - born) / WoundSeconds));
+    }
 
-        if (me is not { IsAlive: true }) return;
-        foreach (var (angle, born) in _wounds)
+    /// <summary>Un arco en el suelo alrededor de uno, más intenso en el centro: de ahí ha venido.</summary>
+    private void DrawWound(Vector2 at, float angle, float t)
+    {
+        float open = 0.5f, far = 74 + 14 * (1 - Mathf.Min(1, t * 6)), fade = 1 - t * t;
+        foreach (var (wide, color, strength) in new[] { (15f, Colors.Black, 0.45f), (9f, Ui.Danger, 1f), (3f, new Color("ffd2c8"), 0.85f) })
         {
-            float t = (float)((_now - born) / WoundSeconds);
-            var arc = new Vector2[17];
-            for (int i = 0; i < arc.Length; i++)
-                arc[i] = View.OnScreen(View.Actors.PlaceOf(me) + Vector2.FromAngle(angle - 0.38f + 0.76f * i / (arc.Length - 1)) * 62, Space3D.GunHeight);
-            DrawPolyline(arc, new Color(Ui.Danger, 1 - t * t), 7, true);
+            for (int i = 0; i < _arc.Length; i++)
+            {
+                float side = 2f * i / (_arc.Length - 1) - 1;
+                _arc[i] = View.OnScreen(at + Vector2.FromAngle(angle + open * side) * far, Space3D.GunHeight * 0.5f);
+                _arcColors[i] = new Color(color, strength * fade * (1 - side * side));
+            }
+            DrawPolylineColors(_arc, _arcColors, wide * _scale, true);
         }
+        // Y una punta hacia quien disparó.
+        Vector2 tip = View.OnScreen(at + Vector2.FromAngle(angle) * (far + 24), Space3D.GunHeight * 0.5f);
+        Vector2 left = View.OnScreen(at + Vector2.FromAngle(angle - 0.11f) * (far + 7), Space3D.GunHeight * 0.5f), right = View.OnScreen(at + Vector2.FromAngle(angle + 0.11f) * (far + 7), Space3D.GunHeight * 0.5f);
+        DrawColoredPolygon(new[] { tip, left, right }, new Color(Ui.Danger, fade));
     }
 
     private void Text(Vector2 at, string text, int size, Color color)
