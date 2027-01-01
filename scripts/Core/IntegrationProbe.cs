@@ -293,7 +293,7 @@ public partial class IntegrationProbe : Node
         await Until("alguien reaparece con toda la vida", () => Session.Players.Any(p => p.Deaths > 0 && p.IsAlive), 5);
         await Until("acaba al llegar al límite o al tiempo", () => State == GameState.GameOver, MatchTimeout);
         GD.Print($"RESULT server {Session.Netcode.Stats}");
-        Check("cada muerte es la baja de otro", Session.Players.Sum(p => p.Kills) == Session.Players.Sum(p => p.Deaths));
+        Check("cada muerte es la baja de otro o culpa suya", Session.Players.Sum(p => p.Kills) + Session.Log.OwnDeaths == Session.Players.Sum(p => p.Deaths));
         await Until("empieza la revancha a cero", () => State == GameState.Playing && Session.Players.All(p => p.IsAlive && p.Kills == 0 && p.Deaths == 0));
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
