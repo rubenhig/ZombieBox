@@ -55,6 +55,7 @@ public partial class IntegrationProbe : Node
                 case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
                 case "screens": await Screens(); break;
+                case "medals": await Medals(); break;
                 case "keys": await Keys(); break;
                 case "obj-server": await ObjectiveServer(); break;
                 case "obj-client": await ObjectiveClient(); break;
@@ -1083,6 +1084,27 @@ public partial class IntegrationProbe : Node
     }
 
     // --- Modos con objetivos (tools/objectives.sh) ---
+
+    /// <summary>Una partida con bots: lo que gano en ella es lo que dice el resumen. Lo usa tools/medals.sh.</summary>
+    private async Task Medals()
+    {
+        await Until("aparece mi personaje", () => Me != null && State == GameState.Playing);
+        MedalPopup popup = Session.GetNode<HUD>("UI/HUD").Medals;
+        bool visible = DisplayServer.GetName() != "headless";
+        if (visible)
+        {
+            await Seconds(5);
+            popup.Show(new[] { Medal.IndexOf("surprise"), Medal.IndexOf("revenge") });
+            await Seconds(0.5);
+            await Shot("medalla");
+        }
+        await Until("acaba la partida", () => State == GameState.GameOver && Session.MedalTable.Count > 0, MatchTimeout);
+        await Seconds(1);
+        await ShotIfVisible("medallas-fin");
+        int mine = Session.MedalTable.TryGetValue(Me.PeerId, out int[] counts) ? counts.Sum() : 0, sounds = Session.Sound.Played.TryGetValue("medal", out int played) ? played : 0;
+        GD.Print($"RESULT {mine} medallas mías, {popup.Count} enseñadas, {sounds} sonidos");
+        Check("cada medalla suena al salir", popup.Count == sounds && (mine == 0 || popup.Count > 0));
+    }
 
     private async Task ObjectiveServer()
     {

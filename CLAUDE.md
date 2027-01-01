@@ -39,6 +39,9 @@ tools/test.sh
 # Capture the flag, Domination and Kill Confirmed with bots, all at once (~70 s)
 tools/objectives.sh
 
+# How many medals of each kind bots win in four modes: seconds, folder for pictures (~70 s)
+tools/medals.sh 50
+
 # Accounts and rooms end to end, with a throwaway backend (needs Docker and ../ZombieBox-backend, ~70 s)
 tools/online.sh
 
@@ -119,6 +122,7 @@ tools/integration.sh
 | scripts/Zombies/, scripts/Systems/EnemySystem.cs | Zombies: enemy kinds, waves, wave events, path finding, shop, perks and reviving; how enemies move and attack |
 | scripts/Online/ | Account, friends, room, signed tickets, and `GameHost` (server that takes matches from the backend) |
 | scripts/Progress/ | Achievements, bullet trails and the local profile; the server decides who earns what |
+| scripts/Progress/Medal.cs, MedalJudge.cs | Good-play medals of the multiplayer: conditions as data, and the server's counting. Only the winner is told until the match ends |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls. `KeyMap.cs`: every key of the game, as data |
 | scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range, smoke and blindness. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |

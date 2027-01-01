@@ -303,6 +303,9 @@ namespace ZombieBox.Netcode
             }
         }
 
+        /// <summary>Servidor: dónde estaba alguien en los últimos segundos, o null si no estaba vivo.</summary>
+        public (Vector2 Position, float Rotation)? TrackOf(Player player, int tick) => _recorder.At(tick, player.PeerId);
+
         /// <summary>
         /// Servidor: enseña a quien ha caído cómo ha sido. Solo si ya no vuelve en esta ronda: a quien
         /// reaparece le diría dónde buscar a su rival.

@@ -104,6 +104,7 @@ SOUNDS = {
     "camera_alert": (0.55, lambda: notes(988, 1319, each=0.09, length=0.28)),
     "mark": (0.45, lambda: notes(880, 1175, each=0.07, length=0.2)),
     "mark_alert": (0.6, lambda: notes(988, 988, 740, each=0.08, length=0.25)),
+    "medal": (0.5, lambda: notes(1175, 1760, each=0.07, length=0.45)),
 }
 
 os.makedirs(OUT, exist_ok=True)

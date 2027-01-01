@@ -91,6 +91,7 @@ public class CaptureFlagMode : ObjectiveMode
         else if (!Home(team) && (near != null || ++_dropped[team - 1] > ReturnTicks))
         {
             Put(team, Base(team));
+            if (near != null) Session.Medals.Give(near, Medal.Flag);
             Session.Tell(null, near != null ? $"{near.DisplayName} ha recuperado su bandera" : "Una bandera vuelve a su base");
         }
     }

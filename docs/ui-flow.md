@@ -18,11 +18,11 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 | **Ajustes** | Volumen, pantalla completa, teclas y cerrar sesión. Se abre también desde la pausa |
 | **Personalizar** | Personaje, dos armas y los aparatos. Se abre desde el inicio, la sala y la pausa, y se recuerda |
 | **Espera** | "Entrando en la partida…" y después cuántos faltan y quién está. Cancelar |
-| **Partida** | Vida, arma y balas, tiempo, puesto y bajas, y las muertes de los últimos 5 s |
+| **Partida** | Vida, arma y balas, tiempo, puesto y bajas, las muertes de los últimos 5 s y, encima del personaje, las medallas que ganas, de una en una. La primera vez explican por qué |
 | **Muerte** | Quién te ha matado, por qué no lo viste venir (a través del humo, fuera de la caja) y cuánto falta para volver |
 | **Marcador** (Tab) | Bajas y muertes de todos |
 | **Pausa** (Esc) | Seguir, ajustes o salir. En línea la partida no se detiene |
-| **Resultados** | Ganador o empate, marcador, y Volver a la sala. En un servidor suelto, Revancha y Salir |
+| **Resultados** | Ganador o empate, marcador con las mejores medallas de cada uno, todas las tuyas, y Volver a la sala. En un servidor suelto, Revancha y Salir |
 
 ## Reglas
 
