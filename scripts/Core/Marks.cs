@@ -59,6 +59,20 @@ public static class MarkRules
         return (spot.Kind, spot.Position, spot.What);
     }
 
+    /// <summary>
+    /// Con qué ojos se señala: los suyos, los de sus compañeros y los de las cámaras del equipo. Cegado, solo
+    /// los suyos y de cerca, igual que en su pantalla.
+    /// </summary>
+    public static List<Eyes> EyesFor(Eyes mine, IEnumerable<Eyes> mates, IEnumerable<Eyes> cameras)
+    {
+        var eyes = new List<Eyes> { mine };
+        if (!mine.Blind) eyes.AddRange(mates.Concat(cameras));
+        return eyes;
+    }
+
+    /// <summary>Si alguno de esos ojos lo ve de verdad, sin adelantarse a que asome.</summary>
+    public static bool Sees(Sight sight, int tick, IEnumerable<Eyes> eyes, Vector2 at, float radius) => eyes.Any(e => sight.Clarity(tick, e, at, radius) > ClearEnough);
+
     /// <summary>Lo que un cliente puede pedir: un toque, sin decir qué es, o uno de los mensajes de la rueda.</summary>
     public static bool CanAsk(MarkKind kind) => kind == MarkKind.Here || kind is >= MarkKind.Danger and <= MarkKind.Coming;
 

@@ -180,6 +180,7 @@ public partial class SessionSystem : Node
         {
             Tick = () => Netcode.Tick, Sight = Netcode.Sight, SightRange = p => Mode.SightOf(p), Track = Netcode.TrackOf,
             GuardsAlone = (guard, rival) => Mode.GuardsAlone(guard, rival), Won = TellMedals,
+            LookoutFor = (killer, victim) => FindPlayer(Netcode.SpyFor(killer, victim)),
         };
         _projectiles.TrailOf = shooter => Trail.Get(FindPlayer(shooter)?.Trail ?? 0);
         Netcode.Interacted += player => Mode.Interact(player);

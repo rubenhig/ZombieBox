@@ -78,20 +78,26 @@ namespace ZombieBox.Netcode
         }
 
         /// <summary>
-        /// Los rivales que tenía en pantalla en ese tick, por sus ojos o los de un compañero, y dónde. Cuentan
-        /// solo los que ya se le habían enviado y veía de verdad: no los que están a punto de asomar.
+        /// Los rivales que tenía en pantalla en ese tick, por sus ojos, los de un compañero o una cámara del
+        /// equipo, y dónde. Cuentan solo los que ya se le habían enviado y veía de verdad: no los que están a
+        /// punto de asomar. Si estaba cegado entonces o lo está ahora, solo los que tuviera al lado.
         /// </summary>
         private List<(Vector2 Position, float Radius)> RivalsOnScreen(int id, int viewTick)
         {
             int tick = Math.Clamp(viewTick, Tick - ProjectileSystem.MaxRewindTicks, Tick);
-            List<Eyes> eyes = Watchers(id).Select(p => EyesOf(id, p)).ToList();
-            bool Sees(Vector2 at, float radius) => eyes.Any(e => Sight.Clarity(tick, e, at, radius) > MarkRules.ClearEnough);
+            List<Player> watchers = Watchers(id);
+            if (watchers.Count == 0) return new();
+            Eyes mine = EyesOf(id, watchers[0]);
+            mine = mine with { Blind = mine.Blind || Sight.Blind.IsBlind(id, tick) };
+            List<Eyes> eyes = MarkRules.EyesFor(mine, watchers.Skip(1).Select(p => EyesOf(id, p)), Cameras.Field.Of(id, tick).Select(c => c.Eyes));
             bool Knew(int rival) => !_sent.TryGetValue(id, out var sent) || sent.TryGet((uint)Math.Max(0, tick), out var seen) && seen.Contains(rival);
-            return _projectiles.BodiesAt(id, tick, Knew).Where(b => Sees(b.Position, b.Radius)).ToList();
+            return _projectiles.BodiesAt(id, tick, Knew).Where(b => MarkRules.Sees(Sight, tick, eyes, b.Position, b.Radius)).ToList();
         }
 
         private IEnumerable<MarkSpot> OwnGadgets(int id) => Gadgets.Smokes.Where(s => s.Owner == id && Tick >= s.PopTick)
-            .Select(s => new MarkSpot(s.Position, s.RadiusAt(Tick) / 2, MarkKind.Gadget, GadgetInfo.Title(Gadget.Smoke)));
+            .Select(s => new MarkSpot(s.Position, s.RadiusAt(Tick) / 2, MarkKind.Gadget, GadgetInfo.Title(Gadget.Smoke)))
+            .Concat(Cameras.Field.All.Where(c => c.Owner == id && Tick >= c.OnTick && !c.IsOver(Tick)).Select(c => new MarkSpot(c.Position, CameraReach, MarkKind.Gadget, GadgetInfo.Title(Gadget.Camera))));
+        private const float CameraReach = 40;
 
         private void ReceiveMark(BinaryReader r, Player me)
         {

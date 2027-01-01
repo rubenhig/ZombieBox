@@ -44,7 +44,7 @@ public readonly record struct KillFacts()
 /// <param name="Won">Con qué baja se gana, o null si no es por una baja (ver MedalJudge.Give).</param>
 public record Medal(string Id, string Title, string Description, Func<KillFacts, bool> Won = null)
 {
-    public const string Flag = "flag";
+    public const string Flag = "flag", Lookout = "lookout";
     private const int Second = 60;
 
     /// <summary>Las que más dicen de una jugada, primero: es el orden en que se enseñan.</summary>
@@ -55,6 +55,7 @@ public record Medal(string Id, string Title, string Description, Func<KillFacts,
         new("smoke", "Cortina de humo", "Elimina a alguien a través de tu propio humo", k => k.ThroughOwnSmoke),
         new("guard", "Cerrojo", "Elimina a un rival que había entrado en la zona que guardabas tú solo", k => k.GuardedZone),
         new(Flag, "Bandera a salvo", "Recupera la bandera de tu equipo"),
+        new(Lookout, "Vigía", "Un compañero elimina a un rival que había descubierto tu cámara"),
         new("saviour", "Salvador", "Elimina a quien estaba hiriendo a un compañero", k => k.MateHurtAgo <= 2 * Second),
         new("revenge", "Venganza", "Elimina a quien acaba de matar a un compañero", k => k.MateKilledAgo <= 5 * Second),
         new("relay", "Relevo", "Remata a un rival al que un compañero había dejado a medias", k => k.MateDamage >= 70),

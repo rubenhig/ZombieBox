@@ -22,6 +22,8 @@ public class MedalJudge
     public Func<Player, int, (Vector2 Position, float Rotation)?> Track { get; set; } = (_, _) => null;
     /// <summary>Si el primero guardaba él solo una zona en la que estaba el segundo.</summary>
     public Func<Player, Player, bool> GuardsAlone { get; set; } = (_, _) => false;
+    /// <summary>De quién es la cámara que le descubrió al primero dónde estaba el segundo, o null.</summary>
+    public Func<Player, Player, Player> LookoutFor { get; set; } = (_, _) => null;
     /// <summary>Alguien ha ganado medallas: sus posiciones en Medal.All.</summary>
     public Action<Player, int[]> Won { get; set; } = (_, _) => { };
 
@@ -66,6 +68,8 @@ public class MedalJudge
             _blood = true;
             _kills.Add(new Blow(now, killer, victim, 0));
             Give(killer, Enumerable.Range(0, Medal.All.Length).Where(i => Medal.All[i].Won?.Invoke(facts) == true).ToArray());
+            // Su propia cámara no cuenta: premia ayudar a otro.
+            if (LookoutFor(killer, victim) is { } lookout && lookout.IsMate(killer)) Give(lookout, Medal.Lookout);
         }
         // Lo que le quitaron en esta vida no cuenta para la siguiente.
         _blows.RemoveAll(b => b.To == victim);
@@ -90,7 +94,7 @@ public class MedalJudge
         return new KillFacts
         {
             First = !_blood, Streak = _streaks.GetValueOrDefault(killer), VictimStreak = victimStreak, Health = killer.Health, Distance = distance,
-            InSight = bullet && Sight.Clarity(now, new Eyes(killer.Position, killer.Rotation, SightRange(killer)), victim.Position, Body) > 0,
+            InSight = bullet && Sight.Clarity(now, new Eyes(killer.Position, killer.Rotation, SightRange(killer), Blind: Sight.Blind.IsBlind(killer.PeerId, now)), victim.Position, Body) > 0,
             ThroughOwnSmoke = bullet && distance >= SmokeField.Near && Sight.Smokes.All.Any(s => s.Owner == killer.PeerId && s.Touches(now, killer.Position, victim.Position)),
             Moved = Moved(now, killer),
             SeenBefore = SeenBefore(now, killer, victim),
@@ -127,7 +131,7 @@ public class MedalJudge
         {
             // Si alguno acababa de aparecer, no hay sorpresa que premiar.
             if (Track(killer, t) is not { } him || Track(victim, t) is not { } me) return KillFacts.Never;
-            if (Sight.Clarity(t, new Eyes(me.Position, me.Rotation, SightRange(victim)), him.Position, Body) > 0) seen += Step;
+            if (Sight.Clarity(t, new Eyes(me.Position, me.Rotation, SightRange(victim), Blind: Sight.Blind.IsBlind(victim.PeerId, t)), him.Position, Body) > 0) seen += Step;
         }
         return seen;
     }
