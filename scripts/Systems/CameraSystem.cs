@@ -71,6 +71,14 @@ public partial class CameraSystem : Node2D
         _sightings = new();
     }
 
+    /// <summary>Cliente: olvida las de rondas anteriores. Las de esta pueden haber llegado antes que el aviso de que empieza.</summary>
+    public void ForgetBefore(int tick)
+    {
+        List<SpyCamera> now = Field.All.Where(c => c.OnTick - GadgetRules.FlightTicks >= tick).ToList();
+        Clear();
+        now.ForEach(Field.Add);
+    }
+
     /// <summary>Si alguna cámara de alguien o de los suyos ve ese sitio, sin adelantarse a nada.</summary>
     /// <param name="body">Lo que sobresale lo que hay ahí, o null para no contar las paredes.</param>
     public bool Sees(Player player, float tick, Vector2 at, float? body)

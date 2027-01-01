@@ -70,7 +70,8 @@ namespace ZombieBox.Test
             CameraNews rival = CameraNews.ForRival(camera, On), side = CameraNews.ForSide(camera);
             AssertThat(rival.Owner == 0 && rival.EndTick == int.MaxValue).IsTrue();
             // Ni su número dice cuántas se han puesto: no van seguidos.
-            int[] ids = Enumerable.Range(0, 20).Select(i => Put(field, Ana, default, Thrown + i).Id).ToArray();
+            CameraField many = Field();
+            int[] ids = Enumerable.Range(0, 20).Select(i => Put(many, Ana, default, Thrown + i).Id).ToArray();
             AssertThat(ids.Distinct().Count()).IsEqual(20);
             AssertThat(ids.Zip(ids.Skip(1), (a, b) => b - a).All(d => d == 1)).IsFalse();
             AssertThat(side.Owner == Ana && side.EndTick == camera.EndTick).IsTrue();

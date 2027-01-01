@@ -779,7 +779,7 @@ namespace ZombieBox.Netcode
             _projectiles.Clear();
             Barrels.Restore();
             Gadgets.ForgetBefore(_gameState.RoundStart);
-            ClearCameras();
+            Cameras.ForgetBefore(_gameState.RoundStart);
             FindPlayer(Multiplayer.GetUniqueId())?.Weapons.Reset();
         }
 
