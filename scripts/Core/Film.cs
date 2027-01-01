@@ -69,7 +69,7 @@ public class Film
             // Se espera un poco a que haya gente a la vista.
             if (at < nextPicture || pictures > 0 && !Busy() && at < nextPicture + LaunchOptions.PictureEvery) continue;
             Offscreen.Idle = false;
-            for (int i = 0; i < 3; i++) await Frame();
+            await Frame(); // uno solo: si dibujarlo tarda un segundo, en el siguiente ya faltan datos de la red y los demás no están
             nextPicture = Now() - start + LaunchOptions.PictureEvery;
             pictures++;
             Save(Shot(), $"{pictures:00}");
