@@ -477,10 +477,8 @@ public partial class IntegrationProbe : Node
             return false;
         });
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
-        // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie, y un comando se pierde si el reloj aún se ajusta.
+        // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie.
         int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera));
-        GD.Print($"PROBE ls-server: llevan cámara {carrying}, puestas en la preparación {Session.Cameras.Thrown}");
-        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || Session.Cameras.Thrown > 0);
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
         int played = 0;
@@ -495,7 +493,9 @@ public partial class IntegrationProbe : Node
         }
         GD.Print($"PROBE ls-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
-        GD.Print($"PROBE ls-server: cámaras {Session.Cameras.Thrown}, rotas {_broken}, bajas que explican {_spied}");
+        GD.Print($"PROBE ls-server: cámaras {Session.Cameras.Thrown}, rotas {_broken}, bajas que explican {_spied}, puestas en la preparación {_early}");
+        // En todas las rondas: en la primera, con los relojes aún ajustándose, se pierden comandos.
+        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || _early > 0);
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
         PrintFlashes();
         Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || Session.Gadgets.Flashes.Thrown > 0);
@@ -511,11 +511,12 @@ public partial class IntegrationProbe : Node
         GD.Print($"PROBE {LaunchOptions.Probe}: cegadoras {flashes.Thrown}, cegaron {flashes.BlindedCount} veces, humos deshechos {flashes.SmokesCleared}, cámaras apagadas {flashes.CamerasBlinded}");
     }
 
-    private int _broken, _spied;
+    private int _broken, _spied, _early;
     /// <summary>Servidor: cuántas cámaras se rompen y cuántas bajas han ayudado a hacer.</summary>
     private void CountCameras()
     {
         Session.Cameras.Broke += _ => _broken++;
+        Session.Cameras.Launched += _ => { if (!Session.Mode.CanShoot(Session.Netcode.Tick)) _early++; };
         foreach (Player p in Session.Players) p.Died += (victim, damage) => { if (damage.Attacker is { } killer && Session.Netcode.WasSpied(killer, victim)) _spied++; };
     }
 
