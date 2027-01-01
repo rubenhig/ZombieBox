@@ -74,6 +74,7 @@ public partial class WeaponHolder : Node
     public bool WantsToFire(int tick, ControlState controls)
     {
         if (controls.SwitchWeapon) Select(Carried.Other(Index));
+        if (controls.Weapon is 1 or 2) Select(Carried[controls.Weapon - 1]);
         if (Reloading && tick >= _reloadEndTick) FinishReload();
         if (controls.Reload || Ammo == 0) StartReload(tick);
 

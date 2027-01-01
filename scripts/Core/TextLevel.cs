@@ -4,7 +4,7 @@ using System.Linq;
 
 /// <summary>
 /// Mapa escrito como texto en el inspector: # pared, S aparición, Z trampilla de enemigos, del 1 al 9
-/// una puerta, letras minúsculas y B las tiendas (ver Shop), cualquier otra cosa suelo.
+/// una puerta, X un bidón, letras minúsculas y B las tiendas (ver Shop), cualquier otra cosa suelo.
 /// Se ve también en el editor.
 /// </summary>
 [Tool]

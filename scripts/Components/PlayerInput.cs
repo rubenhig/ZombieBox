@@ -7,11 +7,14 @@ public partial class PlayerInput : Node
     /// <summary>De dónde salen los controles: teclado y ratón, un bot o, más adelante, un mando.</summary>
     public IControlSource Controls { get; set; }
 
-    /// <summary>Objeto que se está a punto de colocar.</summary>
-    public Item Holding { get; private set; }
+    /// <summary>Hueco del aparato que se está apuntando, 1 o 2, o 0, y a qué distancia.</summary>
+    public int Holding { get; private set; }
+    public float Distance { get; private set; }
 
-    /// <summary>Si la barricada cabe donde se está apuntando. Lo calcula quien dibuja la silueta.</summary>
-    public bool PlacementFits { get; set; }
+    /// <summary>Ha tocado la tecla de un aparato sin apuntar: cuál.</summary>
+    public event System.Action<int> Tapped;
+    /// <summary>Ha querido lanzarlo cuando las reglas aún no dejan.</summary>
+    public event System.Action TooSoon;
 
     private Player _player;
     private float _lastAim;
@@ -25,8 +28,11 @@ public partial class PlayerInput : Node
     public PlayerCommand Read(int tick, int viewTick)
     {
         ControlState state = Controls.Read(_player);
-        Holding = state.Holding;
+        (Holding, Distance) = (state.Holding, state.Distance);
         if (state.Aim != Vector2.Zero) _lastAim = state.Aim.Angle();
+        if (state.Tapped) Tapped?.Invoke(Holding);
+        bool throws = state.Throw && _player.Controller.CanUse(_player.Gadgets[Holding], tick);
+        if (state.Throw && !throws) TooSoon?.Invoke();
         return new PlayerCommand
         {
             Tick = tick,
@@ -36,7 +42,8 @@ public partial class PlayerInput : Node
             Fire = _player.Weapons.WantsToFire(tick, state),
             Reload = _player.Weapons.Reloading,
             Weapon = _player.Weapons.Index,
-            Use = state.Use ? state.Holding : state.Interact ? Item.Interact : Item.None,
+            Use = throws ? (Use)Holding : state.Interact ? Use.Interact : Use.Nothing,
+            Distance = throws ? Distance : 0,
         }.Quantized();
     }
 }

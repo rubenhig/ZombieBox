@@ -7,11 +7,16 @@ public struct ControlState
     /// <summary>Dirección de apuntado. Cero significa "mantener la anterior".</summary>
     public Vector2 Aim;
     public bool Fire;
+    /// <summary>Cambiar a la otra arma, o sacar la primera o la segunda (1 o 2).</summary>
     public bool SwitchWeapon;
+    public int Weapon;
     public bool Reload;
-    /// <summary>Objeto que tiene en la mano, para enseñar dónde quedaría, y si lo usa ya.</summary>
-    public Item Holding;
-    public bool Use;
+    /// <summary>Hueco del aparato que está apuntando, 1 o 2, o 0; a qué distancia, y si lo lanza ya.</summary>
+    public int Holding;
+    public float Distance;
+    public bool Throw;
+    /// <summary>Ha tocado la tecla de un aparato sin mantenerla: no gasta nada y se le recuerda cómo va.</summary>
+    public bool Tapped;
     /// <summary>Mantiene pulsado el botón de usar lo que tiene delante.</summary>
     public bool Interact;
 }
@@ -22,39 +27,58 @@ public interface IControlSource
     ControlState Read(Player player);
 }
 
+/// <summary>
+/// Teclado y ratón. Un aparato se apunta manteniendo su tecla y se lanza al soltarla o con el clic de
+/// disparar; el otro botón cancela.
+/// </summary>
 public class KeyboardMouseControls : IControlSource
 {
-    private Item _holding;
+    /// <summary>Menos que esto es un toque, no una intención de lanzar: 0,15 s.</summary>
+    private const int TapTicks = 9;
+
+    private int _holding, _heldTicks;
     private bool _untilReleased, _walkPressed, _walking;
 
     public ControlState Read(Player player)
     {
         Vector2 toCursor = player.GetGlobalMousePosition() - player.GlobalPosition;
         // Con el ratón sobre un panel, el click es para el panel.
-        bool click = Input.IsActionPressed("shoot") && player.GetViewport().GuiGetHoveredControl() == null;
+        bool overPanel = player.GetViewport().GuiGetHoveredControl() != null, click = Input.IsActionPressed(KeyMap.Shoot) && !overPanel;
         if (!click) _untilReleased = false;
-        for (int slot = 0; slot < 2; slot++)
-            if (Input.IsActionJustPressed($"item_{slot + 1}")) _holding = _holding == player.Pockets[slot] ? Item.None : player.Pockets[slot];
-        if (player.Pockets.Left(_holding) == 0 || !player.IsAlive || Input.IsMouseButtonPressed(KeyMap.CancelButton)) _holding = Item.None;
-        Item holding = _holding;
-        bool use = holding != Item.None && click && !_untilReleased && (!ItemInfo.IsSolid(holding) || player.Input.PlacementFits);
-        // El mismo clic que coloca no debe disparar después.
-        if (use) (_holding, _untilReleased) = (Item.None, true);
 
         bool walk = Input.IsActionPressed("walk");
         if (!PlayerSettings.WalkToggles) _walking = walk;
         else if (walk && !_walkPressed) _walking = !_walking;
         _walkPressed = walk;
-        return new ControlState
+        var state = new ControlState
         {
             Move = Input.GetVector("move_left", "move_right", "move_up", "move_down") * (_walking ? Footsteps.WalkShare : 1),
             Aim = toCursor.LengthSquared() > 1f ? toCursor.Normalized() : Vector2.Zero,
-            Fire = click && holding == Item.None && !_untilReleased,
-            Holding = holding,
-            Use = use,
+            Distance = toCursor.Length(),
             Interact = Input.IsActionPressed("interact"),
             Reload = Input.IsActionJustPressed("reload"),
-            SwitchWeapon = Input.IsActionJustPressed("switch_weapon"),
+            SwitchWeapon = !overPanel && Input.IsActionJustPressed(KeyMap.NextWeapon),
+            Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
+        ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
+        state.Fire = click && state.Holding == 0 && !_untilReleased;
+        return state;
+    }
+
+    private void ReadGadget(Player player, bool click, bool cancel, ref ControlState state)
+    {
+        for (int slot = 1; slot <= 2; slot++)
+            if (Input.IsActionJustPressed($"gadget_{slot}")) (_holding, _heldTicks, _untilReleased) = (slot, 0, click); // si ya disparaba, ese clic no cuenta
+        if (_holding == 0) return;
+        if (cancel || player.Gadgets.Left(_holding) == 0 || !player.Standing) { _holding = 0; return; }
+
+        state.Holding = _holding;
+        bool released = !Input.IsActionPressed($"gadget_{_holding}");
+        state.Throw = click && !_untilReleased || released && _heldTicks >= TapTicks;
+        state.Tapped = released && !state.Throw;
+        _heldTicks++;
+        if (!state.Throw && !released) return;
+        // El mismo clic que lanza no debe disparar después.
+        (_holding, _untilReleased) = (0, click);
     }
 }

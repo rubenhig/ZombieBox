@@ -99,9 +99,8 @@ public partial class Player : CharacterBody2D, IDamageable
     public int FullHealth => MaxHealth + (Has(Perk.Armor) ? PerkInfo.ArmorHealth : 0);
     public float SpeedShare => Downed ? CrawlShare : Has(Perk.Boots) ? PerkInfo.SpeedShare : 1;
 
-    /// <summary>Objetos que lleva y cuántos le quedan.</summary>
-    public Pockets Pockets { get; set; }
-    [Export] public int PackedPockets { get => Pockets.Pack(); set => Pockets = Pockets.Unpack(value); }
+    /// <summary>Aparatos que lleva y cuántos usos le quedan. No se replica: NetcodeSystem se lo cuenta solo a él y a su equipo.</summary>
+    public GadgetSlots Gadgets { get; set; }
 
     /// <summary>Las armas que lleva, en un número (ver Loadout).</summary>
     [Export]
@@ -119,7 +118,7 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Si los demás chocan con él.</summary>
     public bool Solid { get => CollisionLayer != 0; set => CollisionLayer = value ? PlayerLayer : 0; }
 
-    /// <summary>Recién reaparecido: no recibe daño hasta que pase el tiempo o dispare.</summary>
+    /// <summary>Recién reaparecido: no recibe daño hasta que pase el tiempo, dispare o lance un aparato.</summary>
     public bool Invulnerable { get; set; }
     private int _invulnerableTicks;
 
@@ -191,6 +190,9 @@ public partial class Player : CharacterBody2D, IDamageable
         Protect(invulnerableTicks);
         Health = MaxHealth;
     }
+
+    /// <summary>Lanzar un aparato quita la protección de recién aparecido, como disparar.</summary>
+    public void LoseProtection() => Protect(0);
 
     /// <summary>Descuenta la protección. Disparar la quita.</summary>
     public void TickInvulnerability(bool fired)

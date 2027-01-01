@@ -21,9 +21,8 @@ public partial class SessionSystem : Node
     private FogOverlay _fog;
     private EffectsSystem _effects;
     public EnemySystem Enemies { get; private set; }
-    public BarricadeSystem Barricades { get; private set; }
-    public DecoySystem Decoys { get; private set; }
-    public AlarmSystem Alarms { get; private set; }
+    public BarrelSystem Barrels { get; private set; }
+    public GadgetSystem Gadgets { get; private set; }
     public ReplayView Replay { get; private set; }
 
     public SoundSystem Sound { get; private set; }
@@ -45,8 +44,8 @@ public partial class SessionSystem : Node
     private bool UsesRaffle => !IsOffline && LaunchOptions.Mode == null;
     private readonly System.Random _random = new();
     private RaffleScreen _raffle;
-    /// <summary>Servidor: armas, objetos y personaje que prefiere cada uno.</summary>
-    private readonly Dictionary<long, (Loadout Loadout, Pockets Items, int Skin, int Trail, int Badge)> _choices = new();
+    /// <summary>Servidor: armas, aparatos y personaje que prefiere cada uno.</summary>
+    private readonly Dictionary<long, (Loadout Loadout, GadgetSlots Gadgets, int Skin, int Trail, int Badge)> _choices = new();
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
     public MatchLog Log { get; } = new();
@@ -84,30 +83,22 @@ public partial class SessionSystem : Node
         GetNode("World").AddChild(new BoxOverlay { Name = "Box", Session = this });
         _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Viewed = () => Viewed, Players = () => Players };
         GetNode("World").AddChild(_effects);
-        Barricades = new BarricadeSystem { Name = "Barricades", CurrentTick = () => Netcode.Tick, Preview = PreviewBarricade };
-        GetNode("World").AddChild(Barricades);
-        Netcode.Barricades = Barricades;
-        Decoys = new DecoySystem
-        {
-            Name = "Decoys", CurrentTick = () => Netcode.Tick,
-            Preview = () => LocalPlayer is { IsAlive: true } me && me.Input.Holding is Item.Decoy or Item.Alarm ? (LocalPlayer.Position, Decoys.Landing(LocalPlayer, LocalPlayer.Input.Holding)) : null,
-        };
-        GetNode("World").AddChild(Decoys);
-        Netcode.Decoys = Decoys;
-        Alarms = new AlarmSystem { Name = "Alarms", CurrentTick = () => Netcode.Tick, Me = () => Multiplayer.GetUniqueId() };
-        GetNode("World").AddChild(Alarms);
-        Netcode.Alarms = Alarms;
+        Barrels = new BarrelSystem { Name = "Barrels", CurrentTick = () => Netcode.Tick };
+        Netcode.Barrels = Barrels;
+        Gadgets = new GadgetSystem { Name = "Gadgets", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Me = () => Multiplayer.GetUniqueId(), Eyes = () => _fog.Eyes, Aiming = Aiming };
+        GetNode("World").AddChild(Gadgets);
+        GetNode("World").AddChild(Barrels); // después del humo: se dibujan encima
+        Netcode.Gadgets = Gadgets;
+        _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
+        Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
+        Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
+        Netcode.GadgetUsed += player => Log.GadgetUsed(player);
         WeaponData barrelBlast = Blast.Barrel;
-        Netcode.BarrelExploded += barrel => Explode(barrel.Rect.GetCenter(), FindPlayer(barrel.BrokenBy), barrelBlast);
+        Netcode.BarrelExploded += barrel => Explode(barrel.Position, FindPlayer(barrel.BrokenBy), barrelBlast);
         Netcode.ExplosionShown += (position, radius) =>
         {
             _effects.Blast(position, radius);
             Sound.PlayAt("explosion", position);
-        };
-        Netcode.AlarmRang += alarm =>
-        {
-            if (alarm.Owner == Multiplayer.GetUniqueId()) Sound.Play("alarm");
-            else Sound.PlayAt("alarm", alarm.Position);
         };
         Replay = new ReplayView { Name = "Replay" };
         AddChild(Replay);
@@ -131,7 +122,12 @@ public partial class SessionSystem : Node
         };
         _projectiles.Clarity = at => ClarityAt(at, 0);
         _effects.Clarity = at => ClarityAt(at, null);
-        _effects.InSight = at => Viewed == null || Level == null || Watching.Any(w => Level.Visibility.CanSee(w.Position, at, 0, 4));
+        _effects.InSight = at => Viewed == null || Level == null || Watching.Any(w => Netcode.Sight.IsOpen(Netcode.ViewTick, w.Position, at, 4));
+        Netcode.BlindHit += () =>
+        {
+            _hud.ShowHit();
+            Sound.Play("hit_marker");
+        };
         _effects.Eyes = () => _fog.Eyes;
         Netcode.Wounded += _effects.Wounded;
 
@@ -162,8 +158,7 @@ public partial class SessionSystem : Node
         Netcode.ServerTicked += OnServerTick;
         Netcode.Spectated = dead => Mode.Spectated(dead);
         Netcode.NoiseHeard += (position, sound) => Sound.PlayAt(sound, position, hidden: true);
-        Netcode.BarricadeChanged += (position, sound) => Sound.PlayAt(sound, position);
-        if (NetworkUtils.IsServer()) _projectiles.WallHit += (body, weapon, shooter) => { if (Mode.AllowsDamage) Netcode.DamageBarricade(body, weapon.Damage, shooter); };
+        if (NetworkUtils.IsServer()) _projectiles.WallHit += (body, weapon, shooter) => { if (Mode.AllowsDamage) Barrels.Damage(body, weapon.Damage, Netcode.Tick, shooter); };
         Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
         Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
         AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
@@ -210,7 +205,6 @@ public partial class SessionSystem : Node
     {
         Setup = MatchSetup.Parse(setup);
         Mode = GameMode.Create(Setup.Mode, this);
-        Netcode.IsRival = Mode.CanHit;
         Netcode.SightRange = Mode.SightOf;
         _fog.SightRange = () => Mode.SightOf(Viewed);
         _projectiles.CanHit = LaunchOptions.Sandbox ? (_, _) => true : Mode.CanHit;
@@ -218,14 +212,13 @@ public partial class SessionSystem : Node
         Level = GD.Load<PackedScene>(MapInfo.Get(Setup.Map).Path).Instantiate<Level>();
         GetNode("World/Level").AddChild(Level);
         Level.SetDoors(_gameState.Doors);
+        Netcode.Sight.Walls = _fog.Map = Level.Visibility;
+        Barrels.Configure(Level); // antes que el modo, que reparte sus cosas donde no estorben
         Mode.Dress(Level);
-        Netcode.Visibility = _fog.Map = Decoys.Visibility = Alarms.Visibility = Level.Visibility;
-        Barricades.Configure(Level);
         Enemies.Configure(Level);
         Netcode.MatesBlock = _projectiles.MatesBlock = Mode.MatesBlock;
         Netcode.Loaded = true;
-        Decoys.Clear();
-        Alarms.Clear();
+        Gadgets.Clear();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
@@ -262,9 +255,9 @@ public partial class SessionSystem : Node
     /// <summary>Cuenta al servidor qué personaje y armas quiero. Los bots de prueba las eligen al azar.</summary>
     public void SendChoices()
     {
-        (Loadout loadout, Pockets items, int skin) = LaunchOptions.Bot ? (RandomLoadout(), LaunchOptions.Items, 0) : (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin);
+        (Loadout loadout, GadgetSlots gadgets, int skin) = LaunchOptions.Bot ? (RandomLoadout(), GadgetSlots.Default, 0) : (PlayerSettings.Loadout, PlayerSettings.Gadgets, PlayerSettings.Skin);
         (int trail, int badge) = LaunchOptions.Bot ? (_random.Next(Trail.All.Length), _random.Next(Achievement.All.Length + 1)) : (PlayerSettings.Trail, PlayerSettings.Badge);
-        RpcId(1, nameof(ServerSetChoices), loadout.Pack(), items.Pack(), skin, trail, badge);
+        RpcId(1, nameof(ServerSetChoices), loadout.Pack(), gadgets.Pack(), skin, trail, badge);
     }
 
     /// <summary>Si aún se está conectando no hace falta: se envía al entrar.</summary>
@@ -280,14 +273,14 @@ public partial class SessionSystem : Node
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-    private void ServerSetChoices(int packed, int packedItems, int skin, int trail, int badge)
+    private void ServerSetChoices(int packed, int packedGadgets, int skin, int trail, int badge)
     {
         if (!NetworkUtils.IsServer()) return;
         long id = Multiplayer.GetRemoteSenderId();
         Loadout loadout = Loadout.Unpack(packed);
         if (!_connectedPeerIds.Contains(id) || !loadout.IsValid(LoadoutScreen.Catalog)) return;
-        Pockets items = Pockets.Unpack(packedItems);
-        if (!items.IsValid) return;
+        GadgetSlots gadgets = GadgetSlots.Unpack(packedGadgets);
+        if (!gadgets.IsValid) return;
         bool first = !_choices.ContainsKey(id);
         if (TicketOf(id) is { } ticket)
         {
@@ -295,14 +288,14 @@ public partial class SessionSystem : Node
             if (badge > 0 && badge <= Achievement.All.Length && !ticket.Has(Achievement.All[badge - 1].Id)) badge = 0;
         }
         // Sin pase no se puede saber si se los ha ganado de verdad. No dan ventaja.
-        _choices[id] = (loadout, items, Mathf.PosMod(skin, CharacterSkins.Count), Mathf.Clamp(trail, 0, Trail.All.Length - 1), Mathf.Clamp(badge, 0, Achievement.All.Length));
+        _choices[id] = (loadout, gadgets, Mathf.PosMod(skin, CharacterSkins.Count), Mathf.Clamp(trail, 0, Trail.All.Length - 1), Mathf.Clamp(badge, 0, Achievement.All.Length));
         if (FindPlayer(id) is not { } player) return;
         DressUp(player);
         player.NextLoadout = Mode.FixedLoadout ?? loadout;
         // Quien entra con la partida empezada aparece antes de decir qué quiere.
         if (!first) return;
         player.Weapons.Carried = player.NextLoadout;
-        FillPockets(player);
+        FillGadgets(player);
         if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
     }
 
@@ -310,9 +303,9 @@ public partial class SessionSystem : Node
     private void ClientLobby(string[] names, int needed) => _lobbyScreen.ShowPlayers(names, needed);
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
-    private void ClientKill(string killer, string victim, string weapon, int killerId, int victimId)
+    private void ClientKill(string killer, string victim, string weapon, int killerId, int victimId, DeathCause cause)
     {
-        _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId());
+        _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId(), cause);
         if (killerId == Multiplayer.GetUniqueId() && killerId != victimId) Sound.Play("kill");
     }
 
@@ -324,7 +317,7 @@ public partial class SessionSystem : Node
         if (id == 1)
         {
             _names[id] = MyName == "" ? "Jugador" : MyName;
-            _choices[id] = (PlayerSettings.Loadout, PlayerSettings.Items, PlayerSettings.Skin, PlayerSettings.Trail, PlayerSettings.Badge);
+            _choices[id] = (PlayerSettings.Loadout, PlayerSettings.Gadgets, PlayerSettings.Skin, PlayerSettings.Trail, PlayerSettings.Badge);
         }
         if (_gameState.CurrentState == global::GameState.Playing)
         {
@@ -440,9 +433,8 @@ public partial class SessionSystem : Node
     {
         SpawnSystem.ClearEnemies();
         _projectiles.Clear();
-        Barricades.Clear();
-        Decoys.Clear();
-        Alarms.Clear();
+        Barrels.Restore();
+        Gadgets.Clear();
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
         Mode.Prepare();
@@ -462,9 +454,8 @@ public partial class SessionSystem : Node
     public void RespawnAll()
     {
         _projectiles.Clear();
-        Barricades.Clear();
-        Decoys.Clear();
-        Alarms.Clear();
+        Barrels.Restore();
+        Gadgets.Clear();
         FillWithBots();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         List<Player> players = Players.ToList();
@@ -474,7 +465,7 @@ public partial class SessionSystem : Node
             Log.Born(player, Netcode.Tick);
             ChooseLoadout(player);
             player.Respawn(Mode.SpawnPosition(player), 0);
-            FillPockets(player);
+            FillGadgets(player);
             player.Health = Mode.Card.Health;
         }
     }
@@ -482,6 +473,7 @@ public partial class SessionSystem : Node
     private void OnServerTick()
     {
         Mode.Tick();
+        NoteSmokes();
         _gameState.SecondsLeft = Mode.SecondsLeft;
         EndIfOver();
     }
@@ -542,7 +534,7 @@ public partial class SessionSystem : Node
         else if (player.Team == 0) player.Team = Players.Count(p => p.Team == 1) <= Players.Count(p => p.Team == 2) ? 1 : 2;
         if (_bots.ContainsKey(id) && player.Input.Controls is not BotControls)
         {
-            var controls = new BotControls(peaceful: false, plansItems: true);
+            var controls = new BotControls(peaceful: false, plansGadgets: true);
             player.Input.Controls = controls;
             Netcode.AddBot((int)id, controls);
         }
@@ -552,7 +544,7 @@ public partial class SessionSystem : Node
         player.FallSeconds = 0;
         Mode.Joined(player);
         player.ResetForMatch(Mode.SpawnPosition(player));
-        FillPockets(player);
+        FillGadgets(player);
         player.Health = Mode.Card.Health;
     }
 
@@ -602,11 +594,29 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
     private void ClientRescue(string mate, bool byMe) => Profile.Rescue(mate, byMe);
 
-    private void FillPockets(Player player)
+    private void FillGadgets(Player player) =>
+        player.Gadgets = Mode.Equip(_choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : GadgetSlots.Default);
+
+    /// <summary>Por qué no se esperaba quien ha caído lo que le ha pasado.</summary>
+    private DeathCause CauseOf(Player victim, DamageInfo damage)
     {
-        Item[] two = ItemInfo.All.OrderBy(_ => _random.Next()).Take(2).ToArray();
-        Pockets items = _choices.TryGetValue(player.PeerId, out var choice) ? choice.Items : _bots.ContainsKey(player.PeerId) ? Pockets.Full(two[0], two[1]) : Pockets.Default;
-        player.Pockets = Mode.ItemRefills == 0 ? default : items.Refilled(Mode.ItemRefills);
+        if (damage.Cause != DeathCause.None || damage.Attacker is not { } killer || killer == victim || damage.Weapon is not { BlastRadius: 0 }) return damage.Cause;
+        return Netcode.Sight.Smokes.IsClear(Netcode.Tick, victim.Position, killer.Position) ? DeathCause.None : DeathCause.Smoke;
+    }
+
+    /// <summary>Servidor: apunta los humos que han tapado de verdad a alguien, para el resumen de la partida.</summary>
+    private void NoteSmokes()
+    {
+        if (Gadgets.Smokes.All(s => s.HasCut) || Netcode.Tick % 6 != 0) return;
+        List<Player> alive = Players.Where(p => p.IsAlive).ToList();
+        foreach (Player a in alive)
+            foreach (Player b in alive)
+                if (a != b && !a.IsMate(b) && a.Position.DistanceTo(b.Position) >= SmokeField.Near && Gaze.Clarity(a.Position, a.Rotation, b.Position, Mode.SightOf(a)) > 0
+                    && Netcode.Sight.Smokes.Between(Netcode.Tick, a.Position, b.Position) is { HasCut: false } smoke && Level.Visibility.LineOfSight(a.Position, b.Position))
+                {
+                    smoke.HasCut = true;
+                    if (FindPlayer(smoke.Owner) is { } owner) Log.SmokeCut(owner);
+                }
     }
 
     private void OnBulletHit(ProjectileSystem.HitEvent hit)
@@ -653,7 +663,8 @@ public partial class SessionSystem : Node
                 p.TakeDamage(new DamageInfo(Mathf.Min(damage, weapon.MaxPlayerDamage), attacker, at, weapon));
         foreach (Enemy e in Enemies.All.ToList())
             if (DamageTo(e.Position) is > 0 and var damage) e.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
-        Netcode.DamageBarricadesAround(at, weapon, attacker?.PeerId ?? 0);
+        foreach (Barrel b in Barrels.All)
+            if (Blast.Damage(weapon, at.DistanceTo(at.Clamp(b.Rect.Position, b.Rect.End))) is > 0 and var damage) Barrels.Damage(b, damage, Netcode.Tick, attacker?.PeerId ?? 0);
     }
 
     // --- Reacción a lo que ocurre (servidor y clientes) ---
@@ -703,15 +714,20 @@ public partial class SessionSystem : Node
         if (NetworkUtils.IsServer())
             player.Died += (victim, damage) =>
             {
+                DeathCause cause = CauseOf(victim, damage);
                 Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
                 Mode.PlayerDied(victim, damage);
                 Feats.Killed(victim, damage);
                 if (Mode.OneLife) Netcode.SendReplay(victim, damage);
+                // La causa, solo a quien cae: a los demás les diría cómo está puesto quien lo mató.
                 foreach (long id in _names.Keys)
-                    RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId);
+                    RpcId(id, nameof(ClientKill), damage.Attacker?.DisplayName ?? "", victim.DisplayName, damage.Weapon?.DisplayName ?? "", damage.Attacker?.PeerId ?? 0, victim.PeerId, (int)(id == victim.PeerId ? cause : DeathCause.None));
             };
 
         player.Controller.CanShoot = tick => Mode?.CanFire(player, tick) ?? true;
+        player.Controller.CanUse = (gadget, tick) => Mode?.CanUse(gadget, tick) ?? true;
+        player.Input.Tapped += slot => _hud.ShowMessage($"Mantén {KeyMap.Hint($"gadget_{slot}")} para apuntar y suelta para lanzar");
+        player.Input.TooSoon += () => _hud.ShowMessage("En la preparación todavía no se puede lanzar");
         _effects.Watch(player);
         player.Visuals.Stepped += () => { if (!Footsteps.AreQuiet(player.Velocity.Length())) Sound.PlayAt("step", player.Position); };
         int last = player.Health;
@@ -757,36 +773,21 @@ public partial class SessionSystem : Node
     /// <summary>Por los ojos de quién se ve: los de a quien se sigue y los de sus compañeros vivos.</summary>
     private IEnumerable<Player> Watching => Players.Where(p => p.IsAlive && p.Visible && Viewed?.IsMate(p) == true).Prepend(Viewed);
 
-    private bool SeenByMe(Vector2 at, float margin) => Viewed == null || Level == null || Level.Visibility.CanSee(Viewed.Position, at, 0, margin) && _fog.ClarityAt(at) > 0;
+    /// <summary>Por dónde mira cada uno en este frame.</summary>
+    private Eyes EyesOf(Player p) => p == Viewed ? new Eyes(_fog.Eyes, _fog.Facing, Mode.SightOf(p)) : new Eyes(p.Position, p.Rotation, Mode.SightOf(p));
+
+    private bool SeenByMe(Vector2 at, float margin) => Viewed == null || Level == null || Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(Viewed), at, margin) > 0;
 
     /// <summary>Con qué claridad se ve un punto, por uno mismo o por un compañero.</summary>
     /// <param name="margin">Lo que sobresale lo que hay en ese punto, o null para no contar las paredes.</param>
     private float ClarityAt(Vector2 at, float? margin)
     {
         if (Viewed == null || Level == null) return 1; // aún cargando
-        float best = 0;
-        foreach (Player w in Watching)
-        {
-            float clarity = w == Viewed ? _fog.ClarityAt(at) : Gaze.Clarity(w.Position, w.Rotation, at, Mode.SightOf(w));
-            if (clarity > best && (margin is not { } m || Level.Visibility.CanSee(w.Position, at, 0, m))) best = clarity;
-        }
-        return best;
+        return Watching.Max(w => Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(w), at, margin));
     }
 
-    private (Rect2 Rect, bool Fits)? _preview;
-    private (Rect2, int) _previewFor;
-
-    /// <summary>Silueta de la barricada que se va a colocar. </summary>
-    private (Rect2, bool)? PreviewBarricade()
-    {
-        if (LocalPlayer is not { IsAlive: true } me || !ItemInfo.IsSolid(me.Input.Holding)) return _preview = null;
-        // Comprobarlo lleva unos milisegundos: basta con hacerlo si cambia de sitio o de vez en cuando.
-        var now = (BarricadeRules.Place(me.Position, me.Rotation, me.Input.Holding), Netcode.Tick / 10);
-        if (_preview == null || now != _previewFor) _preview = Barricades.Plan(me, Players.Where(p => p.Visible), me.Input.Holding);
-        _previewFor = now;
-        me.Input.PlacementFits = _preview.Value.Fits;
-        return _preview;
-    }
+    private AimView? Aiming() => LocalPlayer is { Standing: true, Input.Holding: > 0 } me
+        ? new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, me.Rotation, me.Input.Distance), GadgetRules.MaxReach, Smoke.Radius, Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick)) : null;
 
     private Player _cameraOwner;
     private Camera2D _camera;

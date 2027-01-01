@@ -8,8 +8,10 @@ namespace ZombieBox.Netcode
 {
     /// <summary>Un disparo de la repetición. El tick cuenta desde el principio de esta.</summary>
     public readonly record struct ReplayShot(int Tick, bool ByKiller, Vector2 Position, float Angle, int Weapon);
-    /// <summary>Barricada o bidón que había. Los ticks, igual.</summary>
-    public readonly record struct ReplayBlock(Rect2 Rect, bool Barrel, int Built, int Gone);
+    /// <summary>Bidón que había, hasta qué tick.</summary>
+    public readonly record struct ReplayBarrel(Vector2 Position, int Gone);
+    /// <summary>Humo que había y cuándo se abrió, que pudo ser antes de que empiece.</summary>
+    public readonly record struct ReplaySmoke(Vector2 Position, int Popped);
 
     /// <summary>
     /// Los últimos segundos de quien ha caído y de quien lo eliminó, tal como los vio este: la víctima
@@ -23,7 +25,8 @@ namespace ZombieBox.Netcode
         /// <summary>Posición y giro cada Step ticks. Sin posición si aún no estaba en la partida.</summary>
         public readonly (Vector2 Position, float Rotation)?[] Killer = new (Vector2, float)?[Samples], Victim = new (Vector2, float)?[Samples];
         public readonly List<ReplayShot> Shots = new();
-        public readonly List<ReplayBlock> Blocks = new();
+        public readonly List<ReplayBarrel> Barrels = new();
+        public readonly List<ReplaySmoke> Smokes = new();
         /// <summary>Si lo mató una explosión, dónde y de qué radio.</summary>
         public Vector2 BlastAt;
         public float BlastRadius;
@@ -57,14 +60,17 @@ namespace ZombieBox.Netcode
                 WritePoint(w, s.Position);
                 w.Write(PackAngle(s.Angle));
             }
-            w.Write((byte)Math.Min(255, Blocks.Count));
-            foreach (ReplayBlock b in Blocks.Take(255))
+            w.Write((byte)Barrels.Count);
+            foreach (ReplayBarrel b in Barrels)
             {
-                WritePoint(w, b.Rect.Position);
-                WritePoint(w, b.Rect.Size);
-                w.Write(b.Barrel);
-                w.Write((byte)b.Built);
+                WritePoint(w, b.Position);
                 w.Write((byte)b.Gone);
+            }
+            w.Write((byte)Smokes.Count);
+            foreach (ReplaySmoke s in Smokes)
+            {
+                WritePoint(w, s.Position);
+                w.Write((short)s.Popped);
             }
             WritePoint(w, BlastAt);
             w.Write((short)BlastRadius);
@@ -81,7 +87,8 @@ namespace ZombieBox.Netcode
                 int tick = r.ReadByte(), weapon = r.ReadByte();
                 replay.Shots.Add(new ReplayShot(tick, (weapon & 128) != 0, ReadPoint(r), UnpackAngle(r.ReadUInt16()), weapon & 127));
             }
-            for (int n = r.ReadByte(); n > 0; n--) replay.Blocks.Add(new ReplayBlock(new Rect2(ReadPoint(r), ReadPoint(r)), r.ReadBoolean(), r.ReadByte(), r.ReadByte()));
+            for (int n = r.ReadByte(); n > 0; n--) replay.Barrels.Add(new ReplayBarrel(ReadPoint(r), r.ReadByte()));
+            for (int n = r.ReadByte(); n > 0; n--) replay.Smokes.Add(new ReplaySmoke(ReadPoint(r), r.ReadInt16()));
             (replay.BlastAt, replay.BlastRadius) = (ReadPoint(r), r.ReadInt16());
             return replay;
         }

@@ -5,7 +5,7 @@ using ZombieBox.Netcode;
 
 /// <summary>
 /// La repetición de cómo te han eliminado, en una ventana pequeña y sin niebla. La partida sigue
-/// viéndose detrás. Los últimos instantes van más despacio. Se quita con clic o Espacio.
+/// viéndose detrás. Los últimos instantes van más despacio. Se quita con un clic.
 /// </summary>
 public partial class ReplayView : CanvasLayer
 {
@@ -18,7 +18,7 @@ public partial class ReplayView : CanvasLayer
     private Texture2D _killer, _victim;
     private string _killerName;
     private float _tick, _held;
-    private Label _title, _hint;
+    private Label _title;
     private PanelContainer _panel;
     private Control _picture;
 
@@ -39,7 +39,7 @@ public partial class ReplayView : CanvasLayer
         _picture = new Control { CustomMinimumSize = WindowSize, ClipContents = true, MouseFilter = Control.MouseFilterEnum.Ignore };
         _picture.Draw += DrawPicture;
         column.AddChild(_picture);
-        _hint = Ui.Label(column, "", 16, Ui.Muted, HorizontalAlignment.Center);
+        Ui.Label(column, "Clic para quitarla", 16, Ui.Muted, HorizontalAlignment.Center);
     }
 
     public void Play(Replay replay, Level level, Player killer, Player victim)
@@ -48,7 +48,6 @@ public partial class ReplayView : CanvasLayer
         (_replay, _level, _weapons, _tick, _held) = (replay, level, killer.Weapons.Weapons, 0, 0);
         (_killer, _victim) = (CharacterSkins.Get(killer.Skin, "gun"), CharacterSkins.Get(victim.Skin, "gun"));
         _killerName = killer.DisplayName;
-        _hint.Text = $"Clic o {KeyMap.Label("shoot")} para quitarla";
         _title.Text = $"Así lo vio {_killerName}";
         Visible = true;
     }
@@ -67,7 +66,7 @@ public partial class ReplayView : CanvasLayer
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (Visible && _tick > 10 && (@event is InputEventMouseButton { Pressed: true } || @event.IsActionPressed("shoot"))) Stop();
+        if (Visible && _tick > 10 && @event is InputEventMouseButton { Pressed: true }) Stop();
     }
 
     private void DrawPicture()
@@ -82,11 +81,7 @@ public partial class ReplayView : CanvasLayer
         void Base() => _picture.DrawSetTransform(origin, 0, Vector2.One * scale);
         Base();
         foreach (Rect2 wall in _level.Visibility.Walls) _picture.DrawRect(wall, new Color("39404a"));
-        foreach (ReplayBlock b in _replay.Blocks.Where(b => _tick >= b.Built && _tick < b.Gone))
-        {
-            if (b.Barrel) _picture.DrawCircle(b.Rect.GetCenter(), b.Rect.Size.X / 2, new Color("c4392f"));
-            else _picture.DrawRect(b.Rect, new Color("7a5230"));
-        }
+        foreach (ReplayBarrel b in _replay.Barrels.Where(b => _tick < b.Gone)) _picture.DrawCircle(b.Position, Barrel.Size / 2, new Color("c4392f"));
 
         var killer = Replay.At(_replay.Killer, _tick);
         var victim = Replay.At(_replay.Victim, _tick);
@@ -94,6 +89,13 @@ public partial class ReplayView : CanvasLayer
         Body(_victim, victim, Ui.Good);
         Body(_killer, killer, Ui.Danger);
         Base();
+        // Encima de los dos, pero que se adivinen: aquí se enseña lo que no dejaba ver.
+        foreach (ReplaySmoke s in _replay.Smokes)
+            if (Smoke.RadiusAfter(_tick - s.Popped) is > 0 and var radius)
+            {
+                _picture.DrawCircle(s.Position, radius, new Color(0.8f, 0.83f, 0.87f, 0.6f));
+                _picture.DrawArc(s.Position, radius, 0, Mathf.Tau, 48, new Color(1, 1, 1, 0.9f), 4);
+            }
         if (_tick >= Replay.Ticks)
         {
             if (_replay.BlastRadius > 0) _picture.DrawArc(_replay.BlastAt, _replay.BlastRadius, 0, Mathf.Tau, 48, Ui.Accent, 5);

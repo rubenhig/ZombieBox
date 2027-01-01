@@ -12,8 +12,10 @@ public class LastStandingMode : GameMode
     private const int TicksPerSecond = 60, RoundOverTicks = 4 * TicksPerSecond;
     private const int BoxDamageInterval = 30, BoxDamage = 8;
     private const int WarningSeconds = 15;
-    // Partes de lo que dura una ronda (100 s): 8 s de preparación y 40 antes de cerrarse.
-    private const float PrepShare = 0.08f, WaitShare = 0.4f;
+    /// <summary>Lo que dura la preparación. Siempre lo mismo, sea cual sea la carta.</summary>
+    private const int PrepTicks = 5 * TicksPerSecond;
+    /// <summary>Parte de la ronda (100 s) que pasa antes de que la caja empiece a cerrarse.</summary>
+    private const float WaitShare = 0.4f;
 
     private int _nextRoundAt, _round;
     private readonly System.Random _random = new();
@@ -21,14 +23,15 @@ public class LastStandingMode : GameMode
     private GameStateManager State => Session.GameState;
     private int RoundTicks => State.RoundSeconds * TicksPerSecond;
     /// <summary>Ticks desde que se puede disparar. Negativo durante la preparación.</summary>
-    private int FightTick(int tick) => tick - State.RoundStart - Mathf.RoundToInt(RoundTicks * PrepShare);
+    private int FightTick(int tick) => tick - State.RoundStart - PrepTicks;
 
     public override string Summary => $"Una vida, la caja se encoge: gana quien quede en pie en {Session.ScoreLimit} rondas";
     public override bool CanHit(int shooter, Player victim) => true;
     public override bool CanShoot(int tick) => FightTick(tick) >= 0;
     public override bool AllowsDamage => !State.RoundOver && CanShoot(Session.Netcode.Tick);
     public override RoundCard Card => RoundCard.All[Mathf.Clamp(State.Card, 0, RoundCard.All.Length - 1)];
-    public override int ItemRefills => Card.ItemRefills;
+    public override Gadget[] Gadgets { get; } = { Gadget.Smoke };
+    public override int GadgetUses => Card.GadgetUses;
     public override Loadout? FixedLoadout => Card.Loadout;
     public override bool JoinsAlive => false;
     public override bool OneLife => true;
@@ -120,7 +123,7 @@ public class LastStandingMode : GameMode
 
         if (tick % BoxDamageInterval == 0 && SafeArea(tick) is { } area)
             foreach (Player player in Session.Players.Where(p => p.IsAlive && !area.HasPoint(p.Position)).ToList())
-                player.TakeDamage(new DamageInfo(BoxDamage, null, player.Position));
+                player.TakeDamage(new DamageInfo(BoxDamage, null, player.Position, Cause: DeathCause.Box));
 
         if (Session.AlivePlayers > 1) return;
         Player winner = Session.Players.FirstOrDefault(p => p.IsAlive);

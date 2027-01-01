@@ -36,6 +36,7 @@ public partial class Menu : Control
         // Las pruebas entran a mano; y con --backend no se debe tocar la cuenta de quien juega.
         if (!Online.LoggedIn && LaunchOptions.Probe == null) _ = Resume();
         else Refresh();
+        if (PlayerSettings.KeysChanged && LaunchOptions.Probe == null) _root.AddChild(new KeysNotice());
     }
 
     public override void _ExitTree()

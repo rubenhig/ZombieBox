@@ -34,7 +34,7 @@ namespace ZombieBox.Test
         {
             KeyMap moved = KeyMap.Default.Moved(6);
             AssertThat(Moving(moved)).IsEqual("I J K L");
-            AssertThat(Keys(moved, "switch_weapon", "interact", "reload", "item_1", "item_2")).IsEqual("U O P Key7 Key8");
+            AssertThat(Keys(moved, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2")).IsEqual("U O P Semicolon Key7 Key8");
             AssertThat(Same(moved.Moved(-6), KeyMap.Default)).IsTrue();
         }
 
@@ -45,8 +45,8 @@ namespace ZombieBox.Test
             {
                 Keyboard.IsEuropean = european;
                 AssertThat(Same(KeyMap.Default.Moved(-1), KeyMap.Default)).IsTrue();
-                // Manda la D en un teclado americano, y la R en uno europeo.
-                AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(8);
+                // Manda la F, que es la más a la derecha de su fila.
+                AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(european ? 8 : 7);
                 AssertThat(KeyMap.LeftHanded.Moved(99).Offset).IsEqual(european ? 3 : 2);
                 AssertThat(KeyMap.LeftHanded.Moved(-99).Offset).IsEqual(-5);
             }
@@ -57,9 +57,10 @@ namespace ZombieBox.Test
         {
             KeyMap map = KeyMap.LeftHanded;
             AssertThat(Moving(map)).IsEqual("I J K L");
-            AssertThat(Keys(map, "switch_weapon", "interact", "reload", "item_1", "item_2")).IsEqual("O U Y Key9 Key8");
-            AssertThat(Keys(map, "walk", "scoreboard", "shoot")).IsEqual("Semicolon Backspace Space");
-            AssertThat(map.ActionOf(Key.H)).IsNull();
+            AssertThat(Keys(map, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2")).IsEqual("O U Y H Key9 Key8");
+            AssertThat(Keys(map, "walk", "scoreboard")).IsEqual("Semicolon Backspace");
+            AssertThat(map.ActionOf(Key.G)).IsNull();
+            AssertThat(map.ActionOf(Key.Space) ?? KeyMap.Default.ActionOf(Key.Space)).IsNull(); // ya no dispara: queda libre
         }
 
         [TestCase]
@@ -68,8 +69,8 @@ namespace ZombieBox.Test
             AssertThat(Keys(KeyMap.Default.Moved(3), "walk", "scoreboard")).IsEqual("Shift Tab");
             AssertThat(Keys(KeyMap.Default.Moved(4), "walk", "scoreboard")).IsEqual("Semicolon Backspace");
             // Con el bloque encima de la Ñ, la siguiente libre.
-            AssertThat(Keys(KeyMap.Default.Moved(7), "walk")).IsEqual("Apostrophe");
-            AssertThat(Keys(KeyMap.Default.Moved(8), "walk")).IsEqual("Slash");
+            AssertThat(Keys(KeyMap.Default.Moved(6), "walk")).IsEqual("Apostrophe");
+            AssertThat(Keys(KeyMap.Default.Moved(7), "walk")).IsEqual("Slash");
             // Si la ha elegido el jugador, ni se busca otra ni se pierde.
             AssertThat(KeyMap.Default.With("walk", Key.Ctrl, out _).Moved(6)["walk"]).IsEqual(Key.Ctrl);
         }
@@ -88,9 +89,9 @@ namespace ZombieBox.Test
         [TestCase]
         public void AChangedKeyKeepsItsPlaceInTheShape()
         {
-            KeyMap map = KeyMap.Default.With("reload", Key.C, out _).With("item_1", Key.Up, out _).Moved(2);
-            AssertThat(Keys(map, "reload", "item_1")).IsEqual("B Up"); // la que no está en las letras no se mueve
-            AssertThat(Same(map.Moved(-2), KeyMap.Default.With("reload", Key.C, out _).With("item_1", Key.Up, out _))).IsTrue();
+            KeyMap map = KeyMap.Default.With("reload", Key.C, out _).With("gadget_1", Key.Up, out _).Moved(2);
+            AssertThat(Keys(map, "reload", "gadget_1")).IsEqual("B Up"); // la que no está en las letras no se mueve
+            AssertThat(Same(map.Moved(-2), KeyMap.Default.With("reload", Key.C, out _).With("gadget_1", Key.Up, out _))).IsTrue();
         }
 
         [TestCase]
@@ -126,7 +127,7 @@ namespace ZombieBox.Test
         {
             static bool Is(Key key, string action) => InputMap.EventIsAction(new InputEventKey { PhysicalKeycode = key, Pressed = true }, action);
             KeyMap.LeftHanded.Apply();
-            bool moved = Is(Key.I, "move_up") && !Is(Key.W, "move_up") && Is(Key.Y, "reload") && Is(Key.Space, "shoot");
+            bool moved = Is(Key.I, "move_up") && !Is(Key.W, "move_up") && Is(Key.Y, "reload") && !Is(Key.Space, KeyMap.Shoot);
             KeyMap.Default.Apply();
             AssertThat(moved && Is(Key.W, "move_up") && !Is(Key.I, "move_up")).IsTrue();
         }

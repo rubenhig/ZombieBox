@@ -56,12 +56,12 @@ namespace ZombieBox.Test
         public void AClosedRoomHasNoPathUntilItOpens()
         {
             var (map, bounds) = TwoRooms();
-            map.Extra = new[] { new Rect2(4 * TextLevel.Cell, 7 * TextLevel.Cell, TextLevel.Cell, TextLevel.Cell) };
+            map.Doors = new[] { new Rect2(4 * TextLevel.Cell, 7 * TextLevel.Cell, TextLevel.Cell, TextLevel.Cell) };
             var field = new FlowField(map, bounds);
             field.Update(new[] { At(7, 1) });
             AssertThat(float.IsFinite(field.Distance(At(1, 1)))).IsFalse();
             AssertThat(field.Direction(At(1, 1))).IsEqual(Vector2.Zero);
-            map.Extra = Array.Empty<Rect2>();
+            map.Doors = Array.Empty<Rect2>();
             field.Update(new[] { At(7, 1) });
             AssertThat(float.IsFinite(field.Distance(At(1, 1)))).IsTrue();
         }
