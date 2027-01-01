@@ -30,6 +30,7 @@ public class MarkProbe
     private readonly List<int> _plain = new();
     private readonly List<Mark> _toJudge = new();
     private Vector2? _throughCamera;
+    private bool _wasBlind;
 
     public MarkProbe(SessionSystem session)
     {
@@ -68,12 +69,16 @@ public class MarkProbe
         foreach (Mark m in _toJudge.Where(m => _session.Netcode.ViewTick > m.Born).ToList())
         {
             _toJudge.Remove(m);
-            if (_session.Netcode.BlindAt(m.Born, out Vector2 eyes) && eyes.DistanceTo(m.Position) > BlindField.Near + 40) Betrayed++;
+            // En el tick en que estalla aún podía marcar.
+            if (_session.Netcode.BlindAt(m.Born - 1, out _) && _session.Netcode.BlindAt(m.Born, out Vector2 eyes) && eyes.DistanceTo(m.Position) > BlindField.Near + 40) Betrayed++;
         }
         Sight sight = _session.Netcode.Sight;
         bool blind = me.IsAlive && sight.Blind.IsBlind(me.PeerId, tick);
         if (!blind) foreach (Player p in _session.Players) if (p.Visible && p.IsAlive && !p.IsMate(me) && p.Visuals.Clarity > 0.5f) _lastSeen[p.PeerId] = p.Position;
-        if (tick < _next) return;
+        // Nada más quedarse a oscuras, que es cuando mejor sabe dónde están.
+        bool justBlind = blind && !_wasBlind;
+        _wasBlind = blind;
+        if (tick < _next && !justBlind) return;
         _next = tick + 20;
         _throughCamera = null;
         if (blind)
