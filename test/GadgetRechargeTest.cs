@@ -73,6 +73,24 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void NoOrderOfChoicesGivesOneBack()
+        {
+            // Lo que elige cada uno llega cuando quiere y cuantas veces quiera, también la primera vez, después de lanzar.
+            Gadget[] all = { Gadget.Smoke, Flash, Camera };
+            GadgetSlots[] choices = (from a in all from b in all where a != b select GadgetSlots.Full(a, b)).ToArray();
+            static int[] Waits(GadgetSlots s) => new[] { s.FirstBack, s.SecondBack }.OrderBy(b => b).ToArray();
+            foreach (GadgetSlots start in choices)
+                foreach (GadgetSlots spent in new[] { start.Spend(1, 500), start.Spend(2, 500), start.Spend(1, 500).Spend(2, 600), start.Spend(1, GadgetSlots.NextTurn) })
+                    foreach (GadgetSlots first in choices)
+                        foreach (GadgetSlots second in choices)
+                        {
+                            GadgetSlots after = spent.Change(first).Change(second);
+                            AssertThat(Waits(after).SequenceEqual(Waits(spent)) && after.FirstLeft + after.SecondLeft == spent.FirstLeft + spent.SecondLeft).IsTrue();
+                            AssertThat((after.FirstBack == 0) == (after.FirstLeft == 1) && (after.SecondBack == 0) == (after.SecondLeft == 1)).IsTrue();
+                        }
+        }
+
+        [TestCase]
         public void LeavingAndComingBackDoesNotSkipIt()
         {
             var pockets = new GadgetPockets();

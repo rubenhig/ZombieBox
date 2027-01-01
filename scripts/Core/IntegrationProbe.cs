@@ -957,6 +957,17 @@ public partial class IntegrationProbe : Node
     private async Task ObjectiveClient()
     {
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Me.Team != 0);
+        if (LaunchOptions.LateChoices)
+        {
+            await Until("he lanzado sin haber dicho qué llevo", () => Me.Gadgets.Back(1) != 0, 30);
+            int back = Me.Gadgets.Back(1);
+            foreach (int _ in new[] { 1, 2 })
+            {
+                Session.SendChoices();
+                await Seconds(1);
+                Check("decirlo tarde no me lo devuelve", Me.Gadgets.Left(1) == 0 && Me.Gadgets.Back(1) == back);
+            }
+        }
         bool visible = DisplayServer.GetName() != "headless";
         for (int i = 1; visible && i <= 3; i++)
         {

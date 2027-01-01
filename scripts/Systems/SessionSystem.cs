@@ -236,7 +236,7 @@ public partial class SessionSystem : Node
         {
             _greeted = true;
             RpcId(1, nameof(ServerSetName), MyName);
-            SendChoices();
+            if (!LaunchOptions.LateChoices) SendChoices();
             Tuning.AskForValues();
         }
         GD.Print($"SessionSystem: Setup {Setup}");

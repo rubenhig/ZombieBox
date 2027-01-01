@@ -18,7 +18,9 @@ for mode in capture-flag domination kill-confirmed; do
 done
 sleep 2; i=0
 for mode in capture-flag domination kill-confirmed; do
-  "$GODOT" "${screen[@]}" --path . -- --probe obj-client --connect 127.0.0.1 --bot --match-seconds "${length[$i]}" --port "$((port + i))" ${shots:+--playtest-dir "$shots"} "${net[@]}" >"$logs/$mode-client" 2>&1 & pids+=($!)
+  # En una, el cliente dice tarde qué lleva, para probar que no recupera lo gastado.
+  late=(); [ "$mode" != kill-confirmed ] || late=(--late-choices)
+  "$GODOT" "${screen[@]}" --path . -- --probe obj-client "${late[@]}" --connect 127.0.0.1 --bot --match-seconds "${length[$i]}" --port "$((port + i))" ${shots:+--playtest-dir "$shots"} "${net[@]}" >"$logs/$mode-client" 2>&1 & pids+=($!)
   i=$((i + 1))
 done
 failed=0
