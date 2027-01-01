@@ -84,7 +84,7 @@ void fragment() {
 	if (open > 0.5 && cloud_count > 0) {
 		vec2 smoke = smoked(at + facing.xz * 2.0);
 		ALBEDO *= 1.0 - smoke.x;
-		EMISSION = mix(EMISSION, smoke_tone(at, up, smoke.y), smoke.x);
+		EMISSION = mix(EMISSION, smoke_tone(at, up, min(smoke.y, unlit)), smoke.x);
 	}
 	ROUGHNESS = rough;
 }
