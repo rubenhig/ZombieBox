@@ -39,6 +39,7 @@ public class Film
         if (measuring) Engine.MaxFps = 0;
         var took = new List<double>();
         var hitches = new List<string>();
+        double worked = MainThreadSeconds();
         long garbage = GC.GetTotalAllocatedBytes();
         int collected = GC.CollectionCount(0);
         int enemies = 0, seen = 0;
@@ -46,6 +47,7 @@ public class Film
         while (Now() - start < LaunchOptions.Seconds)
         {
             PointAhead();
+            MoveCrowd((float)(Now() - last));
             await Frame();
             double at = Now() - start;
             took.Add(Now() - last);
@@ -79,12 +81,28 @@ public class Film
         await Task.WhenAll(_saving);
         encoder?.StandardInput.Close();
         encoder?.WaitForExit();
+        if (measuring) GD.Print($"FILM procesador: {(MainThreadSeconds() - worked) * 1000 / frames:0.0} ms del hilo principal por frame");
         if (measuring) GD.Print($"FILM basura: {(GC.GetTotalAllocatedBytes() - garbage) / frames / 1000} kB por frame, {GC.CollectionCount(0) - collected} recogidas");
         if (measuring) GD.Print("FILM tirones de más de 30 ms: " + string.Join(", ", hitches));
         took.Sort();
         GD.Print($"FILM {frames / LaunchOptions.Seconds:0} fps{(measuring ? " sin límite" : "")}, el 1 % peor a {1 / took[(int)(took.Count * 0.99)]:0}, hasta {enemies} enemigos y {seen} personajes a la vista, " +
             $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} dibujos, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} triángulos");
     }
+
+    /// <summary>Con --crowd 40, zombis de mentira alrededor de quien mira, para medir lo que cuesta dibujarlos.</summary>
+    private void MoveCrowd(float delta)
+    {
+        if (LaunchOptions.Crowd == 0 || View3D.Current is not { } view) return;
+        while (_crowd.Count < LaunchOptions.Crowd) _crowd.Add(view.Actors.Make(CharacterModels.Monsters[_crowd.Count % CharacterModels.Monsters.Count], true));
+        for (int i = 0; i < _crowd.Count; i++)
+        {
+            float turn = i * 2.4f + (float)Now() * 0.3f;
+            Vector2 way = Vector2.FromAngle(turn);
+            _crowd[i].Pose(view.Frame.GetCenter() + way * (120 + i * 9), turn + Mathf.Pi / 2, way.Orthogonal() * (i % 3 * 80), false, delta);
+            _crowd[i].Shade(1, true, delta);
+        }
+    }
+    private readonly List<Character3D> _crowd = new();
 
     /// <summary>La mirilla, donde apunta el bot.</summary>
     private void PointAhead()
@@ -105,6 +123,13 @@ public class Film
         }
         GD.Print($"FILM puntería: como mucho {worst:0.000} px entre la mirilla y el punto al que se dispara");
         if (worst > 0.5f) throw new Exception("la mirilla no está donde se dispara");
+    }
+
+    /// <summary>Lo que ha trabajado el hilo del juego. A diferencia de los fps, casi no depende de lo ocupado que esté el ordenador. Solo en Linux.</summary>
+    private static double MainThreadSeconds()
+    {
+        string path = $"/proc/self/task/{System.Environment.ProcessId}/schedstat";
+        return File.Exists(path) ? double.Parse(File.ReadAllText(path).Split(' ')[0]) / 1e9 : 0;
     }
 
     private static double Now() => Time.GetTicksUsec() / 1e6;

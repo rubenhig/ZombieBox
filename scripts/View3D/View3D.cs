@@ -160,7 +160,7 @@ public partial class View3D : Node3D
         AddChild(_gaze = new OmniLight3D
         {
             LightColor = new Color("fff6ea"), OmniRange = GazeReach / Space3D.PixelsPerUnit, OmniAttenuation = 0.6f, LightEnergy = 0.36f, ShadowEnabled = true, ShadowOpacity = 0.75f, ShadowBlur = 1.6f, LightSize = 0.3f,
-            OmniShadowMode = OmniLight3D.ShadowMode.Cube, Visible = false,
+            OmniShadowMode = OmniLight3D.ShadowMode.Cube, ShadowCasterMask = ~Character3D.Crowd, Visible = false,
         });
         AddChild(_key = new DirectionalLight3D
         {

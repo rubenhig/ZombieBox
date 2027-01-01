@@ -10,6 +10,9 @@ public partial class Character3D : Node3D
     private const float EnemyStep = 1 / 31f;
     private static readonly Color Hurt = new(1f, 0.28f, 0.16f);
 
+    /// <summary>Capa de dibujo de los enemigos: la luz de la mirada no saca sombra de ellos, que costaría otro tanto.</summary>
+    public const uint Crowd = 1u << 1;
+
     public CharacterModel Model { get; }
     /// <summary>Tamaño respecto al del modelo.</summary>
     public float Size { get; set; } = 1;
@@ -65,7 +68,14 @@ public partial class Character3D : Node3D
     private void Dress(MeshInstance3D mesh)
     {
         _meshes.Add(mesh);
-        if (_enemy) mesh.LodBias = 0.35f; // son muchos y se ven pequeños
+        mesh.LodBias = _enemy ? 0.12f : 0.5f; // se ven pequeños, y los enemigos son muchos
+        if (_enemy) mesh.Layers = Crowd;
+        if (CharacterMeshes.Glows(mesh))
+        {
+            // Los ojos no dan sombra: la da la cabeza.
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            _meshes.Remove(mesh);
+        }
         for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
         {
             var source = mesh.Mesh.SurfaceGetMaterial(i) as BaseMaterial3D;

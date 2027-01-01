@@ -32,7 +32,7 @@ Para el MVP. El estilo definitivo se decide en M9. Para ver el resultado: `tools
 
 ## Vista 3D
 
-Las versiones exportadas empiezan en 3D; desde el código, con `--view3d`: `PLAY_ARGS="--view3d" tools/play.sh 0 7`. F3 pasa de 3D a 2D sin dejar de jugar. Imágenes y vídeo con bots: `tools/view3d.sh carpeta`.
+Es como se ve el juego en todos los modos. F3 pasa a la de antes, en 2D, y vuelve sin dejar de jugar; `--view2d` empieza en ella. Imágenes y vídeo con bots: `tools/view3d.sh carpeta`.
 
 - **Solo dibujo** (`scripts/View3D/`): lee el estado 2D. Reglas, física, red y servidor no cambian. En un servidor no se crea.
 - **La vista es luz**: lo que se ve está iluminado, como si la mirada fuera la lámpara. Lo que no, es el mismo sitio más apagado y algo más frío, nunca negro. La luz cae con la distancia, pero a los personajes no los apaga: un rival visible al fondo se ve bien.
@@ -45,4 +45,5 @@ Las versiones exportadas empiezan en 3D; desde el código, con `--view3d`: `PLAY
 - **Calidad** (`Quality.cs`): cuatro niveles, de alta a mínima. El 3D se dibuja como mucho a 1080 líneas aunque la pantalla tenga más; el texto va aparte y sale nítido. Si muchos frames llegan tarde, baja sola; si bajar del todo no ayuda, la devuelve. En Ajustes se puede dejar fija.
 - **F4** enseña los fps, el frame más lento del último segundo, lo que tarda la gráfica, el ping y la calidad en uso.
 - **Nada de basura en cada frame**: el recolector de C# para el juego unos 20 ms. Hay que guardar los `StringName` y `NodePath`, y no llamar a `Session.Players`, `Viewed` o `Enemies.All` por cada personaje. `PICTURES=0 tools/view3d.sh carpeta` dice cuánta se crea y los tirones.
+- **Muchos zombis**: los modelos van sin huesos de control ni pistas quietas (`slim_glb.py --lean`: de 123 pistas a 23 por animación), con menos triángulos de lejos y sin sombra de la mirada. `CLIENT_ARGS="--crowd 40"` en `tools/view3d.sh` pone zombis de mentira para medirlo.
 - **Primera vez** (`Warmup.cs`): al cargar un mapa se dibuja de todo bajo el suelo, para que la gráfica no compile a mitad de un tiroteo.
