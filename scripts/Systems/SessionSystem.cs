@@ -94,6 +94,7 @@ public partial class SessionSystem : Node
         _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
+        SetUpCameras();
         Netcode.GadgetUsed += player => Log.GadgetUsed(player);
         // Se guardan: si se cargan en cada uso, el recolector puede liberarlos a la vez y el servidor se cae.
         WeaponData barrelBlast = Blast.Barrel, spit = GD.Load<WeaponData>("res://resources/weapons/spit.tres");
@@ -126,7 +127,7 @@ public partial class SessionSystem : Node
         };
         _projectiles.Clarity = at => ClarityAt(at, 0);
         _effects.Clarity = at => ClarityAt(at, null);
-        _effects.InSight = at => Viewed == null || Level == null || Watching.Any(w => Netcode.Sight.IsOpen(Netcode.ViewTick, w.Position, at, 4));
+        _effects.InSight = at => Viewed == null || Level == null || Cameras.Sees(Viewed, Netcode.ViewTick, at, 4) || Watching.Any(w => Netcode.Sight.IsOpen(Netcode.ViewTick, w.Position, at, 4));
         Netcode.BlindHit += () =>
         {
             _hud.ShowHit();
@@ -223,6 +224,7 @@ public partial class SessionSystem : Node
         Netcode.MatesBlock = _projectiles.MatesBlock = Mode.MatesBlock;
         Netcode.Loaded = true;
         Gadgets.Clear();
+        Netcode.ClearCameras();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
         // Si ha llegado el modo, el servidor ya tiene la partida cargada y puede atendernos.
@@ -439,6 +441,7 @@ public partial class SessionSystem : Node
         _projectiles.Clear();
         Barrels.Restore();
         Gadgets.Clear();
+        Netcode.ClearCameras();
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
         Mode.Prepare();
@@ -460,6 +463,7 @@ public partial class SessionSystem : Node
         _projectiles.Clear();
         Barrels.Restore();
         Gadgets.Clear();
+        Netcode.ClearCameras();
         FillWithBots();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         List<Player> players = Players.ToList();
@@ -605,6 +609,7 @@ public partial class SessionSystem : Node
     private DeathCause CauseOf(Player victim, DamageInfo damage)
     {
         if (damage.Cause != DeathCause.None || damage.Attacker is not { } killer || killer == victim || damage.Weapon is not { BlastRadius: 0 }) return damage.Cause;
+        if (Netcode.WasSpied(killer, victim)) return DeathCause.Camera;
         return Netcode.Sight.Smokes.IsClear(Netcode.Tick, victim.Position, killer.Position) ? DeathCause.None : DeathCause.Smoke;
     }
 
@@ -754,7 +759,7 @@ public partial class SessionSystem : Node
             bool mate = Viewed?.IsMate(p) == true;
             p.Visuals.Clarity = p == Viewed || mate ? 1 : ClarityAt(p.Position, ProjectileSystem.PlayerRadius);
             // A los compañeros, y a lo que solo ven ellos, no los tapa la niebla.
-            p.ZIndex = mate || p.Team != 0 && p != Viewed && !SeenByMe(p.Position, ProjectileSystem.PlayerRadius) ? FogOverlay.Layer + 1 : 0;
+            p.ZIndex = mate || (p.Team != 0 || Cameras.Field.All.Count > 0) && p != Viewed && !SeenByMe(p.Position, ProjectileSystem.PlayerRadius) ? FogOverlay.Layer + 1 : 0;
         }
 
         foreach (Enemy e in Enemies.All)
@@ -787,11 +792,12 @@ public partial class SessionSystem : Node
     private float ClarityAt(Vector2 at, float? margin)
     {
         if (Viewed == null || Level == null) return 1; // aún cargando
+        if (Cameras.Sees(Viewed, Netcode.ViewTick, at, margin)) return 1;
         return Watching.Max(w => Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(w), at, margin));
     }
 
     private AimView? Aiming() => LocalPlayer is { Standing: true, Input.Holding: > 0 } me
-        ? new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, me.Rotation, me.Input.Distance), GadgetRules.MaxReach, Smoke.Radius, Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick)) : null;
+        ? new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, me.Rotation, me.Input.Distance), GadgetRules.MaxReach, GadgetInfo.Radius(me.Gadgets[me.Input.Holding]), Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick)) : null;
 
     private Player _cameraOwner;
     private Camera2D _camera;

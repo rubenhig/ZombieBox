@@ -10,8 +10,9 @@ public partial class GadgetIcon : Control
 
     public override void _Draw()
     {
-        if (_gadget != Gadget.Smoke) return;
         float s = Size.X / 64;
+        if (_gadget == Gadget.Camera) DrawCamera(s);
+        if (_gadget != Gadget.Smoke) return;
         void Puff(float x, float y, float radius, Color color) => DrawCircle(new Vector2(x, y) * s, radius * s, color);
         Color dark = new("7d8998"), light = new("d5dbe2");
         foreach (var (x, y, radius) in new[] { (20f, 28f, 13f), (35f, 20f, 15f), (47f, 31f, 12f), (33f, 34f, 14f) }) Puff(x, y + 2, radius, dark);
@@ -20,6 +21,17 @@ public partial class GadgetIcon : Control
         DrawRect(new Rect2(new Vector2(24, 42) * s, new Vector2(18, 16) * s), new Color("1d242e"));
         DrawRect(new Rect2(new Vector2(26, 44) * s, new Vector2(14, 12) * s), new Color("5d6b7c"));
         DrawRect(new Rect2(new Vector2(26, 48) * s, new Vector2(14, 4) * s), Ui.Accent);
+    }
+
+    /// <summary>Un trípode con su objetivo.</summary>
+    private void DrawCamera(float s)
+    {
+        Color dark = new("1d242e");
+        foreach (float x in new[] { 16f, 32f, 48f }) DrawLine(new Vector2(32, 38) * s, new Vector2(x, 60) * s, new Color("7d8998"), 4 * s);
+        DrawCircle(new Vector2(32, 26) * s, 20 * s, new Color("5d6b7c"));
+        DrawCircle(new Vector2(32, 26) * s, 14 * s, dark);
+        DrawCircle(new Vector2(32, 26) * s, 8 * s, Ui.Accent);
+        DrawCircle(new Vector2(28, 22) * s, 3 * s, Colors.White);
     }
 }
 

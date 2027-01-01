@@ -90,6 +90,8 @@ public abstract class GameMode
     public GadgetSlots Equip(GadgetSlots chosen) => chosen.Fit(LaunchOptions.Gadgets == null ? Gadgets : GadgetInfo.All, LaunchOptions.Gadgets ?? GadgetUses);
     /// <summary>Si ya se puede usar un aparato. También en la preparación, los que sirvan para prepararse.</summary>
     public virtual bool CanUse(Gadget gadget, int tick) => CanShoot(tick);
+    /// <summary>Servidor: si la cámara de alguien sigue encendida. Por defecto, también mientras espera a volver.</summary>
+    public virtual bool KeepsCamera(Player owner) => true;
     /// <summary>Con qué se empieza si aquí no vale lo que cada uno haya elegido.</summary>
     public virtual Loadout? FixedLoadout => null;
     /// <summary>Si quien cae espera a la siguiente ronda. Entonces se le enseña cómo ha sido.</summary>

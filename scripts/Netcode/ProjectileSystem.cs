@@ -59,6 +59,9 @@ namespace ZombieBox.Netcode
         /// <summary>Una bala que se descubre más tarde que esto salió de alguien que no se veía.</summary>
         private const int FreshShotTicks = 8;
 
+        /// <summary>Servidor: el trozo que acaba de recorrer una bala, y de quién es. Para lo que se rompe sin pararla.</summary>
+        public event Action<int, Vector2, Vector2> Flew;
+
         /// <summary>Lo fija el modo de juego: si una bala de alguien puede dar a otro.</summary>
         public Func<int, Player, bool> CanHit { get; set; } = (_, _) => true;
 
@@ -132,6 +135,7 @@ namespace ZombieBox.Netcode
         {
             Advance(null, bullet =>
             {
+                Flew?.Invoke(bullet.Shooter, bullet.From, bullet.Position);
                 Node2D best = null;
                 Vector2 seenAt = default;
                 float bestDistance = float.MaxValue;

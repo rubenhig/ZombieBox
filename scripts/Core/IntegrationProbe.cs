@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -377,13 +378,15 @@ public partial class IntegrationProbe : Node
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
         round = Session.GameState;
         bool quiet = true;
+        CountCameras();
         await Until("acaba la preparación", () =>
         {
             if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
-            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
+            quiet &= Session.Gadgets.Thrown == 0 && Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
             return false;
         });
-        Check("nadie ha disparado ni recibido daño antes", quiet);
+        Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
+        Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || Session.Cameras.Thrown > 0);
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
         int played = 0;
@@ -398,10 +401,26 @@ public partial class IntegrationProbe : Node
         }
         GD.Print($"PROBE ls-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
+        GD.Print($"PROBE ls-server: cámaras {Session.Cameras.Thrown}, rotas {_broken}, bajas que explican {_spied}");
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    private int _broken, _spied;
+    /// <summary>Servidor: cuántas cámaras se rompen y cuántas bajas han ayudado a hacer.</summary>
+    private void CountCameras()
+    {
+        Session.Cameras.Broke += _ => _broken++;
+        foreach (Player p in Session.Players) p.Died += (victim, damage) => { if (damage.Attacker is { } killer && Session.Netcode.WasSpied(killer, victim)) _spied++; };
+    }
+
+    /// <summary>Lo que han visto las cámaras en este cliente, y que no se sepa más de las rivales.</summary>
+    private void CheckCameras()
+    {
+        GD.Print($"PROBE {LaunchOptions.Probe}: cámaras rivales comprobadas {Session.Netcode.CamerasJudged}, avisos {Session.Sound.Played.GetValueOrDefault("camera_alert")}, pitidos {Session.Sound.Played.GetValueOrDefault("camera_beep")}");
+        Check("no sé de quién son las cámaras rivales", Session.Cameras.Field.All.All(c => c.Owner == 0 || c.Owner == Session.Viewed.PeerId || Session.Players.Any(p => p.PeerId == c.Owner && Session.Viewed.IsMate(p))));
     }
 
     private async Task RoundsClient(bool late = false, bool leaves = false)
@@ -430,6 +449,7 @@ public partial class IntegrationProbe : Node
         Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
         Check("no sé qué les queda a mis rivales", Session.Players.All(p => p == Me || p.Gadgets == default));
+        CheckCameras();
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Wins}/{p.Kills}")));
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado

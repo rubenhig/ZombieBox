@@ -43,7 +43,7 @@ namespace ZombieBox.Test
             AssertThat(GadgetSlots.Full(Gadget.Smoke, a).Fit(others, 1)).IsEqual(GadgetSlots.Full(b, a)); // sin repetir
             AssertThat(GadgetSlots.Full(Gadget.Smoke, Gadget.None).Fit(smoke, 0).Left(1)).IsEqual(0);
             AssertThat(new DeathmatchMode().Gadgets.Length + new ZombiesMode().Gadgets.Length).IsEqual(0);
-            AssertThat(new LastStandingMode().Gadgets).IsEqual(smoke);
+            AssertThat(new LastStandingMode().Gadgets).IsEqual(new[] { Gadget.Smoke, Gadget.Camera });
         }
 
         [TestCase]

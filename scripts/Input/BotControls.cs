@@ -29,7 +29,9 @@ public class BotControls : IControlSource
     public bool SwitchWeapon { get; set; }
 
     /// <param name="plansGadgets">Usa los aparatos cuando le convienen; si no, cada pocos segundos, para probarlos.</param>
-    public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets) = (peaceful, plansGadgets);
+    public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets, _cameras) = (peaceful, plansGadgets, new BotCameras(_rng));
+
+    private readonly BotCameras _cameras;
 
     private readonly bool _plansGadgets;
     private int _heardTick = -10000, _seenTick = -10000;
@@ -47,8 +49,8 @@ public class BotControls : IControlSource
     /// <summary>Humo para escapar si está herido y lo ven, o para acercarse en campo abierto a alguien que sabe por dónde anda. No siempre: depende de la suerte.</summary>
     private void PlanGadget(Player player, SessionSystem session, ref ControlState state)
     {
-        int slot = player.Gadgets.Left(1) > 0 ? 1 : player.Gadgets.Left(2) > 0 ? 2 : 0;
-        if (slot == 0 || session?.Mode?.CanUse(player.Gadgets[slot], session.Netcode.Tick) != true) return;
+        int slot = player.Gadgets.First == Gadget.Smoke ? 1 : player.Gadgets.Second == Gadget.Smoke ? 2 : 0;
+        if (player.Gadgets.Left(slot) == 0 || session?.Mode?.CanUse(player.Gadgets[slot], session.Netcode.Tick) != true) return;
         Vector2 toRival = _lastSeen - player.Position;
         float distance = toRival.Length();
         bool escapes = _seenSince >= 0 && player.Health < player.FullHealth / 2 && distance > NearDistance && _rng.Next(25) == 0;
@@ -59,18 +61,29 @@ public class BotControls : IControlSource
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, distance * 0.45f, true, false);
     }
 
-    /// <summary>Lo lanza cada cuatro segundos, a una distancia distinta, para probarlo.</summary>
+    /// <summary>Los lanza por turnos cada cuatro segundos, a una distancia distinta, para probarlos.</summary>
     private void TestGadget(Player player, ref ControlState state)
     {
-        if (player.Gadgets.Left(1) == 0 || _tick % 240 is < 40 or > 100) return;
-        (state.Holding, state.Distance, state.Throw) = (1, 100 + _tick / 240 % 4 * 100, _tick % 240 == 100);
+        int slot = player.Gadgets.Left(2) > 0 && _tick / 240 % 2 == 1 ? 2 : 1;
+        if (player.Gadgets.Left(slot) == 0 || _tick % 240 is < 40 or > 100) return;
+        (state.Holding, state.Distance, state.Throw) = (slot, 100 + _tick / 240 % 4 * 100, _tick % 240 == 100);
     }
 
     public ControlState Read(Player player)
     {
         ControlState state = Decide(player);
         var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
-        if (_plansGadgets) PlanGadget(player, session, ref state);
+        if (_seenSince < 0 && !_peaceful)
+        {
+            // Lo que ven sus cámaras lo sabe como si lo oyera; y las rivales, a veces las rompe.
+            if (player.IsAlive && session?.Cameras.SpottedBy(player, session.Netcode.SeenTick) is { } spotted) Hear(spotted.Position);
+            else if (player.IsAlive) _cameras.Shoot(player, session, _tick, ref state);
+        }
+        if (_plansGadgets)
+        {
+            PlanGadget(player, session, ref state);
+            if (_seenSince < 0 && !state.Throw) _cameras.Plan(player, session, ref state);
+        }
         else TestGadget(player, ref state);
         if (LaunchOptions.BotPush) return state;
         if (_peaceful) return state;

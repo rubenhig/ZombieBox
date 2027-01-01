@@ -4,6 +4,9 @@ using Godot;
 /// <param name="Ahead">Lo que su dueño lleva ya andado en su pantalla. Solo para los propios: a los demás los ve todos en el mismo tick.</param>
 public readonly record struct Eyes(Vector2 Position, float Facing, float Range = 0, Vector2 Ahead = default)
 {
+    /// <summary>Los de una cámara: ven en redondo y no se mueven, así que tampoco se asoman.</summary>
+    public bool IsCamera { get; init; }
+
     /// <summary>Si lo tiene en la mitad hacia la que mira, se vea o no.</summary>
     public bool IsInFront(Vector2 target) => (target - Position).Dot(Vector2.FromAngle(Facing)) > 0;
 }
@@ -27,15 +30,15 @@ public class Sight
     /// <param name="margin">Lo que puede moverse de lado quien mira.</param>
     public bool Knows(int tick, in Eyes eyes, Vector2 target, float body, float margin = VisibilityMap.PeekMargin) =>
         // En un mapa sin paredes no hay niebla. Las paredes, al final: son lo que más cuesta.
-        (!Walls.HasWalls || Gaze.Reaches(eyes.Position, eyes.Facing, target, eyes.Range))
+        (eyes.IsCamera ? eyes.Position.DistanceTo(target) <= eyes.Range + VisibilityMap.PeekMargin : !Walls.HasWalls || Gaze.Reaches(eyes.Position, eyes.Facing, target, eyes.Range))
         && (Smokes.IsClear(tick, eyes.Position, target) || eyes.Ahead != Vector2.Zero && Smokes.IsClear(tick, eyes.Position + eyes.Ahead, target))
-        && Walls.CanSee(eyes.Position, target, margin, body);
+        && Walls.CanSee(eyes.Position, target, eyes.IsCamera ? 0 : margin, body);
 
     /// <summary>Con qué claridad se ve de verdad, de 0 a 1, sin adelantarse a nada. Para dibujar y para los bots.</summary>
     /// <param name="body">Lo que sobresale lo que hay en ese punto, o null para no contar las paredes.</param>
     public float Clarity(float tick, in Eyes eyes, Vector2 target, float? body)
     {
-        float clarity = (Walls.HasWalls ? Gaze.Clarity(eyes.Position, eyes.Facing, target, eyes.Range) : 1) * Smokes.Clarity(tick, eyes.Position, target);
+        float clarity = (eyes.IsCamera ? eyes.Position.DistanceTo(target) <= eyes.Range ? 1 : 0 : Walls.HasWalls ? Gaze.Clarity(eyes.Position, eyes.Facing, target, eyes.Range) : 1) * Smokes.Clarity(tick, eyes.Position, target);
         return clarity > 0 && (body is not { } b || Walls.CanSee(eyes.Position, target, 0, b)) ? clarity : 0;
     }
 

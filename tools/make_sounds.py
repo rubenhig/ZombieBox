@@ -94,6 +94,10 @@ SOUNDS = {
     "achievement": (0.55, notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
     "smoke_throw": (0.5, mix(0.35, (0, 0.7, click(3400)), (0.05, 1, noise(0.28, 350, 2400) * np.sin(np.pi * t(0.28) / 0.28) ** 2))),
     "smoke_pop": (0.75, mix(2.2, (0, 1, tone(0.16, 150, 55) * decay(0.16, 22)), (0, 0.6, noise(0.12, 200, 2600) * decay(0.12, 35)), (0.04, 0.75, noise(2.1, 900, 5200) * np.minimum(1, t(2.1) / 0.08) * decay(2.1, 2.1)))),
+    "camera_set": (0.45, mix(0.3, (0, 1, click(2600)), (0.07, 0.6, tone(0.16, 1560) * decay(0.16, 22)))),
+    "camera_beep": (0.5, mix(0.28, (0, 1, tone(0.07, 2090) * decay(0.07, 18)), (0.11, 0.8, tone(0.07, 2090) * decay(0.07, 18)))),
+    "camera_break": (0.6, mix(0.5, (0, 1, noise(0.12, 1800, 9000) * decay(0.12, 30)), (0.02, 0.7, tone(0.4, 1900, 260) * decay(0.4, 9)))),
+    "camera_alert": (0.55, notes(988, 1319, each=0.09, length=0.28)),
 }
 
 os.makedirs(OUT, exist_ok=True)
