@@ -130,6 +130,7 @@ public class BotControls : IControlSource
     public ControlState Read(Player player)
     {
         ControlState state = Decide(player);
+        if (LaunchOptions.BotPush) return state;
         var session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
         if (_seenSince < 0 && !_peaceful)
         {
@@ -143,7 +144,6 @@ public class BotControls : IControlSource
             if (_seenSince < 0 && !state.Throw && _tick >= _flashUntil) _cameras.Plan(player, session, ref state);
         }
         else TestGadget(player, session, ref state);
-        if (LaunchOptions.BotPush) return state;
         if (_peaceful) return state;
         if (session?.Mode is ZombiesMode zombies && !Help(player, zombies, ref state) && !JoinEvent(player, zombies, ref state) && _seenSince < 0) RunErrand(player, zombies, ref state);
         else if (session?.Mode is ObjectiveMode objective && player.IsAlive) JoinEvent(player, objective, ref state);

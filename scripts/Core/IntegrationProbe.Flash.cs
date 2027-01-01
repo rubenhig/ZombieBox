@@ -63,8 +63,8 @@ public partial class IntegrationProbe
         await Shot("cegadora-recuperandose");
         await Until("y vuelvo a ver", () => !Blind(), 3);
 
-        // Los demás ven quién está cegado. Se lanza a sus pies y se mira a otro lado.
-        int next = 0;
+        // Los demás ven quién está cegado. Se lanza delante de él o detrás, por turnos, que no se sabe hacia dónde mira, y se mira a otro lado.
+        int next = 0, throws = 0;
         var legs = new BotControls(peaceful: false);
         Me.Input.Controls = new Puppet(me =>
         {
@@ -73,7 +73,7 @@ public partial class IntegrationProbe
             Vector2 to = rival.Position - me.Position;
             bool now = Session.Netcode.Tick >= next && to.Length() < 400;
             if (now) next = Session.Netcode.Tick + 200;
-            return new ControlState { Aim = now ? to : -to, Holding = now ? 2 : 0, Distance = to.Length() + 120, Throw = now };
+            return new ControlState { Aim = now ? to : -to, Holding = now ? 2 : 0, Distance = now && throws++ % 2 == 0 ? to.Length() / 2 : to.Length() + 120, Throw = now };
         });
         await Until("se ve a otro cegado", () => !Blind() && flashes.BlindedPlayers.Any(), 40);
         await Shot("cegadora-otro");
