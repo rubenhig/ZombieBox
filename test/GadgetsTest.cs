@@ -124,7 +124,7 @@ namespace ZombieBox.Test
             var barrels = new BarrelSystem();
             barrels.Configure(level);
             Barrel barrel = barrels.All[0];
-            Vector2 near = barrel.Position + new Vector2(-100, 0), far = barrel.Position + new Vector2(-barrels.BlastRadius - 20, 0);
+            Vector2 near = barrel.Position + new Vector2(-100, 0), far = barrel.Position + new Vector2(-barrels.SafeDistance - 20, 0);
             bool through = barrels.WouldBackfire(near, Vector2.Right * 500), past = barrels.WouldBackfire(near, Vector2.Down * 500), fromFar = barrels.WouldBackfire(far, Vector2.Right * 500);
             barrel.GoneTick = 10;
             barrels.Free();

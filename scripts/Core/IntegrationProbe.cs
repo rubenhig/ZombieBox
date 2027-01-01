@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using ZombieBox.Netcode;
 
 /// <summary>
 /// Prueba de integración dentro del juego real. Cada proceso sigue su guion y termina con
@@ -636,7 +637,7 @@ public partial class IntegrationProbe : Node
         await Shot("ronda-resultados");
     }
 
-    /// <summary>El humo al apuntar, en el aire, desde fuera y desde dentro, con teclado y ratón simulados. Lo usa tools/smoke.sh.</summary>
+    /// <summary>El humo al apuntar, en el aire, desde fuera y desde dentro. Lo usa tools/smoke.sh.</summary>
     private async Task SmokeScreens()
     {
         (PlayerSettings.Keys, PlayerSettings.SwapMouse) = (KeyMap.Default, false);
@@ -661,11 +662,15 @@ public partial class IntegrationProbe : Node
         });
         await Seconds(0.3);
         await Shot("humo-apuntar");
-        await Seconds(0.5); // guardar la imagen para el juego un momento, y lo que se hace entonces llega tarde
-        state.Throw = true;
-        await Until("lo lanza", () => !state.Throw);
-        state.Holding = 0;
-        await Seconds(0.15);
+        // Guardar la imagen para el juego un momento, y lo que se hace entonces puede llegar tarde: se repite.
+        for (int i = 0; i < 5 && !Session.Gadgets.Smokes.Any(s => s.Owner == Me.PeerId); i++)
+        {
+            await Seconds(0.5);
+            (state.Holding, state.Throw) = (1, true);
+            await Until("lo lanza", () => !state.Throw);
+            state.Holding = 0;
+            await Seconds(0.2);
+        }
         await Shot("humo-vuelo");
         await Until("se abre", Open);
         await Shot("humo-fuera");
@@ -685,8 +690,21 @@ public partial class IntegrationProbe : Node
             if (now) next = Session.Netcode.Tick + 240; // por si se separan antes de que se abra
             return new ControlState { Move = to.Normalized(), Aim = to, Holding = now ? 1 : 0, Distance = to.Length() / 2, Throw = now };
         });
-        await Until("estoy dentro con un rival al lado", () => Open() && Near(78) != null && Session.Gadgets.Smokes.Any(s => s.Position.DistanceTo(Me.Position) < 70), 60);
+        await Until("estoy dentro con un rival al lado", () => Near(78) != null && Session.Gadgets.Clouds.Any(c => c.Radius == Smoke.Radius && c.Position.DistanceTo(Me.Position) < 70), 60);
         await Shot("humo-dentro");
+
+        // Una muerte de mentira, solo en esta pantalla: la causa y la repetición con el humo en medio.
+        Player killer = Session.Players.First(p => p != Me);
+        Vector2 center = Session.Level.Bounds.Value.GetCenter();
+        var replay = new Replay { KillerId = killer.PeerId, VictimId = Me.PeerId };
+        for (int i = 0; i < Replay.Samples; i++) (replay.Killer[i], replay.Victim[i]) = ((center + new Vector2(-260, i * 2), 0), (center + new Vector2(260, i), Mathf.Pi));
+        replay.Smokes.Add(new ReplaySmoke(center, 30));
+        for (int tick = 120; tick < Replay.Ticks; tick += 8) replay.Shots.Add(new ReplayShot(tick, true, replay.Killer[tick / Replay.Step].Value.Position, 0.03f, 1));
+        Session.FindChildren("*", "", true, false).OfType<HUD>().First().ShowKill(killer.DisplayName, Me.DisplayName, "Metralleta", true, DeathCause.Smoke);
+        Me.Health = 0;
+        Session.Replay.Play(replay, Session.Level, killer, Me);
+        await Seconds(2.4);
+        await Shot("humo-repeticion");
     }
 
     private sealed class Puppet : IControlSource
