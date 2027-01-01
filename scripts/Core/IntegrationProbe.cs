@@ -741,6 +741,7 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Escape);
         await Tap(Key.Escape);
 
+        Offscreen.Idle = true; // se mide cuánto ando en 0,4 s: con el procesador dibujando no cabe ni un frame
         await Until("estoy vivo", () => Me.IsAlive);
         Press(Key.D, true);
         await Seconds(0.3);
