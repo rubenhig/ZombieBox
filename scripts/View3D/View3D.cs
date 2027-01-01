@@ -55,6 +55,9 @@ public partial class View3D : Node3D
         AddChild(Effects = new Effects3D { Name = "Effects", View = this });
         AddChild(Actors = new Actors3D { Name = "Actors", View = this });
         AddChild(new Props3D { Name = "Props", View = this });
+        AddChild(new Objectives3D { Name = "Objectives", View = this });
+        AddChild(new ClosingBox3D { Name = "ClosingBox", View = this });
+        AddChild(new Events3D { Name = "Events", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
         _labels.AddChild(new Labels3D { View = this });
         AddChild(Quality = new Quality { Name = "Quality", View = this });
@@ -127,7 +130,7 @@ public partial class View3D : Node3D
             if (child is CanvasItem item) item.VisibilityLayer = Hidden;
         world.GetNode<CanvasItem>("Level").VisibilityLayer = Flat;
         Session.Fog.VisibilityLayer = Fog;
-        world.GetNode<CanvasItem>("Box").VisibilityLayer = Flat;
+        world.GetNode<CanvasItem>("Box").VisibilityLayer = Hidden; // la dibuja ClosingBox3D
         Session.Alarms.VisibilityLayer = Flat;
         Session.Decoys.VisibilityLayer = Flat;
     }
@@ -239,7 +242,7 @@ public partial class View3D : Node3D
         level.VisibilityLayer = Flat | Hidden;
         level.SelfModulate = Current == this ? Colors.Transparent : Colors.White; // el suelo 2D
         foreach (Node child in level.GetChildren())
-            if (child is CanvasItem item) item.VisibilityLayer = child is ObjectiveView or EventView or RescueView ? Flat : Hidden;
+            if (child is CanvasItem item) item.VisibilityLayer = child is RescueView ? Flat : Hidden;
         if (_map != null)
         {
             _shared.ExceptWith(_map.Materials);

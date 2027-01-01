@@ -40,6 +40,9 @@ public partial class Labels3D : Node2D
         foreach (var (at, height, text, color) in View.GetNode<Props3D>("Props").Tags())
             if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, 17, color);
 
+        foreach (var (at, height, text, color) in View.GetNode<Objectives3D>("Objectives").Tags())
+            if (View.Frame.HasPoint(at)) Text(View.OnScreen(at, height), text, 24, color);
+
         if (me is not { IsAlive: true }) return;
         foreach (var (angle, born) in _wounds)
         {

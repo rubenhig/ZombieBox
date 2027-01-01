@@ -65,6 +65,7 @@ public partial class Actors3D : Node3D
     public Vector3? MuzzleOf(Player player) => _players.TryGetValue(player, out Track t) && t.Body.Visible ? t.Body.Muzzle : null;
     /// <summary>Dónde se dibuja en este frame.</summary>
     public Vector2 PlaceOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Place : player.Position;
+    public float AngleOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Angle : player.Rotation;
     public float ClarityOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Clarity : 0;
 
     // --- Altas y bajas ---
@@ -107,10 +108,10 @@ public partial class Actors3D : Node3D
     {
         var track = new Track { Health = player.Health };
         _players[player] = track;
-        track.Ring = new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * 62 / Space3D.PixelsPerUnit }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        track.Ring = new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * 68 / Space3D.PixelsPerUnit }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         var paint = new StandardMaterial3D
         {
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoTexture = RingTexture,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoTexture = TeamLook.Ring(TeamLook.Own),
             DisableReceiveShadows = true,
         };
         track.Ring.MaterialOverride = paint;
@@ -131,18 +132,6 @@ public partial class Actors3D : Node3D
         };
         return track;
     }
-
-    /// <summary>Fino y con el canto oscuro, para que se lea también sobre el suelo iluminado.</summary>
-    private static Texture2D RingTexture => _ring ??= new GradientTexture2D
-    {
-        Width = 192, Height = 192, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = Vector2.One / 2, FillTo = new Vector2(1, 0.5f),
-        Gradient = new Gradient
-        {
-            Offsets = new[] { 0.66f, 0.755f, 0.8f, 0.87f, 0.915f, 1 },
-            Colors = new[] { new Color(0, 0, 0, 0), new Color(0.1f, 0.06f, 0.03f, 0.55f), Colors.White, Colors.White, new Color(0.1f, 0.06f, 0.03f, 0.6f), new Color(0, 0, 0, 0) },
-        },
-    };
-    private static Texture2D _ring;
 
     private Track Meet(Enemy enemy)
     {
@@ -237,6 +226,7 @@ public partial class Actors3D : Node3D
         t.Ring.Visible &= ring.A > 0;
         var paint = (StandardMaterial3D)t.Ring.MaterialOverride;
         paint.AlbedoColor = new Color(ring, ring.A * t.Clarity);
+        paint.AlbedoTexture = TeamLook.Ring(me ? TeamLook.Nobody : ring == Ui.Mate ? TeamLook.Own : TeamLook.Rival);
         t.Ring.Position = Space3D.At(t.Place, 1.5f);
     }
 
