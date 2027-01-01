@@ -6,6 +6,15 @@ public partial class WeaponData : Resource
 {
     /// <summary>El nombre de su recurso: "rifle".</summary>
     public string Id => ResourcePath.GetFile().GetBaseName();
+
+    /// <summary>
+    /// Todas, guardadas mientras el juego esté abierto. Si no, al acabar una partida las libera el recolector
+    /// de C#, en otro hilo, justo cuando la siguiente puede estar cargándolas: el juego se cerraba de golpe (#108).
+    /// </summary>
+    private static WeaponData[] _all;
+    public static void KeepAll() => _all ??= System.Array.ConvertAll(ResourceLoader.ListDirectory(Folder), file => GD.Load<WeaponData>(Folder + file));
+    private const string Folder = "res://resources/weapons/";
+
     [Export] public string DisplayName { get; set; } = "";
     /// <summary>Para qué es buena y cuál es su punto débil, tal como se lee en «Personalizar».</summary>
     [Export] public string Description { get; set; } = "";
