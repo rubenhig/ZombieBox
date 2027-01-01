@@ -64,7 +64,8 @@ public partial class IntegrationProbe
         await Until("explota", () => Session.Dolls.All.Count == 0);
         await Seconds(0.3);
         GD.Print($"MUÑECO con {around} de {alive} alrededor, quedan {Session.Enemies.All.Count()}, ticks: {Measured()}");
-        Check("los atrae", around >= 10 || alive < 15);
+        Check("quedan zombies a los que atraer", alive >= 10);
+        Check("los atrae", around * 2 >= alive);
         Check("se los lleva por delante", Session.Enemies.All.Count() < alive);
 
         await GrenadesAgree();
