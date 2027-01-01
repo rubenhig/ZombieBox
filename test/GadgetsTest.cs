@@ -42,7 +42,9 @@ namespace ZombieBox.Test
             AssertThat(GadgetSlots.Full(b, a).Fit(others, 1)).IsEqual(GadgetSlots.Full(b, a));
             AssertThat(GadgetSlots.Full(Gadget.Smoke, a).Fit(others, 1)).IsEqual(GadgetSlots.Full(b, a)); // sin repetir
             AssertThat(GadgetSlots.Full(Gadget.Smoke, Gadget.None).Fit(smoke, 0).Left(1)).IsEqual(0);
-            AssertThat(new DeathmatchMode().Gadgets.Length + new ZombiesMode().Gadgets.Length).IsEqual(0);
+            AssertThat(new DeathmatchMode().Gadgets.Length).IsEqual(0);
+            AssertThat(new ZombiesMode().Gadgets).IsEqual(new[] { Gadget.Doll });
+            AssertThat(GadgetSlots.Full(Gadget.Doll, Gadget.None).IsValid).IsFalse(); // no se elige de casa
             AssertThat(new LastStandingMode().Gadgets).IsEqual(smoke);
         }
 

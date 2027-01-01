@@ -61,6 +61,7 @@ public partial class IntegrationProbe : Node
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "z-measure": await MeasureWaves(); break;
+                case "z-chain": await ChainsAndDoll(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "measure": await Measure(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");

@@ -64,6 +64,15 @@ def notes(*frequencies, each=0.12, length=0.35):
         (i * each, 0.6, (tone(length, f) + 0.3 * tone(length, 2 * f)) * decay(length, 9)) for i, f in enumerate(frequencies)])
 
 
+def music_box(steps, seconds):
+    """Melodía de caja de música: cada nota, en semitonos sobre do5, o None si es silencio. Corre cada vez más, para avisar."""
+    each = np.linspace(1.35, 0.65, len(steps))
+    at = np.concatenate([[0], np.cumsum(each)[:-1]]) * (seconds - 0.35) / each.sum()
+    voice = lambda f: (tone(0.5, f) + 0.45 * tone(0.5, 3 * f) * decay(0.5, 9) + 0.2 * tone(0.5, 5.4 * f) * decay(0.5, 25)) * decay(0.5, 7)
+    bass = [(a, 0.35, voice(261.63 * 2 ** (b / 12))) for a, b in zip(at[::4], [0, 5, -4, 7, 1, 8, -1, 7])]
+    return mix(seconds, *[(a, 0.6, voice(523.25 * 2 ** (n / 12))) for a, n in zip(at, steps) if n is not None], *bass)
+
+
 SOUNDS = {
     "pistol": (0.95, shot(9000, 190, 0.55, 13)),
     "machine_gun": (0.8, shot(6500, 150, 0.4, 20)),
@@ -94,6 +103,8 @@ SOUNDS = {
     "achievement": (0.55, notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
     "smoke_throw": (0.5, mix(0.35, (0, 0.7, click(3400)), (0.05, 1, noise(0.28, 350, 2400) * np.sin(np.pi * t(0.28) / 0.28) ** 2))),
     "smoke_pop": (0.75, mix(2.2, (0, 1, tone(0.16, 150, 55) * decay(0.16, 22)), (0, 0.6, noise(0.12, 200, 2600) * decay(0.12, 35)), (0.04, 0.75, noise(2.1, 900, 5200) * np.minimum(1, t(2.1) / 0.08) * decay(2.1, 2.1)))),
+    # Una cantinela propia, algo torcida: suena a juguete y a que algo va mal.
+    "doll": (0.7, music_box([0, 7, 3, None, 8, 7, 5, 2, 3, 10, 7, None, 11, 8, 7, 1, 0, 6, 3, 8, 12, 11, 8, 5, 7, 1, 2, 6, 11, 12], 5)),
 }
 
 os.makedirs(OUT, exist_ok=True)

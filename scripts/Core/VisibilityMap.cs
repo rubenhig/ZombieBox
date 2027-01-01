@@ -49,6 +49,21 @@ public class VisibilityMap
 
     public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
 
+    /// <summary>Si en esa línea estorba un bidón a algo de ese radio.</summary>
+    public bool LowBetween(Vector2 from, Vector2 to, float radius)
+    {
+        Vector2 delta = to - from;
+        foreach (Rect2 low in _low)
+        {
+            Rect2 r = low.Grow(radius);
+            // Quien ya lo toca puede apartarse de él.
+            if (r.HasPoint(from) && delta.Dot(low.GetCenter() - from) <= 0) continue;
+            float enter = 0, exit = 1;
+            if (Clip(from.X, delta.X, r.Position.X, r.End.X, ref enter, ref exit) && Clip(from.Y, delta.Y, r.Position.Y, r.End.Y, ref enter, ref exit)) return true;
+        }
+        return false;
+    }
+
     /// <summary>Cuánto se puede avanzar en esa dirección sin tocar una pared, como mucho lo que mide.</summary>
     public float FreeDistance(Vector2 from, Vector2 delta) => delta.Length() * Math.Min(1, FirstHit(from, delta));
 

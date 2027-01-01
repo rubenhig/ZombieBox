@@ -10,8 +10,15 @@ public partial class GadgetIcon : Control
 
     public override void _Draw()
     {
-        if (_gadget != Gadget.Smoke) return;
         float s = Size.X / 64;
+        if (_gadget == Gadget.Doll)
+        {
+            DrawRect(new Rect2(new Vector2(20, 32) * s, new Vector2(24, 26) * s), new Color("b8862f"));
+            DrawCircle(new Vector2(32, 21) * s, 15 * s, new Color("f0c27a"));
+            foreach (float x in new[] { 26f, 38f }) DrawCircle(new Vector2(x, 19) * s, 3 * s, Colors.Black);
+            DrawArc(new Vector2(32, 23) * s, 7 * s, 0.3f, Mathf.Pi - 0.3f, 12, Colors.Black, 2 * s);
+        }
+        if (_gadget != Gadget.Smoke) return;
         void Puff(float x, float y, float radius, Color color) => DrawCircle(new Vector2(x, y) * s, radius * s, color);
         Color dark = new("7d8998"), light = new("d5dbe2");
         foreach (var (x, y, radius) in new[] { (20f, 28f, 13f), (35f, 20f, 15f), (47f, 31f, 12f), (33f, 34f, 14f) }) Puff(x, y + 2, radius, dark);
@@ -74,7 +81,7 @@ public partial class GadgetBar : VBoxContainer
             frame.BorderColor = holding == i + 1 ? Ui.Accent : Ui.Line;
         }
         bool spent = me.Gadgets.First != Gadget.None && me.Gadgets.FirstLeft + me.Gadgets.SecondLeft == 0;
-        _hint.Text = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : spent ? "próxima ronda" : "";
+        _hint.Text = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : spent ? me.Gadgets.First == Gadget.Doll ? "próxima oleada" : "próxima ronda" : "";
         _hint.Modulate = holding > 0 ? Colors.White : Ui.Muted;
         Visible = _slots[0].Box.Visible || _slots[1].Box.Visible;
     }

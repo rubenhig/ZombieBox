@@ -12,6 +12,10 @@ public class Barrel
     public int Id, Health = MaxHealth;
     /// <summary>Tick en que deja de estar. El mismo para todos, aunque el aviso llegue antes o después.</summary>
     public int GoneTick = int.MaxValue;
+    /// <summary>Tick en que vuelve a estar, si lo han repuesto a media partida.</summary>
+    public int BackTick;
+    /// <summary>Servidor: lo han repuesto y nadie lo ha vuelto a tocar.</summary>
+    public bool Renewed;
     /// <summary>Servidor: quién lo rompió.</summary>
     public int BrokenBy;
     public Vector2 Position;
@@ -21,6 +25,7 @@ public class Barrel
 
     public Rect2 Rect => new Rect2(Position, Vector2.Zero).Grow(Size / 2);
     public bool Broken => GoneTick != int.MaxValue;
+    public bool IsUp(int tick) => tick >= BackTick && tick < GoneTick;
 }
 
 /// <summary>
@@ -31,6 +36,8 @@ public partial class BarrelSystem : Node2D
 {
     /// <summary>Lo que aguanta en pie antes de reventar. Da tiempo a que el aviso llegue antes.</summary>
     public const int FuseTicks = 15;
+    /// <summary>Entre dos que revientan a la vez, para que se vea cada uno.</summary>
+    private const int GapTicks = 5;
 
     private Barrel[] _all = Array.Empty<Barrel>();
     private int _applied = -1;
@@ -63,14 +70,14 @@ public partial class BarrelSystem : Node2D
     /// <summary>Todos enteros y en su sitio, para empezar otra ronda o partida.</summary>
     public void Restore()
     {
-        foreach (Barrel b in _all) (b.Health, b.GoneTick) = (Barrel.MaxHealth, int.MaxValue);
+        foreach (Barrel b in _all) (b.Health, b.GoneTick, b.BackTick, b.Renewed) = (Barrel.MaxHealth, int.MaxValue, 0, false);
     }
 
     /// <summary>Deja en pie solo los que lo están en ese tick, para moverse.</summary>
     public void SetTick(int tick)
     {
         int up = 0;
-        foreach (Barrel b in _all) if (tick < b.GoneTick) up |= 1 << b.Id;
+        foreach (Barrel b in _all) if (b.IsUp(tick)) up |= 1 << b.Id;
         if (up == _applied || _level == null) return;
         _applied = up;
         foreach (Barrel b in _all) b.Body.CollisionLayer = (up & 1 << b.Id) != 0 ? 1u : 0;
@@ -78,9 +85,9 @@ public partial class BarrelSystem : Node2D
     }
 
     /// <summary>Cliente: cómo está uno según el servidor.</summary>
-    public void Set(int id, int health, int goneTick)
+    public void Set(int id, int health, int goneTick, int backTick)
     {
-        if (id < _all.Length) (_all[id].Health, _all[id].GoneTick) = (health, goneTick);
+        if (id < _all.Length) (_all[id].Health, _all[id].GoneTick, _all[id].BackTick) = (health, goneTick, backTick);
     }
 
     // --- Servidor ---
@@ -93,9 +100,23 @@ public partial class BarrelSystem : Node2D
         if (b == null || b.Broken) return;
         b.Health = Math.Max(0, b.Health - amount);
         b.KnownBy.Clear();
+        b.Renewed = false;
         if (b.Health > 0) return;
         b.GoneTick = tick + FuseTicks;
+        while (Array.Exists(_all, o => o != b && o.Broken && Math.Abs(o.GoneTick - b.GoneTick) < GapTicks)) b.GoneTick += GapTicks;
         b.BrokenBy = attacker;
+    }
+
+    /// <summary>Repone los gastados cuyo sitio esté libre, avisando antes de que estorben. Los demás, cuando se pueda.</summary>
+    public void Renew(int tick, Func<Vector2, bool> isFree)
+    {
+        foreach (Barrel b in _all)
+        {
+            if (b.Health == Barrel.MaxHealth || tick <= b.GoneTick && b.Broken || !isFree(b.Position)) continue;
+            // Uno solo dañado no llega a quitarse.
+            (b.BackTick, b.Health, b.GoneTick, b.Renewed) = (b.Broken ? tick + 2 * FuseTicks : b.BackTick, Barrel.MaxHealth, int.MaxValue, true);
+            b.KnownBy.Clear();
+        }
     }
 
     // --- Dibujo ---
@@ -105,7 +126,7 @@ public partial class BarrelSystem : Node2D
     public override void _Draw()
     {
         int tick = CurrentTick();
-        foreach (Barrel b in _all.Where(b => tick < b.GoneTick)) Drum(b.Position, 1 - b.Health / (float)Barrel.MaxHealth, b.Broken && tick / 3 % 2 == 0);
+        foreach (Barrel b in _all.Where(b => b.IsUp(tick))) Drum(b.Position, 1 - b.Health / (float)Barrel.MaxHealth, b.Broken && tick / 3 % 2 == 0);
     }
 
     /// <summary>Visto desde arriba. Parpadea justo antes de explotar.</summary>

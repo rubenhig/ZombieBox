@@ -3,16 +3,23 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>Aparatos: lo que se lleva además de las armas. Los números del 1 al 4 eran los objetos de antes y no se reutilizan.</summary>
-public enum Gadget { None, Smoke = 5 }
+public enum Gadget { None, Smoke = 5, Doll = 8 }
 
 /// <summary>Lo que hay que saber de cada aparato para elegirlo.</summary>
 public static class GadgetInfo
 {
-    /// <summary>Todos los que existen. Los que hay en cada modo los dice su GameMode.</summary>
+    /// <summary>Todos los que se pueden elegir de casa. Los que hay en cada modo los dice su GameMode; el muñeco es solo de Zombies.</summary>
     public static readonly Gadget[] All = { Gadget.Smoke };
 
-    public static string Title(Gadget gadget) => gadget == Gadget.Smoke ? "Humo" : "";
-    public static string Description(Gadget gadget) => gadget == Gadget.Smoke ? "Corta la vista 8 segundos, pero no las balas" : "";
+    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Doll => "Muñeco", _ => "" };
+    public static string Description(Gadget gadget) => gadget switch
+    {
+        Gadget.Smoke => "Corta la vista 8 segundos, pero no las balas",
+        Gadget.Doll => "Su música atrae a los zombies 5 segundos y luego explota",
+        _ => "",
+    };
+    /// <summary>Lo que ocupa donde cae, para enseñarlo al apuntar.</summary>
+    public static float Radius(Gadget gadget) => gadget == Gadget.Doll ? Doll.Radius : Smoke.Radius;
 }
 
 /// <summary>Los dos huecos de un jugador y cuántos usos le quedan en cada uno. Viaja como un solo número.</summary>

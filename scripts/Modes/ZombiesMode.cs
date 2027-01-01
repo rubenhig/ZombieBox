@@ -23,13 +23,18 @@ public class ZombiesMode : GameMode
     /// <summary>Todos en el mismo bando: comparten lo que ven.</summary>
     public override int TeamOf(Player player) => 1;
     public override bool MatesBlock => true;
+    public override bool ChainsBlasts => true;
+    /// <summary>El muñeco: uno por oleada para cada uno, sin guardar los que no se usan.</summary>
+    public override Gadget[] Gadgets { get; } = { Gadget.Doll };
+    /// <summary>Si el evento tiene a todos detrás de alguien: entonces el muñeco no los distrae.</summary>
+    public bool IsHunt => Event?.Lures != null;
     public override ScoreColumn[] Columns { get; } = { new("Bajas", p => p.Kills), new("Caídas", p => p.Deaths) };
 
     private GameStateManager State => Session.GameState;
     private int Now => Session.Netcode.Tick;
     private readonly Random _random = new();
     private readonly Queue<int> _waiting = new();
-    private int _nextSpawn, _restUntil, _boxUses;
+    private int _nextSpawn, _restUntil, _boxUses, _renewUntil;
     private readonly WaveDirector _director;
     private readonly Dictionary<Player, Tension> _tensions = new();
     /// <summary>Del grupo que está saliendo: cuántos faltan y por dónde.</summary>
@@ -46,6 +51,7 @@ public class ZombiesMode : GameMode
 
     private const int AnnounceMs = 4500;
     private readonly WeaponData _potatoBlast = GD.Load<WeaponData>("res://resources/weapons/potato.tres");
+    private readonly WeaponData _dollBlast = GD.Load<WeaponData>("res://resources/weapons/doll.tres");
     private WaveEvent[] _events;
     private (int Before, int Last) _recent;
     private int _announced;
@@ -149,6 +155,9 @@ public class ZombiesMode : GameMode
         State.Wave = 0;
         State.Doors = 0;
         StopEvent();
+        Session.Chains.Clear();
+        Session.Chains.Grew = chain => Session.Tell(null, $"Cadena x{chain.Links}");
+        Session.Chains.Ended = PayChain;
         State.BoxSpot = _random.Next(Math.Max(1, _stations.Count(s => s.Kind == StationKind.Box)));
         _boxUses = 0;
         foreach (Player p in Session.Players) p.Points = LaunchOptions.Points;
@@ -169,8 +178,22 @@ public class ZombiesMode : GameMode
         _restUntil = Now + seconds * Engine.PhysicsTicksPerSecond;
     }
 
+    private void PayChain(Chain chain)
+    {
+        int bonus = ChainReactions.Bonus(chain.Links);
+        if (chain.Starter is { } starter) starter.Points += bonus;
+        Session.Tell(null, $"Cadena x{chain.Links}" + (chain.Starter is { } by ? $" de {by.DisplayName} · +{bonus}" : ""));
+    }
+
+    /// <summary>Si ahí cabe un bidón sin dejar a nadie dentro.</summary>
+    private bool IsFree(Vector2 at) =>
+        Session.Players.All(p => !p.IsAlive || p.Position.DistanceTo(at) > 90) && Session.Enemies.All.All(e => e.Position.DistanceTo(at) > 70);
+
     public override void Tick()
     {
+        foreach (Doll doll in Session.Dolls.TakeEnded(Now)) Session.Explode(doll.Position, Session.Players.FirstOrDefault(p => p.PeerId == doll.Owner), _dollBlast);
+        Session.Chains.Step(Now, (at, weapon, chain) => Session.Explode(at, chain.Starter, weapon, chain));
+        if (_renewUntil > Now && Now % 30 == 0) Session.Barrels.Renew(Now, IsFree);
         if (LaunchOptions.Sandbox) return;
         _rescue.Step(Session.Players, Now);
         if (State.Resting)
@@ -218,6 +241,9 @@ public class ZombiesMode : GameMode
         State.Wave = Math.Max(State.Wave + 1, LaunchOptions.Wave);
         // Quien cayó vuelve con la oleada, y con lo puesto.
         foreach (Player p in Session.Players.Where(p => !p.IsAlive).ToList()) p.Respawn(SpawnPosition(p), Engine.PhysicsTicksPerSecond * 2);
+        foreach (Player p in Session.Players) p.Gadgets = Equip(default);
+        // Los bidones gastados vuelven. Si hay alguien encima, en cuanto se aparte.
+        _renewUntil = Now + 10 * Engine.PhysicsTicksPerSecond;
         StartEvent();
         foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random, Event as WaveTheme)) _waiting.Enqueue(kind);
         _tensions.Clear();

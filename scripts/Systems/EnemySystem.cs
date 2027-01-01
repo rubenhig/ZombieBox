@@ -15,7 +15,7 @@ public partial class EnemySystem : Node
     private const int FieldTicks = 10, WindupTicks = 18, BiteCooldownTicks = 60, SpitCooldownTicks = 110;
     /// <summary>Tras un mordisco, los demás no muerden a la vez: rodeado no es lo mismo que muerto.</summary>
     private const int MercyTicks = 36;
-    private const float Reach = 12, Slack = 14, BurstDistance = 62;
+    private const float Reach = 12, Slack = 14, BurstDistance = 62, GatherGap = 25;
     private const float SpitFar = 460, SpitNear = 260;
 
     public Node Container { get; set; }
@@ -23,6 +23,8 @@ public partial class EnemySystem : Node
     public Func<bool> Playing { get; set; } = () => false;
     /// <summary>A quién se puede perseguir ahora.</summary>
     public Func<IEnumerable<Player>> Targets { get; set; } = () => Array.Empty<Player>();
+    /// <summary>Lo que atrae a un enemigo más que los jugadores: dónde está y por dónde se va. O null.</summary>
+    public Func<Enemy, (Vector2 At, Vector2 Way)?> Lure { get; set; } = _ => null;
     public Action<Enemy, Player> Bite { get; set; }
     public Action<Enemy, float> Spit { get; set; }
     public Action<Enemy> Burst { get; set; }
@@ -66,7 +68,7 @@ public partial class EnemySystem : Node
             Enemy enemy = all[i];
             if (tick < enemy.AwakeTick || enemy.IsQueuedForDeletion()) { enemy.Velocity = Vector2.Zero; continue; }
             Player target = targets.Where(t => t.Standing).MinBy(t => t.Position.DistanceSquaredTo(enemy.Position));
-            enemy.Velocity = target == null ? Vector2.Zero : Decide(enemy, target, tick);
+            enemy.Velocity = Lure(enemy) is { } lure ? Gather(enemy, lure.At, lure.Way) : target == null ? Vector2.Zero : Decide(enemy, target, tick);
             if (enemy.IsQueuedForDeletion()) continue;
             if (enemy.Velocity != Vector2.Zero) enemy.Velocity = (enemy.Velocity + Apart(enemy, all)).LimitLength(enemy.Kind.Speed);
             enemy.MoveAndSlide();
@@ -117,12 +119,21 @@ public partial class EnemySystem : Node
         return Vector2.Zero;
     }
 
-    /// <summary>Si puede ir en línea recta sin engancharse en una esquina.</summary>
+    /// <summary>Va hacia lo que lo atrae y se queda alrededor, sin atacar.</summary>
+    private Vector2 Gather(Enemy enemy, Vector2 at, Vector2 way)
+    {
+        enemy.StrikeTick = -1;
+        Vector2 offset = at - enemy.Position, toward = Clear(enemy, at) ? offset.Normalized() : way;
+        if (offset != Vector2.Zero) enemy.Rotation = Mathf.LerpAngle(enemy.Rotation, offset.Angle(), 0.2f);
+        return offset.Length() < enemy.Radius + GatherGap ? Vector2.Zero : toward * enemy.Kind.Speed;
+    }
+
+    /// <summary>Si puede ir en línea recta sin engancharse en una esquina ni en un bidón.</summary>
     private bool Clear(Enemy enemy, Vector2 to)
     {
         Vector2 from = enemy.Position, side = (to - from).Normalized().Orthogonal() * enemy.Radius;
         VisibilityMap map = _level.Visibility;
-        return map.LineOfSight(from, to) && map.LineOfSight(from + side, to + side) && map.LineOfSight(from - side, to - side);
+        return !map.LowBetween(from, to, enemy.Radius) && map.LineOfSight(from, to) && map.LineOfSight(from + side, to + side) && map.LineOfSight(from - side, to - side);
     }
 
     /// <summary>Para que no vayan todos en el mismo sitio.</summary>

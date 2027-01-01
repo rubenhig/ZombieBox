@@ -30,6 +30,8 @@ namespace ZombieBox.Netcode
         /// <summary>Una bala explosiva ha llegado a algo o al final de su alcance.</summary>
         public event Action<Vector2, WeaponData, int> Burst;
         private const uint WorldLayer = 1;
+        /// <summary>Lo que se separa de la pared al rebotar, para no empezar dentro de ella.</summary>
+        private const float BounceGap = 1;
         private const int StatsSettleTicks = 150;
 
         private struct Bullet
@@ -322,7 +324,7 @@ namespace ZombieBox.Netcode
         {
             Bullet b = _bullets[i];
             b.From = b.Position;
-            b.Position += b.Direction * b.Weapon.BulletSpeed / Engine.PhysicsTicksPerSecond;
+            b.Position += b.Direction * b.Weapon.StepAt(b.Age);
             b.Age++;
 
             // Se sueltan al momento: si se acumulan, el motor puede fallar al cerrarse.
@@ -338,6 +340,15 @@ namespace ZombieBox.Netcode
                 return false;
             }
             bool ends = hitsSomeone(b) || b.Age >= b.Weapon.LifetimeTicks;
+            if (wall.Count > 0 && !ends && b.Weapon.Bounces)
+            {
+                Vector2 normal = (Vector2)wall["normal"];
+                b.Direction = normal == Vector2.Zero ? -b.Direction : b.Direction.Bounce(normal);
+                b.Position += normal * BounceGap;
+                _bullets[i] = b;
+                ImpactShown?.Invoke(b.Position, b.Direction, false, false);
+                return true;
+            }
             // Un paso atrás, para que no estalle dentro de la pared.
             if (b.Weapon.BlastRadius > 0 && (ends || wall.Count > 0)) Burst?.Invoke(b.Position - b.Direction * 8, b.Weapon, b.Shooter);
             if (!ends && wall.Count == 0)
@@ -357,6 +368,10 @@ namespace ZombieBox.Netcode
             distance = b.From.DistanceTo(target);
             return Geometry2D.GetClosestPointToSegment(target, b.From, b.Position).DistanceTo(target) <= radius;
         }
+
+        /// <summary>Las granadas que hay en el aire, para quien las dibuje: dónde, hacia dónde, de 0 a 1 lo que llevan de mecha y su arma.</summary>
+        public IEnumerable<(Vector2 Position, Vector2 Direction, float Fuse, WeaponData Weapon)> Grenades =>
+            _bullets.Where(b => b.Weapon.Bounces && b.StoppedAt == 0 && Clarity(b.Position) > 0).Select(b => (b.Position, b.Direction, b.Age / (float)b.Weapon.LifetimeTicks, b.Weapon));
 
         public override void _Draw()
         {
