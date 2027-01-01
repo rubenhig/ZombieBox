@@ -482,7 +482,7 @@ El servidor decide quién consigue un logro y lo guarda en su cuenta. Jugando si
 
 **Medallas de buena jugada** ([#165](https://github.com/rubenhig/ZombieBox/issues/165)): avisos breves en el multijugador que premian pensar, no solo apuntar. No desbloquean nada y se ganan muchas veces. Cada una, con su condición y su frase, está en `scripts/Progress/Medal.cs`; `MedalJudge.cs` hace las cuentas en el servidor. Reglas:
 
-- Una medalla solo puede decir algo de quien la gana, de quien ya ha caído o de lo que sale en el aviso de bajas. Nunca que alguien estaba mirando, escondido o dónde cayó un compañero.
+- Una medalla solo puede decir algo de quien la gana, de quien ya ha caído o de lo que sale en el aviso de bajas. Nunca que alguien estaba mirando, escondido o dónde cayó un compañero. Por eso «Vigía», la de quien puso la cámara, llega solo cuando el rival ya ha caído.
 - Durante la partida solo la ve quien la gana. Las de todos salen al final.
 - `tools/medals.sh` juega con bots y cuenta cuántas salen de cada una, para encontrar las que sobran y las que no salen nunca.
 

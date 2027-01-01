@@ -82,7 +82,7 @@ namespace ZombieBox.Test
         {
             AssertThat(Medal.All.Select(m => m.Id).Distinct().Count()).IsEqual(Medal.All.Length);
             AssertThat(Medal.All.All(m => m.Title != "" && m.Description.Length is > 10 and < 80)).IsTrue();
-            AssertThat(Medal.All.Where(m => m.Won == null).Select(m => m.Id).ToArray()).IsEqual(new[] { Medal.Flag });
+            AssertThat(Medal.All.Where(m => m.Won == null).Select(m => m.Id).ToArray()).IsEqual(new[] { Medal.Flag, Medal.Lookout });
             // Una baja normal no da nada.
             AssertThat(Kill(_a, _x).Length).IsEqual(0);
         }
@@ -276,6 +276,40 @@ namespace ZombieBox.Test
             smoke.Position = new Vector2(200, 0);
             _x.Position = new Vector2(79, 0); // tan cerca se ven
             NotWon("smoke", Kill(_a, _x));
+        }
+
+        [TestCase]
+        public void TheLookoutIsWhoeverPutTheCamera()
+        {
+            var given = new List<(Player, string)>();
+            _judge.Won = (p, medals) => given.AddRange(medals.Select(i => (p, Medal.All[i].Id)));
+            void Spied(Player owner, bool wins)
+            {
+                given.Clear();
+                _judge.LookoutFor = (killer, victim) => killer == _a && victim == _x ? owner : null;
+                Kill(_a, _x);
+                AssertThat(given.Count(g => g.Item2 == Medal.Lookout)).IsEqual(wins ? 1 : 0);
+                if (wins) AssertThat(given.Contains((_b, Medal.Lookout))).IsTrue();
+            }
+            Spied(_b, true);
+            Spied(_a, false); // la suya: ya tiene la baja
+            Spied(null, false); // o se ha ido
+            Spied(_y, false);
+        }
+
+        [TestCase]
+        public void ABlindVictimIsSurprised()
+        {
+            (_a.Name, _x.Name) = ("1", "3"); // la ceguera va por número
+            NotWon("surprise", Kill(_a, _x));
+            _sight.Blind.Set(_x.PeerId, _tick - 200, _tick + 1);
+            Won("surprise", Kill(_a, _x));
+            // Y quien dispara cegado a lo lejos no la ha visto: no tiene mérito de puntería.
+            _sight.Blind.Clear();
+            _x.Position = new Vector2(500, 0);
+            Won("steady", Kill(_a, _x));
+            _sight.Blind.Set(_a.PeerId, _tick - 10, _tick + 10);
+            NotWon("steady", Kill(_a, _x));
         }
 
         [TestCase]

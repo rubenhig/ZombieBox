@@ -63,12 +63,15 @@ public partial class IntegrationProbe : Node
                 case "online-mate": await OnlineMate(); break;
                 case "online-intruder": await OnlineIntruder(); break;
                 case "single": await SinglePlayer(); break;
+                case "practice": await Practice(); break;
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "z-measure": await MeasureWaves(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "g-measure": await MeasureGadgets(); break;
                 case "measure": await Measure(); break;
+                case "return-server": await ReturnServer(); break;
+                case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
             }
             GD.Print($"PROBE {LaunchOptions.Probe}: OK");
@@ -237,13 +240,13 @@ public partial class IntegrationProbe : Node
             GD.Print($"MEDIDA {wave} | {all.Count} | {all.Count(w => w.Lost)} | {all.Average(w => w.Seconds):0} s | {all.Average(w => w.Falls):0.0} | {all.Average(w => w.Empty):0.0} s | {all.Average(w => w.Calm):0.0} s | {all.Average(w => w.Near):0}");
     }
 
-    /// <summary>Servidor: apunta si alguien usa un aparato antes de que le toque, muera o no por el camino.</summary>
-    private Func<bool> WatchRecharge()
+    /// <summary>Servidor: apunta si alguien tiene otra vez un aparato antes de que le toque, muera o lo cambie de hueco. Devuelve quiénes, para mirarlo al acabar.</summary>
+    private Func<string> WatchRecharge()
     {
         // Cuándo le toca a cada uno.
         var due = new System.Collections.Generic.Dictionary<(int, Gadget), int>();
         var left = new System.Collections.Generic.Dictionary<Player, GadgetSlots>();
-        bool early = false;
+        var early = new System.Collections.Generic.List<string>();
         // Antes del primer uso se guarda lo que llevaba: así se sabe cuál ha gastado.
         void Look()
         {
@@ -253,8 +256,10 @@ public partial class IntegrationProbe : Node
                 GadgetSlots before = left.GetValueOrDefault(p), now = left[p] = p.Gadgets;
                 foreach (int slot in new[] { 1, 2 })
                 {
-                    if (now[slot] == Gadget.None || now[slot] != before[slot] || now.Left(slot) <= before.Left(slot)) continue;
-                    if (due.TryGetValue((p.PeerId, now[slot]), out int at) && at != GadgetSlots.NextTurn && Session.Netcode.Tick + 1 < at) early = true;
+                    Gadget gadget = now[slot];
+                    if (gadget == Gadget.None || now.Left(slot) == 0 || new[] { 1, 2 }.Any(s => before[s] == gadget && before.Left(s) > 0)) continue;
+                    if (due.TryGetValue((p.PeerId, gadget), out int at) && at != GadgetSlots.NextTurn && Session.Netcode.Tick + 1 < at)
+                        early.Add($"{p.DisplayName} ({p.PeerId}) tiene {GadgetInfo.Title(gadget)} en el tick {Session.Netcode.Tick} y le tocaba en el {at}: {before} -> {now}");
                 }
             }
         }
@@ -262,7 +267,7 @@ public partial class IntegrationProbe : Node
         Session.Netcode.GadgetUsed += (p, gadget) => due[(p.PeerId, gadget)] = Session.Mode.BackAt(gadget, Session.Netcode.Tick);
         // Si se la rompen, la espera empieza entonces.
         Session.Cameras.Broke += camera => due[(camera.Owner, Gadget.Camera)] = Session.Mode.BackIfEnds(Gadget.Camera, Session.Netcode.Tick);
-        return () => !early;
+        return () => string.Join("; ", early);
     }
 
     /// <summary>Partidas enteras de bots a toda velocidad: cuántos aparatos se lanzan y cuánto humo hay. Lo usa tools/gadgets-measure.sh.</summary>
@@ -274,11 +279,11 @@ public partial class IntegrationProbe : Node
             foreach (string path in new[] { "World/Fog", "World/Effects", "UI/HUD", "Sound" }) Session.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
             if (Me.Input.Controls is not BotControls) Me.Input.Controls = new BotControls(peaceful: false, plansGadgets: true);
             int start = Session.Netcode.Tick;
-            Func<bool> fair = WatchRecharge();
+            Func<string> early = WatchRecharge();
             while (State == GameState.Playing && Session.Netcode.Tick - start < 30 * 60 * 60) await Seconds(1);
             string score = Session.Mode.HasTeams ? $"{Session.GameState.TeamScores}" : $"{Session.Mode.Score(Session.Ranking.First())}";
             GD.Print($"MEDIDA {GameMode.TitleOf(Session.Setup.Mode)} en {Session.Setup.Map}, {score}: {Session.Log.Pace(Session.Netcode.Tick)}");
-            Check("nadie recupera un aparato antes de tiempo", fair());
+            Check($"nadie recupera un aparato antes de tiempo {early()}".Trim(), early() == "");
             Session.RequestRestart();
         }
     }
@@ -345,7 +350,7 @@ public partial class IntegrationProbe : Node
         await Until("alguien reaparece con toda la vida", () => Session.Players.Any(p => p.Deaths > 0 && p.IsAlive), 5);
         await Until("acaba al llegar al límite o al tiempo", () => State == GameState.GameOver, MatchTimeout);
         GD.Print($"RESULT server {Session.Netcode.Stats}");
-        Check("cada muerte es la baja de otro", Session.Players.Sum(p => p.Kills) == Session.Players.Sum(p => p.Deaths));
+        Check("cada muerte es la baja de otro o culpa suya", Session.Players.Sum(p => p.Kills) + Session.Log.OwnDeaths == Session.Players.Sum(p => p.Deaths));
         await Until("empieza la revancha a cero", () => State == GameState.Playing && Session.Players.All(p => p.IsAlive && p.Kills == 0 && p.Deaths == 0));
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
@@ -390,6 +395,7 @@ public partial class IntegrationProbe : Node
         Player A(int team) => Session.Players.First(p => p.Team == team);
         Player mate = Session.Players.First(p => p.IsMate(A(1)));
         Check("solo se daña al rival", !Session.Mode.CanHit(A(1).PeerId, mate) && Session.Mode.CanHit(A(1).PeerId, A(2)));
+        if (LaunchOptions.Gadgets > 0) await ClearASmoke();
         await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
         GD.Print($"MARCAS servidor puestas={Session.Netcode.MarksPlaced} rechazadas={Session.Netcode.MarksRefused}");
         Check("se marca y se frena a quien abusa", Session.Netcode.MarksPlaced > 0 && Session.Netcode.MarksRefused > 0);
@@ -397,8 +403,29 @@ public partial class IntegrationProbe : Node
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
         PrintFlashes();
-        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan y deshacen humo", Session.Gadgets.Flashes.BlindedCount > 5 && Session.Gadgets.Flashes.SmokesCleared > 0);
+        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 5);
         await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    /// <summary>Que una cegadora caiga en un humo es cuestión de suerte: aquí se lanza adrede desde quien tenga uno a tiro.</summary>
+    private async Task ClearASmoke()
+    {
+        int next = 0;
+        await Until("una cegadora deshace un humo", () =>
+        {
+            int tick = Session.Netcode.Tick;
+            if (Session.Gadgets.Flashes.SmokesCleared > 0) return true;
+            if (tick < next) return false;
+            foreach (Smoke s in Session.Gadgets.Smokes.Where(s => s.RadiusAt(tick) == Smoke.Radius && s.PopTick + 300 > tick))
+            {
+                if (Session.Players.FirstOrDefault(p => p.IsAlive && p.Position.DistanceTo(s.Position) < 400 && Session.Level.Visibility.LineOfSight(p.Position, s.Position)) is not { } thrower) continue;
+                Vector2 to = s.Position - thrower.Position;
+                Session.Gadgets.Flashes.Throw(thrower, to.Angle(), to.Length(), tick);
+                next = tick + 120;
+                break;
+            }
+            return false;
+        });
     }
 
     private async Task TeamClient()
@@ -416,6 +443,7 @@ public partial class IntegrationProbe : Node
         Check("las marcas llegan a los míos y a nadie más", marks.Mine > 0 && marks.Mates > 0 && marks.Rivals == 0);
         Check("nadie pasa de tres marcas en cinco segundos", marks.MostAtOnce <= MarkLimit.Most);
         Check("los muertos no marcan y nadie elige qué hay bajo su marca", marks.Forged == 0);
+        Check("cegado no averiguo dónde están los rivales", marks.Betrayed == 0);
         await Seconds(1);
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
@@ -423,7 +451,7 @@ public partial class IntegrationProbe : Node
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
-        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}");
+        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}, lanzamientos y disparos {Session.Netcode.Stats.BlindNews}");
         CheckGadgetsAreSecret();
     }
 
@@ -508,17 +536,16 @@ public partial class IntegrationProbe : Node
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
         round = Session.GameState;
         bool quiet = true;
-        List<int> first = Session.Players.Select(p => p.PeerId).ToList(); // quien entra después espera sin vida
         CountCameras();
         await Until("acaba la preparación", () =>
         {
             if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
-            quiet &= Session.Gadgets.Thrown == 0 && Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => !first.Contains(p.PeerId) || p.Health == Session.Mode.Card.Health);
+            quiet &= Session.Gadgets.Thrown == 0 && Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health || p.Health == 0 && p.Deaths == 0); // quien llega tarde espera caído
             return false;
         });
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
         // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie, y un comando se pierde si el reloj aún se ajusta.
-        int carrying = Session.Players.Count(p => first.Contains(p.PeerId) && p.Gadgets.Has(Gadget.Camera));
+        int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera));
         GD.Print($"PROBE ls-server: llevan cámara {carrying}, puestas en la preparación {Session.Cameras.Thrown}");
         Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || Session.Cameras.Thrown > 0);
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
@@ -1109,9 +1136,9 @@ public partial class IntegrationProbe : Node
     private async Task ObjectiveServer()
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
-        Func<bool> fair = WatchRecharge();
+        Func<string> early = WatchRecharge();
         await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
-        Check("nadie recupera un aparato antes de tiempo", fair());
+        Check($"nadie recupera un aparato antes de tiempo {early()}".Trim(), early() == "");
         GD.Print($"RESULT aparatos {Session.Log.Pace(Session.Netcode.Tick)}");
         int total = Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2);
         GD.Print($"RESULT {Session.Setup} {Session.GameState.TeamScores} con {Session.Players.Sum(p => p.Kills)} bajas: {Session.Netcode.Stats}");
@@ -1300,6 +1327,46 @@ public partial class IntegrationProbe : Node
         await Until("me muevo", () => Me.GlobalPosition.DistanceTo(start) > 100);
         await Until("disparo y mato", () => Me.Kills > 0);
         Check("gano puntos", Me.Points > 0);
+    }
+
+    /// <summary>Desde el menú: una práctica de cada modo. La primera, hasta el final y con revancha.</summary>
+    private async Task Practice()
+    {
+        await Until("veo el menú", () => Menu != null);
+        await ShotIfVisible("menu");
+        int matches = Profile.Get("matches");
+        var page = new PracticeScreen();
+        Menu.AddChild(page);
+        await ShotIfVisible("practica");
+        page.QueueFree();
+        bool first = true;
+        foreach (string mode in RoomSettings.Modes.Where(m => m != GameMode.Zombies))
+        {
+            GetNode<NetworkSystem>("/root/NetworkSystem").StartSinglePlayer(new RoomSettings { Mode = mode, Bots = first ? 7 : 3 });
+            await Until($"{mode}: juego con los bots", () => Me != null && State == GameState.Playing && Session.Setup.Mode == mode && Session.Players.Count() == (first ? 8 : 4));
+            Check($"{mode}: en uno de sus mapas ({Session.Setup.Map})", MapInfo.Versus.Any(m => m.Id == Session.Setup.Map));
+            var from = Session.Players.Where(p => p != Me).ToDictionary(p => p, p => p.GlobalPosition);
+            var moved = new System.Collections.Generic.HashSet<Player>();
+            await Until($"{mode}: los bots se mueven", () =>
+            {
+                foreach (var (bot, start) in from)
+                    if (bot.GlobalPosition.DistanceTo(start) > 60) moved.Add(bot);
+                return moved.Count > from.Count / 2; // en Dominio, alguno guarda su zona desde el principio
+            });
+            if (first)
+            {
+                await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
+                Session.RequestRestart();
+                await Until("hay revancha", () => State == GameState.Playing && Session.Players.Count() == 8);
+            }
+            else await ShotIfVisible(mode);
+            first = false;
+            GetNode<NetworkSystem>("/root/NetworkSystem").Leave();
+            await Until($"{mode}: vuelvo al menú", () => Menu != null && Session == null);
+        }
+        Check("no cuenta para las estadísticas", Profile.Get("matches") == matches);
+        GetNode<NetworkSystem>("/root/NetworkSystem").StartSinglePlayer();
+        await Until("y Zombies sigue siendo Zombies, yo solo", () => Me != null && State == GameState.Playing && Session.Setup.Mode == GameMode.Zombies && Session.Players.Count() == 1);
     }
 
     private async Task Until(string what, Func<bool> condition, double timeout = StepTimeout)

@@ -74,11 +74,11 @@ public partial class GameStateManager : Node
         }
     }
 
-    // --- Ronda, en los modos que las tienen ---
+    // --- Ronda. En los modos que no las tienen, toda la partida es una ---
 
     [Signal] public delegate void RoundStartedEventHandler();
 
-    /// <summary>Tick en que empezó la ronda, o -1.</summary>
+    /// <summary>Tick en que empezó la ronda, o -1. Llega antes que CurrentState: al empezar hay que saber ya qué es de antes.</summary>
     private int _roundStart = -1;
     [Export]
     public int RoundStart

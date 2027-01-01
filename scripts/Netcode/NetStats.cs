@@ -31,6 +31,8 @@ namespace ZombieBox.Netcode
         public int HiddenRivals, Leaks;
         /// <summary>Cliente: estados recibidos estando cegado.</summary>
         public int BlindSnapshots;
+        /// <summary>Lanzamientos y disparos de otros que han llegado estando cegado.</summary>
+        public int BlindNews;
         /// <summary>Servidor: milisegundos que lleva simular y enviar un tick. Hay 16,7 disponibles.</summary>
         public double TickMsSum, TickMsMax;
         public int Ticks;

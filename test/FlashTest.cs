@@ -36,6 +36,16 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void SparesTheMatesOfWhoeverThrewIt()
+        {
+            // Solo cuenta lo que se apuntó al lanzarla: quien la lanzó puede haberse ido.
+            var flash = new Flash { Owner = 1, Team = 2 };
+            AssertThat(flash.Spares(3, 2)).IsTrue();
+            AssertThat(flash.Spares(3, 1) || flash.Spares(1, 2)).IsFalse(); // ni a un rival ni a uno mismo
+            AssertThat(new Flash { Owner = 1 }.Spares(3, 0)).IsFalse(); // sin equipos
+        }
+
+        [TestCase]
         public void TurningAtTheLastMomentDoesNotHelp()
         {
             // De espaldas desde un tick: cuenta haberla mirado hace 200 ms, y nada más atrás.

@@ -212,11 +212,12 @@ public partial class SessionSystem : Node
 
         Multiplayer.PeerConnected += OnPeerConnected;
         Multiplayer.PeerDisconnected += OnPeerDisconnected;
+        Network.ReturnFailed += AfterLeaving;
 
         if (!NetworkUtils.IsServer()) return;
 
         // Un servidor dedicado no juega; en un jugador, sí.
-        if (!GetNode<NetworkSystem>("/root/NetworkSystem").IsDedicatedServer) OnPeerConnected(1);
+        if (!Network.IsDedicatedServer) OnPeerConnected(1);
         foreach (int id in Multiplayer.GetPeers()) OnPeerConnected(id);
     }
 
@@ -225,6 +226,7 @@ public partial class SessionSystem : Node
         // Multiplayer sobrevive a esta escena.
         Multiplayer.PeerConnected -= OnPeerConnected;
         Multiplayer.PeerDisconnected -= OnPeerDisconnected;
+        Network.ReturnFailed -= AfterLeaving;
     }
 
     private MatchSetup FirstSetup()
@@ -387,6 +389,13 @@ public partial class SessionSystem : Node
         }
         GD.Print($"SessionSystem: Peer {id} left. Alive: {AlivePlayers}");
 
+        AfterLeaving();
+    }
+
+    private void AfterLeaving()
+    {
+        // Ha vuelto a entrar sin cerrar la conexión anterior: cuando esté dentro, todo sigue igual.
+        if (Network.SomeoneReturns) return;
         if (_connectedPeerIds.Count == 0) ReturnToLobby();
         else if (_gameState.CurrentState == global::GameState.Playing)
         {
@@ -407,8 +416,9 @@ public partial class SessionSystem : Node
     /// <summary>Personas y los bots que completan la sala.</summary>
     private int Participants => Mathf.Max(_connectedPeerIds.Count, LaunchOptions.Bots);
     private bool EnoughPlayers => IsOffline || _connectedPeerIds.Count > 0 && Participants >= _minPlayers && (GameHost.Current?.MayStart(_connectedPeerIds.Count) ?? true);
+    private NetworkSystem Network => GetNode<NetworkSystem>("/root/NetworkSystem");
     /// <summary>Servidor de salas: con qué pase ha entrado, o null.</summary>
-    private Ticket TicketOf(long id) => GetNode<NetworkSystem>("/root/NetworkSystem").Tickets.GetValueOrDefault(id);
+    private Ticket TicketOf(long id) => Network.Tickets.GetValueOrDefault(id);
     public void StartWhenReady()
     {
         if (_gameState.CurrentState == global::GameState.WaitingToStart && EnoughPlayers) Next();
@@ -495,6 +505,8 @@ public partial class SessionSystem : Node
         foreach (long id in _connectedPeerIds.OrderBy(id => TicketOf(id) is { Team: > 0 } ? 0 : 1).ThenBy(_ => _random.Next()).Concat(_bots.Keys.OrderBy(_ => _random.Next())).ToList()) SpawnPlayer(id);
 
         GD.Print($"SessionSystem: Match started with {_connectedPeerIds.Count} player(s)");
+        // Con esto cada cliente sabe qué es de esta partida y qué de la anterior.
+        _gameState.RoundStart = Netcode.Tick;
         Mode.Begin();
         _gameState.SetState(global::GameState.Playing);
     }
@@ -587,7 +599,7 @@ public partial class SessionSystem : Node
         if (!Mode.HasTeams) player.Team = Mode.TeamOf(player);
         else if (player.Team == 0 && TicketOf(id) is { Team: > 0 } ticket) player.Team = ticket.Team;
         else if (player.Team == 0) player.Team = Players.Count(p => p.Team == 1) <= Players.Count(p => p.Team == 2) ? 1 : 2;
-        if (_bots.ContainsKey(id) && player.Input.Controls is not BotControls)
+        if (_bots.ContainsKey(id) && !Netcode.IsBot((int)id))
         {
             var controls = new BotControls(peaceful: false, plansGadgets: true);
             player.Input.Controls = controls;
@@ -632,7 +644,7 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
     private void ClientEarned(int index)
     {
-        if (index < 0 || index >= Achievement.All.Length || !Profile.Earn(Achievement.All[index].Id)) return;
+        if (LaunchOptions.Practice || index < 0 || index >= Achievement.All.Length || !Profile.Earn(Achievement.All[index].Id)) return;
         string title = Achievement.All[index].Title;
         EarnedNow.Add(title);
         _hud.ShowAchievement(title);
@@ -686,7 +698,10 @@ public partial class SessionSystem : Node
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
-    private void ClientRescue(string mate, bool byMe) => Profile.Rescue(mate, byMe);
+    private void ClientRescue(string mate, bool byMe)
+    {
+        if (!LaunchOptions.Practice) Profile.Rescue(mate, byMe);
+    }
 
     private readonly GadgetPockets _pockets = new();
     /// <summary>Lo que lleva cada bot, para que entre todos se vean los tres.</summary>
@@ -793,7 +808,7 @@ public partial class SessionSystem : Node
             EarnedNow.Clear();
             MedalTable.Clear();
         }
-        if (state == global::GameState.GameOver && LocalPlayer is { } me)
+        if (state == global::GameState.GameOver && !LaunchOptions.Practice && LocalPlayer is { } me)
             Profile.Finished(me, Mode is ZombiesMode, HasWon(me), _gameState.Wave);
         if (state is global::GameState.Playing or global::GameState.GameOver) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
         if (state == global::GameState.Drawing) _raffle.Start();

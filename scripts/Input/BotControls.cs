@@ -109,7 +109,7 @@ public class BotControls : IControlSource
     {
         if (session?.Level == null || !player.IsAlive) return;
         IEnumerable<Flash> seen = session.Gadgets.Flashes.All.Where(f => f.Owner != player.PeerId && !f.IsMine && !f.IsMates
-            && (!NetworkUtils.IsServer() || f.KnownBy.Contains(player.PeerId)) && session.FindPlayer(f.Owner)?.IsMate(player) != true);
+            && (!NetworkUtils.IsServer() || f.KnownBy.Contains(player.PeerId)) && !f.Spares(player.PeerId, player.Team));
         if (_flashes.Dodging(session.Netcode.Tick, seen, player.Position, session.Level.Visibility) is not { } flash) return;
         if (_seenSince >= 0 && _lastSeen.DistanceTo(player.Position) < NearDistance) return;
         Vector2 away = player.Position - flash.Position;

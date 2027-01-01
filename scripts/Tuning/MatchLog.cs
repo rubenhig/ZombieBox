@@ -29,6 +29,8 @@ public class MatchLog
     // Muestras de cuánto humo hay: con alguno, cuántos en total y qué parte de la gente está a oscuras dentro de uno.
     private readonly Dictionary<Gadget, int> _kinds = new();
     private int _samples, _smoky, _clouds, _alive, _inside;
+    /// <summary>Muertes que no son la baja de otro: por un bidón propio, por ejemplo.</summary>
+    public int OwnDeaths { get; private set; }
 
     private Stats Of(Player p) => _players.TryGetValue(p, out var s) ? s : _players[p] = new Stats();
     private static double Seconds(int ticks) => ticks / TicksPerSecond;
@@ -39,6 +41,7 @@ public class MatchLog
         _players.Clear();
         _deaths.Clear();
         _left.Clear();
+        OwnDeaths = 0;
         _start = tick;
         _kinds.Clear();
         _samples = _smoky = _clouds = _alive = _inside = 0;
@@ -110,6 +113,7 @@ public class MatchLog
 
     public void Death(Player victim, Player killer, WeaponData weapon, int tick)
     {
+        if (killer == null || killer == victim) OwnDeaths++;
         Stats v = Of(victim);
         v.Lifetimes.Add(Seconds(tick - v.BornTick));
         if (killer == null || weapon == null) return;

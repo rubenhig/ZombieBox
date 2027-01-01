@@ -107,7 +107,7 @@ public partial class CameraSystem : Node2D
     {
         SpyCamera best = null;
         foreach (SpyCamera c in Field.All)
-            if (tick >= c.OnTick && !c.IsOver(tick) && (c.Owner == 0 || !Field.SameSide(player.PeerId, c.Owner)) && Sight.Clarity(tick, eyes, c.Position, 0) > 0.3f
+            if (tick >= c.OnTick && !c.IsOver(tick) && !Field.IsSide(player.PeerId, c, tick) && Sight.Clarity(tick, eyes, c.Position, 0) > 0.3f
                 && (best == null || c.Position.DistanceSquaredTo(eyes.Position) < best.Position.DistanceSquaredTo(eyes.Position))) best = c;
         return best;
     }
@@ -150,6 +150,7 @@ public partial class CameraSystem : Node2D
         if (isNew) Field.Add(camera = told);
         bool breaks = news.Broken && !camera.Broken;
         (camera.Owner, camera.EndTick, camera.BlindUntil, camera.Broken) = (news.Owner, news.EndTick, news.BlindUntil, news.Broken);
+        Field.OwnersChanged();
         if (breaks) Broke?.Invoke(camera);
         if (!isNew) return;
         int known = _foreseen.RemoveAll(c => c.Owner == camera.Owner && c.OnTick == camera.OnTick);
@@ -183,7 +184,7 @@ public partial class CameraSystem : Node2D
         QueueRedraw();
     }
 
-    private bool IsRivalCamera(SpyCamera c, Player me) => c.Owner == 0 || !Field.SameSide(me.PeerId, c.Owner);
+    private bool IsRivalCamera(SpyCamera c, Player me) => !Field.IsSide(me.PeerId, c, ViewTick());
 
     /// <summary>A quién ven mis cámaras en este frame, y el aviso de los que aparecen.</summary>
     private void Look(float tick)

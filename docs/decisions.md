@@ -211,7 +211,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Cada modo dice qué aparatos tiene, cuántos usos y cuándo vuelven** (`GameMode.Gadgets`, `GadgetUses` y `RechargeSeconds`). Lo que dura el efecto de cada aparato y lo que tarda en volver es un dato suyo (`GadgetTiming`).
 
-**La espera es del hueco y la lleva el servidor** (`GadgetSlots`): viaja el tick en que vuelve, así que el cliente cuenta solo. Morir no la toca. Al cambiar de aparato el hueco conserva su espera, y si los dos se cruzan, cada uno se lleva la suya. Quien se va y vuelve con la misma cuenta la recupera; quien entra sin cuenta a una partida empezada espera como si los hubiera gastado, porque no se sabe si es el mismo. Lo que le queda a alguien y cuándo vuelve se envía solo a él y a su equipo.
+**La espera es del hueco y la lleva el servidor** (`GadgetSlots`): viaja el tick en que vuelve, así que el cliente cuenta solo. Morir no la toca. Al cambiar de aparato esperan los dos, el hueco y el que se deja: si se vuelve a coger sigue donde estaba, y si cambia de hueco se lleva su espera. Quien se va y vuelve con la misma cuenta la recupera; quien entra sin cuenta a una partida empezada espera como si los hubiera gastado, porque no se sabe si es el mismo. Si vuelve sin haber cerrado la conexión anterior (se ha cortado la red, o entra dos veces), la vieja se echa y se limpia igual que si se hubiera ido (`NetworkSystem.Kick`), y la partida no se da por vacía mientras entra. Lo que le queda a alguien y cuándo vuelve se envía solo a él y a su equipo.
 
 **Humo en los puntos de aparición**: nadie aparece dentro de uno si hay otro sitio. No hace falta más: el humo tapa igual a quien espera fuera, y la protección de 2 s sigue. Prohibir lanzarlo ahí diría dónde se aparece.
 
@@ -233,7 +233,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 ### La regla de la cegadora
 
-**Ciega a quien la haya tenido en la mitad de delante en algún momento de los últimos 200 ms, a 350 px o menos y sin nada en medio al estallar** ([#143](https://github.com/rubenhig/ZombieBox/issues/143)). Un cegado solo ve hasta 170 px durante 1,2 s: ni lo que ven sus compañeros, ni a ellos. Lo decide el servidor, y lo que no debe ver no se le envía.
+**Ciega a quien la haya tenido en la mitad de delante en algún momento de los últimos 200 ms, a 350 px o menos y sin nada en medio al estallar** ([#143](https://github.com/rubenhig/ZombieBox/issues/143)). Un cegado solo ve hasta 170 px durante 1,2 s: ni lo que ven sus compañeros, ni a ellos, ni desde dónde lanzan o disparan. No ciega a los compañeros de quien la lanza, aunque se haya ido de la partida cuando estalle. Lo decide el servidor, y lo que no debe ver no se le envía.
 
 | Pregunta | Respuesta |
 |---|---|
@@ -267,7 +267,7 @@ Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala lle
 Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)): ve 320 px a la redonda durante 40 s, sin atravesar paredes ni humo. Una por jugador: la nueva apaga la anterior. En Último en pie es lo único que se puede usar en la preparación, y se apaga al caer su dueño y al acabar la ronda. Una cegadora la apaga 5 s, salvo que haya una pared o humo en medio (`CameraField.Blind`), y no dice a quién se la ha apagado.
 
 - **Son otros ojos del equipo.** Entra en la misma cuenta de `Sight`, sin adelantarse por el que mira, porque no se mueve. Sus ojos van en cada snapshot, así que el cliente puede comprobar que no recibe de más.
-- **Un rival solo sabe de la que ve.** Nunca de quién es ni cuándo se acaba, y su número es al azar: seguidos dirían cuántas se han puesto. En el aire solo la recibe quien la ve salir de la mano: con un trozo del vuelo se calcularía dónde está escondido quien la lanza.
+- **Un rival solo sabe de la que ve.** Nunca de quién es ni cuándo se acaba, y su número es al azar: seguidos dirían cuántas se han puesto. En el aire solo la recibe quien la ve salir de la mano: con un trozo del vuelo se calcularía dónde está escondido quien la lanza. Ese ya recibe dónde caerá, aunque no llegue a ver el sitio. Aceptado: con la dirección y el alcance se adivina igual, y por eso conviene no lanzarla delante de nadie.
 - **Pita a los rivales a menos de 220 px**, en un sitio aproximado si no la ven. Se rompe de un disparo, que la atraviesa: así la bala va igual en todas las pantallas.
 - **«Te vio su cámara»** sale si en los últimos 2,5 s la cámara enseñó a la víctima a quien la mató sin que él la viera.
 - **Aviso**: `CameraSystem.Sightings` da a quién ven mis cámaras y si ya está en pantalla. De ahí salen el sonido, la flecha del borde y, en 3D, la ventana pequeña.
@@ -278,12 +278,13 @@ Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)
 
 **Decisión** ([#158](https://github.com/rubenhig/ZombieBox/issues/158)): con T se señala a los compañeros lo que hay bajo el cursor. Mantenerla 0,2 s abre una rueda con Peligro, Voy, Ayuda y Atacad. La marca dura 5 s, dice quién la ha puesto y, si no cabe en la pantalla, sale una flecha en el borde.
 
-- **El cliente dice dónde, no qué.** Lo decide el servidor: un rival que ese jugador tuviera en pantalla, también por los ojos de un compañero; un compañero caído; algo del modo (bandera, zona, placa, compra); un humo suyo; o el suelo.
+- **El cliente dice dónde, no qué.** Lo decide el servidor: un rival que ese jugador tuviera en pantalla, también por los ojos de un compañero o por una cámara del equipo; un compañero caído; algo del modo (bandera, zona, placa, compra); un humo o una cámara suyos; o el suelo.
 - **Marcar donde se esconde alguien dice «aquí»**, igual que si no hubiera nadie. Solo cuentan los rivales ya enviados a ese jugador y que veía en ese momento, sin el margen con el que se avisa antes de que alguien asome.
+- **Cegado**, solo cuentan los rivales que tenga a menos de 170 px: ni los que ven los suyos ni los de las cámaras. Lo demás sale «aquí». Sí recibe las marcas de sus compañeros, que son un aviso como la voz y dicen dónde está lo marcado, no dónde están ellos.
 - **«Enemigo» no sigue a nadie**: se queda donde se le vio.
 - **Una bandera que alguien lleva no se puede señalar**: no todos saben dónde está.
 - **Tres cada cinco segundos** por jugador, dentro del mapa. Las demás se descartan sin avisar.
 - **Los muertos no marcan, en ningún modo.** En Último en pie miran por los ojos de quien los mató, así que contarían lo que los suyos no saben. Hoy allí no hay equipos y la tecla no hace nada; si los hubiera, un muerto recibiría las marcas de los suyos, pero no podría poner ninguna. Un caído en Zombies sigue vivo y sí puede.
 - **Los bots** a menos de 900 px van a mirar, salvo que tengan a alguien delante o lleven una bandera. Ante «Peligro» miran sin acercarse, y «Voy» no les pide nada.
 
-**Comprobado**: en `tools/teams8.sh` los 8 clientes marcan sin parar, también muertos y pidiendo tipos que no pueden elegir. Falla si a alguien le llega una marca de un rival.
+**Comprobado**: en `tools/teams8.sh` los 8 clientes marcan sin parar, también muertos y pidiendo tipos que no pueden elegir. Falla si a alguien le llega una marca de un rival, o si a un cegado que tantea donde vio a los rivales por última vez se le confirma alguno lejano.

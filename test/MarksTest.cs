@@ -46,6 +46,23 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void TheBlindOnlyPointAtWhatIsBesideThem()
+        {
+            var sight = new Sight { Walls = new VisibilityMap(new[] { new Rect2(300, -500, 40, 1000) }) };
+            Eyes mate = new(new Vector2(500, 0), 0), camera = SpyCamera.EyesAt(new Vector2(600, 400));
+            bool Points(bool blind, Vector2 rival, Eyes[] mates, Eyes[] cameras) => MarkRules.Sees(sight, 100, MarkRules.EyesFor(new Eyes(default, 0, Blind: blind), mates, cameras), rival, 20);
+            Eyes[] none = Array.Empty<Eyes>();
+            Vector2 near = new(150, 0), far = new(250, 0), behind = new(600, 300);
+            AssertThat(Points(false, near, none, none) && Points(false, far, none, none)).IsTrue();
+            AssertThat(Points(false, behind, none, none)).IsFalse();
+            // Por los ojos de un compañero o por una cámara del equipo, sí.
+            AssertThat(Points(false, behind, new[] { mate }, none) && Points(false, behind, none, new[] { camera })).IsTrue();
+            AssertThat(Points(false, new Vector2(600, 800), none, new[] { camera })).IsFalse(); // no llega
+            AssertThat(Points(true, near, none, none)).IsTrue();
+            AssertThat(Points(true, far, new[] { mate }, new[] { camera }) || Points(true, behind, new[] { mate }, new[] { camera })).IsFalse();
+        }
+
+        [TestCase]
         public void ThreeEveryFiveSeconds()
         {
             var limit = new MarkLimit();
