@@ -58,7 +58,7 @@ public partial class EffectsSystem : Node2D
         if (!shooter.Visible) return;
         shooter.Visuals.Recoil();
         Add(Kind.Muzzle, shooter.Position + Vector2.FromAngle(angle) * MuzzleDistance, angle, 0.06f);
-        if (shooter == LocalPlayer()) _shake = Mathf.Max(_shake, 2.5f);
+        if (shooter == LocalPlayer()) _shake = Mathf.Max(_shake, 1.5f);
     }
 
     public void Impact(Vector2 position, Vector2 direction, bool body) =>
@@ -68,7 +68,7 @@ public partial class EffectsSystem : Node2D
     public void Blast(Vector2 position, float radius)
     {
         _effects.Add(new Effect(Kind.Blast, position, radius, _now, 0.55f, GD.Randi()));
-        if (Viewed() is { } me) _shake = Mathf.Max(_shake, 14 * Mathf.Clamp(1.4f - me.Position.DistanceTo(position) / 700, 0, 1));
+        if (Viewed() is { } me) _shake = Mathf.Max(_shake, 10 * Mathf.Clamp(1.4f - me.Position.DistanceTo(position) / 700, 0, 1));
     }
 
     /// <summary>De dónde viene el disparo que acaba de recibir el jugador local.</summary>
@@ -81,7 +81,7 @@ public partial class EffectsSystem : Node2D
         player.HealthChanged += health =>
         {
             bool me = player == LocalPlayer();
-            if (health < last && me) _shake = Mathf.Max(_shake, 7);
+            if (health < last && me) _shake = Mathf.Max(_shake, 5);
             if (health <= 0 && last > 0 && player.Visuals.WasShown)
                 _corpses.Add(new Corpse(player.Position, player.Rotation, CharacterSkins.Get(player.Skin, "stand"), _now));
             // De los rivales, la posición nueva llega después: su aparición se nota por el parpadeo.
@@ -105,7 +105,7 @@ public partial class EffectsSystem : Node2D
         _corpses.RemoveAll(c => _now - c.Born > CorpseSeconds);
         _shake = Mathf.MoveToward(_shake, 0, (float)delta * 35);
         if (Viewed()?.GetNodeOrNull<Camera2D>("Camera") is { } camera)
-            camera.Offset = new Vector2(GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 2 * _shake;
+            camera.Offset = new Vector2(GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 2 * (PlayerSettings.Shake ? _shake : 0);
         QueueRedraw();
         _ground.QueueRedraw();
     }

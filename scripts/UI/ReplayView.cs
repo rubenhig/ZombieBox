@@ -64,7 +64,9 @@ public partial class ReplayView : CanvasLayer
             _cinema.AddChild(bar);
             bar.SetAnchorsAndOffsetsPreset(preset);
             if (preset == Control.LayoutPreset.BottomWide) bar.GrowVertical = Control.GrowDirection.Begin;
-            return Ui.Row(bar, 24);
+            HBoxContainer row = Ui.Row(bar, 24);
+            row.MouseFilter = Control.MouseFilterEnum.Ignore; // el clic que la quita vale en cualquier sitio
+            return row;
         }
         Label Text(HBoxContainer bar, int size, Color color, HorizontalAlignment align)
         {

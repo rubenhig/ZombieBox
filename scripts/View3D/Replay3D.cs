@@ -89,7 +89,7 @@ public partial class Replay3D : Node3D
     public void Play(Replay replay, Level level, Player killer, Player victim)
     {
         _replay = replay;
-        (Tick, After, _shown, _standing, _fell, _last, Seen) = (0, 0, 0, -1, false, null, 1);
+        (Tick, After, _shown, _standing, _fell, _last, Seen, _ghost) = (0, 0, 0, -1, false, null, 1, 1);
         Map = new VisibilityMap(level.Visibility.Walls) { Doors = level.Visibility.Doors };
         Fog.Map = Map;
         foreach (ReplayBlock block in replay.Blocks)

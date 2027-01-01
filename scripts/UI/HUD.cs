@@ -124,6 +124,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public void ShowAchievement(string title) => (_achievement.Text, _achievementFor) = ($"★ Logro: {title}", 5);
 
     public void ShowHit() => _crosshair.Hit();
+    public void ShowMyKill() => _crosshair.Kill();
 
     public void ShowKill(string killer, string victim, string weapon, bool isMe)
     {

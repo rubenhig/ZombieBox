@@ -36,6 +36,15 @@ public partial class SettingsScreen : Control
         };
         Tell();
         if (LaunchOptions.View3D) QualityButton(left);
+        Button shake = Ui.Button(left, "", () => { });
+        void TellShake() => shake.Text = PlayerSettings.Shake ? "Sacudidas de cámara: sí" : "Sacudidas de cámara: no";
+        shake.Pressed += () =>
+        {
+            PlayerSettings.Shake = !PlayerSettings.Shake;
+            PlayerSettings.Save();
+            TellShake();
+        };
+        TellShake();
         Ui.Spring(left);
         if (Logout != null) Ui.Button(left, "Cerrar sesión", Logout);
 
