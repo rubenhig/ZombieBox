@@ -165,10 +165,10 @@ namespace ZombieBox.Test
         [TestCase]
         public void FinishingNeedsAMatesRealWork()
         {
-            Hurt(_b, _x, 50);
+            Hurt(_b, _x, 70);
             Won("relay", Kill(_a, _x));
             NotWon("relay", Kill(_a, _x)); // lo de la vida anterior no cuenta
-            Hurt(_b, _x, 49);
+            Hurt(_b, _x, 69);
             NotWon("relay", Kill(_a, _x));
             Hurt(_a, _x, 90);
             NotWon("relay", Kill(_a, _x));
@@ -211,17 +211,17 @@ namespace ZombieBox.Test
         [TestCase]
         public void ASteadyHandIsFarAndStill()
         {
-            _x.Position = new Vector2(700, 0);
+            _x.Position = new Vector2(500, 0);
             Won("steady", Kill(_a, _x));
             NotWon("steady", Kill(_a, _x, Bomb));
             _track[(_a, _tick - 15)] = new Vector2(0, 9);
             NotWon("steady", Kill(_a, _x));
             _track.Clear();
-            _x.Position = new Vector2(690, 0);
+            _x.Position = new Vector2(490, 0);
             NotWon("steady", Kill(_a, _x));
             // Sin verlo no se dice lo lejos que estaba.
-            _x.Position = new Vector2(700, 0);
-            _sight.Smokes.Add(new Smoke { Owner = 99, Position = new Vector2(350, 0), PopTick = _tick - 100 });
+            _x.Position = new Vector2(500, 0);
+            _sight.Smokes.Add(new Smoke { Owner = 99, Position = new Vector2(250, 0), PopTick = _tick - 100 });
             NotWon("steady", Kill(_a, _x));
         }
 
@@ -240,7 +240,7 @@ namespace ZombieBox.Test
             Peek(9);
             Won("surprise", Kill(_a, _x));
             NotWon("surprise", Kill(_a, _x, Bomb));
-            Peek(30);
+            Peek(36);
             NotWon("surprise", Kill(_a, _x));
             // Lo que cuenta es el primer impacto: luego ya se ven.
             Pass(10);

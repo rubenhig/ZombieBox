@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Cuántas medallas de cada clase salen en partidas de bots, para ver cuáles sobran o no salen nunca (~1 min).
 # Uso: tools/medals.sh [segundos] [carpeta para guardar imágenes]   (NO_BUILD=1 si ya está compilado)
+# Con otra sesión en pantalla la ventana puede fallar: entonces, xvfb-run -a -s "-screen 0 1920x1080x24" tools/medals.sh …
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/godot-path.sh
