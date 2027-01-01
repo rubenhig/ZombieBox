@@ -94,6 +94,7 @@ public partial class SessionSystem : Node
         _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
+        Netcode.GadgetBack = (gadget, tick) => Mode.BackAt(gadget, tick);
         Netcode.GadgetUsed += player => Log.GadgetUsed(player);
         // Se guardan: si se cargan en cada uso, el recolector puede liberarlos a la vez y el servidor se cae.
         WeaponData barrelBlast = Blast.Barrel, spit = GD.Load<WeaponData>("res://resources/weapons/spit.tres");
@@ -140,6 +141,7 @@ public partial class SessionSystem : Node
         {
             Name = "Enemies", Container = enemies, CurrentTick = () => Netcode.Tick, Playing = () => _gameState.CurrentState == global::GameState.Playing,
             Targets = () => Mode.Targets,
+            CanSee = (from, to) => Mode is ZombiesMode { Event.Lures: not null } || Netcode.Sight.Smokes.IsClear(Netcode.Tick, from, to),
             Bite = (enemy, victim) =>
             {
                 victim.TakeDamage(new DamageInfo(enemy.Kind.Damage, null, enemy.Position));
@@ -163,7 +165,11 @@ public partial class SessionSystem : Node
         Netcode.Spectated = dead => Mode.Spectated(dead);
         Netcode.NoiseHeard += (position, sound) => Sound.PlayAt(sound, position, hidden: true);
         if (NetworkUtils.IsServer()) _projectiles.WallHit += (body, weapon, shooter) => { if (Mode.AllowsDamage) Barrels.Damage(body, weapon.Damage, Netcode.Tick, shooter); };
-        Netcode.ShotFired += player => Log.Shot(player, Netcode.Tick);
+        Netcode.ShotFired += player =>
+        {
+            Log.Shot(player, Netcode.Tick);
+            Enemies.HearShot(player);
+        };
         Tuning = GetNode<TuningSystem>("Managers/TuningSystem");
         AddChild(new TuningPanel { Name = "TuningPanel", Tuning = Tuning });
 
@@ -230,7 +236,7 @@ public partial class SessionSystem : Node
         {
             _greeted = true;
             RpcId(1, nameof(ServerSetName), MyName);
-            SendChoices();
+            if (!LaunchOptions.LateChoices) SendChoices();
             Tuning.AskForValues();
         }
         GD.Print($"SessionSystem: Setup {Setup}");
@@ -296,10 +302,10 @@ public partial class SessionSystem : Node
         if (FindPlayer(id) is not { } player) return;
         DressUp(player);
         player.NextLoadout = Mode.FixedLoadout ?? loadout;
-        // Quien entra con la partida empezada aparece antes de decir qué quiere. Si ya ha gastado algo, para la próxima vida.
-        if (!first || player.Gadgets != Mode.Equip(GadgetSlots.Default)) return;
+        // Quien entra con la partida empezada aparece antes de decir qué quiere. Lo que ya haya gastado sigue gastado.
+        if (!first) return;
         player.Weapons.Carried = player.NextLoadout;
-        FillGadgets(player);
+        EquipGadgets(player);
         if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
     }
 
@@ -342,6 +348,7 @@ public partial class SessionSystem : Node
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } gone)
         {
             Log.Left(gone);
+            _pockets.Leave(TicketOf(id)?.User, gone.Gadgets);
             GameHost.Current?.Count(TicketOf(id), gone, won: false);
             gone.QueueFree();
         }
@@ -441,6 +448,7 @@ public partial class SessionSystem : Node
         Gadgets.Clear();
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
+        _pockets.Clear();
         Mode.Prepare();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
@@ -469,14 +477,16 @@ public partial class SessionSystem : Node
             Log.Born(player, Netcode.Tick);
             ChooseLoadout(player);
             player.Respawn(Mode.SpawnPosition(player), 0);
-            FillGadgets(player);
             player.StartWith(Mode.Card.Health);
         }
+        RefillGadgets();
     }
 
     private void OnServerTick()
     {
         Mode.Tick();
+        // En el tick anunciado ya se puede usar.
+        foreach (Player player in Players) player.Gadgets = player.Gadgets.Refill(Netcode.Tick + 1, Mode.FullUses);
         NoteSmokes();
         _gameState.SecondsLeft = Mode.SecondsLeft;
         EndIfOver();
@@ -548,7 +558,9 @@ public partial class SessionSystem : Node
         player.FallSeconds = 0;
         Mode.Joined(player);
         player.ResetForMatch(Mode.SpawnPosition(player));
-        FillGadgets(player);
+        // Quien entra con la partida empezada no puede saltarse así la espera.
+        bool started = _gameState.CurrentState == global::GameState.Playing;
+        player.Gadgets = _pockets.Enter(TicketOf(id)?.User, Mode.Equip(ChosenGadgets(player)), started, gadget => Mode.BackAt(gadget, Netcode.Tick));
         player.StartWith(Mode.Card.Health);
     }
 
@@ -598,14 +610,26 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
     private void ClientRescue(string mate, bool byMe) => Profile.Rescue(mate, byMe);
 
-    private void FillGadgets(Player player) =>
-        player.Gadgets = Mode.Equip(_choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : GadgetSlots.Default);
+    private readonly GadgetPockets _pockets = new();
+    private GadgetSlots ChosenGadgets(Player player) => _choices.TryGetValue(player.PeerId, out var choice) ? choice.Gadgets : GadgetSlots.Default;
+
+    /// <summary>Servidor: le da lo que ha elegido, sin quitarle la espera a ningún hueco.</summary>
+    public void EquipGadgets(Player player) => player.Gadgets = player.Gadgets.Change(Mode.Equip(ChosenGadgets(player)));
+
+    /// <summary>Servidor: otra ronda u oleada. Todos con todo.</summary>
+    public void RefillGadgets()
+    {
+        _pockets.Clear();
+        foreach (Player player in Players) player.Gadgets = Mode.Equip(ChosenGadgets(player));
+    }
 
     /// <summary>Servidor: apunta los humos que han tapado de verdad a alguien, para el resumen de la partida.</summary>
     private void NoteSmokes()
     {
-        if (Gadgets.Smokes.All(s => s.HasCut) || Netcode.Tick % 6 != 0) return;
+        if (Netcode.Tick % 6 != 0) return;
         List<Player> alive = Players.Where(p => p.IsAlive).ToList();
+        Log.Look(Gadgets.Smokes.Count(s => s.RadiusAt(Netcode.Tick) > 0), alive.Count, alive.Count(p => Gadgets.Smokes.Any(s => s.Position.DistanceTo(p.Position) < s.RadiusAt(Netcode.Tick))));
+        if (Gadgets.Smokes.All(s => s.HasCut)) return;
         foreach (Player a in alive)
             foreach (Player b in alive)
                 if (a != b && !a.IsMate(b) && a.Position.DistanceTo(b.Position) >= SmokeField.Near && Gaze.Clarity(a.Position, a.Rotation, b.Position, Mode.SightOf(a)) > 0

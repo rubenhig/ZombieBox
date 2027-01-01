@@ -137,6 +137,8 @@ public partial class GameStateManager : Node
     /// <summary>Dónde está la bandera de cada equipo si no la lleva nadie.</summary>
     [Export] public Vector2 FlagA { get; set; }
     [Export] public Vector2 FlagB { get; set; }
+    /// <summary>La casilla en que se ha visto por última vez a quien lleva demasiado con cada bandera: la del equipo 1 en X e Y, la del 2 en Z y W. Cero si no se sabe.</summary>
+    [Export] public Vector4 FlagsSeen { get; set; }
     /// <summary>De quién es cada zona, dos bits por zona.</summary>
     [Export] public int ZoneOwners { get; set; }
     /// <summary>Cuánto lleva tomada cada zona, de -20 (equipo 2) a 20 (equipo 1).</summary>

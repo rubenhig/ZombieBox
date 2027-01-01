@@ -44,7 +44,16 @@ public class BotControls : IControlSource
         _path.Clear();
     }
 
-    /// <summary>Humo para escapar si está herido y lo ven, o para acercarse en campo abierto a alguien que sabe por dónde anda. No siempre: depende de la suerte.</summary>
+    /// <summary>Que no los gasten todos a la vez: si un compañero acaba de lanzar uno, o donde caería ya hay otro que conoce, espera.</summary>
+    private static bool IsCrowded(Player player, SessionSystem session, Vector2 at)
+    {
+        int tick = session.Netcode.SeenTick;
+        return session.Gadgets.Smokes.Any(s => (!NetworkUtils.IsServer() || s.KnownBy.Contains(player.PeerId)) && !s.IsOver(tick)
+            && (s.Position.DistanceTo(at) < Smoke.Radius * 1.5f || tick < s.PopTick + MateWaitTicks && (s.Owner == player.PeerId || session.FindPlayer(s.Owner)?.IsMate(player) == true)));
+    }
+    private const int MateWaitTicks = 240;
+
+    /// <summary>Humo para escapar si está herido y lo ven, para acercarse en campo abierto a alguien que sabe por dónde anda o para tapar lo que pida el modo. No siempre: depende de la suerte.</summary>
     private void PlanGadget(Player player, SessionSystem session, ref ControlState state)
     {
         int slot = player.Gadgets.Left(1) > 0 ? 1 : player.Gadgets.Left(2) > 0 ? 2 : 0;
@@ -54,9 +63,13 @@ public class BotControls : IControlSource
         bool escapes = _seenSince >= 0 && player.Health < player.FullHealth / 2 && distance > NearDistance && _rng.Next(25) == 0;
         bool crosses = _seenSince < 0 && _tick - Math.Max(_heardTick, _seenTick) < RememberTicks && distance is > 350 and < 900
             && session.Level.Visibility.LineOfSight(player.Position, _lastSeen) && _rng.Next(150) == 0;
-        if (!escapes && !crosses) return;
+        // Con alguien cerca, lo que hay que tomar, coger o llevar.
+        Vector2? cover = _tick - Math.Max(_heardTick, _seenTick) < RememberTicks && distance < 900 && _rng.Next(_seenSince >= 0 ? 60 : 180) == 0 ? session.Mode.CoverFor(player) : null;
+        if (!escapes && !crosses && cover == null) return;
+        Vector2 throwTo = escapes || crosses ? toRival * 0.45f : cover.Value - player.Position;
+        if (throwTo.Length() > GadgetRules.MaxReach || IsCrowded(player, session, player.Position + throwTo)) return;
         if (escapes) _fleeUntil = _tick + 120;
-        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, distance * 0.45f, true, false);
+        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (throwTo, slot, throwTo.Length(), true, false);
     }
 
     /// <summary>Lo lanza cada cuatro segundos, a una distancia distinta, para probarlo.</summary>

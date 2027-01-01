@@ -16,7 +16,7 @@ public static class GadgetInfo
 }
 
 /// <summary>Los dos huecos de un jugador y cuántos usos le quedan en cada uno. Viaja como un solo número.</summary>
-public readonly record struct GadgetSlots(Gadget First, int FirstLeft, Gadget Second, int SecondLeft)
+public readonly partial record struct GadgetSlots(Gadget First, int FirstLeft, Gadget Second, int SecondLeft)
 {
     /// <summary>Por ahora solo hay uno: el segundo hueco va vacío.</summary>
     public static readonly GadgetSlots Default = Full(Gadget.Smoke, Gadget.None);
