@@ -26,7 +26,44 @@ namespace ZombieBox.Test
                         if (EnemyKind.All[k].FromWave == wave) AssertThat(enemies.Contains(k)).IsTrue();
                 }
             }
-            AssertThat(WavePlan.Count(5, 2) > WavePlan.Count(4, 2) && WavePlan.Count(5, 4) > WavePlan.Count(5, 2)).IsTrue();
+            for (int wave = 2; wave <= 30; wave++)
+                AssertThat(WavePlan.Count(wave, 2) > WavePlan.Count(wave - 1, 2) && WavePlan.Count(wave, 4) > WavePlan.Count(wave, 2)).IsTrue();
+        }
+
+        [TestCase]
+        public void EveryKindArrivesEarly() =>
+            AssertThat(EnemyKind.All.Select(k => k.FromWave).ToArray()).IsEqual(new[] { 1, 2, 4, 5, 7 });
+
+        [TestCase]
+        public void AThemeBringsWhatItAnnounces()
+        {
+            WaveTheme Theme(string id) => WaveTheme.All.Single(t => t.Id == id);
+            var random = new Random(1);
+            for (int players = 1; players <= 4; players++)
+                for (int wave = 5; wave <= 29; wave += 3)
+                {
+                    // En la 5 se estrena el demonio: uno, haya el tema que haya.
+                    List<int> pack = WavePlan.Enemies(wave, players, random, Theme("pack"));
+                    AssertThat(pack.Count(k => k == EnemyKind.Demon)).IsEqual(wave == 5 ? 1 : 0);
+                    AssertThat(pack.All(k => k is EnemyKind.Runner or EnemyKind.Demon)).IsTrue();
+                    AssertThat(pack.Count < WavePlan.Count(wave, players)).IsTrue();
+                    List<int> move = WavePlan.Enemies(wave, players, random, Theme("move"));
+                    int tanks = move.Count(k => k == EnemyKind.Tank);
+                    AssertThat(tanks >= 1 && tanks * 7 <= move.Count).IsTrue();
+                }
+            List<int> fireworks = WavePlan.Enemies(8, 2, random, Theme("fireworks"));
+            AssertThat(fireworks.Count(k => k == EnemyKind.Bomber) * 4).IsEqual(fireworks.Count);
+            AssertThat(fireworks.Distinct().Count()).IsEqual(2);
+        }
+
+        [TestCase]
+        public void ThemesComeWithoutEventsAndOnlyWithKnownKinds()
+        {
+            AssertThat(Enumerable.Range(1, 15).Where(WavePlan.HasTheme).ToArray()).IsEqual(new[] { 5, 8, 11, 14 });
+            AssertThat(Enumerable.Range(1, 60).Any(w => WavePlan.HasTheme(w) && WavePlan.HasEvent(w))).IsFalse();
+            // Desde el primero hay donde elegir, aunque no se repita el anterior.
+            AssertThat(WaveTheme.All.Count(t => t.FromWave <= 5) >= 2).IsTrue();
+            AssertThat(WaveTheme.All.All(t => t.FromWave <= 8)).IsTrue();
         }
 
         /// <summary>Dos salas separadas por una pared con un hueco abajo.</summary>

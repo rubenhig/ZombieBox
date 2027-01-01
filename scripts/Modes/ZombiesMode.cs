@@ -36,8 +36,10 @@ public class ZombiesMode : GameMode
     // --- Eventos ---
 
     private const int AnnounceMs = 4500;
+    private readonly WeaponData _potatoBlast = GD.Load<WeaponData>("res://resources/weapons/potato.tres");
     private WaveEvent[] _events;
-    private int _lastEvent, _announced;
+    private (int Before, int Last) _recent;
+    private int _announced;
     private ulong _announcedAt;
 
     private WaveEvent[] Events => _events ??= WaveEvent.Create(new EventStage
@@ -50,7 +52,7 @@ public class ZombiesMode : GameMode
         Explode = (at, by) =>
         {
             int before = Session.Enemies.All.Count();
-            Session.Explode(at, by, GD.Load<WeaponData>("res://resources/weapons/potato.tres"));
+            Session.Explode(at, by, _potatoBlast);
             return before - Session.Enemies.All.Count();
         },
         Earn = (player, id) => Session.Feats.Earned(player, id),
@@ -63,12 +65,15 @@ public class ZombiesMode : GameMode
     private void StartEvent()
     {
         StopEvent();
+        bool themed = WavePlan.HasTheme(State.Wave);
         List<int> options = Enumerable.Range(1, Events.Length).Where(i => Events[i - 1].MinPlayers <= Session.Players.Count()).ToList();
         if (LaunchOptions.Event is { } id) options.RemoveAll(i => Events[i - 1].Id != id);
-        else if (!WavePlan.HasEvent(State.Wave)) return;
-        else options.Remove(_lastEvent);
+        else if (!themed && !WavePlan.HasEvent(State.Wave)) return;
+        // Se alternan evento y tema: el anterior de cada uno es de los dos últimos.
+        else options.RemoveAll(i => i == _recent.Before || i == _recent.Last || Events[i - 1] is WaveTheme != themed || Events[i - 1].FromWave > State.Wave);
         if (options.Count == 0) return;
-        _lastEvent = State.Event = options[_random.Next(options.Count)];
+        State.Event = options[_random.Next(options.Count)];
+        _recent = (_recent.Last, State.Event);
         Event.Start();
         GD.Print($"ZombiesMode: Event {Event.Id}");
     }
@@ -179,9 +184,9 @@ public class ZombiesMode : GameMode
         State.Wave = Math.Max(State.Wave + 1, LaunchOptions.Wave);
         // Quien cayó vuelve con la oleada, y con lo puesto.
         foreach (Player p in Session.Players.Where(p => !p.IsAlive).ToList()) p.Respawn(SpawnPosition(p), Engine.PhysicsTicksPerSecond * 2);
-        foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random)) _waiting.Enqueue(kind);
-        GD.Print($"ZombiesMode: Wave {State.Wave}, {_waiting.Count} enemies");
         StartEvent();
+        foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random, Event as WaveTheme)) _waiting.Enqueue(kind);
+        GD.Print($"ZombiesMode: Wave {State.Wave}, {_waiting.Count} enemies");
     }
 
     private void EndWave()
