@@ -107,8 +107,8 @@ public class SceneryMesh
         for (int i = 0; i < sides; i++)
         {
             var (a, b, c, d, tip) = (On(1, i), On(1, i + 1), On(0, i + 1), On(0, i), On(2, i));
-            P(a); P(b); P(c); P(a); P(c); P(d);
-            P(tip); P(b); P(a);
+            P(a); P(c); P(b); P(a); P(d); P(c);
+            P(tip); P(a); P(b);
         }
     }
 
