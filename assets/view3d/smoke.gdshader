@@ -34,7 +34,7 @@ void vertex() {
 void fragment() {
 	vec2 at = place.xz * PX, p = at - center;
 	float far = length(p);
-	if (on_walls && to_wall(at) > 0.0) discard;
+	if (on_walls && to_wall(at) > 0.0 || outside(at)) discard;
 	float puff = noise(at / 15.0 + vec2(clock * 0.5, seed * 40.0)), wide = noise(at / 38.0 - vec2(clock * 0.22, seed * 17.0));
 	// La sombra que echa en el suelo, por fuera.
 	float cast = (1.0 - smoothstep(r * 0.84, r * 1.1, length(p - vec2(0.15, -0.17) * r))) * 0.42 * (1.0 - faded) * grown;

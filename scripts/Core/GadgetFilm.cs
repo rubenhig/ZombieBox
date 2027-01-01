@@ -63,6 +63,7 @@ public class GadgetFilm
         await Seconds(0.3);
 
         // Las demás las pone esta pantalla, con el tiempo parado en el instante que interesa.
+        if (Session.Level.Bounds is { } map) way = (map.GetCenter() - Me.Position).Angle();
         Vector2 at = GadgetRules.Landing(Session.Level.Visibility, Me.Position, way, 280);
         await Frozen("3-vuelo", at, -17);
         await Frozen("3-vuelo-final", at, -6);
