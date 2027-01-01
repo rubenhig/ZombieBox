@@ -34,7 +34,7 @@ namespace ZombieBox.Test
         [TestCase]
         public void EachModeHasItsOwnGadgets()
         {
-            const Gadget a = (Gadget)6, b = (Gadget)7;
+            const Gadget a = (Gadget)8, b = (Gadget)9;
             Gadget[] none = System.Array.Empty<Gadget>(), smoke = { Gadget.Smoke }, others = { a, b };
             AssertThat(GadgetSlots.Default.Fit(none, 1)).IsEqual(default(GadgetSlots));
             AssertThat(GadgetSlots.Default.Fit(smoke, 2)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.None, 2));
@@ -43,7 +43,8 @@ namespace ZombieBox.Test
             AssertThat(GadgetSlots.Full(Gadget.Smoke, a).Fit(others, 1)).IsEqual(GadgetSlots.Full(b, a)); // sin repetir
             AssertThat(GadgetSlots.Full(Gadget.Smoke, Gadget.None).Fit(smoke, 0).Left(1)).IsEqual(0);
             AssertThat(new DeathmatchMode().Gadgets.Length + new ZombiesMode().Gadgets.Length).IsEqual(0);
-            AssertThat(new LastStandingMode().Gadgets).IsEqual(smoke);
+            AssertThat(new LastStandingMode().Gadgets).IsEqual(new[] { Gadget.Smoke, Gadget.Flash });
+            AssertThat(GadgetSlots.Default.Fit(new LastStandingMode().Gadgets, 1)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.Flash));
         }
 
         [TestCase]

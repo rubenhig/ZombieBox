@@ -71,6 +71,7 @@ public class BotControls : IControlSource
     {
         if (_tick < _flashUntil)
         {
+            _lastSeenTick = _tick; // parado no avanza: que no se le olvide a dónde iba
             // Si aparece alguien, lo primero es disparar.
             if (_seenSince < 0) (state.Aim, state.Move, state.Fire) = (player.Position - _flashAt, Vector2.Zero, false);
             return true;
@@ -82,8 +83,6 @@ public class BotControls : IControlSource
         Vector2 landing = GadgetRules.Landing(session.Level.Visibility, player.Position, toRival.Angle(), toRival.Length());
         if (landing.DistanceTo(player.Position) < 120 || landing.DistanceTo(_lastSeen) > Flash.Radius * 0.8f || !session.Level.Visibility.LineOfSight(landing, _lastSeen)) return false;
         (_flashAt, _flashUntil) = (landing, _tick + Flash.TotalTicks + 2);
-        // Al acabar de esperar aún se acuerda de dónde estaba.
-        _lastSeenTick = _flashUntil;
         _path.Clear();
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, toRival.Length(), true, false);
         return true;

@@ -340,6 +340,8 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
+        PrintFlashes();
+        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan y deshacen humo", Session.Gadgets.Flashes.BlindedCount > 5 && Session.Gadgets.Flashes.SmokesCleared > 0);
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
 
@@ -355,6 +357,8 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
+        // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
+        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}");
     }
 
     /// <summary>Lo que se ve en una partida por equipos.</summary>
