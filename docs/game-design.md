@@ -157,11 +157,22 @@ Los hay de dos tamaños, y cada uno pide jugar de otra manera:
 | **Almacén** | 3-8 | Variado, el de referencia |
 | **Mercado** | 3-8 | Puestos sueltos: muchas esquinas y nunca se está del todo a cubierto |
 | **Oficinas** | 3-8 | Habitaciones con varias puertas y un pasillo central |
+| **Calle Mayor** | 4-8 | Para equipos. Una calle de mentira: coches en medio, tiendas a los lados y callejones por detrás |
+| **Estación** | 4-8 | Para equipos. Una estación de mentira: se cruza por dentro del tren o rodeando por las taquillas o la oficina |
 | **Patio** | 2-4 | Abierto en el centro |
 | **Pasillos** | 2-4 | Líneas largas y puertas |
 | **Cruce** | 2-4 | Cuatro esquinas cerradas; el camino corto pasa por el centro |
 
 Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. `test/MapTest.cs` lo comprueba en cada mapa.
+
+**Calle Mayor y Estación** se han hecho para jugar por equipos con aparatos. Son iguales para los dos lados (girando el mapa media vuelta), nadie ve a un rival al aparecer y desde ningún punto se ve más de una cuarta parte. Cada sitio tiene un nombre para avisarse, guardado en el propio mapa (`Places`):
+
+- **Calle Mayor**: el equipo del *portal* contra el del *garaje*. Lo más corto es la calle, 10 s entre el *autobús*, la *plaza* y el *camión*: tramos largos, con coches para avanzar por pasos. Las tiendas cuestan 2 o 3 s más: *panadería*, *bar* y *farmacia* a un lado; *banco*, *peluquería* y *ferretería* al otro. Detrás quedan el *callejón* y la *obra*. El humo sirve para salir de la base y para cruzar la plaza; la cegadora, para entrar en una tienda.
+- **Estación**: el equipo del *vestíbulo* contra el de la *sala de espera*. Por dentro del *tren* se tarda 12 s, a corta distancia. Rodear por las *taquillas* y la *cafetería*, o por los *tornos*, la *oficina* y el *almacén*, cuesta 1 s más. Los dos *andenes* son los tramos largos, y las puertas del tren, los pasos que abre un humo. Quedan la *salida*, la *consigna* y los *aseos*.
+
+Planos: [Calle Mayor](maps/CalleMayor.png) y [Estación](maps/Estacion.png).
+
+`tools/map_report.py` mide cualquier mapa: cuánto se ve desde cada casilla, tramos largos y cortos, rutas entre bases, segundos hasta el primer contacto y equilibrio entre lados. Con `--draw carpeta` guarda un plano. Conviene pasarlo antes de dar por bueno un mapa.
 
 ### 5.3 Fuera de esta versión
 

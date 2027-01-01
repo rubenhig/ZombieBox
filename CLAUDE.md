@@ -45,6 +45,9 @@ tools/online.sh
 # Measure netcode under simulated latency and loss (~40 s)
 tools/netcode-bench.sh
 
+# Measure maps for team play: what each cell sees, lanes, routes between bases, first contact, balance. --draw saves a plan (~20 s)
+tools/map_report.py [--draw folder] [scenes/modes/CalleMayor.tscn]
+
 # Save a picture of every screen, and the audio (~30 s)
 tools/screens.sh [folder]
 
