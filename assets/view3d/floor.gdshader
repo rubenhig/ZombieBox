@@ -58,10 +58,11 @@ void fragment() {
 	} else if (style == 5) {
 		// Adoquines a matajunta, algo desiguales.
 		float row = floor(at.y / 21.333), along = at.x + mod(row, 2.0) * 16.0 + (noise(at * 0.05) - 0.5) * 3.0;
-		joint = grid(vec2(mod(along, 32.0), mod(at.y, 21.333)), vec2(32.0, 21.333)) - 0.8;
+		joint = grid(vec2(mod(along, 32.0), mod(at.y, 21.333)), vec2(32.0, 21.333)) + 0.3;
 		piece = hash(vec2(floor(along / 32.0), row));
 		deep = 0.6;
-		relief = 2.2;
+		relief = 1.3;
+		rough = 0.12;
 	} else if (style == 7) {
 		// Chapa con su dibujo antideslizante.
 		joint = grid(mod(at, 128.0), vec2(128.0));

@@ -17,7 +17,7 @@ public class Scenery
     private readonly MapTheme _theme;
     private Random _dice;
 
-    private static readonly Color Steel = new("59616b"), Dark = new("23272d"), Cream = new("cdbd9f"), Card = new("a07a50"), Paper = new("c9c4b4"), Timber = new("9c7853"), Pale = new("b8946a");
+    private static readonly Color Steel = new("59616b"), Dark = new("23272d"), Cream = new("ab9c82"), Card = new("a07a50"), Paper = new("c9c4b4"), Timber = new("9c7853"), Pale = new("b8946a");
 
     public Scenery(SceneryMesh mesh, MapTheme theme) => (_mesh, _theme) = (mesh, theme);
 
@@ -77,7 +77,7 @@ public class Scenery
 
     // --- Mercado ---
 
-    private static readonly Color[] Harvest = { new("a8622c"), new("7d2f28"), new("6a7236"), new("a98a3a"), new("5d3a4c"), new("8a7a52") };
+    private static readonly Color[] Harvest = { new("8c5a34"), new("6b332c"), new("5d6338"), new("8c763c"), new("50394a"), new("776b4c") };
 
     /// <summary>Un puesto de fruta: cajones hundidos, cada uno de una cosa.</summary>
     private void Fruit(Rect2 r)
@@ -110,7 +110,7 @@ public class Scenery
     /// <summary>Un puesto con toldo de rayas: la tela baja por los lados hasta el mostrador.</summary>
     private void Awning(Rect2 r)
     {
-        Color strong = Pick(new Color("8c3f34"), new Color("5f6a45"), new Color("8a6a3a"), new Color("50606a"));
+        Color strong = Pick(new Color("74382f"), new Color("525c3e"), new Color("735a34"), new Color("47545c"));
         _mesh.Box(r.Grow(-3), 0, High - 12, Shade(Timber), Stuff.Planks, top: false);
         bool wide = r.Size.X >= r.Size.Y;
         float length = wide ? r.Size.X : r.Size.Y, deep = wide ? r.Size.Y : r.Size.X;
@@ -171,7 +171,7 @@ public class Scenery
     /// <summary>Una estantería de hierro con cajas de cartón. Por los lados se ven los dos estantes.</summary>
     private void Rack(Rect2 r)
     {
-        Color iron = new("a5602c"), post = new("3f5a72");
+        Color iron = new("85583a"), post = new("3f5a72");
         _mesh.Box(r.Grow(-5), 0, High - 9, Card.Darkened(0.35f), Stuff.Card);
         foreach (float low in new[] { 2f, 19f }) _mesh.Frame(r.Grow(-1), 3, low, low + 4, iron);
         _mesh.Frame(r, 4, High - 5, High, iron);

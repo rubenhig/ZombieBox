@@ -43,7 +43,7 @@ public record MapTheme(Color Side, Color Top, Color Stripe, Color Lamp, bool Bri
         {
             Edge = new("d8bd98"), Props = new[] { Prop.Fruit, Prop.Awning, Prop.Crates, Prop.Awning, Prop.Fruit },
             // Baldosas; una plaza en el centro y, por fuera, la calle adoquinada.
-            Floors = new[] { F(Ground.Tiles, "a07a5c", "7f5f4b"), F(Ground.Checker, "a88462", "7a5444"), F(Ground.Cobbles, "857565", "655850") },
+            Floors = new[] { F(Ground.Tiles, "a07a5c", "7f5f4b"), F(Ground.Checker, "a88462", "7a5444"), F(Ground.Cobbles, "8a7560", "6c5a4c") },
             Zones = new[] { Z(2, 0, 0, 40, 4), Z(2, 0, 19, 40, 4), Z(2, 0, 0, 4, 23), Z(2, 36, 0, 4, 23), Z(1, 12, 7, 16, 9) },
             Words = new[] { "MERCADO", "TOMA 12" }, LitterTint = new("6f6a3c"), LitterSize = new(11, 7), Litter = 0.09f,
         },
