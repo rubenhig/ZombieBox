@@ -382,7 +382,7 @@ public partial class IntegrationProbe : Node
         await Until("acaba la preparación", () =>
         {
             if (Session.Mode.CanShoot(Session.Netcode.Tick)) return true;
-            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health);
+            quiet &= Session.Netcode.Stats.ServerShots == 0 && Session.Players.All(p => p.Health == Session.Mode.Card.Health || p.Health == 0 && p.Deaths == 0); // quien llega tarde espera caído
             return false;
         });
         Check("nadie ha disparado ni recibido daño antes", quiet);
