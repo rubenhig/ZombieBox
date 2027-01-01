@@ -497,6 +497,7 @@ public partial class IntegrationProbe : Node
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
         // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie.
         int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera));
+        await UntilEveryoneSees();
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
         int played = 0;
@@ -520,6 +521,21 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    /// <summary>
+    /// Servidor: en la primera ronda nadie cae hasta que empieza a cerrarse la caja, y hay un humo junto a cada uno.
+    /// Así lo que miran los clientes no depende de cuánto aguanten los bots ni de qué aparatos les toquen.
+    /// </summary>
+    private async Task UntilEveryoneSees()
+    {
+        List<Player> playing = Session.Players.Where(p => p.IsAlive).ToList();
+        if (Session.Mode.Card.GadgetUses > 0) foreach (Player p in playing) Session.Gadgets.Throw(p, p.Rotation, 150, Session.Netcode.Tick);
+        void Hold() { foreach (Player p in playing) if (IsInstanceValid(p) && p.IsAlive) p.Health = 250; }
+        GetTree().PhysicsFrame += Hold;
+        await Until("empieza a cerrarse la caja", () => Session.Mode.SafeArea(Session.Netcode.Tick) is { } area && area != Session.Level.Bounds || State != GameState.Playing);
+        GetTree().PhysicsFrame -= Hold;
+        foreach (Player p in playing) if (IsInstanceValid(p) && p.IsAlive) p.Health = Session.Mode.Card.Health;
     }
 
     /// <summary>Servidor: lo que han hecho las cegadoras.</summary>
