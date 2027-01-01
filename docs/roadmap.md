@@ -13,7 +13,11 @@ El detalle y el estado viven en las [issues](https://github.com/rubenhig/ZombieB
 | M6 · Zombies: primera versión | Economía, puerta y revivir, probados con amigos | M5 |
 | M7 · Más contenido | Zombies completo y mando | M6 |
 | M8 · Backend y servidores | Cuentas, amigos, salas y servidores bajo demanda. Se adelantó el 30-12-2026 | M1, M5 |
-| M9 · Profundidad y pulido | Metaprogresión, arte y audio | M7, M8 |
+| M9 · Profundidad y pulido | Metaprogresión, arte y audio. Repartido entre M11 y M13 | M7, M8 |
+| M10 · Jugabilidad: aparatos y controles | Aparatos con los que se piensa, en lugar de los objetos actuales | Elegirlos ([#137](https://github.com/rubenhig/ZombieBox/issues/137)) |
+| M11 · Gráficos 3D y kit de arte | Vista 3D desde arriba con las reglas en 2D, y recursos definitivos | Elegir estilo ([#150](https://github.com/rubenhig/ZombieBox/issues/150)) |
+| M12 · Entorno: Zombies, mapas y modos | Zombies con ritmo, mapas con los que se interactúa y modos para amigos | M10 en parte |
+| M13 · Motivos para volver | Identidad, historia con los amigos, medallas y maestría | M10 |
 
 ## Definición del MVP
 
@@ -44,7 +48,7 @@ El MVP es el final de **M4**: un grupo de 2 a 8 amigos descarga el juego, entra 
 - **PC con juego cruzado** entre Windows, macOS y Linux. Móvil se evalúa después del Deathmatch.
 - **Godot y C#, confirmado.** La [prueba de netcode](https://github.com/rubenhig/ZombieBox/issues/48) confirmó entre el 98 y el 100 % de los impactos con 50, 100 y 150 ms, sin correcciones apreciables, y el 29 de diciembre de 2026 se probó jugando con 100 ms con buen resultado. No se valora Unity.
 
-De M6 en adelante el alcance es provisional.
+De M6 en adelante el alcance es provisional. Desde enero de 2027 se trabaja en M10, M11 y M12 a la vez, con varios agentes, cada uno en su rama.
 
 ## Forma de trabajar
 

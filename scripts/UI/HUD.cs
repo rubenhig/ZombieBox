@@ -95,6 +95,7 @@ public partial class HUD : CanvasLayer
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
         _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas y los objetos cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
+        Ui.Button(pause, "Ajustes", () => _pause.AddChild(new SettingsScreen()));
         Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
         _results = Overlay();
@@ -202,9 +203,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
 
         WeaponHolder weapons = me.Weapons;
-        _items.Text = mode.ItemRefills == 0 ? "" : me.Input.Holding != Item.None ? "Clic para colocar · clic derecho cancela" : $"[1] {ItemInfo.Title(me.Pockets.First)}: {me.Pockets.FirstLeft}    [2] {ItemInfo.Title(me.Pockets.Second)}: {me.Pockets.SecondLeft}";
+        _items.Text = mode.ItemRefills == 0 ? "" : me.Input.Holding != Item.None ? $"{KeyMap.ShootClick} para colocar · {KeyMap.CancelClick} cancela" : $"{KeyMap.Hint("item_1")} {ItemInfo.Title(me.Pockets.First)}: {me.Pockets.FirstLeft}    {KeyMap.Hint("item_2")} {ItemInfo.Title(me.Pockets.Second)}: {me.Pockets.SecondLeft}";
         _items.Modulate = me.Pockets.FirstLeft + me.Pockets.SecondLeft > 0 ? Colors.White : Ui.Muted;
-        _weapon.Text = weapons.Carried.Count == 2 ? $"[Q] {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
+        _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint("switch_weapon")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";
         _ammo.Modulate = !weapons.Reloading && weapons.Ammo <= weapons.Current.MagazineSize / 4 ? Ui.Danger : Colors.White;
@@ -214,7 +215,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
         _deadFor = me.IsAlive ? 0 : _deadFor + delta;
         if (me.IsAlive) _killer = null;
-        _scoreboard.Visible = playing && Input.IsPhysicalKeyPressed(Key.Tab);
+        _scoreboard.Visible = playing && Input.IsActionPressed("scoreboard");
         _death.Visible = playing && !me.IsAlive && !_scoreboard.Visible;
         // Si se sigue a otro, el aviso deja verlo enseguida.
         _deathText.Modulate = _session.Viewed != me && _deadFor > 2 ? Colors.Transparent : Colors.White;

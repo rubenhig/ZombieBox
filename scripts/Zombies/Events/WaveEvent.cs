@@ -35,7 +35,7 @@ public abstract class WaveEvent
 
     public static WaveEvent[] Create(EventStage stage)
     {
-        WaveEvent[] all = { new HotPotato(), new SacrificeZone(), new ZombieMagnet(), new Darkness() };
+        WaveEvent[] all = [new HotPotato(), new SacrificeZone(), new ZombieMagnet(), new Darkness(), .. WaveTheme.All];
         foreach (WaveEvent e in all) e.Stage = stage;
         return all;
     }
@@ -50,6 +50,8 @@ public abstract class WaveEvent
     public abstract string Title { get; }
     public abstract string Description { get; }
     public virtual int MinPlayers => 1;
+    /// <summary>Oleada desde la que puede salir.</summary>
+    public virtual int FromWave => 1;
 
     // --- Servidor ---
 

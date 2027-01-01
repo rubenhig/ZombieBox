@@ -71,7 +71,7 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 
 - El terreno oscurecido se reconoce.
 - Los enemigos que hay en él no se muestran.
-- Se ve como con los ojos: nítido delante, menos a los lados y nada a la espalda, salvo lo que está muy cerca. Se puede sorprender a alguien por detrás, pero sus pasos se oyen si no camina despacio.
+- Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si no camina despacio.
 - Un arco rojo indica de dónde viene cada disparo que recibes.
 
 La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
@@ -107,6 +107,8 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | 1 o 2, y clic | Colocar uno de tus dos objetos (clic derecho cancela) | Último en pie |
 | E cerca de un aliado caído | Revivir | Zombies |
 | F | Comprar arma o perk, abrir puerta | Zombies |
+
+Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
 
 ---
 
@@ -344,6 +346,18 @@ El mapa se queda a oscuras. Solo se ve un pequeño radio alrededor de cada jugad
 
 El momento: el portador se asusta, sale corriendo, y deja a los demás a ciegas gritando "¡Jaime, vuelve con la luz que no veo nada!".
 
+#### Oleadas con tema
+
+No traen reglas nuevas: cambian quién viene, y con eso lo que conviene hacer. Salen en la **5, la 8, la 11…**, nunca a la vez que un evento ni el mismo dos veces seguidas, y se anuncian igual. En la 5, además, se estrena el demonio: viene uno.
+
+| Tema | Quién viene | Qué cambia |
+|---|---|---|
+| **Jauría** | Solo corredores, un 30 % menos | Hay que juntarse y cubrirse la espalda |
+| **Mudanza** | Un tanque por cada siete zombis, un 10 % menos | Hay que disparar todos al mismo |
+| **Fuegos artificiales** (desde la 8) | Un explosivo por cada tres zombis | Son vuestras bombas: dispararles cuando estén rodeados |
+
+Son datos, en `scripts/Zombies/Events/WaveTheme.cs`.
+
 ### 6.9 Entre Oleadas
 
 Pausa de 6 segundos. Quien sigue en pie recupera un corazón y quien había muerto vuelve. Los jugadores pueden reposicionarse, comprar en wall buys y perk machines, y prepararse para la siguiente oleada. De momento no hay mecánica activa entre oleadas. En el futuro se contempla añadir votación de suministros o elección de mejoras.
@@ -372,22 +386,25 @@ Los enemigos son experimentos fallidos liberados en la caja. Cada tipo tiene un 
 
 **Salen del suelo** por trampillas a la vista, lejos de los jugadores y solo donde se pueda llegar a alguien. Tardan un momento en moverse. **Rodean las paredes** y no muerden dos a la vez al mismo jugador: estar rodeado es grave, pero deja medio segundo para salir. Estorban el paso.
 
-**Cuántos**: `(4 + 2,5 × oleada) × (0,5 + 0,5 × jugadores)`, con 40 a la vez como mucho. Los números están en `scripts/Zombies/EnemyKind.cs` y `WavePlan.cs`.
+**Cuántos**: `(4 + 2,5 × oleada) × (0,5 + 0,5 × jugadores)`, con 40 a la vez como mucho. De la 2 a la 7 son menos (7,5, 9, 10, 11, 13 y 17 para uno solo, en vez de 9 a 21,5), porque casi todas estrenan un tipo. Los números están en `scripts/Zombies/EnemyKind.cs` y `WavePlan.cs`.
 
-**Niebla**: como en los demás modos, y se comparte lo que ven los compañeros. A los que vienen por detrás no se les ve, pero se les oye. El servidor no envía a los que nadie ve.
+**Cuándo**: a grupos, como en Left 4 Dead. Salen de 6 a 12 por una o dos trampillas, y otro grupo cada pocos segundos, hasta que alguien está apurado: pierde dos corazones, cae o mata a muchos muy de cerca. Entonces no sale nadie más hasta que se resuelve (12 segundos como mucho) y llegan **de 8 a 12 segundos de calma**. Si el equipo va sobrado no hay calma: viene el siguiente grupo. El total de la oleada no cambia. Lo decide `scripts/Zombies/WaveDirector.cs`, solo en el servidor.
+
+**Niebla**: como en los demás modos, y se comparte lo que ven los compañeros. A los que vienen por detrás de una pared no se les ve, pero se les oye. El servidor no envía a los que nadie ve.
 
 #### Curva de aparición
 
-Las oleadas tempranas solo tienen zombies básicos. Cada cierto número de oleadas, un tipo nuevo entra en la rotación. A partir de la oleada 30+, todos los tipos aparecen mezclados y la dificultad viene del volumen y las combinaciones.
+Casi todas las primeras oleadas traen algo nuevo, para que una partida corta ya lo enseñe. Desde la 8 están todos y la dificultad viene de la cantidad y las combinaciones.
 
-| Oleadas | Enemigos activos | Sensación |
+| Oleada | Lo nuevo | Sensación |
 |---------|-----------------|-----------|
-| 1-5 | Solo zombie básico | Calentamiento. "Esto es fácil" |
-| 6-10 | + Zombie rápido | Primeros sustos. "Ese casi me pilla" |
-| 11-15 | + Tanque | Necesitas coordinarte. "¡Disparadle todos al gordo!" |
-| 16-20 | + Demonio | No puedes quedarte quieto. Presión constante |
-| 21+ | + Explosivo | Caos total. Un error mata a medio equipo |
-| 30+ | Todo mezclado, cantidades crecientes | "¿Cómo hemos llegado hasta aquí?" |
+| 1 | Zombie básico | Calentamiento. "Esto es fácil" |
+| 2 | + Zombie rápido | Primeros sustos. "Ese casi me pilla" |
+| 3 | Primer evento | Cambian las reglas |
+| 4 | + Tanque | Necesitas coordinarte. "¡Disparadle todos al gordo!" |
+| 5 | + Demonio, y primer tema | No puedes quedarte quieto |
+| 7 | + Explosivo | Un error mata a medio equipo |
+| 8+ | Todo mezclado, cada vez más | "¿Cómo hemos llegado hasta aquí?" |
 
 ---
 

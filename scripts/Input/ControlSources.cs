@@ -25,7 +25,7 @@ public interface IControlSource
 public class KeyboardMouseControls : IControlSource
 {
     private Item _holding;
-    private bool _untilReleased;
+    private bool _untilReleased, _walkPressed, _walking;
 
     public ControlState Read(Player player)
     {
@@ -35,14 +35,19 @@ public class KeyboardMouseControls : IControlSource
         if (!click) _untilReleased = false;
         for (int slot = 0; slot < 2; slot++)
             if (Input.IsActionJustPressed($"item_{slot + 1}")) _holding = _holding == player.Pockets[slot] ? Item.None : player.Pockets[slot];
-        if (player.Pockets.Left(_holding) == 0 || !player.IsAlive || Input.IsMouseButtonPressed(MouseButton.Right)) _holding = Item.None;
+        if (player.Pockets.Left(_holding) == 0 || !player.IsAlive || Input.IsMouseButtonPressed(KeyMap.CancelButton)) _holding = Item.None;
         Item holding = _holding;
         bool use = holding != Item.None && click && !_untilReleased && (!ItemInfo.IsSolid(holding) || player.Input.PlacementFits);
         // El mismo clic que coloca no debe disparar después.
         if (use) (_holding, _untilReleased) = (Item.None, true);
+
+        bool walk = Input.IsActionPressed("walk");
+        if (!PlayerSettings.WalkToggles) _walking = walk;
+        else if (walk && !_walkPressed) _walking = !_walking;
+        _walkPressed = walk;
         return new ControlState
         {
-            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down") * (Input.IsActionPressed("walk") ? Footsteps.WalkShare : 1),
+            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down") * (_walking ? Footsteps.WalkShare : 1),
             Aim = toCursor.LengthSquared() > 1f ? toCursor.Normalized() : Vector2.Zero,
             Fire = click && holding == Item.None && !_untilReleased,
             Holding = holding,

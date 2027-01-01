@@ -95,28 +95,29 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 
 **Por qué**: funcionará igual con la palanca de un mando y nadie puede fingir que camina. Correr a tirones sí se oye.
 
-## D2. Se ve como con los ojos, y las paredes las impone el servidor
+## D2. Se ve todo alrededor salvo tras las paredes, y lo impone el servidor
 
 **Decisión** ([#47](https://github.com/rubenhig/ZombieBox/issues/47)): ves lo que no tape una pared. Lo tapado se oscurece: el terreno se reconoce y los rivales no aparecen.
 
-**Decisión** ([#98](https://github.com/rubenhig/ZombieBox/issues/98)): además, se ve nítido delante, cada vez menos a los lados y nada detrás. El campo de visión es de 210 grados y se pierde poco a poco en los últimos 35 de cada lado. A menos de 170 px se nota a cualquiera, también a la espalda. Los dos valores se ajustan jugando, en el panel F2; con 360 se vuelve a ver todo alrededor.
+**Decisión** (enero de 2027): se ve en los 360 grados. Hasta entonces se veía como con los ojos, 210 grados y nada a la espalda ([#98](https://github.com/rubenhig/ZombieBox/issues/98)). Tras jugarlo se prefiere ver todo: con la cámara desde arriba esperas ver lo que rodea a tu personaje, y para esconderse ya están las paredes y el humo. El ángulo sigue en el panel F2 para poder comparar.
 
 | Pregunta | Respuesta |
 |----------|-----------|
-| ¿Por qué tan ancho? | Un cono estrecho haría el juego más lento y agobiante. Así solo se pierde la espalda, que es lo que permite flanquear |
-| ¿Y si te atacan por detrás? | Sus pasos se oyen, si no camina despacio, y un arco rojo alrededor del personaje indica de dónde viene cada disparo recibido |
+| ¿Qué se pierde? | Acercarse por detrás en campo abierto. Para sorprender quedan las paredes, el humo y el silencio |
+| ¿Para qué sirve entonces hacia dónde miras? | Para apuntar: quien te ve venir aún tiene que girarse |
+| ¿Cómo sabes de dónde te disparan? | Un arco rojo alrededor del personaje indica de dónde viene cada disparo recibido |
 | ¿Visión de equipo? | Compartida: el servidor envía a cada uno lo que ven él o sus compañeros vivos, y nada más |
 | ¿Y en Zombies? | Misma regla, con visión compartida entre compañeros |
 | ¿Las balas se ven en la sombra? | No. Aparecen al entrar en tu zona visible |
 | ¿Qué se oye? | Disparos siempre, con posición aproximada. Pasos solo de cerca |
 
-**Trampas**: el servidor **no envía** la posición de rivales que no ves, ni tras una pared ni a tu espalda. Si solo los tapara el cliente, un programa externo podría mostrarlos.
+**Trampas**: el servidor **no envía** la posición de rivales que no ves. Si solo los tapara el cliente, un programa externo podría mostrarlos.
 
-**Lo que cuesta**: al girarte de golpe, quien estaba detrás tarda en aparecer lo que tarda en saberlo el servidor y volver, unos 200 ms con 100 ms de latencia. Para que no se note en los giros normales, el servidor envía 25 grados más de los que se ven y 65 px más alrededor. Se prefiere ese retraso a que se pueda hacer trampas.
+**Lo que se gana en red**: con 210 grados, al girarte de golpe quien estaba detrás tardaba en aparecer unos 200 ms. Con 360 ya no ocurre.
 
 **Sin apariciones bruscas**: el servidor da por visible a un rival un poco antes de que asome, con un margen de unos 150 ms de movimiento. El cliente decide el momento exacto de dibujarlo. Al reaparecer se vacía su historial de interpolación, para que no se deslice desde el último sitio donde se le vio.
 
-**Cómo está hecho**: `VisibilityMap` calcula las líneas de visión con las paredes del mapa. La usan el servidor para filtrar y el cliente para dibujar la sombra. `Gaze` calcula cuánto se distingue algo según hacia dónde se mira; con ella se desvanecen rivales, nombres, balas y efectos, y los bots tampoco ven a su espalda. Una bala ajena se envía cuando entra en tu vista, no cuando se dispara, porque su origen delataría al tirador. Lo que se oye sin verse llega situado en el centro de una casilla (256 px los disparos, 96 px los pasos, que solo se oyen a menos de 450 px), sin decir de quién es, y suena apagado.
+**Cómo está hecho**: `VisibilityMap` calcula las líneas de visión con las paredes del mapa. La usan el servidor para filtrar y el cliente para dibujar la sombra. `Gaze` calcula cuánto se distingue algo según la distancia y, si el ángulo es menor de 360, hacia dónde se mira; la usan también los bots. Una bala ajena se envía cuando entra en tu vista, no cuando se dispara, porque su origen delataría al tirador. Lo que se oye sin verse llega situado en el centro de una casilla (256 px los disparos, 96 px los pasos, que solo se oyen a menos de 450 px), sin decir de quién es, y suena apagado.
 
 **Coste**: con 8 jugadores son 28 parejas, unas pocas líneas de visión por pareja y tick. Asumible.
 
@@ -180,6 +181,10 @@ La pistola premia la puntería; la metralleta perdona fallos. La munición total
 
 **Por qué**: en la primera prueba (29-12-2026) lo mejor era no soltar el gatillo. Ahora disparar y correr tienen un coste. Son valores de partida: se ajustan jugando con el panel (`F2`) y el resumen de cada partida.
 
+**La dispersión cuenta los últimos 200 ms** ([#138](https://github.com/rubenhig/ZombieBox/issues/138)): es la media de lo que pedía moverse en los últimos 12 ticks. Pararse tarda 200 ms en dar toda la precisión y arrancar tarda lo mismo en quitarla; la mirilla enseña ese valor. Antes solo contaba el tick del disparo, y una macro que soltara la tecla un instante disparaba corriendo sin fallar.
+
+Sale de los comandos, no de la posición ni de la velocidad, así que servidor y cliente obtienen lo mismo sin enviarse nada, y no le afectan los choques, las correcciones ni reaparecer. Solo difieren si el servidor repite un movimiento perdido justo al arrancar o al pararse; como no se guarda nada más que esos 12 ticks, se iguala solo.
+
 | Deathmatch | Valor |
 |---|---|
 | Final | 5 minutos o 15 bajas |
@@ -187,3 +192,18 @@ La pistola premia la puntería; la metralleta perdona fallos. La munición total
 | Invulnerabilidad | 2 s, o hasta disparar |
 
 Los números de Zombies se fijan en [#7](https://github.com/rubenhig/ZombieBox/issues/7), cuando le toque.
+
+---
+
+## D6. Las teclas son de cada uno
+
+**Decisión** ([#146](https://github.com/rubenhig/ZombieBox/issues/146)): se juega con WASD, y cada uno puede mover todas las teclas en bloque, usar la disposición de zurdos o cambiarlas una a una.
+
+- **Teclas físicas**: cuenta el sitio, no la letra. Lo que se enseña es lo que pone en el teclado de cada uno, así que en uno español sale la Ñ.
+- **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano.
+- **Zurdos**: en espejo, no desplazadas. Al desplazarlas, recargar y caminar le tocan al meñique.
+- **Caminar y el marcador** están en la orilla. Con la mano a la derecha pasan de Shift a la tecla siguiente a la L, y de Tab a Borrar. Shift derecho no sirve: mantenerlo ocho segundos abre un aviso de Windows.
+- **Espacio, Esc y las F** no se mueven: al espacio llega el pulgar desde cualquier sitio. El espacio se puede cambiar; las otras, no.
+- **Nunca dos acciones en una tecla**: si ya era de otra, se intercambian y se dice.
+
+Se guarda solo lo que se aparta de la disposición elegida: si cambian las teclas normales, a quien no las ha tocado le llegan las nuevas.

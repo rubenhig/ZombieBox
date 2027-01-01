@@ -10,8 +10,8 @@ public partial class GameSettings : Resource
     [Export] public float RespawnSeconds { get; set; } = 3;
     /// <summary>Más alto, más cerca. Solo afecta a lo que ve cada jugador.</summary>
     [Export] public float CameraZoom { get; set; } = 1;
-    /// <summary>Campo de visión en grados, contando los lados donde se va perdiendo. Con 360 se ve también detrás.</summary>
-    [Export] public float VisionDegrees { get; set; } = 210;
-    /// <summary>Hasta esta distancia se nota a alguien aunque esté detrás.</summary>
+    /// <summary>Campo de visión en grados. Con 360 se ve todo alrededor; con menos, se pierde poco a poco por los lados.</summary>
+    [Export] public float VisionDegrees { get; set; } = 360;
+    /// <summary>Con menos de 360, hasta esta distancia se nota a alguien aunque esté detrás.</summary>
     [Export] public float VisionNear { get; set; } = 170;
 }

@@ -14,6 +14,12 @@ public static class PlayerSettings
     /// <summary>De la vista 3D, de 0, la mejor, a 3. Con -1 se ajusta sola (ver Quality).</summary>
     public static int Quality { get; set; } = -1;
 
+    /// <summary>Las teclas y, para zurdos, disparar con el botón derecho. Tras cambiarlos hay que aplicarlos (ver KeyMap).</summary>
+    public static KeyMap Keys { get; set; } = KeyMap.Default;
+    public static bool SwapMouse { get; set; }
+    /// <summary>La tecla de caminar se pulsa una vez para empezar y otra para dejarlo.</summary>
+    public static bool WalkToggles { get; set; }
+
     public static Loadout Loadout { get; set; } = Loadout.Default;
     /// <summary>Los dos objetos que lleva.</summary>
     public static Pockets Items { get; set; } = Pockets.Default;
@@ -44,6 +50,9 @@ public static class PlayerSettings
         Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
         Fullscreen = file.GetValue("video", "fullscreen", Fullscreen).AsBool();
         Quality = Mathf.Clamp(file.GetValue("video", "quality", Quality).AsInt32(), -1, global::Quality.All.Length - 1);
+        Keys = KeyMap.Load(file);
+        WalkToggles = file.GetValue("controls", "walk_toggles", WalkToggles).AsBool();
+        SwapMouse = file.GetValue("controls", "swap_mouse", SwapMouse).AsBool();
     }
 
     public static void Save()
@@ -58,6 +67,9 @@ public static class PlayerSettings
         file.SetValue("audio", "volume", Volume);
         file.SetValue("video", "fullscreen", Fullscreen);
         file.SetValue("video", "quality", Quality);
+        Keys.Save(file);
+        file.SetValue("controls", "walk_toggles", WalkToggles);
+        file.SetValue("controls", "swap_mouse", SwapMouse);
         file.Save(Path);
     }
 

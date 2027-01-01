@@ -7,5 +7,5 @@ script = ExtResource("1")
 PlayerSpeed = 240.0
 RespawnSeconds = 3.0
 CameraZoom = 1.0
-VisionDegrees = 210.0
+VisionDegrees = 360.0
 VisionNear = 170.0

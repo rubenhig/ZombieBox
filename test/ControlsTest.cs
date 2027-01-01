@@ -24,6 +24,7 @@ namespace ZombieBox.Test
         [RequireGodotRuntime]
         public void MouseAimPointsAtCursor()
         {
+            KeyMap.Default.Apply();
             var root = ((SceneTree)Engine.GetMainLoop()).Root;
             var player = GD.Load<PackedScene>("res://scenes/entities/player/player.tscn").Instantiate<Player>();
             root.AddChild(player);
