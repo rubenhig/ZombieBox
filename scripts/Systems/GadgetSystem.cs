@@ -106,11 +106,14 @@ void fragment() {
     }
 
     public void Forget(float tick) => Sight.Smokes.Remove(s => s.IsOver(tick));
-    /// <summary>Cliente: olvida lo de rondas anteriores.</summary>
+    /// <summary>
+    /// Cliente: empieza una ronda en ese tick y olvida lo de las anteriores. Lo que haya lanzado sin confirmar,
+    /// todo: si lo lanzó antes de enterarse de la ronda nueva, el servidor lo ha rechazado aunque el tick sea posterior.
+    /// </summary>
     public void ForgetBefore(int tick)
     {
         Sight.Smokes.Remove(s => s.IsBefore(tick));
-        _foreseen.RemoveAll(s => s.IsBefore(tick));
+        _foreseen.Clear();
     }
 
     /// <summary>Cliente: lo que de verdad le queda a uno mismo, sin lo que ha lanzado y el servidor aún no ha descontado.</summary>
