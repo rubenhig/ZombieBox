@@ -9,8 +9,10 @@ public class Smoke
     /// <summary>Lo que tarda en crecer, lo que dura entera y lo que tarda en deshacerse.</summary>
     public const int GrowTicks = 20, FullTicks = 480, VanishTicks = 45;
 
-    public int Id, Owner;
-    /// <summary>De dónde sale y cuándo. A quien no ve a quien la lanza se le cuenta solo el trozo de vuelo que ve.</summary>
+    /// <summary>De 0 a 63, al azar: solo para dibujarla distinta. Un número de orden diría cuántas se han gastado.</summary>
+    public int Id;
+    public int Owner;
+    /// <summary>De dónde sale y cuándo. En un cliente, desde donde la ve.</summary>
     public Vector2 From;
     public int StartTick;
     /// <summary>Dónde cae, y el tick en que empieza a salir el humo.</summary>
@@ -43,6 +45,11 @@ public class Smoke
 
     /// <summary>Dónde va la granada en un tick del vuelo.</summary>
     public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));
+    /// <summary>Lo que ve caer quien no sabe de dónde sale, y desde qué distancia.</summary>
+    public const int FallTicks = 12;
+    private const float FallDistance = 150;
+    /// <summary>El final de un vuelo de mentira: misma dirección, pero lo mismo de largo venga de donde venga.</summary>
+    public Vector2 Falling(float tick) => (Position + (From - Position).Normalized() * FallDistance * Mathf.Clamp((PopTick - tick) / FallTicks, 0, 1)).Round();
     /// <summary>De 0 a 1, cuánto lleva de vuelo.</summary>
     public float ProgressAt(float tick) => Mathf.Clamp((tick - StartTick) / Mathf.Max(1, PopTick - StartTick), 0, 1);
 

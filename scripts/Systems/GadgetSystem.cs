@@ -57,7 +57,7 @@ void fragment() {
     public event Action<Smoke> Launched, Popped;
 
     public int Thrown { get; private set; }
-    private int _nextId;
+    private readonly Random _random = new();
     private Node2D _clouds, _aim;
     /// <summary>Cliente: los que acaba de lanzar y el servidor aún no ha confirmado. Solo vuelan: no tapan nada.</summary>
     private readonly List<Smoke> _foreseen = new();
@@ -85,7 +85,7 @@ void fragment() {
         get
         {
             float tick = ViewTick();
-            return Smokes.Where(s => s.RadiusAt(tick) > 0).Select(s => new CloudView(s.Position, s.RadiusAt(tick), s.GrownAt(tick), s.FadedAt(tick), s.Id % 64 / 64f));
+            return Smokes.Where(s => s.RadiusAt(tick) > 0).Select(s => new CloudView(s.Position, s.RadiusAt(tick), s.GrownAt(tick), s.FadedAt(tick), s.Id / 64f));
         }
     }
 
@@ -110,13 +110,12 @@ void fragment() {
     public void ForgetBefore(int tick) => Sight.Smokes.Remove(s => s.PopTick - GadgetRules.FlightTicks < tick);
 
     /// <summary>Servidor.</summary>
-    /// <param name="viewTick">Tick que veía quien lanza: en su pantalla sale entonces.</param>
-    public Smoke Throw(Player player, float aim, float distance, int tick, int viewTick)
+    public Smoke Throw(Player player, float aim, float distance, int tick)
     {
         Thrown++;
         var smoke = new Smoke
         {
-            Id = ++_nextId, Owner = player.PeerId, From = player.Position.Round(), StartTick = Math.Clamp(viewTick, tick - ZombieBox.Netcode.ProjectileSystem.MaxRewindTicks, tick),
+            Id = _random.Next(64), Owner = player.PeerId, From = player.Position.Round(), StartTick = tick,
             Position = GadgetRules.Landing(Sight.Walls, player.Position, aim, distance), PopTick = tick + GadgetRules.FlightTicks,
         };
         Sight.Smokes.Add(smoke);

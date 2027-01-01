@@ -220,9 +220,10 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 | ¿Y el margen de 65 px por el que se avisa antes de que alguien asome? | Solo para las paredes. Con humo, quien está dentro asomaría siempre |
 | Entonces, ¿quien sale del humo aparece tarde? | No: se ve todo en el mismo tick, también el humo. Solo se adelanta a quien mira, lo que él ya lleva andado en su pantalla: como mucho 48 px, con el retraso que mide el servidor y solo si de verdad ha avanzado |
 | ¿Y si chocan dentro? | A 80 px ya se conocen, así que el choque se predice como siempre |
-| ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde |
-| ¿Delatan los disparos? | La bala se ve al salir del humo. Aceptado |
-| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo el trozo de vuelo que tiene a la vista, y la nube cuando alguna parte de su borde se ve |
+| ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde. El aviso llega cuando la bala ya habría acabado su recorrido: lo que tarda en dar diría a qué distancia está |
+| ¿Delatan los disparos? | La bala se ve al salir del humo, y por tanto en qué línea está quien dispara. No se envía ni quién es ni cuánto llevaba volando, que daría el sitio exacto |
+| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve |
+| ¿Y la vida de un rival? | Solo la recibe quien lo ve. Los demás saben si está vivo |
 
 **Por qué has muerto**: el servidor añade la causa cuando no era evidente (a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima.
 

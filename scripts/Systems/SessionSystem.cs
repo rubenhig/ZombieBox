@@ -470,7 +470,7 @@ public partial class SessionSystem : Node
             ChooseLoadout(player);
             player.Respawn(Mode.SpawnPosition(player), 0);
             FillGadgets(player);
-            player.Health = Mode.Card.Health;
+            player.StartWith(Mode.Card.Health);
         }
     }
 
@@ -549,7 +549,7 @@ public partial class SessionSystem : Node
         Mode.Joined(player);
         player.ResetForMatch(Mode.SpawnPosition(player));
         FillGadgets(player);
-        player.Health = Mode.Card.Health;
+        player.StartWith(Mode.Card.Health);
     }
 
     private void ChooseLoadout(Player player) =>
