@@ -33,6 +33,7 @@ run raffle-server --server --port "$((port + 4))" --min-players 2 --rounds 1 --r
 run bots-server --server --mode last-standing --map patio --bots 4 --port "$((port + 5))" --rounds 9 --round-seconds 15 "${bad_net[@]}"
 run tdm-server --server --mode teams --port "$((port + 6))" --min-players 4 --kill-limit 6 --match-seconds 40 "${bad_net[@]}"
 run single --single-player --bot
+run practice --kill-limit 3 --match-seconds 40
 sleep 2
 run stays --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
 run leaves --connect 127.0.0.1 --port "$port" --bot --bot-peaceful
