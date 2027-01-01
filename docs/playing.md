@@ -13,7 +13,8 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 ## Entrar
 1. La primera vez, pulsa **Crear una cuenta** y elige el nombre que verán los demás.
 2. Uno pulsa **Crear sala** y pasa el código de cinco letras. Los demás lo escriben y pulsan **Unirse**. También se puede invitar a los amigos desde la sala.
-3. Quien ha creado la sala elige modo, mapa y límites, y pulsa **Empezar**. Al acabar volvéis todos a la sala.
+3. En **Personalizar**, cada uno elige su arma principal. La pistola la lleva siempre.
+4. Quien ha creado la sala elige modo, mapa y límites, y pulsa **Empezar**. Al acabar volvéis todos a la sala.
 
 | Control | Acción |
 |---|---|
@@ -21,7 +22,7 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 | Ratón y click | Apuntar y disparar |
 | R | Recargar |
 | E | Zombies: comprar, abrir puertas y reanimar (mantener) |
-| 1, 2 o la rueda | Cambiar de arma |
+| 1, 2 o la rueda | Pasar de tu arma principal a la pistola y al revés |
 | Shift | Caminar sin hacer ruido |
 | Q y F | Aparatos: mantén para apuntar y suelta para lanzar. Clic derecho cancela |
 | Tab | Marcador |

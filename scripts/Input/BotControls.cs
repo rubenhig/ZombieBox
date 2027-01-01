@@ -14,6 +14,8 @@ public class BotControls : IControlSource
     private const int ReactionTicks = 24, RememberTicks = 240;
     private static readonly Vector2 HalfScreen = new(960, 540);
     private const float FarDistance = 520, NearDistance = 220, AimErrorDegrees = 8;
+    /// <summary>Con la principal vacía y alguien más cerca que esto, saca la pistola.</summary>
+    private const float PistolDistance = 350;
 
     private readonly Random _rng = new();
     private readonly bool _peaceful;
@@ -229,7 +231,7 @@ public class BotControls : IControlSource
         }
         _aimError = Mathf.Lerp(_aimError, _aimErrorTarget, 0.05f);
 
-        var state = new ControlState { SwitchWeapon = SwitchWeapon || !_peaceful && _rng.Next(900) == 0 };
+        var state = new ControlState { SwitchWeapon = SwitchWeapon };
         SwitchWeapon = false;
 
         SessionSystem session = player.GetNodeOrNull<SessionSystem>("/root/Master/GameSession");
@@ -249,7 +251,11 @@ public class BotControls : IControlSource
             // Si acaba de oír algo, mira hacia allí: puede estar a su espalda.
             state.Aim = _tick - _heardTick < 60 ? _lastSeen - player.Position : state.Move;
             if (_tick < _blindFireUntil) (state.Aim, state.Fire) = ((_lastSeen - player.Position).Rotated(_aimError), !_peaceful && (player.Weapons.Current.Automatic || _tick % 20 < 3));
-            else state.Reload = !_peaceful && player.Weapons.Ammo < player.Weapons.Current.MagazineSize / 2;
+            else
+            {
+                if (!_peaceful && HoldsSecond(player.Weapons)) state.SwitchWeapon = true; // en calma, la principal, que se recarga sola
+                state.Reload = !_peaceful && player.Weapons.Ammo < player.Weapons.Current.MagazineSize / 2;
+            }
             return state;
         }
 
@@ -268,19 +274,40 @@ public class BotControls : IControlSource
         Vector2 lead = offset + target.Velocity * (distance / player.Weapons.Current.BulletSpeed);
         state.Aim = lead.Rotated(_aimError);
         // Cada arma tiene su distancia: con una escopeta hay que acercarse.
-        float reach = player.Weapons.Current.Range, far = Mathf.Min(FarDistance, reach * 0.6f), near = Mathf.Min(NearDistance, far * 0.4f);
+        WeaponHolder weapons = player.Weapons;
+        bool rival = target is Player;
+        float reach = weapons.Current.Range * (rival ? 0.6f : 1), best = weapons.Current.BestDistance;
+        float far = rival ? best * 1.4f : Mathf.Min(FarDistance, reach * 0.6f), near = rival ? best * 0.6f : Mathf.Min(NearDistance, far * 0.4f);
+        if (HoldsSecond(weapons)) state.SwitchWeapon = distance > PistolDistance * 1.4f;
+        else state.SwitchWeapon |= weapons.Carried.Count == 2 && weapons.Ammo == 0 && distance < PistolDistance && weapons.AmmoOf(weapons.Carried.Second) > 0;
         // Recargando se aleja; si no, mantiene la distancia.
         float approach = player.Weapons.Reloading ? -1.2f : distance > far ? 0.9f : distance < near ? -0.9f : 0;
         state.Move = (_strafe * 0.8f + offset.Normalized() * approach).LimitLength(1);
 
-        if (_tick - _seenSince >= ReactionTicks && _tick >= _pauseUntil)
+        int now = session?.Netcode.Tick ?? 0;
+        if (rival && weapons.Current.MovingSpreadDegrees > NeedsStillness && distance > NearDistance)
+        {
+            // Con un rifle se para justo antes de poder disparar, apunta y sigue.
+            if (_tick < Math.Max(_seenSince + ReactionTicks, _pauseUntil) - RecentMovement.Ticks || !weapons.CanFire(now + RecentMovement.Ticks)) return state;
+            state.Move = Vector2.Zero;
+            state.Fire = _tick >= _pauseUntil && distance < reach && weapons.CanFire(now) && weapons.Spread < weapons.Current.SpreadDegrees + 1;
+            if (state.Fire) _pauseUntil = _tick + weapons.Current.CooldownTicks + _rng.Next(45, 90); // lo que le cuesta volver a apuntar
+        }
+        else if (_tick - _seenSince >= ReactionTicks && _tick >= _pauseUntil)
         {
             if (_tick >= _burstUntil + 1 && _burstUntil <= _pauseUntil) _burstUntil = _tick + _rng.Next(15, 40);
-            if (_tick < _burstUntil) state.Fire = distance < reach && (player.Weapons.Current.Automatic || _tick % 20 < 3);
-            else _pauseUntil = _tick + _rng.Next(12, 35);
+            if (_tick < _burstUntil) state.Fire = distance < reach && (weapons.Current.Automatic || (rival && weapons.Current.CooldownTicks > 20 ? weapons.CanFire(now) : _tick % 20 < 3));
+            else if (!rival || distance > far) _pauseUntil = _tick + _rng.Next(12, 35);
+            else _burstUntil = _tick + 20; // a la distancia de su arma no suelta el gatillo
         }
         return state;
     }
+
+    /// <summary>A partir de esta dispersión al moverse, para disparar hay que pararse.</summary>
+    private const float NeedsStillness = 10;
+
+    /// <summary>Si tiene en la mano la que no es la principal.</summary>
+    private static bool HoldsSecond(WeaponHolder weapons) => weapons.Carried.Count == 2 && weapons.Index == weapons.Carried.Second;
 
     /// <summary>Va hacia donde vio a alguien por última vez o, si no, a un sitio cualquiera.</summary>
     private Vector2 Patrol(Player player, Vector2? towards = null)

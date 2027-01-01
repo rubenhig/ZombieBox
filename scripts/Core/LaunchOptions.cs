@@ -46,6 +46,8 @@ public static class LaunchOptions
     public static int Bots => Math.Min(Whole("--bots") ?? 0, NetworkSystem.MaxPlayers);
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>
     public static bool BotPush => Has("--bot-push");
+    /// <summary>Arma principal de los bots de este proceso, por el nombre de su recurso: --main rifle. Sin ella, variadas.</summary>
+    public static string Main => Value("--main");
     /// <summary>Servidor: usos de cada aparato en cualquier modo, para probarlos.</summary>
     public static int? Gadgets => Whole("--gadgets");
     /// <summary>Cliente tramposo: no dice qué lleva hasta que lo pide la prueba, a ver si así recupera lo gastado.</summary>

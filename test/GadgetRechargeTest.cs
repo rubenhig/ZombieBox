@@ -130,6 +130,29 @@ namespace ZombieBox.Test
             AssertThat(pockets.Enter(null, Two, false, Back)).IsEqual(Two);
         }
 
+        /// <summary>Quien vuelve aparece con los de siempre, y lo que ha elegido llega un momento después: por el camino no se pierde ninguna espera.</summary>
+        [TestCase]
+        public void ChoicesThatArriveAfterEnteringDoNotSkipIt()
+        {
+            var pairs = GadgetInfo.All.SelectMany(a => GadgetInfo.All.Where(b => b != a).Select(b => GadgetSlots.Full(a, b))).ToList();
+            foreach (GadgetSlots had in pairs)
+                foreach (GadgetSlots wants in pairs)
+                {
+                    var pockets = new GadgetPockets();
+                    pockets.Leave("ana", had.Spend(1, 500));
+                    GadgetSlots one = pockets.Enter("ana", GadgetSlots.Default, true, Back).Change(wants);
+                    AssertThat(Enumerable.Range(1, 2).Count(slot => one.Back(slot) != 0 && one.Left(slot) == 0) >= 1).IsTrue();
+                    if (wants.Has(had.First)) AssertThat(one.Back(wants.First == had.First ? 1 : 2)).IsEqual(500);
+                    AssertThat(one.Refill(500, 1)).IsEqual(wants);
+
+                    pockets.Leave("ana", had.Spend(1, 500).Spend(2, 600));
+                    GadgetSlots both = pockets.Enter("ana", GadgetSlots.Default, true, Back).Change(wants);
+                    AssertThat(both.Left(1) + both.Left(2)).IsEqual(0);
+                    GadgetSlots later = both.Refill(500, 1);
+                    AssertThat(later.Left(1) + later.Left(2) <= 1).IsTrue();
+                }
+        }
+
         [TestCase]
         public void AnotherMatchStartsWithEverything()
         {

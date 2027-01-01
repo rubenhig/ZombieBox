@@ -76,6 +76,9 @@ tools/teams8.sh
 # EVENT=potato|zone|magnet|dark to force an event, EVENT=pack|move|fireworks a theme
 tools/zombies4.sh 21
 
+# How long each weapon takes to kill by distance, and bot duels between every pair of mains (~1 min; argument: duels per pair)
+tools/weapons-measure.sh
+
 # How far bots get in Zombies and what each wave is like, to compare before and after a change: players, matches (~1 min)
 tools/zombies-measure.sh 2 3
 

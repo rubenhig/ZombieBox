@@ -55,8 +55,7 @@ public static class PlayerSettings
             return;
         }
         Name = file.GetValue(Section, "name", Name).AsString();
-        Loadout = Loadout.Unpack(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32());
-        if (!Loadout.IsValid(LoadoutScreen.Catalog)) Loadout = Loadout.Default;
+        Loadout = Loadout.FromSaved(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32(), LoadoutScreen.Catalog);
         Gadgets = GadgetSlots.Unpack(file.GetValue("player", "gadgets", Gadgets.Pack()).AsInt32());
         // Quien guardó sus aparatos cuando solo había humo tiene vacío el segundo hueco.
         if (!Gadgets.IsValid) Gadgets = GadgetSlots.Default;
