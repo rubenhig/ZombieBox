@@ -60,6 +60,7 @@ public partial class IntegrationProbe : Node
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "measure": await Measure(); break;
+                case "film": await new Film(this).Run(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
             }
             GD.Print($"PROBE {LaunchOptions.Probe}: OK");
