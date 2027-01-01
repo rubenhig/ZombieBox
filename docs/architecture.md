@@ -145,9 +145,9 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Bots** (`--bots N`): completan la sala hasta N jugadores. Los mueve el servidor con `BotControls`, solo apuntan a quien verían en su pantalla y reciben los mismos ruidos aproximados que una persona en su sitio. Ceden el puesto a quien entra.
 
-**Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance y humo en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
+**Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance, humo y ceguera en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
 
-**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje.
+**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje. Las cegadoras van aparte, en `FlashSystem` (`Flights`, `Pops`, `Blindness` y `BlindedPlayers`), con la regla en `Flash` y su red en `NetcodeSystem.Flash.cs`.
 
 **Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición, `X` bidón) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 

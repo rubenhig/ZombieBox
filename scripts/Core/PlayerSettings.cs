@@ -53,6 +53,7 @@ public static class PlayerSettings
         Name = file.GetValue(Section, "name", Name).AsString();
         Loadout = Loadout.FromSaved(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32(), LoadoutScreen.Catalog);
         Gadgets = GadgetSlots.Unpack(file.GetValue("player", "gadgets", Gadgets.Pack()).AsInt32());
+        // Quien guardó sus aparatos cuando solo había humo tiene vacío el segundo hueco.
         if (!Gadgets.IsValid) Gadgets = GadgetSlots.Default;
         Skin = Mathf.PosMod(file.GetValue("player", "skin", Skin).AsInt32(), CharacterSkins.Count);
         Trail = Mathf.Clamp(file.GetValue("player", "trail", 0).AsInt32(), 0, global::Trail.All.Length - 1);

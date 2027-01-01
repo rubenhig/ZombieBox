@@ -1,3 +1,4 @@
+using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +14,7 @@ namespace ZombieBox.Netcode
         /// <summary>Lo que se espera a que lleguen el disparo y el snapshot de su mismo tick, que van por separado.</summary>
         private const int SettleTicks = 30;
 
-        private readonly CircularBuffer<(HashSet<int> Players, HashSet<int> Eyes)> _shown = new(128);
+        private readonly CircularBuffer<(HashSet<int> Players, HashSet<(int Player, Vector2 Camera)> Eyes)> _shown = new(128);
         private readonly Queue<(int Shooter, int Tick)> _pending = new();
 
         /// <summary>Balas de alguien a la vista, y las que han entrado en ella sin decir de quién son.</summary>
@@ -47,11 +48,11 @@ namespace ZombieBox.Netcode
         /// <summary>
         /// Juzga los disparos de hace un rato: quien dispara tiene que venir en el snapshot de ese tick. El servidor
         /// cuenta los disparos antes de mover las balas y envía el snapshot después, así que si en medio cayó él, o
-        /// alguien por cuyos ojos se veía, no se puede saber. Tampoco si se perdió un snapshot.
+        /// alguien por cuyos ojos se veía, o se rompió la cámara que lo enseñaba, no se puede saber. Tampoco si se perdió un snapshot.
         /// </summary>
         /// <param name="players">Quiénes vienen en él.</param>
-        /// <param name="eyes">Por los ojos de quiénes se ve: a quien se sigue y los compañeros.</param>
-        public void Snapshot(int tick, IEnumerable<int> players, IEnumerable<int> eyes, Func<int, bool> alive)
+        /// <param name="eyes">Por qué ojos se ve: a quien se sigue, los compañeros y las cámaras, que no se mueven.</param>
+        public void Snapshot(int tick, IEnumerable<int> players, IEnumerable<(int Player, Vector2 Camera)> eyes, Func<int, bool> alive)
         {
             _shown.Add((uint)tick, (players.ToHashSet(), eyes.ToHashSet()));
             while (_pending.TryPeek(out var shot) && shot.Tick < tick - SettleTicks)

@@ -84,12 +84,27 @@ public abstract class GameMode
     public virtual RoundCard Card => RoundCard.None;
     /// <summary>Los aparatos que hay en este modo. Cada uno tiene los suyos, o ninguno.</summary>
     public virtual Gadget[] Gadgets { get; } = System.Array.Empty<Gadget>();
-    /// <summary>Usos de cada aparato en cada vida.</summary>
+    /// <summary>Usos de cada aparato cada vez que vuelve.</summary>
     public virtual int GadgetUses => 1;
-    /// <summary>Con qué aparatos se empieza aquí cada vida, según lo que haya elegido cada uno.</summary>
-    public GadgetSlots Equip(GadgetSlots chosen) => chosen.Fit(LaunchOptions.Gadgets == null ? Gadgets : GadgetInfo.All, LaunchOptions.Gadgets ?? GadgetUses);
+    /// <summary>Con qué aparatos se empieza aquí, según lo que haya elegido cada uno.</summary>
+    public GadgetSlots Equip(GadgetSlots chosen) => chosen.Fit(LaunchOptions.Gadgets == null ? Gadgets : GadgetInfo.All, FullUses);
+    public int FullUses => LaunchOptions.Gadgets ?? GadgetUses;
+    /// <summary>Segundos que tarda en volver un aparato desde que acaba su efecto, o null si vuelve con la siguiente ronda u oleada.</summary>
+    public virtual int? RechargeSeconds(Gadget gadget) => null;
+    /// <summary>Cuándo vuelven los que no vuelven con el tiempo, para decirlo en pantalla.</summary>
+    public virtual string NextTurn => "próxima ronda";
+    /// <summary>Tick en que vuelve un aparato si se usa en este.</summary>
+    public int BackAt(Gadget gadget, int tick) => RechargeSeconds(gadget) is { } seconds ? tick + GadgetTiming.Of(gadget).EffectTicks + seconds * 60 : GadgetSlots.NextTurn;
+    /// <summary>Tick en que vuelve si su efecto acaba en este, antes de tiempo.</summary>
+    public int BackIfEnds(Gadget gadget, int tick) => RechargeSeconds(gadget) is { } seconds ? tick + seconds * 60 : GadgetSlots.NextTurn;
+    /// <summary>Para los bots: un sitio que ahora conviene tapar con humo, o null.</summary>
+    public virtual Vector2? CoverFor(Player bot) => null;
+    /// <summary>La zona que hay que tomar que taparía un humo ahí, o null.</summary>
+    public virtual (Vector2 Center, float Radius)? ZoneAt(Vector2 at) => null;
     /// <summary>Si ya se puede usar un aparato. También en la preparación, los que sirvan para prepararse.</summary>
     public virtual bool CanUse(Gadget gadget, int tick) => CanShoot(tick);
+    /// <summary>Servidor: si la cámara de alguien sigue encendida. Por defecto, también mientras espera a volver.</summary>
+    public virtual bool KeepsCamera(Player owner) => true;
     /// <summary>Con qué se empieza si aquí no vale lo que cada uno haya elegido.</summary>
     public virtual Loadout? FixedLoadout => null;
     /// <summary>Si quien cae espera a la siguiente ronda. Entonces se le enseña cómo ha sido.</summary>
@@ -111,7 +126,9 @@ public abstract class GameMode
         var rivals = others.Where(p => !p.IsMate(player)).Select(p => p.Position).ToList();
         var taken = others.Select(p => p.Position).ToList();
         return Session.Level.PlayerSpawns.Where(s => allowed == null || allowed(s))
-            .OrderByDescending(s => rivals.Count == 0 ? 0 : rivals.Min(r => r.DistanceSquaredTo(s)))
+            // Nadie aparece a ciegas dentro de un humo, si hay otro sitio.
+            .OrderBy(s => Session.Gadgets.Smokes.Any(c => c.Position.DistanceTo(s) < Smoke.Radius))
+            .ThenByDescending(s => rivals.Count == 0 ? 0 : rivals.Min(r => r.DistanceSquaredTo(s)))
             .ThenBy(_ => GD.Randi()).Select(s => Beside(s, taken)).First();
     }
 

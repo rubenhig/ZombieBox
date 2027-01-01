@@ -37,6 +37,8 @@ public partial class RaffleScreen : CanvasLayer
         Visible = true;
     }
 
+    private static string GadgetKeys(GadgetSlots mine) => string.Join(" · ", new[] { 1, 2 }.Where(slot => mine.Left(slot) > 0).Select(slot => $"{KeyMap.Label($"gadget_{slot}")} {GadgetInfo.Title(mine[slot]).ToLower()}"));
+
     public override void _Process(double delta)
     {
         if (!Visible || _session?.Mode == null) return;
@@ -48,7 +50,7 @@ public partial class RaffleScreen : CanvasLayer
         bool done = _time >= MapStopsAt;
         // Un espacio y no vacío, para que el panel no cambie de tamaño al parar.
         _summary.Text = _time >= ModeStopsAt ? _session.Mode.Summary : " ";
-        _keys.Text = $"{KeyMap.MoveLabel} moverse · {KeyMap.Label("walk")} sin ruido · {KeyMap.Label("reload")} recargar · {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")} armas" + (_time >= ModeStopsAt && _session.Mode.Equip(PlayerSettings.Gadgets) is { FirstLeft: > 0 } mine ? $"\nMantén {KeyMap.Label("gadget_1")} para apuntar el {GadgetInfo.Title(mine.First).ToLower()} y suelta para lanzarlo" : "\n ");
+        _keys.Text = $"{KeyMap.MoveLabel} moverse · {KeyMap.Label("walk")} sin ruido · {KeyMap.Label("reload")} recargar · {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")} armas" + (_time >= ModeStopsAt && _session.Mode.Equip(PlayerSettings.Gadgets) is { FirstLeft: > 0 } mine ? $"\nMantén para apuntar y suelta para lanzar: {GadgetKeys(mine)}" : "\n ");
         _preview.Show(done ? setup.Map : null);
         foreach (double stop in new[] { ModeStopsAt, MapStopsAt })
             if (before < stop && _time >= stop) _session.Sound.Play("hit_marker");

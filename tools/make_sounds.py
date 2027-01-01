@@ -98,6 +98,14 @@ SOUNDS = {
     "silenced": (0.4, lambda: mix(0.2, (0, 1, noise(0.1, 500, 3200) * decay(0.1, 48)), (0, 0.5, tone(0.06, 320, 170) * decay(0.06, 50)), (0.045, 0.35, click(5200)))),
     # Más grave y seca que la metralleta, con un golpe metálico.
     "heavy": (0.95, lambda: np.tanh(2.4 * mix(0.4, (0, 1, noise(0.1, 200, 4200) * decay(0.1, 38)), (0, 1.3, tone(0.2, 105, 42) * decay(0.2, 17)), (0, 0.5, noise(0.4, 60, 800) * decay(0.4, 14)), (0.03, 0.25, tone(0.08, 1150, 900) * decay(0.08, 45))))),
+    # La cegadora: rebota con un tintineo, estalla seca y a quien ciega le deja un pitido que se apaga.
+    "flash_land": (0.6, lambda: mix(0.5, (0, 0.8, click(4200)), (0, 0.6, tone(0.12, 2600, 2300) * decay(0.12, 30)), (0.13, 0.5, click(3900)), (0.13, 0.35, tone(0.1, 2900, 2600) * decay(0.1, 35)), (0.3, 0.45, tone(0.16, 1900) * decay(0.16, 18)))),
+    "flash_pop": (0.85, lambda: mix(0.9, (0, 1, noise(0.18, 600, 9000) * decay(0.18, 28)), (0, 0.9, tone(0.2, 210, 60) * decay(0.2, 18)), (0.03, 0.3, noise(0.8, 300, 2500) * decay(0.8, 7)))),
+    "flash_blind": (0.3, lambda: mix(1.5, (0, 1, tone(1.45, 3150) * np.minimum(1, t(1.45) / 0.03) * decay(1.45, 2.6)), (0, 0.5, tone(1.45, 2080) * np.minimum(1, t(1.45) / 0.03) * decay(1.45, 3.2)))),
+    "camera_set": (0.45, lambda: mix(0.3, (0, 1, click(2600)), (0.07, 0.6, tone(0.16, 1560) * decay(0.16, 22)))),
+    "camera_beep": (0.5, lambda: mix(0.28, (0, 1, tone(0.07, 2090) * decay(0.07, 18)), (0.11, 0.8, tone(0.07, 2090) * decay(0.07, 18)))),
+    "camera_break": (0.6, lambda: mix(0.5, (0, 1, noise(0.12, 1800, 9000) * decay(0.12, 30)), (0.02, 0.7, tone(0.4, 1900, 260) * decay(0.4, 9)))),
+    "camera_alert": (0.55, lambda: notes(988, 1319, each=0.09, length=0.28)),
 }
 
 os.makedirs(OUT, exist_ok=True)
