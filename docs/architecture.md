@@ -166,7 +166,7 @@ Una entidad tiene estado, física y señales. No conoce a los sistemas ni la int
 
 Los demás jugadores y los enemigos los coloca `NetcodeSystem`. En un jugador, un mismo proceso hace de servidor y de cliente dueño.
 
-**Armas y daño** ([D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
+**Armas y daño** ([D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. Si un arma frena al disparar, sale de los ticks de sus disparos y se aplica en `PlayerController.Move`, igual al predecir y al repetir. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
 
 ### Dependencias
 

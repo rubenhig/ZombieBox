@@ -65,6 +65,8 @@ public partial class IntegrationProbe : Node
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "z-measure": await MeasureWaves(); break;
+                case "ttk-measure": await MeasureTimeToKill(); break;
+                case "duel-measure": await MeasureDuels(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "g-measure": await MeasureGadgets(); break;
                 case "measure": await Measure(); break;
@@ -385,6 +387,14 @@ public partial class IntegrationProbe : Node
         await Seconds(1);
     }
 
+    /// <summary>Con una bala silenciada sin dueño a la vista, saber quién la lleva sería saber quién dispara.</summary>
+    private void CheckLoadouts()
+    {
+        var known = Session.Netcode.KnownLoadouts;
+        Check("sé qué armas llevamos yo y los míos", Session.Players.Where(p => p == Me || p.IsMate(Me)).All(p => known.ContainsKey(p.PeerId) && known[p.PeerId] == p.Weapons.Carried));
+        Check("no sé cuáles llevan mis rivales", Session.Players.Where(p => p != Me && !p.IsMate(Me)).All(p => !known.ContainsKey(p.PeerId) && p.Weapons.Carried == Loadout.Default));
+    }
+
     private async Task TeamServer()
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
@@ -398,8 +408,9 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
+        if (Session.Players.Any(p => p.Weapons.Weapons[p.Weapons.Carried.First].Silent)) Check("hay disparos de silenciada que no se han contado a quien no los veía", Session.Netcode.Stats.SilentUntold > 0);
         PrintFlashes();
-        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 5);
+        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 0); // cuántos la llevan es al azar
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
 
@@ -434,6 +445,8 @@ public partial class IntegrationProbe : Node
         GD.Print("RANKING " + string.Join(" ", Session.Ranking.Select(p => $"{p.Name}:{p.Team}:{p.Kills}/{p.Deaths}")) + $" {Session.GameState.TeamScores}");
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
+        CheckLoadouts();
+        GD.Print($"SILENCIADAS vistas={Session.Netcode.Silence.Seen} de paso={Session.Netcode.Silence.Passing}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
@@ -552,6 +565,7 @@ public partial class IntegrationProbe : Node
         Check("he visto cerrarse la caja", late || closed);
         Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
+        CheckLoadouts();
         CheckGadgetsAreSecret();
         CheckCameras();
         GD.Print($"PROBE {LaunchOptions.Probe}: he seguido a otro al caer: {watched}");
@@ -682,7 +696,7 @@ public partial class IntegrationProbe : Node
         custom.Pick(2);
         await Shot("personalizar");
         custom.Close();
-        Check("recuerda las armas elegidas", PlayerSettings.Loadout.Has(2));
+        Check("recuerda el arma elegida", PlayerSettings.Loadout == Loadout.WithPistol(2));
         Profile.Clear();
         foreach (string id in new[] { "first_blood", "rescue", "zone", "wave5" }) Profile.Earn(id);
         Profile.Rescue("Jaime", byMe: false);

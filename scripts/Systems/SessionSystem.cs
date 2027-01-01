@@ -127,7 +127,8 @@ public partial class SessionSystem : Node
             if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is not { } p) return;
             _effects.Shot(p, angle);
             // Si no se vio salir, el servidor ya mandó el ruido por su cuenta.
-            if (seen) Sound.PlayAt(weapon.Sound, p.Position);
+            // Una silenciada tampoco se oye en el instante en que el servidor ya lo cuenta y aún no ha asomado.
+            if (seen && (!weapon.Silent || p.Visible)) Sound.PlayAt(weapon.Sound, p.Position);
         };
         _projectiles.ImpactShown += (position, direction, body, mine) =>
         {
@@ -280,7 +281,7 @@ public partial class SessionSystem : Node
     /// <summary>Cuenta al servidor qué personaje y armas quiero. Los bots de prueba las eligen al azar.</summary>
     public void SendChoices()
     {
-        (Loadout loadout, GadgetSlots gadgets, int skin) = LaunchOptions.Bot ? (RandomLoadout(), RandomGadgets(), 0) : (PlayerSettings.Loadout, PlayerSettings.Gadgets, PlayerSettings.Skin);
+        (Loadout loadout, GadgetSlots gadgets, int skin) = LaunchOptions.Bot ? (RandomLoadout(Multiplayer.GetUniqueId()), RandomGadgets(), 0) : (PlayerSettings.Loadout, PlayerSettings.Gadgets, PlayerSettings.Skin);
         (int trail, int badge) = LaunchOptions.Bot ? (_random.Next(Trail.All.Length), _random.Next(Achievement.All.Length + 1)) : (PlayerSettings.Trail, PlayerSettings.Badge);
         RpcId(1, nameof(ServerSetChoices), loadout.Pack(), gadgets.Pack(), skin, trail, badge);
     }
@@ -291,10 +292,13 @@ public partial class SessionSystem : Node
         if (_greeted || NetworkUtils.IsServer()) SendChoices();
     }
 
-    private Loadout RandomLoadout()
+    /// <summary>Para los bots: una principal al azar. En el servidor, entre las que menos llevan los demás; un cliente no sabe qué llevan.</summary>
+    private Loadout RandomLoadout(long id)
     {
-        int[] two = Enumerable.Range(0, LoadoutScreen.Catalog.Length).Where(i => LoadoutScreen.Catalog[i].Selectable).OrderBy(_ => _random.Next()).Take(2).ToArray();
-        return new Loadout(two[0], two[1]);
+        WeaponData[] all = LoadoutScreen.Catalog;
+        int[] mains = Enumerable.Range(0, all.Length).Where(i => all[i].Selectable).ToArray();
+        return Loadout.WithPistol(mains.OrderBy(i => LaunchOptions.Main == null || all[i].Id == LaunchOptions.Main ? 0 : 1)
+            .ThenBy(i => NetworkUtils.IsServer() ? Players.Count(p => p.PeerId != id && p.Weapons.Carried.Has(i)) : 0).ThenBy(_ => _random.Next()).First());
     }
 
     private GadgetSlots RandomGadgets()
@@ -312,7 +316,6 @@ public partial class SessionSystem : Node
         if (!_connectedPeerIds.Contains(id) || !loadout.IsValid(LoadoutScreen.Catalog)) return;
         GadgetSlots gadgets = GadgetSlots.Unpack(packedGadgets);
         if (!gadgets.IsValid) return;
-        bool first = !_choices.ContainsKey(id);
         if (TicketOf(id) is { } ticket)
         {
             if (!ticket.Has(Trail.Get(trail).Unlock)) trail = 0;
@@ -323,8 +326,9 @@ public partial class SessionSystem : Node
         if (FindPlayer(id) is not { } player) return;
         DressUp(player);
         player.NextLoadout = Mode.FixedLoadout ?? loadout;
-        // Quien entra con la partida empezada aparece antes de decir qué quiere. Lo que ya haya gastado sigue gastado.
-        if (!first) return;
+        // Quien acaba de entrar aparece antes de decir qué quiere. Una vez y sin haber gastado nada; si no, para la próxima vida.
+        if (!player.CanStillEquip) return;
+        player.CloseChoices();
         player.Weapons.Carried = player.NextLoadout;
         EquipGadgets(player);
         if (Players.All(p => p.Skin != _choices[id].Skin)) player.Skin = _choices[id].Skin;
@@ -599,10 +603,11 @@ public partial class SessionSystem : Node
         bool started = _gameState.CurrentState == global::GameState.Playing;
         player.Gadgets = _pockets.Enter(TicketOf(id)?.User, Mode.Equip(ChosenGadgets(player)), started, gadget => Mode.BackAt(gadget, Netcode.Tick));
         player.StartWith(Mode.Card.Health);
+        if (_connectedPeerIds.Contains(id) && !_choices.ContainsKey(id)) player.AwaitChoices();
     }
 
     private void ChooseLoadout(Player player) =>
-        player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(player.PeerId, out var choice) ? choice.Loadout : _bots.ContainsKey(player.PeerId) ? RandomLoadout() : Loadout.Default);
+        player.NextLoadout = Mode.FixedLoadout ?? (_choices.TryGetValue(player.PeerId, out var choice) ? choice.Loadout : _bots.ContainsKey(player.PeerId) ? RandomLoadout(player.PeerId) : Loadout.Default);
 
     private void DressUp(Player player)
     {

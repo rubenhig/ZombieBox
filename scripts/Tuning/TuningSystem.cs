@@ -36,10 +36,14 @@ public partial class TuningSystem : Node
     public override void _ExitTree()
     {
         // Los recursos los comparte todo el proceso: se dejan como estaban.
-        foreach (var (key, value) in _defaults) ApplyLocally(key, value);
+        // Sin pasar por los límites del panel, que son para quien lo mueve.
+        foreach (TuningValue v in Values) v.Set(_defaults[v.Key]);
     }
 
     public Dictionary<string, float> Snapshot() => Values.ToDictionary(v => v.Key, v => v.Get());
+
+    /// <summary>Solo lo que no está como de fábrica. Guardarlo todo desharía los cambios que vengan después con el juego.</summary>
+    public Dictionary<string, float> Changes() => Snapshot().Where(v => !Mathf.IsEqualApprox(v.Value, _defaults[v.Key])).ToDictionary(v => v.Key, v => v.Value);
 
     private void ApplyLocally(string key, float value)
     {
@@ -84,7 +88,7 @@ public partial class TuningSystem : Node
     {
         if (!NetworkUtils.IsServer() || !Enabled) return;
         var data = new Godot.Collections.Dictionary();
-        foreach (var (key, value) in Snapshot()) data[key] = System.Math.Round(value, 3);
+        foreach (var (key, value) in Changes()) data[key] = System.Math.Round(value, 3);
         using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
         file?.StoreString(Json.Stringify(data, "  "));
         GD.Print(file != null ? $"TuningSystem: Saved {SavePath}" : $"TuningSystem: Cannot write {SavePath}");

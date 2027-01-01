@@ -34,7 +34,7 @@ namespace ZombieBox.Test
             {
                 AssertThat(card.Title != "" && card.Description != "").IsTrue();
                 AssertThat(card.Health > 0 && card.Length > 0 && card.GadgetUses >= 0).IsTrue();
-                if (card.Loadout is { } l) AssertThat(l.First < LoadoutScreen.Catalog.Length && LoadoutScreen.Catalog[l.First].Selectable).IsTrue();
+                if (card.Loadout is { } l) AssertThat(l.First < LoadoutScreen.Catalog.Length && (l.First == Loadout.Pistol || LoadoutScreen.Catalog[l.First].Selectable)).IsTrue();
             }
         }
 

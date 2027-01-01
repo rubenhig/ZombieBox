@@ -29,6 +29,7 @@ namespace ZombieBox.Test
         public void WeaponsFireAtTheirRate()
         {
             Player player = Spawn();
+            player.Weapons.Carried = new Loadout(Loadout.Pistol, 1);
             int clicking = 0, holding = 0, machineGun = 0;
             for (int t = 0; t < 60; t++) if (Step(player, t, trigger: t % 2 == 0)) clicking++;
             for (int t = 200; t < 260; t++) if (Step(player, t, trigger: t > 200)) holding++;
@@ -118,8 +119,7 @@ namespace ZombieBox.Test
         [RequireGodotRuntime]
         public void EmptyMagazineForcesAReload()
         {
-            Player player = Spawn();
-            Step(player, 0, false, switchWeapon: true);
+            Player player = Spawn(); // con la metralleta en la mano
             int magazine = player.Weapons.Current.MagazineSize, shots = 0, tick = 1;
             while (!player.Weapons.Reloading) if (Step(player, tick++, true)) shots++;
             int reloadStart = tick;

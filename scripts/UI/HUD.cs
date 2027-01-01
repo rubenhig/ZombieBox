@@ -97,7 +97,7 @@ public partial class HUD : CanvasLayer
         Ui.Label(pause, "La partida sigue en marcha", 20, Ui.Muted, HorizontalAlignment.Center);
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
-        _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
+        _change = Ui.Button(pause, "Cambiar de arma", () => _pause.AddChild(new LoadoutScreen { Note = "El arma cambia en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
         Ui.Button(pause, "Ajustes", () => _pause.AddChild(new SettingsScreen()));
         Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
