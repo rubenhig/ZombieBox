@@ -53,7 +53,7 @@ public partial class LoadoutScreen : Control
         VBoxContainer gadgets = Ui.Card(right, "Aparatos  ·  en Último en pie, una vez por ronda");
         HBoxContainer slots = Ui.Row(gadgets, 14);
         slots.SizeFlagsVertical = SizeFlags.ExpandFill;
-        for (int slot = 1; slot <= 2; slot++) Slot(slots, slot, PlayerSettings.Gadgets[slot]);
+        for (int slot = 1; slot <= 2; slot++) Slot(slots, slot, PlayerSettings.Gadgets.Fit(GadgetInfo.All, 1)[slot]);
 
         if (Note != "") Ui.Label(page, Note, 20, Ui.Muted, HorizontalAlignment.Center);
         Refresh();

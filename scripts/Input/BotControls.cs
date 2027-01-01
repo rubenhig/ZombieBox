@@ -64,7 +64,7 @@ public class BotControls : IControlSource
     /// <summary>Los lanza por turnos cada cuatro segundos, a una distancia distinta, para probarlos.</summary>
     private void TestGadget(Player player, ref ControlState state)
     {
-        int slot = player.Gadgets.Left(2) > 0 && _tick / 240 % 2 == 1 ? 2 : 1;
+        int slot = player.Gadgets.Left(2) > 0 && _tick / 240 % 2 == 0 ? 2 : 1;
         if (player.Gadgets.Left(slot) == 0 || _tick % 240 is < 40 or > 100) return;
         (state.Holding, state.Distance, state.Throw) = (slot, 100 + _tick / 240 % 4 * 100, _tick % 240 == 100);
     }

@@ -81,7 +81,7 @@ namespace ZombieBox.Netcode
                 {
                     bool near = !over && viewer.Position.DistanceTo(c.Position) < SpyCamera.BeepRange && c.BeepsAt(Tick);
                     bool wasSide = told && last.Owner != 0;
-                    // En el aire solo se le cuenta a quien ve salirla de la mano: con un trozo del vuelo se
+                    // En el aire solo se le cuenta a quien la ve salir de la mano: con un trozo del vuelo se
                     // calcularía dónde está escondido quien la lanza. Los demás la descubren ya puesta.
                     if (flying && !wasSide && Tick != c.OnTick - GadgetRules.FlightTicks) continue;
                     // Una cámara no se mueve: basta con mirar cada pocos ticks.

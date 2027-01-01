@@ -122,6 +122,7 @@ tools/integration.sh
 | scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |
 | scripts/Core/Gaze.cs | Field of view: sharp ahead, fading at the sides, nothing behind (client and bots) |
 | scripts/Core/Gadgets.cs, Smoke.cs, scripts/Systems/GadgetSystem.cs | Gadgets: slots, throwing rules and smoke. Each mode lists its own in `GameMode.Gadgets` |
+| scripts/Core/SpyCamera.cs, scripts/Systems/CameraSystem.cs, scripts/Netcode/NetcodeSystem.Cameras.cs | Camera gadget: rules, what to draw and warn about, and who is told what |
 | scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |

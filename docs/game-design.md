@@ -202,6 +202,7 @@ Se llevan en dos huecos, como las armas, y se reponen en cada ronda. Todos se us
 | Aparato | Por ronda | Qué hace |
 |---|---|---|
 | **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| **Cámara** | 1 | Ve 320 px a la redonda durante 40 segundos, y lo que ve lo sabe todo el equipo. No atraviesa paredes ni humo, pita a los rivales cercanos y se rompe de un disparo. Una por jugador; se puede poner en la preparación ([D7](./decisions.md)) |
 
 El segundo hueco va vacío hasta que llegue otro. Cada modo decide qué aparatos tiene.
 
