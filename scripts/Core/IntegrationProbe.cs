@@ -35,6 +35,7 @@ public partial class IntegrationProbe : Node
                 case "tdm-1": case "tdm-2": case "tdm-3": case "tdm-4": case "tdm-5": case "tdm-6": case "tdm-7": case "tdm-8": await TeamClient(); break;
                 case "screens-rounds": await RoundScreens(); break;
                 case "screens-smoke": await SmokeScreens(); break;
+                case "screens-flash": await FlashScreens(); break;
                 case "ls-server": await RoundsServer(); break;
                 case "ls-late": await RoundsClient(late: true); break;
                 case "ls-leaves": await RoundsClient(leaves: true); break;
