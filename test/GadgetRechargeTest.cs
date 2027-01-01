@@ -10,7 +10,7 @@ namespace ZombieBox.Test
     [RequireGodotRuntime]
     public class GadgetRechargeTest
     {
-        private const Gadget Flash = (Gadget)6, Camera = (Gadget)7;
+        private const Gadget Flash = Gadget.Flash, Camera = (Gadget)7;
         private static int Back(Gadget gadget) => 1000;
         private static readonly GadgetSlots Two = GadgetSlots.Full(Gadget.Smoke, Flash);
 
@@ -20,7 +20,7 @@ namespace ZombieBox.Test
             int effect = GadgetRules.FlightTicks + Smoke.GrowTicks + Smoke.FullTicks + Smoke.VanishTicks;
             foreach (GameMode mode in new GameMode[] { new DeathmatchMode(), new TeamDeathmatchMode(), new KillConfirmedMode(), new DominationMode(), new CaptureFlagMode() })
             {
-                AssertThat(mode.Gadgets.Contains(Gadget.Smoke)).IsTrue();
+                AssertThat(mode.Gadgets).IsEqual(GadgetInfo.All);
                 AssertThat(mode.BackAt(Gadget.Smoke, 100)).IsEqual(100 + effect + 30 * 60);
             }
             AssertThat(new LastStandingMode().BackAt(Gadget.Smoke, 100)).IsEqual(GadgetSlots.NextTurn);

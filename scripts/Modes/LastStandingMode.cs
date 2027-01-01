@@ -30,7 +30,7 @@ public class LastStandingMode : GameMode
     public override bool CanShoot(int tick) => FightTick(tick) >= 0;
     public override bool AllowsDamage => !State.RoundOver && CanShoot(Session.Netcode.Tick);
     public override RoundCard Card => RoundCard.All[Mathf.Clamp(State.Card, 0, RoundCard.All.Length - 1)];
-    public override Gadget[] Gadgets { get; } = { Gadget.Smoke };
+    public override Gadget[] Gadgets => GadgetInfo.All;
     public override int GadgetUses => Card.GadgetUses;
     public override Loadout? FixedLoadout => Card.Loadout;
     public override bool JoinsAlive => false;

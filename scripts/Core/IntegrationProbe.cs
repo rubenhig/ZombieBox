@@ -37,6 +37,7 @@ public partial class IntegrationProbe : Node
                 case "tdm-1": case "tdm-2": case "tdm-3": case "tdm-4": case "tdm-5": case "tdm-6": case "tdm-7": case "tdm-8": await TeamClient(); break;
                 case "screens-rounds": await RoundScreens(); break;
                 case "screens-smoke": await SmokeScreens(); break;
+                case "screens-flash": await FlashScreens(); break;
                 case "ls-server": await RoundsServer(); break;
                 case "ls-late": await RoundsClient(late: true); break;
                 case "ls-leaves": await RoundsClient(leaves: true); break;
@@ -392,6 +393,8 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
+        PrintFlashes();
+        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan y deshacen humo", Session.Gadgets.Flashes.BlindedCount > 5 && Session.Gadgets.Flashes.SmokesCleared > 0);
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
 
@@ -407,6 +410,8 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
+        // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
+        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}");
         CheckGadgetsAreSecret();
     }
 
@@ -460,9 +465,18 @@ public partial class IntegrationProbe : Node
         GD.Print($"PROBE ls-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
+        PrintFlashes();
+        Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || Session.Gadgets.Flashes.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    /// <summary>Servidor: lo que han hecho las cegadoras.</summary>
+    private void PrintFlashes()
+    {
+        FlashSystem flashes = Session.Gadgets.Flashes;
+        GD.Print($"PROBE {LaunchOptions.Probe}: cegadoras {flashes.Thrown}, cegaron {flashes.BlindedCount} veces, humos deshechos {flashes.SmokesCleared}");
     }
 
     private async Task RoundsClient(bool late = false, bool leaves = false)
@@ -901,7 +915,8 @@ public partial class IntegrationProbe : Node
         Check("ni soltar la tecla lanza otro", Left() == had - 2);
         Press(Key.H, true);
         await Seconds(0.3);
-        Check("el segundo hueco está vacío y no hace nada", Me.Input.Holding == 0);
+        Check("la otra tecla apunta el segundo aparato", Me.Input.Holding == 2);
+        await Hold(MouseButton.Left);
         Press(Key.H, false);
 
         // Con un hueco vacío o un toque, la ráfaga no se corta.

@@ -3,23 +3,29 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>Aparatos: lo que se lleva además de las armas. Los números del 1 al 4 eran los objetos de antes y no se reutilizan.</summary>
-public enum Gadget { None, Smoke = 5 }
+public enum Gadget { None, Smoke = 5, Flash = 6 }
 
 /// <summary>Lo que hay que saber de cada aparato para elegirlo.</summary>
 public static class GadgetInfo
 {
     /// <summary>Todos los que existen. Los que hay en cada modo los dice su GameMode.</summary>
-    public static readonly Gadget[] All = { Gadget.Smoke };
+    public static readonly Gadget[] All = { Gadget.Smoke, Gadget.Flash };
 
-    public static string Title(Gadget gadget) => gadget == Gadget.Smoke ? "Humo" : "";
-    public static string Description(Gadget gadget) => gadget == Gadget.Smoke ? "Corta la vista 8 segundos, pero no las balas" : "";
+    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Flash => "Cegadora", _ => "" };
+    public static string Description(Gadget gadget) => gadget switch
+    {
+        Gadget.Smoke => "Corta la vista 8 segundos, pero no las balas",
+        Gadget.Flash => "Quien la tenga delante solo ve lo que tiene al lado durante un momento. Dale la espalda",
+        _ => "",
+    };
+    /// <summary>Lo que ocupa o a lo que afecta, para enseñarlo al apuntar.</summary>
+    public static float Radius(Gadget gadget) => gadget == Gadget.Flash ? Flash.Radius : Smoke.Radius;
 }
 
 /// <summary>Los dos huecos de un jugador y cuántos usos le quedan en cada uno. Viaja como un solo número.</summary>
 public readonly partial record struct GadgetSlots(Gadget First, int FirstLeft, Gadget Second, int SecondLeft)
 {
-    /// <summary>Por ahora solo hay uno: el segundo hueco va vacío.</summary>
-    public static readonly GadgetSlots Default = Full(Gadget.Smoke, Gadget.None);
+    public static readonly GadgetSlots Default = Full(Gadget.Smoke, Gadget.Flash);
 
     public static GadgetSlots Full(Gadget first, Gadget second, int uses = 1) => new(first, first == Gadget.None ? 0 : uses, second, second == Gadget.None ? 0 : uses);
     /// <summary>Lo elegido, adaptado a los aparatos de un modo: lo que allí no hay se cambia por el primero libre.</summary>
@@ -51,6 +57,12 @@ public static class GadgetRules
     /// <summary>Ticks desde que se suelta hasta que hace algo. Da tiempo a que el aviso llegue a todos antes.</summary>
     public const int FlightTicks = 30;
     private const float WallMargin = 24;
+
+    /// <summary>Lo que ve caer quien no sabe de dónde sale, y desde qué distancia.</summary>
+    public const int FallTicks = 12;
+    private const float FallDistance = 150;
+    /// <summary>El final de un vuelo de mentira: misma dirección, pero lo mismo de largo venga de donde venga.</summary>
+    public static Vector2 Falling(Vector2 from, Vector2 to, float ticksLeft) => (to + (from - to).Normalized() * FallDistance * Mathf.Clamp(ticksLeft / FallTicks, 0, 1)).Round();
 
     /// <summary>Hacia el cursor, sin pasar del alcance ni de la primera pared. En píxeles enteros, que es como viaja.</summary>
     public static Vector2 Landing(VisibilityMap map, Vector2 from, float aim, float distance)

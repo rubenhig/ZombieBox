@@ -25,7 +25,7 @@ done
 grep -h '^RANKING' "$logs"/* | sort | uniq -c
 [ "$(grep -h '^RANKING' "$logs"/* | sort -u | wc -l)" -eq 1 ] || { echo "marcadores distintos"; failed=1; }
 echo "siguieron a otro al caer: $(grep -h 'he seguido a otro al caer: True' "$logs"/* | wc -l) de $players"
-grep -h '^LastStandingMode\|: humos' "$logs/ls-server" || true
+grep -h '^LastStandingMode\|: humos\|: cegadoras' "$logs/ls-server" || true
 grep -h '^RESULT' "$logs"/* | grep -oE 'server|corrections=[^)]*\)|leaks=[0-9]+|tick(Avg|Max)=[^ ]+' | paste -sd' ' - | sed 's/ corrections/\n  corrections/g'
 # Más del 2 % de los snapshots con corrección es una desincronización, no un choque.
 grep -h '^RESULT rtt' "$logs"/* | grep -oE 'corrections=[0-9]+ \([0-9.]+' | awk -F'(' '$2 > 2 { print "desincronización: " $0 ")"; bad = 1 } END { exit bad }' || failed=1

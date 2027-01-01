@@ -50,10 +50,10 @@ namespace ZombieBox.Test
         [TestCase]
         public void AThrowFromSomeoneHiddenLooksTheSameFromAnyDistance()
         {
-            Smoke From(float distance) => new() { From = new Vector2(-distance, 0), Position = new Vector2(100, 0), StartTick = 200, PopTick = 230 };
-            for (int tick = 230 - Smoke.FallTicks; tick <= 230; tick++)
-                AssertThat(From(50).Falling(tick)).IsEqual(From(350).Falling(tick));
-            AssertThat(From(350).Falling(230)).IsEqual(new Vector2(100, 0));
+            Vector2 to = new(100, 0);
+            for (int left = GadgetRules.FallTicks; left >= 0; left--)
+                AssertThat(GadgetRules.Falling(new Vector2(-50, 0), to, left)).IsEqual(GadgetRules.Falling(new Vector2(-350, 0), to, left));
+            AssertThat(GadgetRules.Falling(new Vector2(-350, 0), to, 0)).IsEqual(to);
         }
 
         [TestCase]

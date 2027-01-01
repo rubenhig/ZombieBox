@@ -41,7 +41,7 @@ namespace ZombieBox.Test
             replay.Killer[^1] = (new Vector2(20, 0), 1);
             replay.Shots.Add(new ReplayShot(150, true, new Vector2(1, 2), 3, 3));
             replay.Barrels.Add(new ReplayBarrel(new Vector2(1, 2), 255));
-            replay.Smokes.Add(new ReplaySmoke(new Vector2(-30, 40), -400));
+            replay.Smokes.Add(new ReplaySmoke(new Vector2(-30, 40), -400, 70));
             using var stream = new MemoryStream();
             replay.Write(new BinaryWriter(stream));
             stream.Position = 0;

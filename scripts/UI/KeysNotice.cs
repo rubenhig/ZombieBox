@@ -9,7 +9,7 @@ public partial class KeysNotice : Control
         Theme = Ui.Theme;
         VBoxContainer column = Ui.Dialog(this, new Color(Ui.Background, 0.85f), 760);
         Ui.Title(column, "Han cambiado las teclas", 38, Ui.Accent, HorizontalAlignment.Center);
-        Ui.Label(column, "Las barricadas, los señuelos y las alarmas ya no están.\nAhora hay aparatos y el primero es el humo.", 22, null, HorizontalAlignment.Center);
+        Ui.Label(column, "Las barricadas, los señuelos y las alarmas ya no están.\nAhora hay aparatos y los primeros son el humo y la cegadora.", 22, null, HorizontalAlignment.Center);
 
         var table = new GridContainer { Columns = 2 };
         table.AddThemeConstantOverride("h_separation", 28);

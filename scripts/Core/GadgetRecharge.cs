@@ -10,6 +10,7 @@ public readonly record struct GadgetTiming(int EffectTicks, int Seconds)
     private static readonly Dictionary<Gadget, GadgetTiming> All = new()
     {
         [Gadget.Smoke] = new(GadgetRules.FlightTicks + Smoke.GrowTicks + Smoke.FullTicks + Smoke.VanishTicks, 30),
+        [Gadget.Flash] = new(Flash.TotalTicks + Flash.BlindTicks, 30),
     };
 
     public static GadgetTiming Of(Gadget gadget) => All.TryGetValue(gadget, out GadgetTiming timing) ? timing : new(0, 30);

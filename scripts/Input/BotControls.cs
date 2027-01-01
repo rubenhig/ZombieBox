@@ -56,7 +56,8 @@ public class BotControls : IControlSource
     /// <summary>Humo para escapar si está herido y lo ven, para acercarse en campo abierto a alguien que sabe por dónde anda o para tapar lo que pida el modo. No siempre: depende de la suerte.</summary>
     private void PlanGadget(Player player, SessionSystem session, ref ControlState state)
     {
-        int slot = player.Gadgets.Left(1) > 0 ? 1 : player.Gadgets.Left(2) > 0 ? 2 : 0;
+        if (PlanFlash(player, session, ref state)) return;
+        int slot = SlotOf(player, Gadget.Smoke);
         if (slot == 0 || session?.Mode?.CanUse(player.Gadgets[slot], session.Netcode.Tick) != true) return;
         Vector2 toRival = _lastSeen - player.Position;
         float distance = toRival.Length();
@@ -72,11 +73,40 @@ public class BotControls : IControlSource
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (throwTo, slot, throwTo.Length(), true, false);
     }
 
-    /// <summary>Lo lanza cada cuatro segundos, a una distancia distinta, para probarlo.</summary>
+    /// <summary>En qué hueco le queda uno de esos, o 0.</summary>
+    private static int SlotOf(Player player, Gadget gadget) => player.Gadgets[1] == gadget && player.Gadgets.Left(1) > 0 ? 1 : player.Gadgets[2] == gadget && player.Gadgets.Left(2) > 0 ? 2 : 0;
+
+    private int _flashUntil;
+    private Vector2 _flashAt;
+
+    /// <summary>Cegadora antes de entrar donde sabe que hay alguien a quien no ve. Espera de espaldas a que estalle y entonces va.</summary>
+    private bool PlanFlash(Player player, SessionSystem session, ref ControlState state)
+    {
+        if (_tick < _flashUntil)
+        {
+            _lastSeenTick = _tick; // parado no avanza: que no se le olvide a dónde iba
+            // Si aparece alguien, lo primero es disparar.
+            if (_seenSince < 0) (state.Aim, state.Move, state.Fire) = (player.Position - _flashAt, Vector2.Zero, false);
+            return true;
+        }
+        int slot = SlotOf(player, Gadget.Flash);
+        if (slot == 0 || _seenSince >= 0 || _tick - Math.Max(_heardTick, _seenTick) > RememberTicks || session?.Mode?.CanUse(Gadget.Flash, session.Netcode.Tick) != true) return false;
+        Vector2 toRival = _lastSeen - player.Position;
+        if (toRival.Length() is < 200 or > 700 || _rng.Next(40) != 0) return false;
+        Vector2 landing = GadgetRules.Landing(session.Level.Visibility, player.Position, toRival.Angle(), toRival.Length());
+        if (landing.DistanceTo(player.Position) < 120 || landing.DistanceTo(_lastSeen) > Flash.Radius * 0.8f || !session.Level.Visibility.LineOfSight(landing, _lastSeen)) return false;
+        (_flashAt, _flashUntil) = (landing, _tick + Flash.TotalTicks + 2);
+        _path.Clear();
+        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, toRival.Length(), true, false);
+        return true;
+    }
+
+    /// <summary>Los lanza por turnos cada cuatro segundos, a una distancia distinta, para probarlos.</summary>
     private void TestGadget(Player player, ref ControlState state)
     {
-        if (player.Gadgets.Left(1) == 0 || _tick % 240 is < 40 or > 100) return;
-        (state.Holding, state.Distance, state.Throw) = (1, 100 + _tick / 240 % 4 * 100, _tick % 240 == 100);
+        int slot = _tick / 240 % 2 == 1 && player.Gadgets.Left(2) > 0 || player.Gadgets.Left(1) == 0 ? 2 : 1;
+        if (player.Gadgets.Left(slot) == 0 || _tick % 240 is < 40 or > 100) return;
+        (state.Holding, state.Distance, state.Throw) = (slot, 100 + _tick / 240 % 4 * 100, _tick % 240 == 100);
     }
 
     public ControlState Read(Player player)
@@ -269,13 +299,13 @@ public class BotControls : IControlSource
                 _grid.SetPointSolid(new Vector2I(x, y), level.Visibility.IsInsideWall((new Vector2(x, y) + Vector2.One / 2) * cell, 21));
     }
 
-    /// <summary>A quién ve, con las mismas paredes, mirada y humo que una persona.</summary>
+    /// <summary>A quién ve, con las mismas paredes, mirada, humo y ceguera que una persona.</summary>
     private static CharacterBody2D FindTarget(Player player, SessionSystem session)
     {
         if (session?.Mode == null) return null;
         (Sight sight, int tick) = (session.Netcode.Sight, session.Netcode.SeenTick);
-        var eyes = new Eyes(player.Position, player.Rotation, session.Mode.SightOf(player));
-        bool Sees(CharacterBody2D b) => b is Player p ? p.IsAlive && !p.IsMate(player) && sight.Clarity(tick, eyes, p.Position, 0) > 0.3f : sight.IsOpen(tick, eyes.Position, b.Position, 0);
+        var eyes = new Eyes(player.Position, player.Rotation, session.Mode.SightOf(player), Blind: sight.Blind.IsBlind(player.PeerId, tick));
+        bool Sees(CharacterBody2D b) => b is Player p ? p.IsAlive && !p.IsMate(player) && sight.Clarity(tick, eyes, p.Position, 0) > 0.3f : sight.IsOpen(tick, eyes, b.Position, 0);
         return player.GetTree().GetNodesInGroup("enemies").Concat(player.GetTree().GetNodesInGroup("players")).OfType<CharacterBody2D>()
             .Where(b => b != player && b.Visible)
             .OrderBy(b => b is Enemy ? 0 : 1).ThenBy(b => b.Position.DistanceSquaredTo(player.Position))

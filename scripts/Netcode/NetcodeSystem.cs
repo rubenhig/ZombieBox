@@ -23,14 +23,14 @@ namespace ZombieBox.Netcode
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
         /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12, Flash = 20, SmokeCleared = 21 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
         private const float ShotNoiseCell = 256, StepNoiseCell = 96;
         // Los números bajos son armas.
-        private const byte StepNoise = 255, SmokeNoise = 254, ExplosionNoise = 253, GroanNoise = 252;
+        private const byte StepNoise = 255, SmokeNoise = 254, ExplosionNoise = 253, GroanNoise = 252, FlashNoise = 250;
         /// <summary>Cada cuánto gruñe un enemigo al que no se ve.</summary>
         private const int GroanTicks = 150;
-        private const byte InvulnerableFlag = 128, ReloadingFlag = 64, MateFlag = 32;
+        private const byte InvulnerableFlag = 128, ReloadingFlag = 64, MateFlag = 32, BlindFlag = 16;
 
         private Node _players, _enemies;
         private GameStateManager _gameState;
@@ -195,11 +195,11 @@ namespace ZombieBox.Netcode
             var watchers = new List<Player>();
             if (Viewer(peer) is not { } viewer) return watchers;
             watchers.Add(viewer);
-            if (viewer.Team != 0) watchers.AddRange(_players.GetChildren().OfType<Player>().Where(p => p.IsAlive && !p.IsQueuedForDeletion() && viewer.IsMate(p)));
+            if (viewer.Team != 0 && !IsBlind(viewer)) watchers.AddRange(_players.GetChildren().OfType<Player>().Where(p => p.IsAlive && !p.IsQueuedForDeletion() && viewer.IsMate(p)));
             return watchers;
         }
 
-        private Eyes EyesOf(int peer, Player p) => new(p.Position, p.Rotation, SightRange(p), p.PeerId == peer && _ahead.TryGetValue(peer, out Vector2I ahead) ? ahead : default);
+        private Eyes EyesOf(int peer, Player p) => new(p.Position, p.Rotation, SightRange(p), p.PeerId == peer && _ahead.TryGetValue(peer, out Vector2I ahead) ? ahead : default, IsBlind(p));
 
         /// <summary>Si alguno de esos ojos sabe lo que hay ahí o está a punto (ver Sight.Knows).</summary>
         private bool Knows(int peer, List<Player> watchers, Vector2 target, float body, float margin = VisibilityMap.PeekMargin)
@@ -248,6 +248,7 @@ namespace ZombieBox.Netcode
                 }
                 _projectiles.RecordHistory(Tick);
                 foreach (Player p in _players.GetChildren().OfType<Player>()) if (p.IsAlive) _recorder.Record(Tick, p.PeerId, p.Position, p.Rotation);
+                TickFlashes();
                 RevealBullets();
                 SendStepNoises();
                 SendGroans();
@@ -310,7 +311,7 @@ namespace ZombieBox.Netcode
             int start = Tick - Replay.Ticks;
             Rect2 near = new Rect2(killer.Position, Vector2.Zero).Expand(victim.Position).Grow(400);
             foreach (Barrel b in Barrels.All.Where(b => b.GoneTick > start && near.Intersects(b.Rect))) replay.Barrels.Add(new ReplayBarrel(b.Position, Math.Clamp(b.GoneTick - start, 0, 255)));
-            foreach (Smoke s in Gadgets.Smokes.Where(s => s.PopTick < Tick && near.Intersects(new Rect2(s.Position, Vector2.Zero).Grow(Smoke.Radius)))) replay.Smokes.Add(new ReplaySmoke(s.Position, s.PopTick - start + replay.Delay));
+            foreach (Smoke s in Gadgets.Smokes.Where(s => s.PopTick < Tick && near.Intersects(new Rect2(s.Position, Vector2.Zero).Grow(Smoke.Radius)))) replay.Smokes.Add(new ReplaySmoke(s.Position, s.PopTick - start + replay.Delay, s.ClearedTick == Smoke.Never ? Smoke.Never : s.ClearedTick - start + replay.Delay));
             if (damage.Weapon is { BlastRadius: > 0 } blast) (replay.BlastAt, replay.BlastRadius) = (damage.Position, blast.BlastRadius);
             Send(victim.PeerId, Message.Replay, replay.Write);
             ReplaysSent++;
@@ -347,16 +348,23 @@ namespace ZombieBox.Netcode
         private void UseGadget(Player player, PlayerCommand command)
         {
             if (!player.Standing || player.Gadgets.Left(command.Slot) == 0 || !player.Controller.CanUse(player.Gadgets[command.Slot], Tick)) return;
-            player.Gadgets = player.Gadgets.Spend(command.Slot, GadgetBack(player.Gadgets[command.Slot], Tick));
+            Gadget gadget = player.Gadgets[command.Slot];
+            player.Gadgets = player.Gadgets.Spend(command.Slot, GadgetBack(gadget, Tick));
             player.LoseProtection();
+            if (gadget == Gadget.Flash) ThrowFlash(player, command);
+            else ThrowSmoke(player, command);
+            GadgetUsed?.Invoke(player);
+        }
+
+        private void ThrowSmoke(Player player, PlayerCommand command)
+        {
             Smoke smoke = Gadgets.Throw(player, command.Aim, command.Distance, Tick);
             foreach (int peer in Listeners) if (IsSide(peer, player.PeerId)) TellSmoke(peer, smoke, smoke.From, peer == player.PeerId ? Math.Clamp(command.ViewTick, Tick - ProjectileSystem.MaxRewindTicks, Tick) : Tick);
-            GadgetUsed?.Invoke(player);
         }
 
         /// <summary>
         /// Cada uno sabe de un humo cuando lo ve, en el aire o ya abierto. Si no sabe dónde está quien lo lanza,
-        /// solo ve caer el final, siempre igual (ver Smoke.Falling): con el vuelo entero se sacaría de dónde
+        /// solo ve caer el final, siempre igual (ver GadgetRules.Falling): con el vuelo entero se sacaría de dónde
         /// salió. Quien no lo ve y está cerca lo oye abrirse.
         /// </summary>
         private void TellSmokes()
@@ -371,29 +379,33 @@ namespace ZombieBox.Netcode
                 foreach (int peer in Listeners)
                 {
                     if (s.KnownBy.Contains(peer) || Watchers(peer) is not { Count: > 0 } watchers) continue;
-                    bool known = IsSide(peer, s.Owner) || FindPlayer(s.Owner) is { IsAlive: true } thrower && KnowsBody(peer, watchers, thrower.Position);
-                    if (flying && !known && s.PopTick - Tick > Smoke.FallTicks) continue;
-                    Vector2 at = known ? s.InFlight(Tick) : s.Falling(Tick);
+                    bool known = KnowsThrower(peer, watchers, s.Owner);
+                    if (!known && s.PopTick - Tick > GadgetRules.FallTicks) continue;
+                    Vector2 at = known ? s.InFlight(Tick) : GadgetRules.Falling(s.From, s.Position, s.PopTick - Tick);
                     if (flying ? Knows(peer, watchers, at, 8) : watchers.Any(w => s.Outline(Tick, w.Position).Any(p => Sight.Knows(Tick, EyesOf(peer, w), p, 0)))) TellSmoke(peer, s, at, Math.Min(Tick, s.PopTick));
                     else if (Tick == s.PopTick && watchers[0].Position.DistanceTo(s.Position) < SoundSystem.OtherRange) SendNoise(peer, s.Position, StepNoiseCell, SmokeNoise);
                 }
             }
         }
 
+        private bool KnowsThrower(int peer, List<Player> watchers, int owner) =>
+            IsSide(peer, owner) || FindPlayer(owner) is { IsAlive: true } thrower && KnowsBody(peer, watchers, thrower.Position);
+
         private void TellSmoke(int peer, Smoke s, Vector2 from, int start)
         {
-            if (s.KnownBy.Add(peer) && peer != Multiplayer.GetUniqueId())
-                Send(peer, Message.Smoke, w =>
-                {
-                    w.Write((ushort)s.Id);
-                    w.Write((short)s.Position.X);
-                    w.Write((short)s.Position.Y);
-                    w.Write(s.PopTick);
-                    w.Write((short)from.X);
-                    w.Write((short)from.Y);
-                    w.Write(start);
-                    w.Write(s.Owner == peer);
-                });
+            if (!s.KnownBy.Add(peer) || peer == Multiplayer.GetUniqueId()) return;
+            Send(peer, Message.Smoke, w =>
+            {
+                w.Write((ushort)s.Id);
+                w.Write((short)s.Position.X);
+                w.Write((short)s.Position.Y);
+                w.Write(s.PopTick);
+                w.Write((short)from.X);
+                w.Write((short)from.Y);
+                w.Write(start);
+                w.Write(s.Owner == peer);
+            });
+            if (s.ClearedTick != Smoke.Never) TellCleared(peer, s);
         }
 
         /// <summary>Un bidón dañado lo sabe quien lo ve; que va a reventar, todos y antes de que pase: hasta entonces se choca con él.</summary>
@@ -590,12 +602,13 @@ namespace ZombieBox.Netcode
                     w.Write(p.Position.X);
                     w.Write(p.Position.Y);
                     w.Write(p.Rotation);
-                    w.Write((byte)(p.Weapons.Index | (p.Invulnerable ? InvulnerableFlag : 0) | (p.Weapons.Reloading ? ReloadingFlag : 0) | (p != viewer && watchers.Contains(p) ? MateFlag : 0)));
+                    w.Write((byte)(p.Weapons.Index | (p.Invulnerable ? InvulnerableFlag : 0) | (p.Weapons.Reloading ? ReloadingFlag : 0) | (p != viewer && watchers.Contains(p) ? MateFlag : 0) | (IsBlind(p) ? BlindFlag : 0)));
                     w.Write((byte)Math.Min(p.Health, 255));
+                    if (IsBlind(p)) w.Write((byte)Sight.Blind.Left(p.PeerId, Tick));
                 }
                 _link.Send(peer, stream.ToArray(), reliable: false);
                 if (Tick % EnemySendInterval != 0) continue;
-                int side = viewer is { Team: > 0 } && Gadgets.Smokes.Count == 0 ? viewer.Team : -peer;
+                int side = viewer is { Team: > 0 } && Gadgets.Smokes.Count == 0 && !IsBlind(viewer) ? viewer.Team : -peer;
                 if (!packets.TryGetValue(side, out List<byte[]> enemies)) packets[side] = enemies = WriteEnemies(peer, watchers);
                 foreach (byte[] packet in enemies) _link.Send(peer, packet, reliable: false);
             }
@@ -641,7 +654,7 @@ namespace ZombieBox.Netcode
                     case Message.Noise:
                         var place = new Vector2(reader.ReadInt16(), reader.ReadInt16());
                         byte what = reader.ReadByte();
-                        if (me != null) NoiseHeard?.Invoke(place, what switch { StepNoise => "step", SmokeNoise => "smoke_pop", ExplosionNoise => "explosion", GroanNoise => "groan", _ => me.Weapons.Weapons[what].Sound });
+                        if (me != null) NoiseHeard?.Invoke(place, what switch { StepNoise => "step", SmokeNoise => "smoke_pop", ExplosionNoise => "explosion", FlashNoise => "flash_pop", GroanNoise => "groan", _ => me.Weapons.Weapons[what].Sound });
                         break;
                     case Message.Smoke:
                         var smoke = new Smoke
@@ -652,6 +665,8 @@ namespace ZombieBox.Netcode
                         // Un aviso retrasado de la ronda anterior dejaría uno que el servidor ya no tiene.
                         if (!smoke.IsBefore(_gameState.RoundStart)) Gadgets.Add(smoke);
                         break;
+                    case Message.Flash: ReceiveFlash(reader); break;
+                    case Message.SmokeCleared: ReceiveCleared(reader); break;
                     case Message.Barrel: Barrels.Set(reader.ReadByte(), reader.ReadByte(), reader.ReadInt32()); break;
                     case Message.Gadgets: _gadgets[reader.ReadInt32()] = GadgetSlots.Unpack(reader.ReadUInt16()) with { FirstBack = reader.ReadInt32(), SecondBack = reader.ReadInt32() }; break;
                     case Message.Replay: ReplayReceived?.Invoke(Replay.Read(reader)); break;
@@ -676,6 +691,8 @@ namespace ZombieBox.Netcode
             foreach (Player p in _players.GetChildren().OfType<Player>()) p.Gadgets = p == me || me?.IsMate(p) == true ? _gadgets.GetValueOrDefault(p.PeerId) : default;
             if (me != null) me.Gadgets = Gadgets.WithoutForeseen(me.Gadgets);
             Gadgets.Forget(_renderTick);
+            Flashes.Forget(Tick);
+            Sight.Blind.Forget(_renderTick);
             PlaceRemotes(me);
             if (me != null) me.Controller.RivalsAt = RivalsSeenAt;
             for (int steps = ClockSteps(); steps > 0; steps--) Step(me);
@@ -698,6 +715,7 @@ namespace ZombieBox.Netcode
             var received = new Dictionary<int, Vector2>();
             // Por los ojos de quién ha decidido el servidor: los de a quien sigo y los de los compañeros.
             var eyes = new List<Eyes>();
+            Eyes viewer = default;
             int count = r.ReadByte();
             for (int i = 0; i < count; i++)
             {
@@ -706,7 +724,9 @@ namespace ZombieBox.Netcode
                 received[id] = position;
                 float rotation = r.ReadSingle();
                 byte state = r.ReadByte(), health = r.ReadByte();
-                if (id == ViewedId || (state & MateFlag) != 0) eyes.Add(new Eyes(position, rotation, SightRange(FindPlayer(id)), id == ViewedId ? ahead : default));
+                bool blind = ReceiveBlindness(r, id, tick, state);
+                if (id == ViewedId || (state & MateFlag) != 0) eyes.Add(new Eyes(position, rotation, SightRange(FindPlayer(id)), id == ViewedId ? ahead : default, blind));
+                if (id == ViewedId) viewer = eyes[^1];
                 int weapon = state & 15;
                 Player player = FindPlayer(id);
                 if (player != null && (state & InvulnerableFlag) != 0 != player.Invulnerable) player.Invulnerable = !player.Invulnerable;
@@ -721,6 +741,7 @@ namespace ZombieBox.Netcode
                 History(_remotePlayers, id).Record(tick, position, rotation);
             }
             (_eyes, _eyesTick) = (eyes, Playing && sameRules && eyes.Count > 0 ? tick : -1);
+            if (Playing && sameRules) JudgeBlind(tick, viewer, received.Where(p => p.Key != ViewedId).Select(p => p.Value));
             RecordHidden(tick, received, eyes, sameRules);
         }
 
@@ -933,9 +954,12 @@ namespace ZombieBox.Netcode
                         _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId, i), me.Weapons.Current, rewind: 0, own: true, pellet: i);
                 if (command.Slot > 0)
                 {
-                    Gadgets.Foresee(command.Slot, me.Position, GadgetRules.Landing(Sight.Walls, me.Position, command.Aim, command.Distance), Tick, _renderTick);
+                    Vector2 landing = GadgetRules.Landing(Sight.Walls, me.Position, command.Aim, command.Distance);
+                    if (me.Gadgets[command.Slot] == Gadget.Flash) Flashes.Foresee(command.Slot, me.Position, landing, Tick);
+                    else Gadgets.Foresee(command.Slot, me.Position, landing, Tick, _renderTick);
                     me.Gadgets = me.Gadgets.Spend(command.Slot);
                 }
+                StepFlashes(me);
                 position = me.Position;
             }
             _predictor.Record(command, position);

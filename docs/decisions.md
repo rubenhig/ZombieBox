@@ -229,6 +229,19 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 | ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve |
 | ¿Y la vida de un rival? | Solo la recibe quien lo ve. Los demás saben si está vivo |
 
-**Por qué has muerto**: el servidor añade la causa cuando no era evidente (a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima.
+### La regla de la cegadora
+
+**Ciega a quien la haya tenido en la mitad de delante en algún momento de los últimos 200 ms, a 350 px o menos y sin nada en medio al estallar** ([#143](https://github.com/rubenhig/ZombieBox/issues/143)). Un cegado solo ve hasta 170 px durante 1,2 s: ni lo que ven sus compañeros, ni a ellos. Lo decide el servidor, y lo que no debe ver no se le envía.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Por qué 200 ms y no el instante? | Un programa se giraría justo entonces y sería inmune |
+| ¿Y quien tiene mala conexión? | Cae y estalla en un tick anunciado, que cada uno ve en el de su propio personaje: girarse a tiempo en pantalla es girarse a tiempo |
+| ¿Hay margen en los 170 px? | Ninguno, ni lo que lleva andado en su pantalla. Solo cuenta dónde lo tiene el servidor |
+| ¿Espera la pantalla al servidor? | No: el cliente hace la misma cuenta con su personaje y se oscurece ya. Si el servidor dice que no, se aclara |
+| ¿Y si cae en el humo? | Se sabe al caer, medio segundo antes, y se anuncia a quien conoce esa nube: se deshace para todos en el mismo tick |
+| ¿Se sabe quién está cegado? | Sí, si lo ves: lleva un ojo tachado encima |
+
+**Por qué has muerto**: el servidor añade la causa cuando no era evidente (estabas cegado, a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima.
 
 **Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes.
