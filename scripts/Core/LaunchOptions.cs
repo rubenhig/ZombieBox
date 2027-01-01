@@ -25,7 +25,8 @@ public static class LaunchOptions
     public static int Port => int.TryParse(Value("--port"), out int port) ? port : 7777;
     public static bool Bot => Has("--bot");
     /// <summary>Dibuja la partida en 3D con la cámara inclinada. Solo cambia lo que se ve (ver View3D).</summary>
-    public static bool View3D => Has("--view3d");
+    /// En esta rama de prueba está siempre, para poder abrir el juego sin argumentos; --view2d la quita.
+    public static bool View3D => !Has("--view2d");
     /// <summary>Prueba "film": vídeo que se graba, y cada cuántos segundos se guarda una imagen (ver Film).</summary>
     public static string Video => Value("--video");
     public static double PictureEvery => Number("--picture-every");
