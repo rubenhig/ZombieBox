@@ -1021,7 +1021,7 @@ public partial class IntegrationProbe : Node
         Func<bool> fair = WatchRecharge();
         await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
         Check("nadie recupera un aparato antes de tiempo", fair());
-        GD.Print($"RESULT humos {Session.Log.Pace(Session.Netcode.Tick)}");
+        GD.Print($"RESULT aparatos {Session.Log.Pace(Session.Netcode.Tick)}");
         int total = Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2);
         GD.Print($"RESULT {Session.Setup} {Session.GameState.TeamScores} con {Session.Players.Sum(p => p.Kills)} bajas: {Session.Netcode.Stats}");
         Check("alguien ha puntuado", total > 0);

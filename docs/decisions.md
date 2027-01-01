@@ -207,6 +207,8 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Gesto**: mantener la tecla enseña el alcance y dónde cae; soltarla, o el clic de disparar, lo lanza; el otro clic cancela. Un toque de menos de 0,15 s no gasta nada y recuerda cómo se usa. El comando lleva el hueco y la distancia; dónde cae lo calcula el servidor, hasta 450 px y sin pasar de la primera pared.
 
+**Se eligen dos distintos de los tres** en Personalizar. El servidor no acepta otra cosa (`GadgetSlots.IsValid`).
+
 **Cada modo dice qué aparatos tiene, cuántos usos y cuándo vuelven** (`GameMode.Gadgets`, `GadgetUses` y `RechargeSeconds`). Lo que dura el efecto de cada aparato y lo que tarda en volver es un dato suyo (`GadgetTiming`).
 
 **La espera es del hueco y la lleva el servidor** (`GadgetSlots`): viaja el tick en que vuelve, así que el cliente cuenta solo. Morir no la toca. Al cambiar de aparato el hueco conserva su espera, y si los dos se cruzan, cada uno se lleva la suya. Quien se va y vuelve con la misma cuenta la recupera; quien entra sin cuenta a una partida empezada espera como si los hubiera gastado, porque no se sabe si es el mismo. Lo que le queda a alguien y cuándo vuelve se envía solo a él y a su equipo.
@@ -248,7 +250,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 ### La cámara
 
-Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)): ve 320 px a la redonda durante 40 s, sin atravesar paredes ni humo. Una por jugador: la nueva apaga la anterior. En Último en pie es lo único que se puede usar en la preparación, y se apaga al caer su dueño y al acabar la ronda. Una cegadora la apagará 5 s (`CameraField.Blind`).
+Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)): ve 320 px a la redonda durante 40 s, sin atravesar paredes ni humo. Una por jugador: la nueva apaga la anterior. En Último en pie es lo único que se puede usar en la preparación, y se apaga al caer su dueño y al acabar la ronda. Una cegadora la apaga 5 s, salvo que haya una pared o humo en medio (`CameraField.Blind`), y no dice a quién se la ha apagado.
 
 - **Son otros ojos del equipo.** Entra en la misma cuenta de `Sight`, sin adelantarse por el que mira, porque no se mueve. Sus ojos van en cada snapshot, así que el cliente puede comprobar que no recibe de más.
 - **Un rival solo sabe de la que ve.** Nunca de quién es ni cuándo se acaba, y su número es al azar: seguidos dirían cuántas se han puesto. En el aire solo la recibe quien la ve salir de la mano: con un trozo del vuelo se calcularía dónde está escondido quien la lanza.
