@@ -21,5 +21,9 @@ namespace ZombieBox.Netcode
             foreach (var key in due) _due.Remove(key);
             return due;
         }
+
+        /// <summary>Todos los que quedan, que se olvidan. Al acabar la partida ya no hay a quién esconder.</summary>
+        public List<(int Peer, int ShotTick)> Rest() => Due(int.MaxValue);
+        public void Clear() => _due.Clear();
     }
 }
