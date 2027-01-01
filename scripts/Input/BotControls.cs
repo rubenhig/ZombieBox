@@ -202,7 +202,7 @@ public class BotControls : IControlSource
         // Cada arma tiene su distancia: con una escopeta hay que acercarse.
         WeaponHolder weapons = player.Weapons;
         bool rival = target is Player;
-        float reach = weapons.Current.Range, best = weapons.Current.BestDistance;
+        float reach = weapons.Current.Range * (rival ? 0.6f : 1), best = weapons.Current.BestDistance;
         float far = rival ? best * 1.4f : Mathf.Min(FarDistance, reach * 0.6f), near = rival ? best * 0.6f : Mathf.Min(NearDistance, far * 0.4f);
         if (HoldsSecond(weapons)) state.SwitchWeapon = distance > PistolDistance * 1.4f;
         else state.SwitchWeapon |= weapons.Carried.Count == 2 && weapons.Ammo == 0 && distance < PistolDistance && weapons.AmmoOf(weapons.Carried.Second) > 0;
@@ -210,20 +210,21 @@ public class BotControls : IControlSource
         float approach = player.Weapons.Reloading ? -1.2f : distance > far ? 0.9f : distance < near ? -0.9f : 0;
         state.Move = (_strafe * 0.8f + offset.Normalized() * approach).LimitLength(1);
 
+        int now = session?.Netcode.Tick ?? 0;
         if (rival && weapons.Current.MovingSpreadDegrees > NeedsStillness && distance > NearDistance)
         {
             // Con un rifle se para justo antes de poder disparar, apunta y sigue.
-            int now = session?.Netcode.Tick ?? 0;
             if (_tick < Math.Max(_seenSince + ReactionTicks, _pauseUntil) - RecentMovement.Ticks || !weapons.CanFire(now + RecentMovement.Ticks)) return state;
             state.Move = Vector2.Zero;
             state.Fire = _tick >= _pauseUntil && distance < reach && weapons.CanFire(now) && weapons.Spread < weapons.Current.SpreadDegrees + 1;
-            if (state.Fire) _pauseUntil = _tick + weapons.Current.CooldownTicks + _rng.Next(12, 35);
+            if (state.Fire) _pauseUntil = _tick + weapons.Current.CooldownTicks + _rng.Next(45, 90); // lo que le cuesta volver a apuntar
         }
         else if (_tick - _seenSince >= ReactionTicks && _tick >= _pauseUntil)
         {
             if (_tick >= _burstUntil + 1 && _burstUntil <= _pauseUntil) _burstUntil = _tick + _rng.Next(15, 40);
-            if (_tick < _burstUntil) state.Fire = distance < reach && (player.Weapons.Current.Automatic || _tick % 20 < 3);
-            else _pauseUntil = _tick + _rng.Next(12, 35);
+            if (_tick < _burstUntil) state.Fire = distance < reach && (weapons.Current.Automatic || (rival && weapons.Current.CooldownTicks > 20 ? weapons.CanFire(now) : _tick % 20 < 3));
+            else if (!rival || distance > far) _pauseUntil = _tick + _rng.Next(12, 35);
+            else _burstUntil = _tick + 20; // a la distancia de su arma no suelta el gatillo
         }
         return state;
     }

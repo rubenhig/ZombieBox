@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Ametralladora pesada"
-Description = "Cargador enorme para cortar un paso o barrer el humo"
+Description = "Para cerrar un paso o barrer el humo sin recargar"
 Weakness = "Te frena al disparar y tarda mucho en recargar"
 Damage = 20
 ShotsPerSecond = 8.0
@@ -16,8 +16,8 @@ MagazineSize = 60
 ReloadSeconds = 4.0
 Automatic = true
 BestDistance = 320.0
-FiringSpeedShare = 0.45
-SlowSeconds = 0.4
+FiringSpeedShare = 0.35
+SlowSeconds = 0.5
 Pose = "machine"
 Sound = "heavy"
 BarrelLength = 18.0

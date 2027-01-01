@@ -560,7 +560,7 @@ public partial class IntegrationProbe : Node
         custom.Pick(2);
         await Shot("personalizar");
         custom.Close();
-        Check("recuerda las armas elegidas", PlayerSettings.Loadout.Has(2));
+        Check("recuerda el arma elegida", PlayerSettings.Loadout == Loadout.WithPistol(2));
         Profile.Clear();
         foreach (string id in new[] { "first_blood", "rescue", "zone", "wave5" }) Profile.Earn(id);
         Profile.Rescue("Jaime", byMe: false);

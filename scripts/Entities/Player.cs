@@ -175,7 +175,6 @@ public partial class Player : CharacterBody2D, IDamageable
         Wins = 0;
         Points = 0;
         Weapons.Carried = NextLoadout;
-        Weapons.Reset();
         Respawn(position, 0);
     }
 

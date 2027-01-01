@@ -2,7 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 
-/// <summary>Personalizar al jugador: personaje, las dos armas y los aparatos que lleva. Se guarda en su ordenador.</summary>
+/// <summary>Personalizar al jugador: personaje, arma principal y aparatos que lleva. La pistola va siempre. Se guarda en su ordenador.</summary>
 public partial class LoadoutScreen : Control
 {
     private static WeaponData[] _catalog;
@@ -45,10 +45,11 @@ public partial class LoadoutScreen : Control
 
         VBoxContainer right = Ui.Column(columns, 20);
         right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        VBoxContainer guns = Ui.Card(right, $"Dos armas  ·  con {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")}, o la rueda");
+        VBoxContainer guns = Ui.Card(right, $"Arma principal  ·  se cambia a la pistola con {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")}, o la rueda");
         ((Control)guns.GetParent()).SizeFlagsStretchRatio = 1.7f;
         GridContainer grid = Grid(guns);
-        _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon.DisplayName, weapon.Description, () => Pick(i), weapon) : null).ToArray();
+        _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon, () => Pick(i)) : null).ToArray();
+        Choice(grid, Catalog[Loadout.Pistol], () => { }, always: true);
         // Todavía no hay entre qué elegir: se enseña lo que se lleva, sin botones.
         VBoxContainer gadgets = Ui.Card(right, "Aparatos  ·  en Último en pie, una vez por ronda");
         HBoxContainer slots = Ui.Row(gadgets, 14);
@@ -61,7 +62,7 @@ public partial class LoadoutScreen : Control
 
     private static GridContainer Grid(Node parent)
     {
-        var grid = new GridContainer { Columns = 2, SizeFlagsVertical = SizeFlags.ExpandFill };
+        var grid = new GridContainer { Columns = 3, SizeFlagsVertical = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 14);
         grid.AddThemeConstantOverride("v_separation", 14);
         parent.AddChild(grid);
@@ -84,21 +85,37 @@ public partial class LoadoutScreen : Control
         Ui.Label(text, empty ? "El segundo aparato llegará más adelante" : GadgetInfo.Description(gadget), 18, Ui.Muted).AutowrapMode = TextServer.AutowrapMode.WordSmart;
     }
 
-    private static Button Choice(Node parent, string title, string description, Action pressed, WeaponData weapon)
+    private static Button Choice(Node parent, WeaponData weapon, Action pressed, bool always = false)
     {
         Button tile = Ui.Tile(parent, new Vector2(0, 190), false, pressed);
         (tile.SizeFlagsHorizontal, tile.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
         var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
-        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 20);
+        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 18);
+        tile.Disabled = always;
         VBoxContainer column = Ui.Column(margin, 4);
         column.Alignment = BoxContainer.AlignmentMode.Center;
-        Ui.Title(column, title, 24);
-        Ui.Label(column, description, 18, Ui.Muted);
+        HBoxContainer top = Ui.Row(column);
+        top.MouseFilter = MouseFilterEnum.Ignore;
+        Ui.Title(top, weapon.DisplayName, 24).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (always) Ui.Label(top, "Siempre contigo", 16, Ui.Accent);
+        Line(column, "+", weapon.Description, Ui.Good);
+        Line(column, "–", weapon.Weakness, Ui.Danger);
         Bar(column, "Daño", weapon.Damage * weapon.Pellets, 110);
         Bar(column, "Cadencia", weapon.ShotsPerSecond, 9);
         Bar(column, "Alcance", weapon.BulletSpeed * weapon.RangeSeconds, 2550);
-        Bar(column, "Cargador", weapon.MagazineSize, 24);
+        Bar(column, "Cargador", weapon.MagazineSize, 60);
         return tile;
+    }
+
+    /// <summary>Para qué es buena o su punto débil. El signo lo dice también sin el color.</summary>
+    private static void Line(Node parent, string sign, string text, Color color)
+    {
+        HBoxContainer row = Ui.Row(parent, 8);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        Ui.Label(row, sign, 20, color).SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        Label label = Ui.Label(row, text, 18);
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
     }
 
     private static void Bar(Node parent, string name, float value, float most)
@@ -124,10 +141,9 @@ public partial class LoadoutScreen : Control
         Refresh();
     }
 
-    /// <summary>La nueva sustituye a la que se eligió hace más tiempo.</summary>
     public void Pick(int weapon)
     {
-        if (!_picked.Has(weapon)) _picked = new Loadout(_picked.Second, weapon);
+        _picked = Loadout.WithPistol(weapon);
         Refresh();
     }
 

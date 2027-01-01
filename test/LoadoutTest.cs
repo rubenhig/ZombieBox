@@ -20,29 +20,53 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
-        public void OnlyTwoDifferentWeaponsThatExist()
+        public void OnlyAMainWeaponWithThePistol()
         {
             WeaponData[] all = LoadoutScreen.Catalog;
-            AssertThat(new Loadout(0, 2).IsValid(all)).IsTrue();
-            AssertThat(new Loadout(1, 1).IsValid(all)).IsFalse();
-            AssertThat(new Loadout(0, 14).IsValid(all)).IsFalse();
-            AssertThat(new Loadout(0).IsValid(all)).IsFalse();
-            AssertThat(Loadout.Unpack(0).IsValid(all)).IsFalse();
+            var valid = Enumerable.Range(0, 256).Select(Loadout.Unpack).Where(l => l.IsValid(all)).ToList();
+            AssertThat(valid.Count).IsEqual(5); // de todo lo que puede llegar por la red, solo estas
+            AssertThat(valid.All(l => l.Second == Loadout.Pistol && l.First != Loadout.Pistol && all[l.First].Selectable)).IsTrue();
+            AssertThat(valid.Contains(Loadout.Default)).IsTrue();
+            AssertThat(new Loadout(Weapon("Escopeta"), Weapon("Rifle")).IsValid(all)).IsFalse();
+            AssertThat(Loadout.WithPistol(Weapon("Lanzacohetes")).IsValid(all)).IsFalse();
         }
+
+        [TestCase]
+        public void WhatWasSavedWithTwoWeaponsBecomesTheFirstMain()
+        {
+            WeaponData[] all = LoadoutScreen.Catalog;
+            int shotgun = Weapon("Escopeta"), rifle = Weapon("Rifle");
+            Loadout From(int first, int second) => Loadout.FromSaved(new Loadout(first, second).Pack(), all);
+            AssertThat(From(0, rifle)).IsEqual(Loadout.WithPistol(rifle));
+            AssertThat(From(rifle, 0)).IsEqual(Loadout.WithPistol(rifle));
+            AssertThat(From(shotgun, rifle)).IsEqual(Loadout.WithPistol(shotgun));
+            // Nada guardado, o algo estropeado, deja algo con lo que se puede jugar.
+            foreach (int packed in Enumerable.Range(-5, 300)) AssertThat(Loadout.FromSaved(packed, all).IsValid(all)).IsTrue();
+        }
+
+        [TestCase]
+        public void EveryWeaponFitsInTheCommand() => AssertThat(LoadoutScreen.Catalog.Length <= 8).IsTrue(); // tres bits en PlayerCommand
+
+        [TestCase]
+        public void EveryMainSaysWhatItIsGoodAtAndItsWeakness() =>
+            AssertThat(LoadoutScreen.Catalog.Where(w => w.Selectable).All(w => w.Description != "" && w.Weakness != "")).IsTrue();
 
         [TestCase]
         public void CannotUseAWeaponThatIsNotCarried()
         {
             Player player = PlayerRulesTest.Spawn();
-            player.NextLoadout = new Loadout(0, Weapon("Escopeta"));
+            player.NextLoadout = Loadout.WithPistol(Weapon("Escopeta"));
             player.Respawn(Vector2.Zero, 0);
             player.Controller.Simulate(new PlayerCommand { Tick = 1, Weapon = Weapon("Rifle") });
             int cheated = player.Weapons.Index;
-            player.Controller.Simulate(new PlayerCommand { Tick = 2, Weapon = Weapon("Escopeta") });
+            player.Controller.Simulate(new PlayerCommand { Tick = 2, Weapon = Loadout.Pistol });
             int allowed = player.Weapons.Index;
+            player.Respawn(Vector2.Zero, 0);
+            int reborn = player.Weapons.Index;
             player.Free();
-            AssertThat(cheated).IsEqual(0);
-            AssertThat(allowed).IsEqual(Weapon("Escopeta"));
+            AssertThat(cheated).IsEqual(Weapon("Escopeta"));
+            AssertThat(allowed).IsEqual(Loadout.Pistol);
+            AssertThat(reborn).IsEqual(Weapon("Escopeta")); // cada vida empieza con la principal en la mano
         }
 
         [TestCase]

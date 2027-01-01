@@ -16,7 +16,7 @@ public partial class OfflinePage : Control
         VBoxContainer column = Ui.Column(page, 14);
         column.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         HomePage.Play(column, new ModeIcon(GameMode.Zombies), "Zombies en solitario", "Aguanta todas las oleadas que puedas", () => SinglePlayer(), primary: true);
-        HomePage.Play(column, null, "Personalizar", "Tu personaje, tus armas y tus aparatos", () => AddChild(new LoadoutScreen()));
+        HomePage.Play(column, null, "Personalizar", "Tu personaje, tu arma y tus aparatos", () => AddChild(new LoadoutScreen()));
         HomePage.Play(column, null, "Logros", $"{Profile.Count} de {Achievement.All.Length}", () => AddChild(new AchievementsScreen()));
         HomePage.Play(column, null, "Ajustes", "Sonido, pantalla y controles", () => AddChild(new SettingsScreen()));
         Ui.Spring(page);

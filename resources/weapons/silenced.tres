@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Silenciada"
-Description = "Quien no te ve no sabe desde dónde disparas"
-Weakness = "Pega menos: de frente pierdes"
+Description = "Quien no te ve no sabe de dónde le disparas"
+Weakness = "Pega menos: necesita más aciertos que ninguna"
 Damage = 14
-ShotsPerSecond = 8.0
+ShotsPerSecond = 7.5
 BulletSpeed = 1000.0
 SpreadDegrees = 0.5
 MovingSpreadDegrees = 2.0

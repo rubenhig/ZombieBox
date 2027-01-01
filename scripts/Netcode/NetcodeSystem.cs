@@ -765,7 +765,7 @@ namespace ZombieBox.Netcode
             _projectiles.Clear();
             Barrels.Restore();
             Gadgets.ForgetBefore(_gameState.RoundStart);
-            FindPlayer(Multiplayer.GetUniqueId())?.Weapons.Reset();
+            FindPlayer(Multiplayer.GetUniqueId())?.Weapons.Refill();
         }
 
         private List<Eyes> _eyes = new();

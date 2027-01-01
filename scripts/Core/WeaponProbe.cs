@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -24,8 +25,9 @@ public partial class IntegrationProbe
     }
 
     /// <summary>
-    /// Duelos entre dos bots, cada principal contra cada una de las demás y las dos con pistola. Aparecen en dos
-    /// puntos cualesquiera del mapa y van el uno hacia el otro. Una línea por duelo; las cuentas, en el script.
+    /// Duelos entre dos bots, cada principal contra cada una de las demás y las dos con pistola. La mitad aparecen en
+    /// dos puntos cualesquiera del mapa y van el uno hacia el otro; la otra mitad, a la vista y a menos de 250 px,
+    /// como al doblar una esquina: los bots no saben emboscar. Una línea por duelo; las cuentas, en el script.
     /// </summary>
     private async Task MeasureDuels()
     {
@@ -35,21 +37,35 @@ public partial class IntegrationProbe
         GameSettings.Current.RespawnSeconds = 100000; // los coloca esta prueba
         Player[] two = Session.Players.ToArray();
         var random = new Random(LaunchOptions.Port);
-        (int, int)[] pairs = Mains.SelectMany(a => Mains.Where(b => b > a).Select(b => (a, b))).ToArray();
-        int duel = -1, duels = pairs.Length * (LaunchOptions.Rounds ?? 50), start = 0, over = 0;
-        string Name(int weapon) => LoadoutScreen.Catalog[weapon].Id;
+        (int, int)[] pairs = Mains.SelectMany(a => Mains.Where(b => b > a).Select(b => (a, b))).Where(p => LaunchOptions.Main == null || Name(p.a) == LaunchOptions.Main || Name(p.b) == LaunchOptions.Main).ToArray();
+        int duel = -1, duels = 2 * pairs.Length * (LaunchOptions.Rounds ?? 50), start = 0, over = 0;
+        // De cada arma, balas disparadas e impactos: dice si gana por puntería o por daño.
+        var shots = new Dictionary<string, (int Fired, int Hit)>();
+        void Count(WeaponData weapon, int fired, int hit) => shots[weapon.Id] = shots.GetValueOrDefault(weapon.Id) is var s ? (s.Fired + fired, s.Hit + hit) : default;
+        Session.Netcode.ShotFired += player => Count(player.Weapons.Current, player.Weapons.Current.Pellets, 0);
+        Session.GetNode<ZombieBox.Netcode.ProjectileSystem>("World/Projectiles").Hit += hit => Count(hit.Weapon, 0, 1);
+
+        bool Close(int number) => number / pairs.Length % 2 == 1;
+        Vector2 Beside(Vector2 from)
+        {
+            while (true)
+            {
+                Vector2 at = from + Vector2.FromAngle((float)(random.NextDouble() * Math.Tau)) * random.Next(150, 250);
+                if (Session.Level.Visibility.LineOfSight(from, at) && !Session.Level.Visibility.IsInsideWall(at, 21)) return at;
+            }
+        }
 
         void Next()
         {
             if (++duel >= duels) return;
             (int a, int b) = pairs[duel % pairs.Length];
             Vector2[] spawns = Session.Level.PlayerSpawns.OrderBy(_ => random.Next()).Take(2).ToArray();
+            if (Close(duel)) spawns[1] = Beside(spawns[0]);
             for (int i = 0; i < 2; i++)
             {
                 two[i].Input.Controls = new BotControls(peaceful: false);
-                two[i].NextLoadout = Loadout.WithPistol(i == duel / pairs.Length % 2 ? a : b);
+                two[i].NextLoadout = Loadout.WithPistol(i == duel / pairs.Length / 2 % 2 ? a : b);
                 two[i].Respawn(spawns[i], 0);
-                two[i].Weapons.Reset();
             }
             (start, over) = (Session.Netcode.Tick, 0);
         }
@@ -68,10 +84,13 @@ public partial class IntegrationProbe
             over = tick;
             Player winner = two.Count(p => p.IsAlive) == 1 ? two.First(p => p.IsAlive) : null;
             (int a, int b) = pairs[duel % pairs.Length];
-            GD.Print($"DUELO {Name(a)} {Name(b)} {(winner == null ? "nadie" : Name(winner.NextLoadout.First))} {two[0].Position.DistanceTo(two[1].Position):0} {(tick - start) / 60.0:0.0}");
+            GD.Print($"DUELO {(Close(duel) ? "cerca" : "lejos")} {Name(a)} {Name(b)} {(winner == null ? "nadie" : Name(winner.NextLoadout.First))} {two[0].Position.DistanceTo(two[1].Position):0} {(tick - start) / 60.0:0.0}");
         }
         GetTree().PhysicsFrame += Look;
         while (duel < duels) await Seconds(1);
         GetTree().PhysicsFrame -= Look;
+        foreach (var (weapon, (fired, hit)) in shots) GD.Print($"PUNTERÍA {weapon} {fired} {hit}");
     }
+
+    private static string Name(int weapon) => LoadoutScreen.Catalog[weapon].Id;
 }

@@ -47,18 +47,13 @@ public partial class WeaponHolder : Node
 
     public override void _Ready() => Refill();
 
-    /// <summary>Al empezar partida o reaparecer: cargadores llenos y nada pendiente.</summary>
+    /// <summary>Al empezar partida o reaparecer: la principal en la mano, cargadores llenos y nada pendiente.</summary>
     public void Refill()
     {
+        Index = _carried.First;
         _ammo = Weapons.Select(w => w.MagazineSize).ToArray();
         _readyTick = 0;
         _triggerUntilTick = _reloadEndTick = -1;
-    }
-
-    public void Reset()
-    {
-        Index = _carried.First;
-        Refill();
     }
 
     public void Select(int index)

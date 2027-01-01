@@ -29,7 +29,7 @@ public class TimeToKill
     private int Once(WeaponHolder weapons, int weapon, float distance, bool moving)
     {
         weapons.Carried = new Loadout(weapon);
-        weapons.Reset();
+        weapons.Refill();
         Vector2 move = moving ? Vector2.Right : Vector2.Zero;
         // Los ticks no se repiten entre intentos: de ellos sale la dispersión.
         for (int i = 0; i < RecentMovement.Ticks; i++) weapons.Track(new PlayerCommand { Tick = ++_tick, Move = move });

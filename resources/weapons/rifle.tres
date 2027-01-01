@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 DisplayName = "Rifle"
-Description = "Dos tiros bastan, pero hay que pararse a apuntar"
+Description = "De lejos no tiene rival: dos aciertos bastan"
+Weakness = "Hay que pararse para acertar"
 Damage = 70
 ShotsPerSecond = 0.9
 BulletSpeed = 1700.0
