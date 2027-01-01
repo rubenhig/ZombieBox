@@ -103,8 +103,8 @@ namespace ZombieBox.Test
                 AssertThat(sight.IsOpen(Pop, eyes, way * (Near + 1), 20)).IsFalse();
             }
             AssertThat(sight.Knows(Pop, eyes with { Blind = false }, new Vector2(900, 0), 85)).IsTrue();
-            // Ya andado en su pantalla: lo que tendrá al lado al llegarle.
-            AssertThat(sight.Knows(Pop, eyes with { Ahead = new Vector2(30, 0) }, new Vector2(Near + 20, 0), 85)).IsTrue();
+            // Lo que lleve andado en su pantalla no lo alarga: depende en parte de lo que diga su programa.
+            AssertThat(sight.Knows(Pop, eyes with { Ahead = new Vector2(48, 0) }, new Vector2(Near + 1, 0), 85)).IsFalse();
             // Y las paredes siguen tapando.
             AssertThat(Open(new Rect2(60, -200, 20, 400)).Knows(Pop, eyes, new Vector2(150, 0), 20)).IsFalse();
         }

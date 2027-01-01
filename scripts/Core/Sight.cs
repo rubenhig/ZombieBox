@@ -29,8 +29,8 @@ public class Sight
     /// <param name="margin">Lo que puede moverse de lado quien mira.</param>
     public bool Knows(int tick, in Eyes eyes, Vector2 target, float body, float margin = VisibilityMap.PeekMargin) =>
         // En un mapa sin paredes no hay niebla. Las paredes, al final: son lo que más cuesta.
-        // Cegado no se adelanta nada, como con el humo.
-        (!eyes.Blind || BlindField.Reaches(eyes.Position, target) || BlindField.Reaches(eyes.Position + eyes.Ahead, target))
+        // Cegado no se adelanta nada, ni lo que ya lleva andado: cuenta dónde está para el servidor.
+        (!eyes.Blind || BlindField.Reaches(eyes.Position, target))
         && (!Walls.HasWalls || Gaze.Reaches(eyes.Position, eyes.Facing, target, eyes.Range))
         && (Smokes.IsClear(tick, eyes.Position, target) || eyes.Ahead != Vector2.Zero && Smokes.IsClear(tick, eyes.Position + eyes.Ahead, target))
         && Walls.CanSee(eyes.Position, target, margin, body);

@@ -122,7 +122,7 @@ namespace ZombieBox.Netcode
             Stats.BlindSnapshots++;
             foreach (Vector2 at in others)
             {
-                float distance = Mathf.Min(at.DistanceTo(viewer.Position), at.DistanceTo(viewer.Position + viewer.Ahead));
+                float distance = at.DistanceTo(viewer.Position);
                 if (distance <= GameSettings.Current.VisionNear) continue;
                 Stats.Leaks++;
                 GD.Print($"FUGA cegado tick={tick} a {distance:F0} px");

@@ -202,8 +202,11 @@ Se llevan en dos huecos, como las armas, y se reponen en cada ronda. Todos se us
 | Aparato | Por ronda | Qué hace |
 |---|---|---|
 | **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| **Cegadora** | 1 | Cae y estalla medio segundo después. A quien la tuviera delante a menos de 350 px y sin nada en medio, le deja ver solo a 170 px durante 1,2 segundos. Se evita dándole la espalda o cubriéndose |
 
-El segundo hueco va vacío hasta que llegue otro. Cada modo decide qué aparatos tiene.
+**Cegadora y humo**: si cae dentro de una nube, la deshace y no ciega. Así el humo también tiene quien le gane. La cegadora no ciega a los compañeros de quien la lanza; a él, sí.
+
+Cada modo decide qué aparatos tiene.
 
 **Bidones**: cuatro fijos en Almacén y en Mercado, que vuelven en cada ronda. Cubren de las balas, pero dejan ver. Con 40 de daño explotan: hasta 110 en 170 px, también a quien disparó, y hacen estallar a otros. Una pared protege.
 
