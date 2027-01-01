@@ -58,7 +58,6 @@ public partial class GadgetBar : VBoxContainer
 {
     private const float Side = 72;
 
-    private readonly Label _hint;
     private readonly (Control Box, GadgetIcon Icon, Label Key, Label Uses, Label Wait, StyleBoxFlat Frame)[] _slots = new (Control, GadgetIcon, Label, Label, Label, StyleBoxFlat)[2];
 
     /// <summary>Qué hacer mientras se apunta. Lo enseña el HUD abajo en el centro, donde no tapa a nadie.</summary>
@@ -67,7 +66,6 @@ public partial class GadgetBar : VBoxContainer
     public GadgetBar()
     {
         AddThemeConstantOverride("separation", 4);
-        _hint = Ui.Label(this, "", 20, Ui.Muted, HorizontalAlignment.Right).Outlined();
         HBoxContainer row = Ui.Row(this, 10);
         row.Alignment = BoxContainer.AlignmentMode.End;
         for (int i = 0; i < _slots.Length; i++)
