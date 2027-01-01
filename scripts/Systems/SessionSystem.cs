@@ -89,6 +89,17 @@ public partial class SessionSystem : Node
         Netcode.Barrels = Barrels;
         Gadgets = new GadgetSystem { Name = "Gadgets", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Me = () => Multiplayer.GetUniqueId(), Eyes = () => _fog.Eyes, Aiming = Aiming };
         GetNode("World").AddChild(Gadgets);
+        Gadgets.Flashes = new FlashSystem
+        {
+            Name = "Flashes", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Viewed = () => Viewed, Players = () => Players,
+            OwnTick = () => Netcode.Tick - 1 + (float)Engine.GetPhysicsInterpolationFraction(),
+        };
+        GetNode("World").AddChild(Gadgets.Flashes);
+        _fog.Blindness = () => Gadgets.Flashes.Blindness.Strength;
+        Gadgets.Flashes.Launched += flash => Sound.PlayAt("smoke_throw", flash.From);
+        Gadgets.Flashes.Landed += flash => Sound.PlayAt("flash_land", flash.Position);
+        Gadgets.Flashes.Popped += flash => Sound.PlayAt("flash_pop", flash.Position);
+        Gadgets.Flashes.Blinded += () => Sound.Play("flash_blind");
         GetNode("World").AddChild(Barrels); // después del humo: se dibujan encima
         Netcode.Gadgets = Gadgets;
         _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
@@ -126,7 +137,7 @@ public partial class SessionSystem : Node
         };
         _projectiles.Clarity = at => ClarityAt(at, 0);
         _effects.Clarity = at => ClarityAt(at, null);
-        _effects.InSight = at => Viewed == null || Level == null || Watching.Any(w => Netcode.Sight.IsOpen(Netcode.ViewTick, w.Position, at, 4));
+        _effects.InSight = at => Viewed == null || Level == null || Watching.Any(w => Netcode.Sight.IsOpen(Netcode.ViewTick, EyesOf(w), at, 4));
         Netcode.BlindHit += () =>
         {
             _hud.ShowHit();
@@ -605,6 +616,7 @@ public partial class SessionSystem : Node
     private DeathCause CauseOf(Player victim, DamageInfo damage)
     {
         if (damage.Cause != DeathCause.None || damage.Attacker is not { } killer || killer == victim || damage.Weapon is not { BlastRadius: 0 }) return damage.Cause;
+        if (Netcode.Sight.Blind.IsBlind(victim.PeerId, Netcode.Tick)) return DeathCause.Flash;
         return Netcode.Sight.Smokes.IsClear(Netcode.Tick, victim.Position, killer.Position) ? DeathCause.None : DeathCause.Smoke;
     }
 
@@ -752,7 +764,7 @@ public partial class SessionSystem : Node
         foreach (Player p in Players)
         {
             bool mate = Viewed?.IsMate(p) == true;
-            p.Visuals.Clarity = p == Viewed || mate ? 1 : ClarityAt(p.Position, ProjectileSystem.PlayerRadius);
+            p.Visuals.Clarity = p == Viewed || mate && !ViewedBlind ? 1 : ClarityAt(p.Position, ProjectileSystem.PlayerRadius);
             // A los compañeros, y a lo que solo ven ellos, no los tapa la niebla.
             p.ZIndex = mate || p.Team != 0 && p != Viewed && !SeenByMe(p.Position, ProjectileSystem.PlayerRadius) ? FogOverlay.Layer + 1 : 0;
         }
@@ -775,10 +787,14 @@ public partial class SessionSystem : Node
     private const float GroanSeconds = 6;
 
     /// <summary>Por los ojos de quién se ve: los de a quien se sigue y los de sus compañeros vivos.</summary>
-    private IEnumerable<Player> Watching => Players.Where(p => p.IsAlive && p.Visible && Viewed?.IsMate(p) == true).Prepend(Viewed);
+    private IEnumerable<Player> Watching => Players.Where(p => !ViewedBlind && p.IsAlive && p.Visible && Viewed?.IsMate(p) == true).Prepend(Viewed);
+
+    private bool IsBlind(Player p) => p != null && Netcode.Sight.Blind.IsBlind(p.PeerId, Netcode.ViewTick);
+    /// <summary>Cegado no se ve tampoco lo que ven los compañeros, ni a ellos.</summary>
+    private bool ViewedBlind => IsBlind(Viewed);
 
     /// <summary>Por dónde mira cada uno en este frame.</summary>
-    private Eyes EyesOf(Player p) => p == Viewed ? new Eyes(_fog.Eyes, _fog.Facing, Mode.SightOf(p)) : new Eyes(p.Position, p.Rotation, Mode.SightOf(p));
+    private Eyes EyesOf(Player p) => p == Viewed ? new Eyes(_fog.Eyes, _fog.Facing, Mode.SightOf(p), Blind: IsBlind(p)) : new Eyes(p.Position, p.Rotation, Mode.SightOf(p), Blind: IsBlind(p));
 
     private bool SeenByMe(Vector2 at, float margin) => Viewed == null || Level == null || Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(Viewed), at, margin) > 0;
 
@@ -791,7 +807,7 @@ public partial class SessionSystem : Node
     }
 
     private AimView? Aiming() => LocalPlayer is { Standing: true, Input.Holding: > 0 } me
-        ? new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, me.Rotation, me.Input.Distance), GadgetRules.MaxReach, Smoke.Radius, Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick)) : null;
+        ? new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, me.Rotation, me.Input.Distance), GadgetRules.MaxReach, GadgetInfo.Radius(me.Gadgets[me.Input.Holding]), Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick)) : null;
 
     private Player _cameraOwner;
     private Camera2D _camera;

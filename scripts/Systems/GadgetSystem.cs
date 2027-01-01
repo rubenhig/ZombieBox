@@ -46,6 +46,8 @@ void fragment() {
 }";
 
     public Sight Sight { get; set; }
+    /// <summary>Las cegadoras, que van aparte.</summary>
+    public FlashSystem Flashes { get; set; }
     /// <summary>Tick en que se ven los demás, con decimales.</summary>
     public Func<float> ViewTick { get; set; } = () => 0;
     /// <summary>Cliente: quién soy, dónde se dibujan mis ojos y qué estoy apuntando.</summary>
@@ -103,11 +105,16 @@ void fragment() {
     {
         Sight.Smokes.Remove(_ => true);
         _foreseen.Clear();
+        Flashes.Clear();
     }
 
     public void Forget(float tick) => Sight.Smokes.Remove(s => s.IsOver(tick));
     /// <summary>Cliente: olvida lo de rondas anteriores.</summary>
-    public void ForgetBefore(int tick) => Sight.Smokes.Remove(s => s.PopTick - GadgetRules.FlightTicks < tick);
+    public void ForgetBefore(int tick)
+    {
+        Sight.Smokes.Remove(s => s.PopTick - GadgetRules.FlightTicks < tick);
+        Flashes.ForgetBefore(tick);
+    }
 
     /// <summary>Servidor.</summary>
     /// <param name="viewTick">Tick que veía quien lanza: en su pantalla sale entonces.</param>

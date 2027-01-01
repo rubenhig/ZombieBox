@@ -16,6 +16,9 @@ public class Smoke
     /// <summary>Dónde cae, y el tick en que empieza a salir el humo.</summary>
     public Vector2 Position;
     public int PopTick;
+    public const int Never = int.MaxValue;
+    /// <summary>El tick en que una cegadora empieza a deshacerla antes de tiempo.</summary>
+    public int ClearedTick = Never;
     /// <summary>Servidor: quién sabe que existe.</summary>
     public readonly HashSet<int> KnownBy = new();
     /// <summary>Servidor: le ha tapado la vista a alguien.</summary>
@@ -24,7 +27,9 @@ public class Smoke
     public bool HasPopped;
 
     /// <summary>Lo que mide la nube en un tick. Es lo que tapa y también lo que se dibuja.</summary>
-    public float RadiusAt(float tick) => RadiusAfter(tick - PopTick);
+    public float RadiusAt(float tick) => Mathf.Min(RadiusAfter(tick - PopTick), tick < ClearedTick ? Radius : RadiusAfter(ClearedAge(tick)));
+    /// <summary>La edad que aparenta desde que la deshace una cegadora.</summary>
+    private float ClearedAge(float tick) => tick < ClearedTick ? 0 : GrowTicks + FullTicks + tick - ClearedTick;
 
     /// <param name="age">Ticks desde que se abrió.</param>
     public static float RadiusAfter(float age)
@@ -36,10 +41,10 @@ public class Smoke
 
     /// <summary>De 0 a 1, cuánto lleva de crecer y de deshacerse. Para dibujarla.</summary>
     public float GrownAt(float tick) => Mathf.Clamp((tick - PopTick) / GrowTicks, 0, 1);
-    public float FadedAt(float tick) => Faded(tick - PopTick);
+    public float FadedAt(float tick) => Mathf.Max(Faded(tick - PopTick), Faded(ClearedAge(tick)));
     private static float Faded(float age) => Mathf.Clamp((age - GrowTicks - FullTicks) / VanishTicks, 0, 1);
 
-    public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks;
+    public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks || ClearedTick != Never && tick >= ClearedTick + VanishTicks;
 
     /// <summary>Dónde va la granada en un tick del vuelo.</summary>
     public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));

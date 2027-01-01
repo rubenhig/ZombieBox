@@ -3,23 +3,29 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>Aparatos: lo que se lleva además de las armas. Los números del 1 al 4 eran los objetos de antes y no se reutilizan.</summary>
-public enum Gadget { None, Smoke = 5 }
+public enum Gadget { None, Smoke = 5, Flash = 6 }
 
 /// <summary>Lo que hay que saber de cada aparato para elegirlo.</summary>
 public static class GadgetInfo
 {
     /// <summary>Todos los que existen. Los que hay en cada modo los dice su GameMode.</summary>
-    public static readonly Gadget[] All = { Gadget.Smoke };
+    public static readonly Gadget[] All = { Gadget.Smoke, Gadget.Flash };
 
-    public static string Title(Gadget gadget) => gadget == Gadget.Smoke ? "Humo" : "";
-    public static string Description(Gadget gadget) => gadget == Gadget.Smoke ? "Corta la vista 8 segundos, pero no las balas" : "";
+    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Flash => "Cegadora", _ => "" };
+    public static string Description(Gadget gadget) => gadget switch
+    {
+        Gadget.Smoke => "Corta la vista 8 segundos, pero no las balas",
+        Gadget.Flash => "Quien la tenga delante solo ve lo que tiene al lado durante un momento. Dale la espalda",
+        _ => "",
+    };
+    /// <summary>Lo que ocupa o a lo que afecta, para enseñarlo al apuntar.</summary>
+    public static float Radius(Gadget gadget) => gadget == Gadget.Flash ? Flash.Radius : Smoke.Radius;
 }
 
 /// <summary>Los dos huecos de un jugador y cuántos usos le quedan en cada uno. Viaja como un solo número.</summary>
 public readonly record struct GadgetSlots(Gadget First, int FirstLeft, Gadget Second, int SecondLeft)
 {
-    /// <summary>Por ahora solo hay uno: el segundo hueco va vacío.</summary>
-    public static readonly GadgetSlots Default = Full(Gadget.Smoke, Gadget.None);
+    public static readonly GadgetSlots Default = Full(Gadget.Smoke, Gadget.Flash);
 
     public static GadgetSlots Full(Gadget first, Gadget second, int uses = 1) => new(first, first == Gadget.None ? 0 : uses, second, second == Gadget.None ? 0 : uses);
     /// <summary>Lo elegido, adaptado a los aparatos de un modo: lo que allí no hay se cambia por el primero libre.</summary>

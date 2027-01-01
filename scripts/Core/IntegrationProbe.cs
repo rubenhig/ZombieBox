@@ -399,9 +399,18 @@ public partial class IntegrationProbe : Node
         GD.Print($"PROBE ls-server: humos {Session.Gadgets.Thrown}, taparon a alguien {Session.Log.Cuts}");
         Check("quien cae recibe la repetición", Session.Netcode.ReplaysSent > 0);
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
+        PrintFlashes();
+        Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || Session.Gadgets.Flashes.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    /// <summary>Servidor: lo que han hecho las cegadoras.</summary>
+    private void PrintFlashes()
+    {
+        FlashSystem flashes = Session.Gadgets.Flashes;
+        GD.Print($"PROBE {LaunchOptions.Probe}: cegadoras {flashes.Thrown}, cegaron {flashes.BlindedCount} veces, humos deshechos {flashes.SmokesCleared}");
     }
 
     private async Task RoundsClient(bool late = false, bool leaves = false)
@@ -823,7 +832,8 @@ public partial class IntegrationProbe : Node
         Check("ni soltar la tecla lanza otro", Left() == had - 2);
         Press(Key.H, true);
         await Seconds(0.3);
-        Check("el segundo hueco está vacío y no hace nada", Me.Input.Holding == 0);
+        Check("la otra tecla apunta el segundo aparato", Me.Input.Holding == 2);
+        await Hold(MouseButton.Left);
         Press(Key.H, false);
     }
 

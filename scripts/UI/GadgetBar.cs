@@ -10,8 +10,9 @@ public partial class GadgetIcon : Control
 
     public override void _Draw()
     {
-        if (_gadget != Gadget.Smoke) return;
         float s = Size.X / 64;
+        if (_gadget == Gadget.Flash) DrawFlash(s);
+        if (_gadget != Gadget.Smoke) return;
         void Puff(float x, float y, float radius, Color color) => DrawCircle(new Vector2(x, y) * s, radius * s, color);
         Color dark = new("7d8998"), light = new("d5dbe2");
         foreach (var (x, y, radius) in new[] { (20f, 28f, 13f), (35f, 20f, 15f), (47f, 31f, 12f), (33f, 34f, 14f) }) Puff(x, y + 2, radius, dark);
@@ -20,6 +21,23 @@ public partial class GadgetIcon : Control
         DrawRect(new Rect2(new Vector2(24, 42) * s, new Vector2(18, 16) * s), new Color("1d242e"));
         DrawRect(new Rect2(new Vector2(26, 44) * s, new Vector2(14, 12) * s), new Color("5d6b7c"));
         DrawRect(new Rect2(new Vector2(26, 48) * s, new Vector2(14, 4) * s), Ui.Accent);
+    }
+
+    /// <summary>Un ojo tachado con rayos alrededor.</summary>
+    private void DrawFlash(float s)
+    {
+        Vector2 center = new Vector2(32, 32) * s;
+        Color light = new("d5dbe2");
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 ray = Vector2.FromAngle(i * Mathf.Tau / 8 + Mathf.Pi / 8) * s;
+            DrawLine(center + ray * 22, center + ray * 29, Ui.Accent, 4 * s);
+        }
+        DrawCircle(center, 17 * s, new Color("1d242e"));
+        DrawArc(center + new Vector2(0, 9) * s, 17 * s, Mathf.Pi * 1.17f, Mathf.Pi * 1.83f, 16, light, 3 * s);
+        DrawArc(center - new Vector2(0, 9) * s, 17 * s, Mathf.Pi * 0.17f, Mathf.Pi * 0.83f, 16, light, 3 * s);
+        DrawCircle(center, 5 * s, light);
+        DrawLine(center + new Vector2(-12, 12) * s, center + new Vector2(12, -12) * s, Ui.Danger, 4 * s);
     }
 }
 

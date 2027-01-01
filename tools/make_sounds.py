@@ -94,6 +94,10 @@ SOUNDS = {
     "achievement": (0.55, notes(784, 988, 1175, 1568, each=0.08, length=0.5)),
     "smoke_throw": (0.5, mix(0.35, (0, 0.7, click(3400)), (0.05, 1, noise(0.28, 350, 2400) * np.sin(np.pi * t(0.28) / 0.28) ** 2))),
     "smoke_pop": (0.75, mix(2.2, (0, 1, tone(0.16, 150, 55) * decay(0.16, 22)), (0, 0.6, noise(0.12, 200, 2600) * decay(0.12, 35)), (0.04, 0.75, noise(2.1, 900, 5200) * np.minimum(1, t(2.1) / 0.08) * decay(2.1, 2.1)))),
+    # La cegadora: rebota con un tintineo, estalla seca y a quien ciega le deja un pitido que se apaga.
+    "flash_land": (0.6, mix(0.5, (0, 0.8, click(4200)), (0, 0.6, tone(0.12, 2600, 2300) * decay(0.12, 30)), (0.13, 0.5, click(3900)), (0.13, 0.35, tone(0.1, 2900, 2600) * decay(0.1, 35)), (0.3, 0.45, tone(0.16, 1900) * decay(0.16, 18)))),
+    "flash_pop": (0.85, mix(0.9, (0, 1, noise(0.18, 600, 9000) * decay(0.18, 28)), (0, 0.9, tone(0.2, 210, 60) * decay(0.2, 18)), (0.03, 0.3, noise(0.8, 300, 2500) * decay(0.8, 7)))),
+    "flash_blind": (0.3, mix(1.5, (0, 1, tone(1.45, 3150) * np.minimum(1, t(1.45) / 0.03) * decay(1.45, 2.6)), (0, 0.5, tone(1.45, 2080) * np.minimum(1, t(1.45) / 0.03) * decay(1.45, 3.2)))),
 }
 
 os.makedirs(OUT, exist_ok=True)
