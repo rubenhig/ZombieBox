@@ -1,0 +1,97 @@
+using Godot;
+using System.Collections.Generic;
+using System.Linq;
+
+/// <summary>Una granada de humo, desde que se lanza hasta que se deshace la nube.</summary>
+public class Smoke
+{
+    public const float Radius = 130;
+    /// <summary>Lo que tarda en crecer, lo que dura entera y lo que tarda en deshacerse.</summary>
+    public const int GrowTicks = 20, FullTicks = 480, VanishTicks = 45;
+
+    public int Id, Owner;
+    /// <summary>De dónde sale y cuándo. A quien no ve a quien la lanza se le cuenta solo el trozo de vuelo que ve.</summary>
+    public Vector2 From;
+    public int StartTick;
+    /// <summary>Dónde cae, y el tick en que empieza a salir el humo.</summary>
+    public Vector2 Position;
+    public int PopTick;
+    /// <summary>Servidor: quién sabe que existe.</summary>
+    public readonly HashSet<int> KnownBy = new();
+    /// <summary>Servidor: le ha tapado la vista a alguien.</summary>
+    public bool HasCut;
+    /// <summary>Cliente: ya ha sonado al abrirse.</summary>
+    public bool HasPopped;
+
+    /// <summary>Lo que mide la nube en un tick. Es lo que tapa y también lo que se dibuja.</summary>
+    public float RadiusAt(float tick) => RadiusAfter(tick - PopTick);
+
+    /// <param name="age">Ticks desde que se abrió.</param>
+    public static float RadiusAfter(float age)
+    {
+        if (age <= 0 || age >= GrowTicks + FullTicks + VanishTicks) return 0;
+        if (age < GrowTicks) return Radius * (1 - Mathf.Pow(1 - age / GrowTicks, 2));
+        return Radius * (1 - Mathf.Pow(Faded(age), 2));
+    }
+
+    /// <summary>De 0 a 1, cuánto lleva de crecer y de deshacerse. Para dibujarla.</summary>
+    public float GrownAt(float tick) => Mathf.Clamp((tick - PopTick) / GrowTicks, 0, 1);
+    public float FadedAt(float tick) => Faded(tick - PopTick);
+    private static float Faded(float age) => Mathf.Clamp((age - GrowTicks - FullTicks) / VanishTicks, 0, 1);
+
+    public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks;
+
+    /// <summary>Dónde va la granada en un tick del vuelo.</summary>
+    public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));
+    /// <summary>De 0 a 1, cuánto lleva de vuelo.</summary>
+    public float ProgressAt(float tick) => Mathf.Clamp((tick - StartTick) / Mathf.Max(1, PopTick - StartTick), 0, 1);
+
+    /// <summary>Si la línea entre dos sitios toca la nube.</summary>
+    public bool Touches(float tick, Vector2 a, Vector2 b)
+    {
+        float radius = RadiusAt(tick);
+        return radius > 0 && Geometry2D.GetClosestPointToSegment(Position, a, b).DistanceSquaredTo(Position) < radius * radius;
+    }
+
+    /// <summary>
+    /// Por dónde la ve alguien: lo más cercano y los dos lados, justo por fuera, que es donde ella misma no
+    /// lo tapa. Desde dentro, donde está él.
+    /// </summary>
+    public IEnumerable<Vector2> Outline(float tick, Vector2 from)
+    {
+        float radius = RadiusAt(tick) + 3, distance = from.DistanceTo(Position);
+        if (distance <= radius) return new[] { from };
+        float toward = (from - Position).Angle(), side = Mathf.Acos(radius / distance);
+        return new[] { 0, -side, side }.Select(turn => Position + Vector2.FromAngle(toward + turn) * radius);
+    }
+}
+
+/// <summary>
+/// El humo de la partida. Regla: si la línea entre dos personas toca humo, solo se ven a menos de
+/// Near, y los dos por igual. Es geometría pura, la misma en servidor y cliente.
+/// </summary>
+public class SmokeField
+{
+    public const float Near = 80;
+    /// <summary>En los últimos píxeles antes de Near se va perdiendo. Solo al dibujar.</summary>
+    private const float Fade = 12;
+
+    private readonly List<Smoke> _all = new();
+    public IReadOnlyList<Smoke> All => _all;
+
+    public void Add(Smoke smoke) => _all.Add(smoke);
+    public void Remove(System.Predicate<Smoke> which) => _all.RemoveAll(which);
+
+    /// <summary>El humo que corta esa línea, aunque estén cerca, o null.</summary>
+    public Smoke Between(float tick, Vector2 a, Vector2 b)
+    {
+        foreach (Smoke s in _all) if (s.Touches(tick, a, b)) return s;
+        return null;
+    }
+
+    /// <summary>Si el humo les deja verse.</summary>
+    public bool IsClear(float tick, Vector2 a, Vector2 b) => a.DistanceTo(b) < Near || Between(tick, a, b) == null;
+
+    /// <summary>De 0 a 1, para dibujar. Es 0 justo donde IsClear dice que no.</summary>
+    public float Clarity(float tick, Vector2 a, Vector2 b) => Between(tick, a, b) == null ? 1 : Mathf.Clamp((Near - a.DistanceTo(b)) / Fade, 0, 1);
+}

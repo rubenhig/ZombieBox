@@ -33,7 +33,7 @@ namespace ZombieBox.Test
             foreach (RoundCard card in RoundCard.All.Skip(1))
             {
                 AssertThat(card.Title != "" && card.Description != "").IsTrue();
-                AssertThat(card.Health > 0 && card.Length > 0 && card.ItemRefills >= 0).IsTrue();
+                AssertThat(card.Health > 0 && card.Length > 0 && card.GadgetUses >= 0).IsTrue();
                 if (card.Loadout is { } l) AssertThat(l.First < LoadoutScreen.Catalog.Length && LoadoutScreen.Catalog[l.First].Selectable).IsTrue();
             }
         }

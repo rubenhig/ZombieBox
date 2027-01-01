@@ -73,21 +73,11 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 
 **Coste**: a ojos de un tercero, dos jugadores que se empujan pueden solaparse un poco.
 
-### Barricadas
+### Lo que aparece o desaparece en el mapa
 
-**Decisión** ([#84](https://github.com/rubenhig/ZombieBox/issues/84)): una barricada se anuncia al colocarla y es sólida 0,7 s después, en un tick que todos conocen. Al romperse aguanta en pie 0,25 s, por lo mismo.
+**Decisión** ([#84](https://github.com/rubenhig/ZombieBox/issues/84)): todo lo que cambia por dónde se pasa o lo que se ve se anuncia antes, para un tick que todos conocen. Un aparato actúa 0,5 s después de soltarlo, y un bidón roto aguanta en pie 0,25 s.
 
-**Por qué**: el aviso llega antes de que cuente, así que el cliente predice el choque en el mismo tick que el servidor. Con 8 jugadores, 100 ms y 2 % de pérdida hay entre 0 y 1 correcciones por partida y cliente.
-
-**Huecos**: queda pegada a lo que tenga al lado o deja al menos 44 px. En un hueco más estrecho que el jugador, este se encajaba y vibraba 2 px, a destiempo entre cliente y servidor: hasta 462 correcciones en una partida.
-
-**Quién lo sabe**: el servidor se lo dice a cada uno cuando la ve. Enviarlas todas delataría dónde está quien las pone. Los que no la ven, si están cerca, oyen un golpe con posición aproximada.
-
-### Señuelo
-
-**Decisión** ([#85](https://github.com/rubenhig/ZombieBox/issues/85)): lo simula el servidor. Quien no lo ve recibe los mismos mensajes de ruido, con las mismas distancias, que por un jugador oculto. Solo quien lo tiene a la vista recibe el objeto.
-
-**Por qué**: si el cliente supiera que un ruido es falso, bastaría con mirar la red para no caer nunca.
+**Por qué**: el aviso llega antes de que cuente, así que el cliente predice el choque en el mismo tick que el servidor.
 
 ### Pasos en silencio
 
@@ -203,7 +193,37 @@ Los números de Zombies se fijan en [#7](https://github.com/rubenhig/ZombieBox/i
 - **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano.
 - **Zurdos**: en espejo, no desplazadas. Al desplazarlas, recargar y caminar le tocan al meñique.
 - **Caminar y el marcador** están en la orilla. Con la mano a la derecha pasan de Shift a la tecla siguiente a la L, y de Tab a Borrar. Shift derecho no sirve: mantenerlo ocho segundos abre un aviso de Windows.
-- **Espacio, Esc y las F** no se mueven: al espacio llega el pulgar desde cualquier sitio. El espacio se puede cambiar; las otras, no.
+- **Esc y las F** no se mueven ni se pueden cambiar. Espacio queda libre: solo se dispara con el ratón.
+- **Aparatos en Q y F** ([#141](https://github.com/rubenhig/ZombieBox/issues/141)), al lado de la mano que mueve, y las armas en 1, 2 y la rueda. A quien ya jugaba se le avisa una vez.
 - **Nunca dos acciones en una tecla**: si ya era de otra, se intercambian y se dice.
 
 Se guarda solo lo que se aparta de la disposición elegida: si cambian las teclas normales, a quien no las ha tocado le llegan las nuevas.
+
+---
+
+## D7. Aparatos y humo
+
+**Decisión** ([#142](https://github.com/rubenhig/ZombieBox/issues/142)): fuera barricada, señuelo y alarma. Su sitio lo ocupan los **aparatos**, que se lanzan. El primero es el humo. El bidón deja de llevarse y pasa a estar fijo en algunos mapas.
+
+**Gesto**: mantener la tecla enseña el alcance y dónde cae; soltarla, o el clic de disparar, lo lanza; el otro clic cancela. Un toque de menos de 0,15 s no gasta nada y recuerda cómo se usa. El comando lleva el hueco y la distancia; dónde cae lo calcula el servidor, hasta 450 px y sin pasar de la primera pared.
+
+**Cada modo dice qué aparatos tiene y cuántos usos** (`GameMode.Gadgets` y `GadgetUses`). Por ahora, solo Último en pie. A los rivales no se les envía lo que le queda a cada uno.
+
+### La regla del humo
+
+**Si la línea entre dos personas toca humo, solo se ven a menos de 80 px, y las dos por igual.** Manda sobre la cercanía y sobre la visión compartida, que se cuenta con los ojos de cada uno. Corta la vista, no las balas. Una nube mide 130 px de radio: crece en 0,3 s, dura 8 y se deshace en 0,75. Lo que se dibuja mide siempre lo mismo que lo que tapa.
+
+`Sight` responde a «qué puede saber A de lo que hay en B», con paredes, mirada, alcance y humo. Es la única cuenta: la usan el envío de posiciones, los ruidos, las balas, los bots, el dibujo y la comprobación de los clientes. Lo que se añada a la vista se añade ahí.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Y el margen de 65 px por el que se avisa antes de que alguien asome? | Solo para las paredes. Con humo, quien está dentro asomaría siempre |
+| Entonces, ¿quien sale del humo aparece tarde? | No: se ve todo en el mismo tick, también el humo. Solo se adelanta a quien mira, lo que él ya lleva andado en su pantalla |
+| ¿Y si chocan dentro? | A 80 px ya se conocen, así que el choque se predice como siempre |
+| ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde |
+| ¿Delatan los disparos? | La bala se ve al salir del humo. Aceptado |
+| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo el trozo de vuelo que tiene a la vista, y la nube cuando alguna parte de su borde se ve |
+
+**Por qué has muerto**: el servidor añade la causa cuando no era evidente (a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima.
+
+**Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes.

@@ -52,7 +52,7 @@ namespace ZombieBox.Netcode
         public readonly record struct HitEvent(int Shooter, int ShotTick, int Pellet, Vector2 Position, Node2D Target, WeaponData Weapon, IReadOnlyCollection<int> KnownBy, Vector2 From, Vector2 SeenAt);
         /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
-        /// <summary>Servidor: una bala ha chocado con una pared o barricada.</summary>
+        /// <summary>Servidor: una bala ha chocado con una pared o un bidón.</summary>
         public event Action<GodotObject, WeaponData, int> WallHit;
         /// <summary>Cliente: alguien dispara: quién, ángulo, arma y si se ha visto salir la bala. No se avisa de las que ya venían volando.</summary>
         public event Action<int, float, WeaponData, bool> ShotShown;
@@ -109,12 +109,13 @@ namespace ZombieBox.Netcode
         }
 
         /// <summary>Servidor: dónde estaban los demás en un tick reciente. Los compañeros se atraviesan, salvo que el modo diga lo contrario.</summary>
-        public IEnumerable<(Vector2 Position, float Radius)> RivalsAt(int peer, int viewTick, int now)
+        /// <param name="knew">Si a este jugador se le envió ese rival en ese tick: con quien no ve tampoco choca en su pantalla.</param>
+        public IEnumerable<(Vector2 Position, float Radius)> RivalsAt(int peer, int viewTick, int now, Func<int, int, bool> knew)
         {
             Player me = _players.GetNodeOrNull<Player>(peer.ToString());
             int tick = Math.Clamp(viewTick, now - MaxTouchRewindTicks, now - 1);
             foreach (Player p in _players.GetChildren().OfType<Player>().OrderBy(p => p.PeerId))
-                if (p.PeerId != peer && p.Standing && (MatesBlock || me?.IsMate(p) != true) && !p.IsQueuedForDeletion() && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
+                if (p.PeerId != peer && p.Standing && (MatesBlock || me?.IsMate(p) != true) && !p.IsQueuedForDeletion() && knew(p.PeerId, tick) && Get(_playerHistory, p.PeerId).SampleExact(tick, out Vector2 position))
                     yield return (position, PlayerRadius);
             foreach (var enemy in _enemyTracks.At(tick - NetcodeSystem.EnemyExtraDelay)) yield return enemy;
         }
@@ -256,6 +257,18 @@ namespace ZombieBox.Netcode
             if (shooter != me || removed > 0) ImpactShown?.Invoke(position, direction, true, shooter == me);
         }
 
+        /// <summary>
+        /// El servidor dice que he dado a alguien a quien no veo. True si hay que decírselo a quien juega:
+        /// de las que ya se vieron dar, no.
+        /// </summary>
+        public bool ConfirmBlindHit(int shooter, int shotTick, int pellet)
+        {
+            if (!_ownShots.TryGetValue((shotTick, pellet), out var shot)) return false;
+            _ownShots[(shotTick, pellet)] = (shot.Seen, true);
+            _bullets.RemoveAll(b => b.Shooter == shooter && b.ShotTick == shotTick && b.Pellet == pellet);
+            return !shot.Seen;
+        }
+
         public void ResetStats()
         {
             _ownShots.Clear();
@@ -312,7 +325,9 @@ namespace ZombieBox.Netcode
             b.Position += b.Direction * b.Weapon.BulletSpeed / Engine.PhysicsTicksPerSecond;
             b.Age++;
 
-            var wall = space.IntersectRay(PhysicsRayQueryParameters2D.Create(b.From, b.Position, WorldLayer));
+            // Se sueltan al momento: si se acumulan, el motor puede fallar al cerrarse.
+            using var ray = PhysicsRayQueryParameters2D.Create(b.From, b.Position, WorldLayer);
+            using var wall = space.IntersectRay(ray);
             if (wall.Count > 0) b.Position = (Vector2)wall["position"]; // nadie recibe una bala a través de la pared
 
             b.Streak += b.From.DistanceTo(b.Position);

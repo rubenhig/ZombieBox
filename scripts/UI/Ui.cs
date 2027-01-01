@@ -185,7 +185,7 @@ public static class Ui
 
     public static Button Button(Node parent, string text, Action pressed, bool primary = false)
     {
-        // Sin foco de teclado: con él, el espacio de disparar pulsaría el botón.
+        // Sin foco de teclado: con él, la barra espaciadora pulsaría el botón.
         var button = new Button { Text = text, CustomMinimumSize = new Vector2(0, 58), FocusMode = Control.FocusModeEnum.None };
         if (primary)
         {

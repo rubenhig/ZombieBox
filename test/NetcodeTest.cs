@@ -84,6 +84,19 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void WhatIsThrownSaysFromWhichSlotAndHowFar()
+        {
+            var sent = new PlayerCommand { Tick = 50, Use = Use.SecondGadget, Distance = 333.3f, Weapon = 3 }.Quantized();
+            PlayerCommand got = RoundTrip(Pack(sent, Right(49)), out bool ok)[0];
+            AssertThat(ok && got.Equals(sent) && got.Slot == 2 && got.Weapon == 3).IsTrue();
+            AssertThat(Mathf.Abs(got.Distance - 333.3f) <= 1).IsTrue();
+            // Más lejos de lo que cabe no da la vuelta; un uso que no existe tira el paquete.
+            AssertThat(new PlayerCommand { Use = Use.FirstGadget, Distance = 99999 }.Quantized().Distance).IsEqual(510f);
+            RoundTrip(Pack(new PlayerCommand { Tick = 5, Use = (Use)5 }), out bool unknown);
+            AssertThat(unknown).IsFalse();
+        }
+
+        [TestCase]
         public void BrokenPacketsAreRejected()
         {
             byte[] good = Pack(Right(5));
@@ -112,11 +125,13 @@ namespace ZombieBox.Test
         public void MissingCommandKeepsMovingButDoesNotFire()
         {
             var queue = new CommandQueue();
-            queue.Receive(new[] { Right(11) }, 10);
+            PlayerCommand throws = Right(11);
+            throws.Use = Use.FirstGadget;
+            queue.Receive(new[] { throws }, 10);
             queue.Take(11);
             PlayerCommand repeated = queue.Take(12);
             AssertThat(repeated.Move == Vector2.Right).IsTrue();
-            AssertThat(repeated.Fire).IsFalse();
+            AssertThat(repeated.Fire || repeated.Slot > 0).IsFalse();
         }
 
         /// <summary>Un cliente y el servidor con 6 ticks de viaje. Uno de los dos se queda parado un rato.</summary>
