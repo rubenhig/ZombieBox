@@ -53,7 +53,7 @@ public partial class Props3D : Node3D
             _level = Session.Level;
             foreach (Piece p in _stations.Values) Drop(p);
             _stations.Clear();
-            if (Session.Mode is ZombiesMode) foreach (Station s in Shop.Stations(_level)) _stations[s] = Make(StationMesh(s), s.Center);
+            if (Session.Mode is ZombiesMode) foreach (Station s in Shop.Stations(_level)) _stations[s] = Make(Shop3D.Build(s), s.Center);
         }
         ShowBlocks();
         ShowStations();
@@ -123,36 +123,6 @@ public partial class Props3D : Node3D
 
     // --- Zombies ---
 
-    private static Mesh StationMesh(Station s)
-    {
-        var box = new BoxBuilder();
-        switch (s.Kind)
-        {
-            case StationKind.Door:
-                Vector2 size = s.Area.Size;
-                bool tall = size.Y > size.X;
-                float length = tall ? size.Y : size.X;
-                void Along(float at, float y, float l, float h, float w, Color color) =>
-                    box.Add(tall ? Units(0, y, at) : Units(at, y, 0), tall ? Units(w, h, l) : Units(l, h, w), color);
-                for (float at = -length / 2 + 16; at < length / 2; at += 32) Along(at, 23, 29, 46, 26, (int)(at / 32) % 2 == 0 ? Plank.Darkened(0.2f) : Plank.Darkened(0.3f));
-                foreach (float y in new[] { 12f, 36f }) Along(0, y, length, 6, 32, Iron);
-                break;
-            case StationKind.Weapon:
-                box.Add(Units(0, 9, 0), Units(48, 18, 48), Iron).Add(Units(0, 19, 0), Units(42, 3, 42), new Color("d9dde2"));
-                break;
-            case StationKind.Perk:
-                Color color = PerkInfo.All.First(p => (int)p.Perk == s.Value).Color;
-                box.Add(Units(0, 30, 0), Units(40, 60, 36), color.Darkened(0.35f)).Add(Units(0, 34, 18), Units(30, 34, 3), color.Lightened(0.35f))
-                    .Add(Units(0, 62, 0), Units(44, 6, 40), Iron).Add(Units(0, 68, 0), Units(20, 10, 12), color);
-                break;
-            case StationKind.Box:
-                box.Add(Units(0, 13, 0), Units(64, 26, 42), Violet).Add(Units(0, 29, 0), Units(66, 8, 44), Violet.Lightened(0.15f));
-                foreach (float x in new[] { -24f, 0, 24f }) box.Add(Units(x, 17, 0), Units(6, 34.5f, 46), Ui.Accent);
-                break;
-        }
-        return box.Commit();
-    }
-
     private void ShowStations()
     {
         GameStateManager state = Session.GameState;
@@ -164,15 +134,11 @@ public partial class Props3D : Node3D
             if (!active) continue;
             if (s.Kind == StationKind.Perk) piece.Material.SetShaderParameter(Glow, PerkInfo.All.First(p => (int)p.Perk == s.Value).Color.Darkened(0.55f));
             if (s.Kind == StationKind.Box) piece.Material.SetShaderParameter(Glow, Violet.Darkened(0.75f - 0.35f * beat));
-            if (s.Kind != StationKind.Weapon) continue;
-            if (piece.Node.GetChildCount() == 0)
-            {
-                var gun = new MeshInstance3D { Mesh = Guns3D.For(LoadoutScreen.Catalog[s.Value]).Mesh, MaterialOverride = piece.Material, Scale = Vector3.One * 1.3f };
-                piece.Node.AddChild(gun);
-            }
-            var shown = piece.Node.GetChild<Node3D>(0);
-            shown.Position = Units(0, 42 + 4 * beat, 0);
-            shown.Rotation = new Vector3(0, _time, 0);
+            if (s.Kind is not (StationKind.Weapon or StationKind.Box)) continue;
+            bool gun = s.Kind == StationKind.Weapon;
+            if (piece.Node.GetChildCount() == 0) piece.Node.AddChild(new MeshInstance3D { Mesh = gun ? Guns3D.For(LoadoutScreen.Catalog[s.Value]).Mesh : Shop3D.Question(), MaterialOverride = piece.Material });
+            piece.Node.GetChild<Node3D>(0).Transform = gun ? Shop3D.OnRack(2 * beat)
+                : new Transform3D(new Basis(Vector3.Right, -0.5f) * new Basis(Vector3.Up, Mathf.Sin(_time * 1.5f) * 0.8f), Units(0, 46 + 5 * beat, 4));
         }
     }
 
@@ -184,10 +150,10 @@ public partial class Props3D : Node3D
             if (!piece.Node.Visible) continue;
             yield return s.Kind switch
             {
-                StationKind.Door => (s.Center, 52, $"{s.Price}", Colors.White),
-                StationKind.Weapon => (s.Center, 78, $"{LoadoutScreen.Catalog[s.Value].DisplayName} {s.Price}", Colors.White),
-                StationKind.Perk => (s.Center, 84, $"{PerkInfo.All.First(p => (int)p.Perk == s.Value).Title} {s.Price}", PerkInfo.All.First(p => (int)p.Perk == s.Value).Color),
-                _ => (s.Center, 52, $"Caja {s.Price}", Ui.Accent),
+                StationKind.Door => (s.Center, 70, $"{s.Price}", Colors.White),
+                StationKind.Weapon => (s.Center, 72, $"{LoadoutScreen.Catalog[s.Value].DisplayName} {s.Price}", Colors.White),
+                StationKind.Perk => (s.Center, 112, $"{PerkInfo.All.First(p => (int)p.Perk == s.Value).Title} {s.Price}", PerkInfo.All.First(p => (int)p.Perk == s.Value).Color),
+                _ => (s.Center, 104, $"Caja {s.Price}", Ui.Accent),
             };
         }
     }
