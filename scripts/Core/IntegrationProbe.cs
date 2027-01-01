@@ -73,6 +73,8 @@ public partial class IntegrationProbe : Node
         catch (Exception e)
         {
             GD.Print($"PROBE {LaunchOptions.Probe}: FAIL {e.Message}");
+            // Quedarse sin partida a medias (se corta la conexión) salta donde menos se espera: que se vea dónde.
+            if (e is NullReferenceException) GD.Print($"{(Session == null ? "No hay partida: se ha cortado la conexión. " : "")}{e.StackTrace}");
             GetTree().Quit(1);
         }
     }

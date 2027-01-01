@@ -27,7 +27,7 @@ failed=0
 for p in "${pids[@]}"; do wait "$p" || failed=1; done
 for f in "$logs"/*; do
   grep -hE '^RESULT' "$f" | sed "s/^/$(basename "$f") /" || true
-  grep -hE '^PROBE.*FAIL' "$f" && failed=1
+  if grep -hE '^PROBE.*FAIL' "$f"; then failed=1; echo "--- final de $(basename "$f")"; tail -15 "$f" | cut -c1-200; fi
   if sed '/^PROBE .*: OK/q' "$f" | grep -nE '^(ERROR|SCRIPT ERROR|FATAL)|Unhandled|Exception' -A6 | grep -vE 'Unable to load fontconfig|Unable to send packet on channel 0' | cut -c1-200 | head -8 | grep .; then failed=1; fi
 done
 [ $failed = 0 ] && echo "OBJETIVOS: correcto" || { echo "OBJETIVOS: con fallos"; exit 1; }
