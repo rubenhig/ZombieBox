@@ -28,10 +28,10 @@ public static class LaunchOptions
     public static int Bots => Math.Min(Whole("--bots") ?? 0, NetworkSystem.MaxPlayers);
     /// <summary>El bot camina siempre contra el jugador más cercano, para medir los choques.</summary>
     public static bool BotPush => Has("--bot-push");
-    /// <summary>Objetos del bot cliente: --items barrel,alarm. Sin ella, barricada y señuelo.</summary>
-    public static Pockets Items => Value("--items")?.Split(',') is { Length: 2 } two && Enum.TryParse(two[0], true, out Item a) && Enum.TryParse(two[1], true, out Item b) ? Pockets.Full(a, b) : Pockets.Default;
     /// <summary>Arma principal de los bots de este proceso, por el nombre de su recurso: --main rifle. Sin ella, variadas.</summary>
     public static string Main => Value("--main");
+    /// <summary>Servidor: usos de cada aparato en cualquier modo, para probarlos.</summary>
+    public static int? Gadgets => Whole("--gadgets");
     public static bool BotPeaceful => Has("--bot-peaceful");
     /// <summary>Modo del servidor: deathmatch, last-standing o zombies. Sin él, se sortea en cada partida.</summary>
     public static string Mode => Value("--mode");

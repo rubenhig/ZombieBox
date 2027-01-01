@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Partida por equipos con 8 clientes, 100 ms y 2 % de pérdida (~60 s). Falla si hay errores, si
-# alguien ve otro marcador o recibe lo que ni él ni sus compañeros ven.
+# alguien ve otro marcador o recibe lo que ni él ni sus compañeros ven. Cada bot lanza un humo cada
+# 4 s, así que hay muchos a la vez: GADGETS=0 los quita.
 # Uso: tools/teams8.sh [segundos de partida, 45 por defecto]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,7 +13,7 @@ trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$logs"' EXIT
 args=(--port "$port" --match-seconds "$seconds" --sim-rtt 100 --sim-jitter 5 --sim-loss 0.02)
 names=(tdm-server $(seq -f 'tdm-%g' "$players")); pids=()
 run() { "$GODOT" --headless --path . -- --probe "$1" "${@:2}" "${args[@]}" >"$logs/$1" 2>&1 & pids+=($!); }
-run tdm-server --server --mode teams --map "${MAP:-warehouse}" --min-players "$players"
+run tdm-server --server --mode teams --map "${MAP:-warehouse}" --min-players "$players" --gadgets "${GADGETS:-15}"
 sleep 2
 for c in "${names[@]:1}"; do run "$c" --connect 127.0.0.1 --bot; done
 failed=0

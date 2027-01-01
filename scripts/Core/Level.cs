@@ -12,6 +12,8 @@ public partial class Level : Node2D
     public virtual IReadOnlyList<Vector2> EnemySpawns => PlayerSpawns;
     /// <summary>Dónde aparece esa letra en el mapa.</summary>
     public virtual IReadOnlyList<Vector2> Marks(char mark) => System.Array.Empty<Vector2>();
+    /// <summary>Dónde hay un bidón.</summary>
+    public IReadOnlyList<Vector2> Barrels => Marks('X');
     /// <summary>Lo que ocupa una puerta, contando desde 0, o null si el mapa no la tiene.</summary>
     public virtual Rect2? DoorArea(int door) => null;
     /// <summary>Pone o quita paredes en las puertas.</summary>

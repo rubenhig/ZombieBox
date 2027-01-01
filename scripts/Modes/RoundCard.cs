@@ -9,8 +9,8 @@ public record RoundCard(string Id, string Title, string Description)
 {
     /// <summary>Armas de todos, o null para que cada uno lleve las suyas.</summary>
     public Loadout? Loadout { get; init; }
-    /// <summary>Cuántas veces se llenan los bolsillos.</summary>
-    public int ItemRefills { get; init; } = 1;
+    /// <summary>Usos de cada aparato.</summary>
+    public int GadgetUses { get; init; } = 1;
     /// <summary>Hasta dónde se ve, o 0 sin límite.</summary>
     public float SightRange { get; init; }
     public int Health { get; init; } = Player.MaxHealth;
@@ -25,8 +25,8 @@ public record RoundCard(string Id, string Title, string Description)
         new("none", "", ""),
         new("pistols", "Solo pistolas", "Nadie lleva otra arma") { Loadout = new Loadout(global::Loadout.Pistol) },
         new("dark", "A oscuras", "Solo ves lo que tienes cerca") { SightRange = 420 },
-        new("bare", "Manos vacías", "Sin objetos: solo tus armas") { ItemRefills = 0 },
-        new("double", "Doble ración", "El doble de objetos para todos") { ItemRefills = 2 },
+        new("bare", "Manos vacías", "Sin aparatos: solo tus armas") { GadgetUses = 0 },
+        new("double", "Doble ración", "Dos usos de cada aparato") { GadgetUses = 2 },
         new("fast", "Con prisa", "La caja se cierra mucho antes") { Length = 0.6f },
         new("glass", "De cristal", "Todos empiezan con la mitad de vida") { Health = Player.MaxHealth / 2 },
         new("shotguns", "Escopetas", "Todos con escopeta: acércate o escóndete") { Loadout = new Loadout(Shotgun) },

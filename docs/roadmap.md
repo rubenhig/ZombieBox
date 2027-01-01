@@ -9,7 +9,7 @@ El detalle y el estado viven en las [issues](https://github.com/rubenhig/ZombieB
 | M2 · Base funcional cerrada | Partida básica sin fallos conocidos | M1 |
 | M3 · Netcode I | Predicción e interpolación medidas con latencia | M2 |
 | M4 · Deathmatch mínimo | Un modo PvP divertido y justo, probado con amigos | M2, M3 |
-| M5 · Multijugador táctico | Último en pie con objetos, partidas por equipos, mapas y sorteo de modo | M4 jugable |
+| M5 · Multijugador táctico | Último en pie con aparatos, partidas por equipos, mapas y sorteo de modo | M4 jugable |
 | M6 · Zombies: primera versión | Economía, puerta y revivir, probados con amigos | M5 |
 | M7 · Más contenido | Zombies completo y mando | M6 |
 | M8 · Backend y servidores | Cuentas, amigos, salas y servidores bajo demanda. Se adelantó el 30-12-2026 | M1, M5 |
