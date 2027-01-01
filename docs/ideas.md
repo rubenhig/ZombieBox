@@ -1,8 +1,40 @@
 # ZombieBox - Banco de ideas
 
-Ideas recogidas para decidir el diseño. **Nada de aquí está comprometido**: lo aprobado pasa al [GDD](./game-design.md). La prioridad es la de la lluvia de ideas del 29-12-2026.
+Ideas recogidas para decidir el diseño. **Nada de aquí está comprometido**: lo aprobado pasa al [GDD](./game-design.md). La propuesta vigente es la de la sección 0; el resto es la lluvia de ideas del 29-12-2026.
 
 **Regla para todas**: se aprende en un minuto. La profundidad sale de cuándo y dónde se usan las cosas, no de lo difícil que sea hacerlas.
+
+## 0. Propuesta de enero de 2027
+
+Los objetos actuales (barricada, señuelo, bidón y alarma) no gustan. Esta es la propuesta para sustituirlos, **pendiente de elegir** ([#137](https://github.com/rubenhig/ZombieBox/issues/137)). Fuentes en [research-2027.md](./research-2027.md).
+
+**Cómo se usan todos**: mantener la tecla enseña el alcance y soltar lanza hacia el cursor. Dos huecos, con una carga que vuelve a los 25-40 s; en Último en pie, un uso por ronda.
+
+| Aparato | Qué hace | Cómo se responde | Opinión |
+|---|---|---|---|
+| **Humo** | Tapa la vista, no las balas. 130 px durante 8 s | Disparar a ciegas, rodear, esperar a la salida | Primera tanda |
+| **Cegadora** | Un segundo viendo solo lo que tienes al lado. Puedes moverte y disparar | Darse la vuelta o cubrirse | Primera tanda, en lugar de aturdir |
+| **Cámara** | El *ward*: ves lo que ve ella. Una por jugador | Pita de cerca y se rompe de un disparo | Primera tanda |
+| **Sonda** | Tres pulsos que marcan a quien se mueve, no a quien camina | Pararse o salir del círculo | Segunda tanda |
+| **Conmoción** | 1,2 s más lento y con peor puntería | Salir del círculo antes de que estalle | Segunda tanda |
+| **Charco pegajoso** | Zona lenta donde siempre se oyen los pasos | Rodearla | Segunda tanda |
+| **Impulso** (Espacio) | Salto corto, cada 7 s | Provocarlo y atacar después | Probar aparte: contradice el «no hay dash» del GDD y una bala puede darte después de apartarte |
+
+**Aturdir del todo, no**: aquí se mata en 0,5-1,1 s, así que un segundo sin poder moverse es una muerte. Tampoco gancho, definitivas ni ver a través de paredes.
+
+**Controles**: WASD. El ratón ya dirige el arma y el cono de visión; con clic para moverse, huir obliga a dejar de mirar a quien te persigue. LoL añadió WASD en 2025 porque es lo más familiar para quien empieza. Se prueba de todos modos ([#140](https://github.com/rubenhig/ZombieBox/issues/140)).
+
+**El gancho**: en Último en pie, quien pierde la ronda elige una mejora entre tres, cada una con su pega. Sobre esto se contradicen dos ideas nuestras: antes se propuso descartar el objeto extra para quien va perdiendo. Por eso sería opcional en la sala.
+
+**Identidad**: equipo común para todos y aspecto propio, no personajes con habilidades. Un plantel pide arte, equilibrio y contenido nuevo sin parar; si se quieren más adelante, pueden ser combinaciones ya hechas de estos aparatos.
+
+**Zombies**: adelantar los enemigos interesantes, oleadas con picos y calma, un enemigo que atrapa y solo suelta un compañero, elegir una mejora entre tres y una salida a mitad de partida.
+
+**Mapas**: hierba que esconde, suelos que suenan y trampas con interruptor, de una en una. El bidón queda mejor como parte del mapa.
+
+**Para volver**: equipos listos para quien empieza, historia con cada amigo, medallas de buena jugada y maestría sin ventajas. El pase de temporada espera a que haya gente jugando a menudo: obliga a producir contenido siempre.
+
+**Para quién**: los PvP desde arriba han cerrado por no retener a desconocidos (SUPERVIVE, PUBG: Blindspot). Aguantan mejor los pequeños que se juegan con amigos. Se diseña para 2-8 amigos con bots, sin depender de colas llenas.
 
 ## 1. Base común
 
