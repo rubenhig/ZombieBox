@@ -39,6 +39,9 @@ tools/test.sh
 # Capture the flag, Domination and Kill Confirmed with bots, all at once (~70 s)
 tools/objectives.sh
 
+# How many medals of each kind bots win in four modes: seconds, folder for pictures (~70 s)
+tools/medals.sh 50
+
 # Accounts and rooms end to end, with a throwaway backend (needs Docker and ../ZombieBox-backend, ~70 s)
 tools/online.sh
 
@@ -53,6 +56,9 @@ tools/keys.sh [folder]
 
 # Pictures of the smoke (aiming, flight, outside, inside) and of the keys notice (~20 s). PROBE=screens-flash does the flash
 tools/smoke.sh [folder]
+
+# Pictures of the team marks and the message wheel, with simulated keyboard (~20 s)
+tools/marks.sh [folder]
 
 # How many gadgets bots throw and how much smoke there is in each mode: players, matches, modes (~1 min)
 tools/gadgets-measure.sh 8 2
@@ -122,6 +128,7 @@ tools/integration.sh
 | scripts/Zombies/, scripts/Systems/EnemySystem.cs | Zombies: enemy kinds, waves, wave events, path finding, shop, perks and reviving; how enemies move and attack |
 | scripts/Online/ | Account, friends, room, signed tickets, and `GameHost` (server that takes matches from the backend) |
 | scripts/Progress/ | Achievements, bullet trails and the local profile; the server decides who earns what |
+| scripts/Progress/Medal.cs, MedalJudge.cs | Good-play medals of the multiplayer: conditions as data, and the server's counting. Only the winner is told until the match ends |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls. `KeyMap.cs`: every key of the game, as data |
 | scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range, smoke and blindness. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |
@@ -133,6 +140,7 @@ tools/integration.sh
 | scripts/Core/Gadgets.cs, Smoke.cs, Flash.cs, scripts/Systems/GadgetSystem.cs, FlashSystem.cs | Gadgets: slots, throwing rules, smoke and flash. Each mode lists its own in `GameMode.Gadgets` |
 | scripts/Core/GadgetRecharge.cs | When each gadget comes back: times per gadget, and how a slot keeps its wait through death, changes and reconnection |
 | scripts/Core/SpyCamera.cs, scripts/Systems/CameraSystem.cs, scripts/Netcode/NetcodeSystem.Cameras.cs | Camera gadget: rules, what to draw and warn about, and who is told what |
+| scripts/Core/Marks.cs, scripts/Netcode/NetcodeMarks.cs, scripts/Systems/MarkSystem.cs | Team marks (pings): rules, who receives them, and what to draw. The server decides what was pointed at |
 | scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |

@@ -19,6 +19,8 @@ public struct ControlState
     public bool Tapped;
     /// <summary>Mantiene pulsado el botón de usar lo que tiene delante.</summary>
     public bool Interact;
+    /// <summary>Marca para su equipo: un toque (Here) o un mensaje de la rueda, en qué sitio del mapa y qué tick veía al pulsar.</summary>
+    public (MarkKind Kind, Vector2 Place, int SeenTick)? Mark;
 }
 
 /// <summary>Origen de los controles. Un mando o un bot solo tienen que implementar esto.</summary>
@@ -37,6 +39,8 @@ public class KeyboardMouseControls : IControlSource
 {
     /// <summary>Menos que esto es un toque, no una intención de lanzar: 0,15 s.</summary>
     private const int TapTicks = 9;
+
+    public MarkGesture Marks { get; } = new();
 
     private int _holding, _heldTicks;
     private bool _untilReleased, _walkPressed, _walking;
@@ -65,6 +69,8 @@ public class KeyboardMouseControls : IControlSource
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
         ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
+        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
+        if (Marks.Wheel != null) state.Aim = Vector2.Zero; // el ratón elige el mensaje: se sigue apuntando a donde estaba
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;
     }
@@ -72,6 +78,9 @@ public class KeyboardMouseControls : IControlSource
     /// <param name="ground">Al suelo, y no a la altura a la que vuelan las balas.</param>
     public static Vector2 ToCursor(Player player, bool ground) =>
         (View3D.Current is { } view ? view.Under(view.Mouse, ground ? 0 : Space3D.GunHeight) : player.GetGlobalMousePosition()) - player.GlobalPosition;
+
+    /// <summary>A qué sitio del mapa se señala al marcar.</summary>
+    private static Vector2 Pointed(Player player) => View3D.Current is { } view ? view.Pointed(view.Mouse) : player.GetGlobalMousePosition();
 
     private void ReadGadget(Player player, bool click, bool cancel, ref ControlState state)
     {

@@ -51,6 +51,15 @@ public static class Shop
         _ => true,
     };
 
+    /// <summary>Cómo se llama al señalarla.</summary>
+    public static string NameOf(Station s) => s.Kind switch
+    {
+        StationKind.Door => "puerta",
+        StationKind.Box => "caja misteriosa",
+        StationKind.Weapon => LoadoutScreen.Catalog[s.Value].DisplayName,
+        _ => PerkInfo.All.First(p => (int)p.Perk == s.Value).Title,
+    };
+
     public static Offer For(Station s, Player player)
     {
         Loadout carried = player.Weapons.Carried;

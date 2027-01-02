@@ -6,6 +6,13 @@ public partial class SessionSystem
 {
     public CameraSystem Cameras { get; private set; }
 
+    /// <summary>Lo que señala sitios del mapa va debajo del reloj, el menú y el marcador final.</summary>
+    private void UnderHud(Node overlay)
+    {
+        GetNode("UI").AddChild(overlay);
+        GetNode("UI").MoveChild(overlay, 0);
+    }
+
     private void SetUpCameras()
     {
         Cameras = new CameraSystem { Name = "Cameras", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Viewed = () => Viewed, Players = () => Players, Clarity = at => ClarityAt(at, 0) };
@@ -28,6 +35,6 @@ public partial class SessionSystem
             else Sound.PlayAt("camera_break", camera.Position);
         };
         Cameras.Spotted += _ => Sound.Play("camera_alert");
-        GetNode("UI").AddChild(new CameraAlert { Name = "CameraAlert", Cameras = Cameras });
+        UnderHud(new CameraAlert { Name = "CameraAlert", Cameras = Cameras, Taken = () => _hud.Written });
     }
 }

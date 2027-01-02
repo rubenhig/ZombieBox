@@ -82,11 +82,20 @@ public partial class CameraSystem : Node2D
 
     /// <summary>Si alguna cámara de alguien o de los suyos ve ese sitio, sin adelantarse a nada. Cegado, no ve por ellas.</summary>
     /// <param name="body">Lo que sobresale lo que hay ahí, o null para no contar las paredes.</param>
-    public bool Sees(Player player, float tick, Vector2 at, float? body)
+    public bool Sees(Player player, float tick, Vector2 at, float? body) => SeenBy(player, tick, at, body) != null;
+
+    /// <summary>La cámara que se lo enseña, o null. Si se lo enseñan la suya y la de un compañero, la suya.</summary>
+    public SpyCamera SeenBy(Player player, float tick, Vector2 at, float? body)
     {
-        if (player == null || Sight.Blind.IsBlind(player.PeerId, tick)) return false;
-        foreach (SpyCamera c in Field.Of(player.PeerId, tick)) if (Sight.Clarity(tick, c.Eyes, at, body) > 0) return true;
-        return false;
+        if (player == null || Sight.Blind.IsBlind(player.PeerId, tick)) return null;
+        SpyCamera mates = null;
+        foreach (SpyCamera c in Field.Of(player.PeerId, tick))
+        {
+            if (c.Owner != player.PeerId && mates != null || Sight.Clarity(tick, c.Eyes, at, body) <= 0) continue;
+            if (c.Owner == player.PeerId) return c;
+            mates = c;
+        }
+        return mates;
     }
 
     private static bool IsRival(Player player, Player other) => other != player && other.IsAlive && other.Visible && !player.IsMate(other);

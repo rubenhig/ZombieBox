@@ -98,6 +98,7 @@ public class CaptureFlagMode : ObjectiveMode
         else if (!Home(team) && (near != null || ++_dropped[team - 1] > ReturnTicks))
         {
             Put(team, Base(team));
+            if (near != null) Session.Medals.Give(near, Medal.Flag);
             Session.Tell(null, near != null ? $"{near.DisplayName} ha recuperado su bandera" : "Una bandera vuelve a su base");
         }
     }
@@ -123,6 +124,10 @@ public class CaptureFlagMode : ObjectiveMode
         if (ours) return new Notice("Vuestra bandera está en el suelo: tócala para recuperarla", true);
         return Holder(3 - me.Team) is { } mate ? new Notice($"{mate.DisplayName} lleva la bandera: ayúdale", false) : default;
     }
+
+    /// <summary>La que alguien lleva no: no todos saben dónde está.</summary>
+    public override System.Collections.Generic.IEnumerable<MarkSpot> MarkSpots(Player by) => base.MarkSpots(by).Concat(new[] { 1, 2 }.Where(t => State.FlagHolders[t - 1] == 0)
+        .Select(t => new MarkSpot(Spot(t), Touch, MarkKind.Goal, t == by.Team ? "nuestra bandera" : "su bandera")));
 
     public override EventGoal? GoalFor(Player bot)
     {
