@@ -106,7 +106,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Todos |
+| Q y F | Aparatos: un toque lanza al cursor; mantener enseña antes dónde cae, y clic derecho cancela | Todos |
 | E | Comprar, abrir puertas y reanimar | Zombies |
 | T | Marcar: un toque señala lo que hay bajo el cursor y mantener abre la rueda de mensajes | Con compañeros |
 
@@ -221,7 +221,7 @@ Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrad
 
 La espera es del hueco: no la saltan morir, cambiar de aparato ni salir y volver. Bajo el icono se lee cuándo vuelve. Lo saben su dueño y sus compañeros, nunca un rival.
 
-Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+Todos se usan igual: un toque lo lanza a donde señala el cursor, hasta 450 px y **por encima de las paredes**. Mantener la tecla enseña antes hasta dónde llega y dónde cae, y sale al soltarla. Si se señala una pared, cae en el hueco libre más cercano; nunca fuera del mapa ni en una zona de Zombies cerrada. Actúan medio segundo después, para que dé tiempo a reaccionar.
 
 | Aparato | Qué hace |
 |---|---|
@@ -235,6 +235,15 @@ Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, 
 - La cegadora apaga 5 s las cámaras a menos de 350 px y sin nada en medio, también las propias. No ciega a los compañeros de quien la lanza; a él, sí.
 - Un cegado no ve nada por sus cámaras ni por sus compañeros.
 - Si la cegadora cae dentro de una nube, la deshace y no ciega ni apaga nada. Así el humo también tiene quien le gane.
+
+**Saber que has dado**: junto a la mirilla y con su sonido, distinto según con qué ([D7](./decisions.md)).
+
+| Con qué | Qué se ve |
+|---|---|
+| Una bala | Un aspa blanca |
+| Una bala que elimina | Un aspa roja, más grande |
+| Una explosión tuya: bidón, granada, cohete o muñeco | Un estallido de rayos naranja |
+| Tu cegadora | Un ojo tachado y a cuántos rivales, aunque no los veas |
 
 **Bidones**: cuatro fijos en Almacén y en Mercado, que vuelven en cada ronda. Cubren de las balas, pero dejan ver. Con 40 de daño explotan: hasta 110 en 170 px, también a quien disparó, y hacen estallar a otros. Una pared protege.
 

@@ -39,13 +39,15 @@ public class KeyboardMouseControls : IControlSource
 
     private int _holding;
     private bool _untilReleased, _walkPressed, _walking;
+    /// <summary>Si la tecla de cada aparato ya estaba pulsada la última vez que se leyó.</summary>
+    private readonly bool[] _wasDown = new bool[2];
 
     public ControlState Read(Player player)
     {
         // Lo que se lanza cae en el suelo, no a la altura de las armas: se señala justo donde va a caer.
         // Un toque muy corto ya está soltado al llegar aquí: cuenta que se acabe de pulsar.
-        bool throwing = _holding > 0 || Input.IsActionJustPressed("gadget_1") || Input.IsActionJustPressed("gadget_2");
-        Vector2 toCursor = ToCursor(player, throwing);
+        (bool first, bool second) = (IsNew(1), IsNew(2));
+        Vector2 toCursor = ToCursor(player, _holding > 0 || first || second);
         // Con el ratón sobre un panel, el click es para el panel.
         bool overPanel = player.GetViewport().GuiGetHoveredControl() != null, click = Input.IsActionPressed(KeyMap.Shoot) && !overPanel;
         if (!click) _untilReleased = false;
@@ -64,7 +66,7 @@ public class KeyboardMouseControls : IControlSource
             SwitchWeapon = !overPanel && Input.IsActionJustPressed(KeyMap.NextWeapon),
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
-        ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
+        ReadGadget(player, first, second, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
         state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
         if (Marks.Wheel != null) state.Aim = Vector2.Zero; // el ratón elige el mensaje: se sigue apuntando a donde estaba
         state.Fire = click && state.Holding == 0 && !_untilReleased;
@@ -78,11 +80,22 @@ public class KeyboardMouseControls : IControlSource
     /// <summary>A qué sitio del mapa se señala al marcar.</summary>
     private static Vector2 Pointed(Player player) => View3D.Current is { } view ? view.Pointed(view.Mouse) : player.GetGlobalMousePosition();
 
-    private void ReadGadget(Player player, bool click, bool cancel, ref ControlState state)
+    /// <summary>
+    /// Si se acaba de pulsar la tecla de ese aparato. No basta con IsActionJustPressed: solo vale en un tick, y al
+    /// ajustar el reloj con el servidor alguno no se lee y otros se leen dos veces.
+    /// </summary>
+    private bool IsNew(int slot)
+    {
+        bool down = Input.IsActionPressed($"gadget_{slot}") || Input.IsActionJustPressed($"gadget_{slot}"), isNew = down && !_wasDown[slot - 1];
+        _wasDown[slot - 1] = down;
+        return isNew;
+    }
+
+    private void ReadGadget(Player player, bool first, bool second, bool click, bool cancel, ref ControlState state)
     {
         for (int slot = 1; slot <= 2; slot++)
             // Si ya disparaba, ese clic no cuenta para lanzar. Con el hueco vacío, la tecla no hace nada.
-            if (player.Standing && player.Gadgets.Left(slot) > 0 && Input.IsActionJustPressed($"gadget_{slot}")) (_holding, _untilReleased) = (slot, click);
+            if (player.Standing && player.Gadgets.Left(slot) > 0 && (slot == 1 ? first : second)) (_holding, _untilReleased) = (slot, click);
         if (_holding == 0) return;
         if (cancel || player.Gadgets.Left(_holding) == 0 || !player.Standing) { (_holding, _untilReleased) = (0, false); return; }
 
@@ -94,5 +107,9 @@ public class KeyboardMouseControls : IControlSource
         (_holding, _untilReleased) = (0, click && !_untilReleased);
     }
 
-    public void Cancel() => _holding = 0;
+    public void Cancel()
+    {
+        _holding = 0;
+        System.Array.Fill(_wasDown, true); // lo que se pulse mientras no se juega no cuenta al volver
+    }
 }

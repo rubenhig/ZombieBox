@@ -26,7 +26,7 @@ Un arma principal a elegir, la pistola y dos aparatos, los mismos para todos des
 
 ## 3. Los tres primeros aparatos
 
-**Gesto**: mantener la tecla enseña el alcance y soltar lanza hacia el cursor. Clic derecho cancela. Un toque corto no gasta nada: recuerda cómo se usa. Todos tardan al menos 0,4 s en actuar y se ven u oyen venir.
+**Gesto**: un toque lanza al cursor. Si se mantiene la tecla, se ve antes el alcance y dónde cae, y sale al soltarla. Clic derecho cancela. Todo lo que se lanza pasa por encima de las paredes. Todos tardan al menos 0,4 s en actuar y se ven u oyen venir.
 
 | | **Humo** | **Cegadora** | **Cámara** |
 |---|---|---|---|
@@ -42,7 +42,8 @@ Un arma principal a elegir, la pistola y dos aparatos, los mismos para todos des
 - Ciega a quien la tenga en la mitad de delante. Se ve en los 360 grados, pero girarse a tiempo debe servir de algo.
 - Cuenta haberla tenido delante en los últimos 0,2 s, no solo en el instante del estallido. Si no, un programa se giraría justo entonces y sería inmune.
 - No ciega a los compañeros. A quien la lanza, sí.
-- Si aciertas a alguien que no ves, sabes que has dado, pero no dónde.
+- Si aciertas a alguien que no ves, sabes que has dado, pero no dónde. Con la cegadora, a cuántos, nunca a quién.
+- Una bala, una baja, una explosión y una cegadora se ven y suenan distintas al dar.
 - Lanzar un aparato quita la protección de recién aparecido.
 - Si tu cámara ve a alguien fuera de tu pantalla: sonido, flecha en el borde y una ventana pequeña mientras dure.
 

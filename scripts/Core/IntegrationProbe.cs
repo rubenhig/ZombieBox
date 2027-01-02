@@ -1579,7 +1579,11 @@ public partial class IntegrationProbe : Node
         Check("no cuenta para las estadísticas", Profile.Get("matches") == matches);
         GetNode<NetworkSystem>("/root/NetworkSystem").StartSinglePlayer();
         await Until("y Zombies sigue siendo Zombies, yo solo", () => Me != null && State == GameState.Playing && Session.Setup.Mode == GameMode.Zombies && Session.Players.Count() == 1);
+        Me.Input.Controls = new BotControls(false);
+        await Until("yo solo, oigo que doy y que mato zombies", () => HasHeard(HitKind.Bullet) && HasHeard(HitKind.Kill), 90);
     }
+
+    private bool HasHeard(HitKind kind) => Session.Sound.Played.ContainsKey(HitKindInfo.Sound(kind));
 
     /// <summary>Sin conexión, señalar a un rival a la vista dice «Enemigo»: se pide como con la tecla, al leer los controles.</summary>
     private async Task MarkOffline()
@@ -1587,12 +1591,12 @@ public partial class IntegrationProbe : Node
         var hand = new MarkingHand(Session);
         int asked = 0, enemies = 0;
         Session.Netcode.MarkShown += m => { if (m.Author == Me.PeerId) { asked++; if (m.Kind == MarkKind.Enemy) enemies++; } };
-        await Until("sin conexión, marco a los rivales que veo", () =>
+        await Until("sin conexión, marco a los rivales que veo y oigo que les doy", () =>
         {
             // La partida puede acabar antes de cinco marcas: se sigue en la revancha.
             if (State == GameState.GameOver) Session.RequestRestart();
             else if (Me != null && Me.Input.Controls != hand) Me.Input.Controls = hand;
-            return asked >= 5;
+            return asked >= 5 && HasHeard(HitKind.Bullet);
         }, 120);
         GD.Print($"RESULT sin conexión, {enemies} de {asked} marcas sobre un rival dicen «Enemigo»");
         Check("todas dicen «Enemigo»", enemies == asked);
