@@ -273,7 +273,6 @@ namespace ZombieBox.Netcode
                 RevealBullets();
                 SendStepNoises();
                 SendGroans();
-                TellSmokes();
                 foreach (Barrel b in Barrels.All.Where(b => b.GoneTick == Tick).ToList()) BarrelExploded?.Invoke(b);
                 _projectiles.ServerStep(Tick);
                 TellBarrels();
@@ -282,6 +281,8 @@ namespace ZombieBox.Netcode
                 TellBlindHits(_blindHits.Due(Tick));
                 ServerTicked?.Invoke();
                 ServerCameras();
+                TellSmokes();
+                TellFlashes();
             }
 
             if (_queues.Count > 0) SendSnapshots();
@@ -394,7 +395,7 @@ namespace ZombieBox.Netcode
         /// <summary>
         /// Cada uno sabe de un humo cuando lo ve, en el aire o ya abierto. Si no sabe dónde está quien lo lanza,
         /// solo ve caer el final, siempre igual (ver GadgetRules.Falling): con el vuelo entero se sacaría de dónde
-        /// salió. Quien no lo ve y está cerca lo oye abrirse.
+        /// salió. Quien no lo ve y está cerca lo oye abrirse. Justo antes del snapshot, como las cámaras.
         /// </summary>
         private void TellSmokes()
         {
@@ -410,8 +411,8 @@ namespace ZombieBox.Netcode
                     if (s.KnownBy.Contains(peer) || Watchers(peer) is not { Count: > 0 } watchers) continue;
                     bool known = KnowsThrower(peer, watchers, s.Owner);
                     if (!known && s.PopTick - Tick > GadgetRules.FallTicks) continue;
-                    Vector2 at = known ? s.InFlight(Tick) : GadgetRules.Falling(s.From, s.Position, s.PopTick - Tick);
-                    if (flying ? Knows(peer, watchers, at, 8) : watchers.Select(w => EyesOf(peer, w)).Concat(CamerasOf(watchers).Select(c => c.Eyes)).Any(e => s.Outline(Tick, e.Position).Any(p => Sight.Knows(Tick, e, p, 0)))) TellSmoke(peer, s, at, Math.Min(Tick, s.PopTick));
+                    Vector2 at = known ? s.InFlight(Tick).Round() : GadgetRules.Falling(s.From, s.Position, s.PopTick - Tick);
+                    if (flying ? Knows(peer, watchers, at, FlightBody) : watchers.Select(w => EyesOf(peer, w)).Concat(CamerasOf(watchers).Select(c => c.Eyes)).Any(e => s.Outline(Tick, e.Position).Any(p => Sight.Knows(Tick, e, p, 0)))) TellSmoke(peer, s, at, Math.Min(Tick, s.PopTick));
                     else if (Tick == s.PopTick && watchers[0].Position.DistanceTo(s.Position) < SoundSystem.OtherRange) SendNoise(peer, s.Position, StepNoiseCell, SmokeNoise);
                 }
             }

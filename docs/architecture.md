@@ -149,7 +149,9 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance, humo y ceguera en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
 
-**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje. Las cegadoras van aparte, en `FlashSystem` (`Flights`, `Pops`, `Blindness` y `BlindedPlayers`), con la regla en `Flash` y su red en `NetcodeSystem.Flash.cs`.
+**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje. Las cegadoras van aparte, en `FlashSystem` (`Flights`, `Pops`, `Blindness` y `BlindedPlayers`), con la regla en `Flash` y su red en `NetcodeSystem.Flash.cs`. Dónde cae todo lo dice `GadgetRules.Landing`.
+
+**Avisos de haber dado**: `SessionSystem.Struck` los enseña (`HitMarks`) y los hace sonar (`HitKindInfo`). Lo que no se sabe por las balas propias lo manda el servidor en `NetcodeSystem.Hits.cs`. `PROBE=throws3d` y `PROBE=hits3d` en `tools/gadgets3d.sh` sacan imágenes de los lanzamientos y de cada aviso.
 
 **Marcas**: las reglas están en `Marks.cs`, el gesto de la tecla en `MarkGesture`, y en `NetcodeMarks.cs` el servidor decide qué se ha señalado y lo cuenta solo al equipo. `MarkSystem.All` da lo que hay que dibujar (sitio, tipo, texto, autor y vida) y `MarkSystem.Wheel`, la rueda. `MarkOverlay` escribe lo que dicen sobre la pantalla y pone las flechas del borde, en 2D y en 3D; el aro del suelo en 3D es de `Gadgets3D`.
 

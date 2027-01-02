@@ -19,28 +19,26 @@ namespace ZombieBox.Netcode
 
         private void ClaimFlight(int tick, Vector2 at, string what) => _flightClaims.Add((tick, at, what));
 
-        /// <summary>
-        /// Cliente: lo que lanza un rival llega solo si alguien de los míos lo veía en ese tick. Vale también el
-        /// anterior: el servidor lo cuenta antes de acabar el tick, y en él alguien puede quedar cegado o reaparecer.
-        /// </summary>
+        /// <summary>Cliente: lo que lanza un rival llega solo si alguien de los míos lo veía en ese mismo tick.</summary>
         private void JudgeFlights()
         {
             foreach (var claim in _flightClaims.ToList())
             {
-                bool now = _eyesAt.TryGet((uint)claim.Tick, out List<Eyes> eyes), before = _eyesAt.TryGet((uint)claim.Tick - 1, out List<Eyes> old);
-                bool Seen(int tick, List<Eyes> by) => by.Any(e => Sight.Knows(tick, e, claim.At, FlightBody));
-                bool seen = now && Seen(claim.Tick, eyes) || before && Seen(claim.Tick - 1, old);
-                if (!seen && !(now && before) && _latestSnapshot - claim.Tick < 60) continue; // aún puede llegar
+                if (_eyesAt.TryGet((uint)claim.Tick, out List<Eyes> eyes))
+                {
+                    FlightsJudged++;
+                    if (!eyes.Any(e => Sight.Knows(claim.Tick, e, claim.At, FlightBody)))
+                    {
+                        Stats.Leaks++;
+                        GD.Print($"FUGA de {claim.What} en el aire tick={claim.Tick} en={claim.At} ojos={string.Join(" ", eyes)}");
+                    }
+                }
+                else if (_latestSnapshot - claim.Tick < 60) continue; // aún puede llegar
                 _flightClaims.Remove(claim);
-                if (!seen && !(now && before)) continue; // se ha perdido: no se puede juzgar
-                FlightsJudged++;
-                if (seen) continue;
-                Stats.Leaks++;
-                GD.Print($"FUGA de {claim.What} en el aire tick={claim.Tick} en={claim.At} ojos={string.Join(" ", eyes)}");
             }
         }
 
-        /// <summary>Lo que mide lo que vuela, con lo que se pierde al redondear dónde está.</summary>
-        private const float FlightBody = 9;
+        /// <summary>Lo que mide lo que vuela. Se decide con su posición ya redondeada, que es la que viaja: si no, el cliente echaría otra cuenta.</summary>
+        private const float FlightBody = 8;
     }
 }

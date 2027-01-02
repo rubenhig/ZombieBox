@@ -21,29 +21,15 @@ namespace ZombieBox.Netcode
             foreach (Player p in alive) Flashes.Watch(p.PeerId, Tick, p.Position, p.Rotation);
             Flashes.Forget(Tick);
             Sight.Blind.Forget(Tick);
-            foreach (Flash f in Flashes.All)
-            {
-                // Se anuncia al caer, medio segundo antes: así todos lo deshacen en el mismo tick.
-                if (Tick == f.LandTick)
-                    foreach (Smoke s in f.Drowning(Sight.Smokes).ToList())
-                    {
-                        if (s.ClearedTick <= f.PopTick) continue;
-                        s.ClearedTick = f.PopTick;
-                        Flashes.SmokesCleared++;
-                        foreach (int peer in s.KnownBy) TellCleared(peer, s);
-                    }
-                if (Tick > f.PopTick) continue;
-                foreach (int peer in Listeners)
+            // Se anuncia al caer, medio segundo antes: así todos lo deshacen en el mismo tick.
+            foreach (Flash f in Flashes.All.Where(f => f.LandTick == Tick))
+                foreach (Smoke s in f.Drowning(Sight.Smokes).ToList())
                 {
-                    if (f.KnownBy.Contains(peer) || Watchers(peer) is not { Count: > 0 } watchers) continue;
-                    // Como el humo: de quien no se sabe dónde está, solo el final de la caída.
-                    bool known = KnowsThrower(peer, watchers, f.Owner);
-                    if (!known && f.LandTick - Tick > GadgetRules.FallTicks) continue;
-                    Vector2 at = known ? f.InFlight(Tick) : GadgetRules.Falling(f.From, f.Position, f.LandTick - Tick);
-                    if (Knows(peer, watchers, at, 8)) TellFlash(peer, f, at, Math.Min(Tick, f.LandTick));
-                    else if (Tick == f.PopTick && watchers[0].Position.DistanceTo(f.Position) < SoundSystem.OtherRange) SendNoise(peer, f.Position, StepNoiseCell, FlashNoise);
+                    if (s.ClearedTick <= f.PopTick) continue;
+                    s.ClearedTick = f.PopTick;
+                    Flashes.SmokesCleared++;
+                    foreach (int peer in s.KnownBy) TellCleared(peer, s);
                 }
-            }
             foreach (Flash f in Flashes.All.Where(f => f.PopTick == Tick))
             {
                 if (!f.Drowning(Sight.Smokes).Any()) Flashes.CamerasBlinded += Cameras.Field.Blind(f.Position, Flash.Radius, Sight, Tick);
@@ -55,6 +41,25 @@ namespace ZombieBox.Netcode
                     if (p.PeerId != f.Owner) rivals++;
                 }
                 TellStruck(f.Owner, HitKind.Blind, rivals);
+            }
+        }
+
+        /// <summary>Justo antes del snapshot, como las cámaras: solo cuentan los ojos que van en él.</summary>
+        private void TellFlashes()
+        {
+            foreach (Flash f in Flashes.All)
+            {
+                if (Tick > f.PopTick) continue;
+                foreach (int peer in Listeners)
+                {
+                    if (f.KnownBy.Contains(peer) || Watchers(peer) is not { Count: > 0 } watchers) continue;
+                    // Como el humo: de quien no se sabe dónde está, solo el final de la caída.
+                    bool known = KnowsThrower(peer, watchers, f.Owner);
+                    if (!known && f.LandTick - Tick > GadgetRules.FallTicks) continue;
+                    Vector2 at = known ? f.InFlight(Tick).Round() : GadgetRules.Falling(f.From, f.Position, f.LandTick - Tick);
+                    if (Knows(peer, watchers, at, FlightBody)) TellFlash(peer, f, at, Math.Min(Tick, f.LandTick));
+                    else if (Tick == f.PopTick && watchers[0].Position.DistanceTo(f.Position) < SoundSystem.OtherRange) SendNoise(peer, f.Position, StepNoiseCell, FlashNoise);
+                }
             }
         }
 

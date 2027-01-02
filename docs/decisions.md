@@ -266,7 +266,15 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Decisión** ([#142](https://github.com/rubenhig/ZombieBox/issues/142)): fuera barricada, señuelo y alarma. Su sitio lo ocupan los **aparatos**, que se lanzan. El primero es el humo. El bidón deja de llevarse y pasa a estar fijo en algunos mapas.
 
-**Gesto**: mantener la tecla enseña el alcance y dónde cae; soltarla, o el clic de disparar, lo lanza; el otro clic cancela. Un toque de menos de 0,15 s no gasta nada y recuerda cómo se usa. El comando lleva el hueco y la distancia; dónde cae lo calcula el servidor, hasta 450 px y sin pasar de la primera pared.
+**Gesto** ([#192](https://github.com/rubenhig/ZombieBox/issues/192)): un toque lanza al cursor. Mantener la tecla enseña el alcance y dónde cae; soltarla, o el clic de disparar, lo lanza; el otro clic cancela. Antes un toque corto no lanzaba y explicaba cómo se usa: en una pelea hacía perder el lanzamiento.
+
+**Se lanza por encima de las paredes.** El comando lleva el hueco y la distancia; dónde cae lo calcula el servidor con `GadgetRules.Landing`, hasta 450 px. La guía, los bots y el cliente usan la misma cuenta.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Y si se señala una pared? | Cae en el hueco libre más cercano de esa misma línea, a un lado o al otro. La guía marca con una cruz lo señalado |
+| ¿Puede caer donde nadie llega? | No: ni fuera del mapa, ni en un hueco cerrado, ni tras una puerta de Zombies sin abrir. Tiene que poderse ir andando desde quien lanza |
+| ¿Tarda más si va lejos? | No: todos los vuelos duran medio segundo |
 
 **Se eligen dos distintos de los tres** en Personalizar. El servidor no acepta otra cosa (`GadgetSlots.IsValid`).
 
@@ -289,7 +297,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 | ¿Y si chocan dentro? | A 80 px ya se conocen, así que el choque se predice como siempre |
 | ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde. El aviso llega cuando la bala ya habría acabado su recorrido: lo que tarda en dar diría a qué distancia está |
 | ¿Delatan los disparos? | Sí, desde dónde. La bala se ve al salir del humo, y con ella la línea en la que está quien dispara. Aceptado. Qué se puede sacar y qué no, [más abajo](#lo-que-delata-un-disparo) |
-| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve |
+| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve. Con la caída le llega también dónde acaba, aunque una pared tape ese sitio: se calcula igual con lo que ve, porque todos los vuelos duran lo mismo. En pantalla solo se dibuja lo que alcanza la vista |
 | ¿Y la vida de un rival? | Solo la recibe quien lo ve. Los demás saben si está vivo |
 
 ### La regla de la cegadora
@@ -307,6 +315,14 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Por qué has muerto**: el servidor añade la causa cuando no era evidente (estabas cegado, te vio su cámara, a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima. Cuenta el humo que había en la pantalla de quien disparó al dar la bala, entre el sitio desde el que disparó y donde veía a la víctima.
 
+### Saber que has dado
+
+**Cada cosa tiene su forma y su sonido** ([#193](https://github.com/rubenhig/ZombieBox/issues/193)): bala, baja, explosión y cegadora (`HitKind`, `HitMarks`). Las formas se distinguen sin el color.
+
+- **La cegadora y la explosión las confirma el servidor** (`NetcodeSystem.Hits.cs`): dos bytes, con qué y a cuántos. Nunca a quién ni dónde, porque puede que no los veas.
+- **A cuántos ha cegado sí se dice**, aunque estén tras una pared. Revela que había alguien a menos de 350 px de donde cayó. Aceptado: es lo que se gana por gastarla bien.
+- No cuentan los compañeros ni uno mismo.
+
 ### Lo que delata un disparo
 
 Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala llega a verse. Si no se ve, solo llega el ruido, situado en una casilla de 256 px.
@@ -322,7 +338,7 @@ Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala lle
 - **Quién dispara no se envía.** Va redondeado a 3 ticks (50 ms) el retraso con el que veía, que hace falta para dibujar la bala en tu instante. Con conexiones muy distintas, un programa modificado aún podría suponer quién es.
 - **Si la bala da a alguien a quien no ves, en tu pantalla sigue**: pararla diría dónde está esa persona.
 
-**Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes.
+**Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes. Cada cliente comprueba también que lo que ve volar de un rival lo tenía a la vista uno de los suyos en ese mismo tick.
 
 ### La cámara
 
