@@ -45,6 +45,9 @@ public static class MarkRules
     /// <summary>Por debajo de esto un rival apenas se distingue: no cuenta como visto.</summary>
     public const float ClearEnough = 0.3f;
 
+    /// <summary>A quien se veía 0,05 s antes también se le señala: en la pantalla aún no ha dado tiempo a perderlo.</summary>
+    public const int GlimpseTicks = 3;
+
     /// <summary>Lo que se retrocede como mucho: lo mismo que con una bala, y lo que puede durar un toque.</summary>
     public const int MaxRewindTicks = ZombieBox.Netcode.ProjectileSystem.MaxRewindTicks + MarkGesture.HoldTicks;
     public static int Rewound(int seenTick, int now) => Math.Clamp(seenTick, now - MaxRewindTicks, now);

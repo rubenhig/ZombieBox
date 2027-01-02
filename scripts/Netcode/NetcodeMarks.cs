@@ -92,9 +92,18 @@ namespace ZombieBox.Netcode
             if (watchers.Count == 0) return new();
             Eyes mine = EyesOf(id, watchers[0]);
             mine = mine with { Blind = mine.Blind || Sight.Blind.IsBlind(id, tick) };
-            List<Eyes> eyes = MarkRules.EyesFor(mine, watchers.Skip(1).Select(p => EyesOf(id, p)), Cameras.Field.Of(id, tick).Select(c => c.Eyes));
-            bool Knew(int rival) => !_sent.TryGetValue(id, out var sent) || sent.TryGet((uint)Math.Max(0, tick), out var seen) && seen.Contains(rival);
-            return _projectiles.BodiesAt(id, tick, Knew).Where(b => MarkRules.Sees(Sight, tick, eyes, b.Position, b.Radius)).ToList();
+            // Quien corre pegado a una esquina se esconde un instante suelto: cuenta también si se le veía justo antes.
+            return SeenAt(tick).Concat(SeenAt(tick - MarkRules.GlimpseTicks)).ToList();
+
+            List<(Vector2 Position, float Radius)> SeenAt(int tick)
+            {
+                // Por sus compañeros veía en su pantalla lo que miraban entonces, aunque alguno haya caído desde que pulsó.
+                IEnumerable<Eyes> mates = _players.GetChildren().OfType<Player>().Where(p => p.PeerId != id && !p.IsQueuedForDeletion() && watchers[0].IsMate(p))
+                    .Select(p => TrackOf(p, tick) is { } then ? new Eyes(then.Position, then.Rotation, SightRange(p), Blind: Sight.Blind.IsBlind(p.PeerId, tick)) : (Eyes?)null).OfType<Eyes>();
+                List<Eyes> eyes = MarkRules.EyesFor(mine, mates, Cameras.Field.Of(id, tick).Select(c => c.Eyes));
+                bool Knew(int rival) => !_sent.TryGetValue(id, out var sent) || sent.TryGet((uint)Math.Max(0, tick), out var seen) && seen.Contains(rival);
+                return _projectiles.BodiesAt(id, tick, Knew).Where(b => MarkRules.Sees(Sight, tick, eyes, b.Position, b.Radius)).ToList();
+            }
         }
 
         private IEnumerable<MarkSpot> OwnGadgets(int id) => Gadgets.Smokes.Where(s => s.Owner == id && Tick >= s.PopTick)
