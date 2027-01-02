@@ -100,6 +100,23 @@ public partial class Actors3D : Node3D
         foreach (var (p, t) in _players) if (p != _viewed && t.Clarity > MarkRules.ClearEnough && (p.Downed || _viewed?.IsMate(p) != true)) yield return (t.Place, p.Downed ? FallenHeight : BodyHeight);
         foreach (var (e, t) in _enemies) if (t.Clarity > MarkRules.ClearEnough) yield return (t.Place, BodyHeight * e.Kind.Scale);
     }
+    /// <summary>A quién se puede disparar de lo que se ve, de atrás adelante. La lista es siempre la misma: se pregunta en cada frame.</summary>
+    public List<Silhouette> Silhouettes()
+    {
+        _silhouettes.Clear();
+        foreach (var (p, t) in _players) if (p != _viewed && p.Standing && _viewed?.IsMate(p) != true) Add(new Silhouette(t.Place, 1, t.Clarity));
+        foreach (var (e, t) in _enemies) Add(new Silhouette(t.Place, e.Kind.Scale, t.Clarity));
+        return _silhouettes;
+
+        void Add(Silhouette s)
+        {
+            if (s.Clarity <= 0) return;
+            int at = _silhouettes.Count;
+            while (at > 0 && _silhouettes[at - 1].Place.Y > s.Place.Y) at--;
+            _silhouettes.Insert(at, s);
+        }
+    }
+    private readonly List<Silhouette> _silhouettes = new();
     private const float BodyHeight = 92, FallenHeight = 35;
     public float ClarityOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Clarity : 0;
 
@@ -294,6 +311,7 @@ public partial class Actors3D : Node3D
         t.Body.Hold(p.Weapons.Current);
         t.Body.Reload(p.Weapons.Reloading || p.Visuals.RemoteReloading);
         t.Body.Carry(p == Session.LocalPlayer && p.Input.Holding > 0 && p.Gadgets[p.Input.Holding] is not Gadget.None and var held ? Guns3D.Thrown(held) : null);
+        t.Body.Aims = p.Input.Aiming || p.Visuals.RemoteAiming;
         t.Body.Pose(t.Place, t.Angle, p.Velocity, p.Downed, delta, _helping.Contains(p));
         float blink = p.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0 ? 0.35f : 1;
         // La niebla no tapa a uno mismo, a los compañeros ni a quien solo ven ellos.

@@ -24,7 +24,7 @@ public partial class KeysNotice : Control
         Line($"{KeyMap.Label("gadget_1")} y {KeyMap.Label("gadget_2")}", "Tus aparatos: mantén para apuntar y suelta para lanzar");
         Line($"{KeyMap.Label("weapon_1")}, {KeyMap.Label("weapon_2")} o la rueda", "Tus armas");
         Line(KeyMap.ShootClick, "Disparar. Ya no se dispara con el teclado");
-        Line(KeyMap.CancelClick, "Dejar de apuntar sin gastar nada");
+        Line(KeyMap.CancelClick, "Apuntar el arma. Con un aparato en la mano, guardarlo sin gastarlo");
         Line(KeyMap.Label("interact"), "Usar, comprar y reanimar, como siempre");
 
         Ui.Label(column, "Puedes cambiarlas en Ajustes.", 20, Ui.Muted, HorizontalAlignment.Center);

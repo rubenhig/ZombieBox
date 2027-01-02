@@ -19,3 +19,4 @@ BarrelLength = 17.0
 BarrelWidth = 4.0
 BarrelColor = Color(0.16, 0.18, 0.2, 1)
 BestDistance = 650.0
+AimReach = 320.0

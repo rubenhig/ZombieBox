@@ -28,7 +28,7 @@ public class KeyMap
         new("move_down", "Abajo", "", Key.S, Key.K),
         new("move_right", "Derecha", "", Key.D, Key.L),
         // A la derecha no vale Shift: mantener ocho segundos el derecho abre un aviso de Windows.
-        new("walk", "Caminar sin ruido", "Caminar", Key.Shift, Near: new[] { Key.Semicolon, Key.Apostrophe, Key.Slash }),
+        new("aim", "Apuntar", "Apuntar", Key.Shift, Near: new[] { Key.Semicolon, Key.Apostrophe, Key.Slash }),
         new("reload", "Recargar", "Recargar", Key.R, Key.Y),
         new("interact", "Usar o reanimar", "Usar", Key.E, Key.U),
         new("gadget_1", "Primer aparato", "Aparato 1", Key.Q, Key.O),
@@ -146,7 +146,12 @@ public class KeyMap
         bool mirrored = file.GetValue(Section, "mirrored", false).AsBool();
         int offset = file.GetValue(Section, "offset", 0).AsInt32();
         var map = new KeyMap((mirrored ? LeftHanded : Default).Moved(offset)._keys, mirrored, offset);
-        foreach (GameKey k in All) if (file.HasSectionKey(Section, k.Action)) map = map.With(k.Action, (Key)file.GetValue(Section, k.Action).AsInt64(), out _);
+        foreach (GameKey k in All)
+        {
+            // Hasta la 0.5 esa tecla era la de caminar: quien la cambió conserva la suya.
+            string saved = k.Action == "aim" && !file.HasSectionKey(Section, k.Action) ? "walk" : k.Action;
+            if (file.HasSectionKey(Section, saved)) map = map.With(k.Action, (Key)file.GetValue(Section, saved).AsInt64(), out _);
+        }
         return map;
     }
 

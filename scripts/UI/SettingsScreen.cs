@@ -13,7 +13,7 @@ public partial class SettingsScreen : Control
 
     private KeyboardView _keyboard;
     private Label _message;
-    private Button _mouse, _walk;
+    private Button _mouse, _aim;
     private readonly Dictionary<string, (Button Tile, Label Key)> _tiles = new();
 
     public override void _Ready()
@@ -65,12 +65,12 @@ public partial class SettingsScreen : Control
             PlayerSettings.SwapMouse = !PlayerSettings.SwapMouse;
             Use(PlayerSettings.Keys);
         });
-        _walk = Ui.Button(block, "", () =>
+        _aim = Ui.Button(block, "", () =>
         {
-            PlayerSettings.WalkToggles = !PlayerSettings.WalkToggles;
+            PlayerSettings.AimToggles = !PlayerSettings.AimToggles;
             Use(PlayerSettings.Keys);
         });
-        foreach (Button option in new[] { _mouse, _walk }) option.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        foreach (Button option in new[] { _mouse, _aim }) option.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
         // También las que no salen en el dibujo, como las flechas.
         var grid = new GridContainer { Columns = 4, SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -78,7 +78,7 @@ public partial class SettingsScreen : Control
         grid.AddThemeConstantOverride("v_separation", 10);
         right.AddChild(grid);
         foreach (GameKey k in KeyMap.All) _tiles[k.Action] = Tile(grid, k);
-        Ui.Label(right, "El ratón apunta  ·  Esc es la pausa  ·  En los menús se pulsa siempre con el botón izquierdo", 18, Ui.Muted, HorizontalAlignment.Center);
+        Ui.Label(right, "El otro botón del ratón también apunta  ·  Esc es la pausa  ·  En los menús se pulsa siempre con el botón izquierdo", 18, Ui.Muted, HorizontalAlignment.Center);
         Refresh();
     }
 
@@ -165,7 +165,7 @@ public partial class SettingsScreen : Control
         _keyboard.Map = PlayerSettings.Keys;
         _keyboard.QueueRedraw();
         _mouse.Text = PlayerSettings.SwapMouse ? "Disparar: botón derecho" : "Disparar: botón izquierdo";
-        _walk.Text = PlayerSettings.WalkToggles ? "Caminar: alternar" : "Caminar: mantener";
+        _aim.Text = PlayerSettings.AimToggles ? "Apuntar: alternar" : "Apuntar: mantener";
         foreach (var (action, (tile, key)) in _tiles)
         {
             key.Text = KeyMap.Label(action);

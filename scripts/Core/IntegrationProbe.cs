@@ -69,6 +69,7 @@ public partial class IntegrationProbe : Node
                 case "z-measure": await MeasureWaves(); break;
                 case "z-chain": await ChainsAndDoll(); break;
                 case "ttk-measure": await MeasureTimeToKill(); break;
+                case "aim-measure": await MeasureAiming(); break;
                 case "duel-measure": await MeasureDuels(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "g-measure": await MeasureGadgets(); break;
@@ -78,6 +79,7 @@ public partial class IntegrationProbe : Node
                 case "gadgets3d": await new GadgetFilm(this).Run(); break;
                 case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "guns3d": await new GunFilm(this).Run(); break;
+                case "aim3d": await new AimFilm(this).Run(); break;
                 case "wild3d": await new WildFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
@@ -1101,7 +1103,7 @@ public partial class IntegrationProbe : Node
     /// <summary>Cambia las teclas desde la pausa, con ratón y teclado simulados, y juega con ellas. Lo usa tools/keys.sh.</summary>
     private async Task Keys()
     {
-        (PlayerSettings.Keys, PlayerSettings.SwapMouse, PlayerSettings.WalkToggles) = (KeyMap.Default, false, false); // puede quedar lo de otra vez
+        (PlayerSettings.Keys, PlayerSettings.SwapMouse, PlayerSettings.AimToggles) = (KeyMap.Default, false, false); // puede quedar lo de otra vez
         PlayerSettings.Keys.Apply();
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing, 60);
         await Tap(Key.Escape);
@@ -1119,7 +1121,7 @@ public partial class IntegrationProbe : Node
         }
         Button(MouseButton.Left, false);
         await Until("arrastro el bloque seis columnas", () => PlayerSettings.Keys.Offset == 6);
-        Check("conserva la forma", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.P && PlayerSettings.Keys["gadget_2"] == Key.Semicolon && PlayerSettings.Keys["walk"] == Key.Apostrophe);
+        Check("conserva la forma", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.P && PlayerSettings.Keys["gadget_2"] == Key.Semicolon && PlayerSettings.Keys["aim"] == Key.Apostrophe);
         await ShotIfVisible("teclas-arrastradas");
         await Click(Named("Zurdos"));
         Check("la de zurdos va en espejo", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.Y && PlayerSettings.Keys["scoreboard"] == Key.Backspace);
@@ -1135,9 +1137,9 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Up);
         await ShotIfVisible("teclas-flecha");
         await Click(Named("Disparar:"));
-        await Click(Named("Caminar:"));
+        await Click(Named("Apuntar:"));
         PlayerSettings.Load();
-        Check("queda guardado", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["gadget_1"] == Key.Up && PlayerSettings.Keys.IsMirrored && PlayerSettings.SwapMouse && PlayerSettings.WalkToggles);
+        Check("queda guardado", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["gadget_1"] == Key.Up && PlayerSettings.Keys.IsMirrored && PlayerSettings.SwapMouse && PlayerSettings.AimToggles);
         await Tap(Key.Escape);
         await Tap(Key.Escape);
 
@@ -1158,7 +1160,7 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Semicolon);
         Press(Key.K, true);
         await Seconds(0.2);
-        Check("camino sin mantener la tecla", Mathf.IsEqualApprox(Me.Velocity.Length(), GameSettings.Current.PlayerSpeed * Footsteps.WalkShare, 3));
+        Check("apunto sin mantener la tecla", Me.Input.Aiming && Mathf.IsEqualApprox(Me.Velocity.Length(), GameSettings.Current.PlayerSpeed * GameSettings.Current.AimSpeedShare, 3));
         Press(Key.K, false);
         await Tap(Key.Semicolon);
         Point(new Vector2(500, 500));

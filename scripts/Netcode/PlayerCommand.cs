@@ -18,6 +18,8 @@ namespace ZombieBox.Netcode
         public float Aim;
         /// <summary>Dispara en este tick. No es "gatillo pulsado": la cadencia ya está aplicada.</summary>
         public bool Fire;
+        /// <summary>Está apuntando con el arma (ver Steadiness).</summary>
+        public bool Aiming;
         /// <summary>Está recargando. Se repite cada tick, para que perder un paquete no importe.</summary>
         public bool Reload;
         public Use Use;
@@ -42,6 +44,8 @@ namespace ZombieBox.Netcode
         /// <summary>El hueco del aparato que lanza, 1 o 2, o 0.</summary>
         public readonly int Slot => Use is Use.FirstGadget or Use.SecondGadget ? (int)Use : 0;
 
+        /// <summary>El retraso con el que se ve cabe en seis bits: más de un segundo no sirve para nada.</summary>
+        private const int LongestDelay = 63, AimingFlag = 64;
         private const float DistanceStep = 2;
         private static byte PackDistance(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp(v / DistanceStep, 0, 255));
 
@@ -58,7 +62,7 @@ namespace ZombieBox.Netcode
                 w.Write(Pack(c.Move.Y));
                 w.Write(c.Aim);
                 w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | (int)c.Use << 2 | c.Weapon << 4));
-                w.Write((byte)Math.Clamp(c.Tick - c.ViewTick, 0, 255));
+                w.Write((byte)(Math.Clamp(c.Tick - c.ViewTick, 0, LongestDelay) | (c.Aiming ? AimingFlag : 0)));
                 if (c.Slot > 0) w.Write(PackDistance(c.Distance));
             }
         }
@@ -82,7 +86,9 @@ namespace ZombieBox.Netcode
                     c.Reload = (flags & 2) != 0;
                     c.Use = (Use)(flags >> 2 & 3);
                     c.Weapon = flags >> 4;
-                    c.ViewTick = c.Tick - r.ReadByte();
+                    byte delay = r.ReadByte();
+                    c.ViewTick = c.Tick - (delay & LongestDelay);
+                    c.Aiming = (delay & AimingFlag) != 0;
                     if (c.Slot > 0) c.Distance = r.ReadByte() * DistanceStep;
                     if (!float.IsFinite(c.Aim)) return false;
                     result.Add(c);

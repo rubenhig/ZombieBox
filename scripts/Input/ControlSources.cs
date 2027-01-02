@@ -7,6 +7,8 @@ public struct ControlState
     /// <summary>Dirección de apuntado. Cero significa "mantener la anterior".</summary>
     public Vector2 Aim;
     public bool Fire;
+    /// <summary>Apunta con el arma.</summary>
+    public bool Aiming;
     /// <summary>Cambiar a la otra arma, o sacar la primera o la segunda (1 o 2).</summary>
     public bool SwitchWeapon;
     public int Weapon;
@@ -33,7 +35,7 @@ public interface IControlSource
 
 /// <summary>
 /// Teclado y ratón. Un aparato se apunta manteniendo su tecla y se lanza al soltarla o con el clic de
-/// disparar; el otro botón cancela.
+/// disparar; el otro botón cancela. Sin nada a medias, ese otro botón apunta con el arma (ver AimGesture).
 /// </summary>
 public class KeyboardMouseControls : IControlSource
 {
@@ -43,7 +45,8 @@ public class KeyboardMouseControls : IControlSource
     public MarkGesture Marks { get; } = new();
 
     private int _holding, _heldTicks;
-    private bool _untilReleased, _walkPressed, _walking;
+    private bool _untilReleased;
+    private readonly AimGesture _aim = new();
 
     public ControlState Read(Player player)
     {
@@ -54,13 +57,11 @@ public class KeyboardMouseControls : IControlSource
         bool overPanel = player.GetViewport().GuiGetHoveredControl() != null, click = Input.IsActionPressed(KeyMap.Shoot) && !overPanel;
         if (!click) _untilReleased = false;
 
-        bool walk = Input.IsActionPressed("walk");
-        if (!PlayerSettings.WalkToggles) _walking = walk;
-        else if (walk && !_walkPressed) _walking = !_walking;
-        _walkPressed = walk;
+        if (!player.Standing) _aim.Clear();
+        bool aims = _aim.Read(Input.IsMouseButtonPressed(KeyMap.CancelButton), Input.IsActionPressed("aim"), _holding > 0 || Marks.IsHeld, overPanel, PlayerSettings.AimToggles);
         var state = new ControlState
         {
-            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down") * (_walking ? Footsteps.WalkShare : 1),
+            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down"),
             Aim = toCursor.LengthSquared() > 1f ? toCursor.Normalized() : Vector2.Zero,
             Distance = toCursor.Length(),
             Interact = Input.IsActionPressed("interact"),
@@ -68,16 +69,17 @@ public class KeyboardMouseControls : IControlSource
             SwitchWeapon = !overPanel && Input.IsActionJustPressed(KeyMap.NextWeapon),
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
-        ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
-        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
+        ReadGadget(player, click, cancel: overPanel || _aim.Cancels, ref state);
+        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || _aim.Cancels, View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
         if (Marks.Wheel != null) state.Aim = Vector2.Zero; // el ratón elige el mensaje: se sigue apuntando a donde estaba
+        state.Aiming = aims && state.Holding == 0;
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;
     }
 
     /// <param name="ground">Al suelo, y no a la altura a la que vuelan las balas.</param>
     public static Vector2 ToCursor(Player player, bool ground) =>
-        (View3D.Current is { } view ? view.Under(view.Mouse, ground ? 0 : Space3D.GunHeight) : player.GetGlobalMousePosition()) - player.GlobalPosition;
+        (View3D.Current is { } view ? ground ? view.Under(view.Mouse, 0) : view.Cursor() : player.GetGlobalMousePosition()) - player.GlobalPosition;
 
     /// <summary>A qué sitio del mapa se señala al marcar.</summary>
     private static Vector2 Pointed(Player player) => View3D.Current is { } view ? view.Pointed(view.Mouse) : player.GetGlobalMousePosition();
@@ -100,5 +102,9 @@ public class KeyboardMouseControls : IControlSource
         (_holding, _untilReleased) = (0, state.Throw && click);
     }
 
-    public void Cancel() => _holding = 0;
+    public void Cancel()
+    {
+        _holding = 0;
+        _aim.Clear();
+    }
 }
