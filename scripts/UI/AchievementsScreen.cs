@@ -23,7 +23,7 @@ public partial class AchievementsScreen : Control
         {
             bool has = Profile.Has(a.Id);
             var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-            StyleBoxFlat box = Ui.Framed(has ? new Color("3a3320") : Ui.Surface, has ? Ui.Accent : Ui.Line, 16);
+            StyleBoxFlat box = Ui.Framed(has ? new Color("3a3320") : Ui.Surface_, has ? Ui.Accent : Ui.Line, 16);
             card.AddThemeStyleboxOverride("panel", box);
             grid.AddChild(card);
             VBoxContainer text = Ui.Column(card, 2);

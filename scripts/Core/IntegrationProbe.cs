@@ -55,6 +55,7 @@ public partial class IntegrationProbe : Node
                 case "old-version": await OldVersion(); break;
                 case "no-server": await NoServer(); break;
                 case "screens": await Screens(); break;
+                case "menus": await new MenuFilm(this).Run(); break;
                 case "medals": await Medals(); break;
                 case "keys": await Keys(); break;
                 case "obj-server": await ObjectiveServer(); break;

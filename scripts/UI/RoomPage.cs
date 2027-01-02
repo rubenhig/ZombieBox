@@ -10,7 +10,6 @@ public partial class RoomPage : Control
 {
     public Action<string> Say { get; set; }
     public Func<Func<Task>, Task> Try { get; set; }
-    public Action Dressed { get; set; }
 
     private Label _count, _chat, _code;
     private VBoxContainer _members, _settings;
@@ -37,7 +36,7 @@ public partial class RoomPage : Control
             Say("Código copiado. Pásaselo a tus amigos.");
         });
         Ui.Spring(top);
-        Ui.Button(top, "Personalizar", () => AddChild(new LoadoutScreen { Closed = () => Dressed() }));
+        Ui.Button(top, "Personalizar", () => AddChild(new LoadoutScreen()));
         Ui.Button(top, "Salir de la sala", () => _ = Try(Online.LeaveRoom));
 
         HBoxContainer columns = Ui.Row(page, 20);

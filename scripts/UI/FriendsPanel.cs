@@ -10,14 +10,18 @@ public partial class FriendsPanel : VBoxContainer
 
     public Action<string> Say { get; set; }
     public Func<Func<Task>, Task> Try { get; set; }
-    private VBoxContainer _list;
+    public string Title { get; set; } = "";
+    /// <summary>Cuántos caben uno al lado del otro.</summary>
+    public int Columns { get; set; } = 1;
+    private GridContainer _list;
     private double _since;
     private Online Online => GetNode<Online>("/root/Online");
 
     public override void _Ready()
     {
-        AddThemeConstantOverride("separation", 12);
+        AddThemeConstantOverride("separation", 10);
         HBoxContainer add = Ui.Row(this);
+        if (Title != "") Ui.Write(add, Title, 27, Tone.Title);
         var name = new LineEdit { PlaceholderText = "Nombre del jugador", MaxLength = 16, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         add.AddChild(name);
         void Add()
@@ -34,7 +38,8 @@ public partial class FriendsPanel : VBoxContainer
         }
         name.TextSubmitted += _ => Add();
         Ui.Small(add, "Añadir", Add);
-        _list = Ui.Scroll(this);
+        _list = Ui.Grid(Ui.Scroll(this), Columns, 10, 8);
+        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         Online.Changed += Refresh;
         Refresh();
     }
@@ -53,24 +58,31 @@ public partial class FriendsPanel : VBoxContainer
     private void Refresh()
     {
         Ui.Clear(_list);
-        if (Online.Friends.Count == 0) Ui.Label(_list, "Añade a alguien por su nombre\npara jugar juntos.", 20, Ui.Muted);
+        if (Online.Friends.Count == 0) Ui.Write(_list, "Añade a alguien por su nombre para jugar juntos.", 23, Tone.Quiet);
         foreach (Friend f in Online.Friends.Where(f => f.State != FriendState.Blocked))
         {
-            HBoxContainer row = Ui.Row(_list, 8);
-            bool friend = f.State == FriendState.Friend;
-            Ui.Label(row, "●", 18, friend && f.IsOnline ? Ui.Good : new Color(Ui.Muted, 0.35f));
-            Label name = Ui.Label(row, f.Name, 22, friend && f.IsOnline ? null : Ui.Muted);
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            name.ClipText = true;
+            bool friend = f.State == FriendState.Friend, here = friend && f.IsOnline;
+            var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+            StyleBoxFlat box = Look.Flat(Look.Table, 8, 6);
+            (box.ContentMarginLeft, box.ContentMarginRight) = (12, 8);
+            card.AddThemeStyleboxOverride("panel", box);
+            _list.AddChild(card);
+            HBoxContainer row = Ui.Row(card, 8);
+            row.AddChild(new Pilot { Color = here ? Look.Green : Look.CaseEdge });
+            VBoxContainer text = Ui.Column(row, -6);
+            (text.SizeFlagsHorizontal, text.Alignment) = (SizeFlags.ExpandFill, BoxContainer.AlignmentMode.Center);
+            Ui.Write(text, f.Name, 24, here ? Tone.Strong : Tone.Quiet).Stretch();
+            // No solo la luz: también se dice.
+            Ui.Write(text, f.State switch { FriendState.AsksMe => Columns > 1 ? "Petición" : "Quiere ser tu amigo", FriendState.Asked => "Pendiente", _ => f.IsOnline ? "Conectado" : "Desconectado" }, 20, Tone.Quiet).Stretch();
             if (f.State == FriendState.AsksMe) Ui.Small(row, "Aceptar", () => _ = Try(() => Online.AddFriend(f.Name)));
-            else if (f.State == FriendState.Asked) Ui.Label(row, "pendiente", 16, Ui.Muted);
-            else if (f.IsOnline && Online.Room is { } room && room.Members.All(m => m.User != f.User)) Ui.Small(row, "Invitar", () =>
+            else if (here && Online.Room is { } room && room.Members.All(m => m.User != f.User)) Ui.Small(row, "Invitar", () =>
             {
                 Online.Invite(f.User);
                 Say($"Invitación enviada a {f.Name}.");
             });
-            Button remove = Ui.Small(row, "✕", () => _ = Try(() => Online.RemoveFriend(f.User)));
+            Button remove = Ui.Small(row, "×", () => _ = Try(() => Online.RemoveFriend(f.User)));
             remove.TooltipText = friend ? "Quitar de amigos" : "Rechazar";
+            foreach (Button key in row.GetChildren().OfType<Button>()) key.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         }
     }
 }

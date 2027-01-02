@@ -3,83 +3,57 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-/// <summary>El menú con la sesión iniciada: jugar a la izquierda, la gente a la derecha y el juego en medio.</summary>
+/// <summary>El menú con la sesión iniciada: el monitor, las teclas para jugar, tu expediente, las salas abiertas y los amigos.</summary>
 public partial class HomePage : Control
 {
-    private const float Side = 500;
+    private const float Right = 1290, RightWidth = 590;
 
     public Action<string> Say { get; set; }
     /// <summary>Hace algo que puede fallar y enseña el motivo.</summary>
     public Func<Func<Task>, Task> Try { get; set; }
     public Action SinglePlayer { get; set; }
     public Action<RoomSettings> Practice { get; set; }
-    /// <summary>Ha cambiado el aspecto del personaje.</summary>
-    public Action Dressed { get; set; }
 
     private VBoxContainer _rooms;
-    private Label _name, _title, _achievements;
+    private Label _name, _title, _subject;
     private Label[] _numbers;
-    private TextureRect _portrait;
+    private Button _achievements;
+    private Control _portrait;
+    private Studio _studio;
     private Online Online => GetNode<Online>("/root/Online");
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        VBoxContainer page = Ui.Screen(this, 36);
-        page.AddChild(new UpdateNotice());
+        Ui.Page(this);
+        (_studio, _subject) = MainMonitor(this, 48, 36, 1200, 776);
 
-        HBoxContainer top = Ui.Row(page, 18);
-        top.AddChild(new Logo(9));
-        Ui.Spring(top);
-        VBoxContainer who = Ui.Column(top, 0);
-        who.Alignment = BoxContainer.AlignmentMode.Center;
-        _name = Ui.Title(who, "", 28, null, HorizontalAlignment.Right);
-        _name.Uppercase = false;
-        _title = Ui.Label(who, "", 18, Ui.Accent, HorizontalAlignment.Right);
-        top.AddChild(_portrait = new TextureRect { CustomMinimumSize = new Vector2(68, 68), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize });
-        Button settings = Ui.Button(top, "Ajustes", () => AddChild(new SettingsScreen { Logout = Online.Logout })), exit = Ui.Button(top, "Salir", () => GetTree().Quit());
-        settings.SizeFlagsVertical = exit.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-
-        HBoxContainer columns = Ui.Row(page, 28);
-        columns.MouseFilter = MouseFilterEnum.Ignore;
-        columns.SizeFlagsVertical = SizeFlags.ExpandFill;
-
-        VBoxContainer left = Ui.Column(columns, 14);
-        left.CustomMinimumSize = new Vector2(Side, 0);
-        Play(left, new ModeIcon(GameMode.Deathmatch), "Crear sala", "Elige modo y mapa, y juega con tus amigos", () => _ = Try(Online.CreateRoom), primary: true);
-        VBoxContainer enter = Ui.Card(left, "¿Te han pasado un código?");
-        ((Control)enter.GetParent()).SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        HBoxContainer join = Ui.Row(enter);
-        var code = new LineEdit { PlaceholderText = "ABCDE", MaxLength = 5, Alignment = HorizontalAlignment.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 58) };
-        code.AddThemeFontOverride("font", Ui.Heavy);
-        code.AddThemeFontSizeOverride("font_size", 30);
+        Ui.Put(this, Ui.BigKey(null, "Crear sala", "Elige modo y mapa con tus amigos", () => _ = Try(Online.CreateRoom), 58, primary: true).Key, 48, 842, 410, 178);
+        VBoxContainer enter = Ui.Well(this, 486, 842, 392, 178, 10);
+        Ui.Write(enter, "¿Te han pasado un código?", 26);
+        HBoxContainer join = Ui.Row(enter, 14);
+        join.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var code = new Wheels { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         join.AddChild(code);
         code.TextSubmitted += _ => Join(code.Text);
         Ui.Button(join, "Unirse", () => Join(code.Text));
-        Play(left, new ModeIcon(GameMode.Zombies), "Zombies en solitario", "Aguanta todas las oleadas que puedas", () => SinglePlayer());
-        Play(left, new ModeIcon(GameMode.LastStanding), "Practicar con bots", "Cualquier modo y mapa, sin conexión", () => AddChild(new PracticeScreen { Start = Practice }));
-        Play(left, null, "Personalizar", "Tu personaje, tu arma y tus aparatos", () => AddChild(new LoadoutScreen { Closed = () => { Refresh(); Dressed(); } }));
-        _achievements = Play(left, null, "Logros", "", () => AddChild(new AchievementsScreen()));
-        Ui.Spring(left);
-        HBoxContainer numbers = Ui.Row(left, 34);
-        _numbers = Array.ConvertAll(new[] { "partidas", "ganadas", "bajas", "mejor oleada" }, what =>
-        {
-            VBoxContainer one = Ui.Column(numbers, 0);
-            Label n = Ui.Title(one, "", 34);
-            Ui.Label(one, what, 17, Ui.Muted);
-            return n;
-        });
+        Ui.Put(this, Ui.BigKey(null, "Zombies en solitario", "Aguanta todas las oleadas que puedas", () => SinglePlayer(), 29).Key, 906, 842, 342, 84);
+        Ui.Put(this, Ui.BigKey(null, "Practicar con bots", "Cualquier modo y mapa, sin conexión", () => AddChild(new PracticeScreen { Start = Practice }), 29).Key, 906, 936, 342, 84);
 
-        Ui.Spring(columns);
+        BuildFile();
 
-        VBoxContainer right = Ui.Column(columns, 20);
-        right.CustomMinimumSize = new Vector2(Side, 0);
-        Ui.Card(right, "Amigos").AddChild(new FriendsPanel { Say = Say, Try = Try, SizeFlagsVertical = SizeFlags.ExpandFill });
-        VBoxContainer open = Ui.Card(right, "");
-        HBoxContainer head = Ui.Row(open);
-        Ui.Title(head, "Salas abiertas", 20, Ui.Muted).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        Ui.Small(head, "Actualizar", () => _ = Try(LoadRooms));
-        _rooms = Ui.Scroll(open);
+        var screen = Ui.Put(this, new Crt("Salas abiertas", small: true, padding: 12), Right, 514, RightWidth, 198);
+        Button reload = Ui.Small(screen.Foot, "Actualizar", () => _ = Try(LoadRooms));
+        reload.AddThemeFontSizeOverride("font_size", 20);
+        _rooms = Ui.Scroll(screen.Glass, 2);
+
+        Ui.Well(this, Right, 728, RightWidth, 290).AddChild(new FriendsPanel { Title = "Amigos", Columns = 2, Say = Say, Try = Try, SizeFlagsVertical = SizeFlags.ExpandFill });
+
+        HBoxContainer foot = Ui.Put(this, Ui.Row(null, 14), Right, 1026, RightWidth, 46);
+        Ui.Write(foot, $"Versión {GameVersion.Current}", 22, Tone.Quiet).Stretch();
+        Ui.Small(foot, "Ajustes", () => AddChild(new SettingsScreen { Logout = Online.Logout }));
+        Ui.Small(foot, "Salir", () => GetTree().Quit());
+        AddChild(new UpdateNotice());
 
         Online.Changed += Refresh;
         Refresh();
@@ -88,37 +62,57 @@ public partial class HomePage : Control
 
     public override void _ExitTree() => Online.Changed -= Refresh;
 
-    /// <summary>Botón grande con dibujo, título y una frase. Devuelve la frase, por si cambia.</summary>
-    public static Label Play(Node parent, Control icon, string title, string what, Action pressed, bool primary = false)
+    /// <summary>El monitor grande con tu personaje. Lo llevan también las pantallas de entrar y sin conexión.</summary>
+    public static (Studio, Label) MainMonitor(Node page, float x, float y, float width, float height)
     {
-        Button button = Ui.Button(parent, "", pressed, primary && icon == null);
-        button.CustomMinimumSize = new Vector2(Side, primary ? 122 : icon != null ? 92 : 80);
-        if (primary)
+        Crt screen = Ui.Put(page, new Crt("Monitor principal", padding: 44), x, y, width, height);
+        Studio studio = screen.Show(new Studio(Studio.Place.Waiting), dusk: 0.82f);
+        Ui.Write(screen.Glass, "CÁM 01 · SALA DE ESPERA", 38);
+        Ui.Spring(screen.Glass);
+        HBoxContainer low = Ui.Row(screen.Glass, 20);
+        low.AddChild(new Logo(14) { SizeFlagsVertical = SizeFlags.ShrinkEnd });
+        Ui.Spring(low);
+        Label subject = Ui.Write(low, "", 34, align: HorizontalAlignment.Right);
+        return (studio, subject);
+    }
+
+    /// <summary>Tu expediente: quién eres, tus números y lo que llevas.</summary>
+    private void BuildFile()
+    {
+        VBoxContainer file = Ui.Folder(this, "Expediente", Right, 16, RightWidth, 482, 12);
+        HBoxContainer top = Ui.Row(file, 24);
+        top.SizeFlagsVertical = SizeFlags.ExpandFill;
+        VBoxContainer left = Ui.Column(top, 12);
+        var photo = new Polaroid(new Vector2(200, 204), -2, 22);
+        left.AddChild(photo);
+        _portrait = photo.Inside;
+        left.AddChild(new Stamp("Reutilizable", 27) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter });
+        VBoxContainer who = Ui.Column(top, 0);
+        who.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _name = Ui.Write(who, "", 44, Tone.Title).Stretch();
+        _title = Ui.Write(who, "", 20, Tone.Typed).Stretch();
+        Ui.Spring(who);
+        _numbers = Array.ConvertAll(new[] { "Partidas", "Ganadas", "Bajas", "Mejor oleada" }, what => Entry(who, what));
+        HBoxContainer keys = Ui.Row(file, 16);
+        foreach (Button key in new[]
         {
-            button.AddThemeStyleboxOverride("normal", Ui.Box(Ui.Accent, 4, 14));
-            button.AddThemeStyleboxOverride("hover", Ui.Box(Ui.Accent.Lightened(0.3f), 4, 14));
-            button.AddThemeStyleboxOverride("pressed", Ui.Box(Ui.Accent.Darkened(0.2f), 4, 14));
-        }
-        var margin = Ui.Full(button, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
-        margin.AddThemeConstantOverride("margin_left", 24);
-        HBoxContainer row = Ui.Row(margin, 22);
-        row.MouseFilter = MouseFilterEnum.Ignore;
-        if (icon != null)
-        {
-            if (primary)
-            {
-                // El dibujo es claro: sobre el ámbar necesita un fondo oscuro.
-                var plate = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-                plate.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Background, 4, 14));
-                row.AddChild(plate);
-                plate.AddChild(icon);
-            }
-            else row.AddChild(icon);
-        }
-        VBoxContainer text = Ui.Column(row, 0);
-        text.Alignment = BoxContainer.AlignmentMode.Center;
-        Ui.Title(text, title, primary ? 36 : 24, primary ? Ui.Background : null);
-        return Ui.Label(text, what, 18, primary ? Ui.Background.Lightened(0.15f) : Ui.Muted);
+            Ui.Button(keys, "Personalizar", () => AddChild(new LoadoutScreen { Closed = Refresh })),
+            _achievements = Ui.Button(keys, "", () => AddChild(new AchievementsScreen())),
+        }) (key.SizeFlagsHorizontal, key.CustomMinimumSize) = (SizeFlags.ExpandFill, new Vector2(0, 64));
+    }
+
+    /// <summary>Una línea de un impreso: qué es y su valor. Devuelve el valor.</summary>
+    public static Label Entry(Node parent, string what)
+    {
+        var line = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        StyleBoxFlat rule = Look.Flat(Colors.Transparent, 0, 0);
+        (rule.BorderWidthBottom, rule.BorderColor) = (2, new Color(Look.Ink, 0.33f));
+        line.AddThemeStyleboxOverride("panel", rule);
+        parent.AddChild(line);
+        HBoxContainer row = Ui.Row(line, 10);
+        Ui.Write(row, what, 23, Tone.Quiet).Stretch();
+        Label value = Ui.Write(row, "", 25, Tone.Typed, HorizontalAlignment.Right);
+        return value;
     }
 
     private void Join(string code) => _ = Try(() => Online.JoinRoom(code));
@@ -126,33 +120,46 @@ public partial class HomePage : Control
     private void Refresh()
     {
         _name.Text = Online.UserName;
-        _title.Text = PlayerSettings.Badge == 0 || !Profile.Has(Achievement.All[PlayerSettings.Badge - 1].Id) ? "" : Achievement.All[PlayerSettings.Badge - 1].Title;
-        _title.Visible = _title.Text != "";
+        _subject.Text = $"{Online.UserName.ToUpper()} · APTO\nEL OTRO · NO TANTO";
+        bool titled = PlayerSettings.Badge != 0 && Profile.Has(Achievement.All[PlayerSettings.Badge - 1].Id);
+        _title.Text = titled ? $"«{Achievement.All[PlayerSettings.Badge - 1].Title}»" : "";
+        _title.Visible = titled;
         string[] counters = { "matches", "wins", "kills", "wave" };
         for (int i = 0; i < _numbers.Length; i++) _numbers[i].Text = $"{Profile.Get(counters[i])}";
-        _portrait.Texture = CharacterSkins.Portrait(PlayerSettings.Skin, "gun");
-        _achievements.Text = $"{Profile.Count} de {Achievement.All.Length} conseguidos";
+        _achievements.Text = $"Logros {Profile.Count}/{Achievement.All.Length}";
+        Ui.Clear(_portrait);
+        Ui.Full(_portrait, Photos.Head(PlayerSettings.Skin)).StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered;
+        _studio.Dress(PlayerSettings.Skin, LoadoutScreen.Catalog[PlayerSettings.Loadout.First]);
     }
 
     private async Task LoadRooms()
     {
         List<OpenRoom> rooms = await Online.OpenRooms();
-        if (!IsInstanceValid(_rooms)) return;
+        if (IsInstanceValid(_rooms)) ShowRooms(rooms);
+    }
+
+    public void ShowRooms(List<OpenRoom> rooms)
+    {
         Ui.Clear(_rooms);
-        if (rooms.Count == 0) Ui.Label(_rooms, "Ahora no hay ninguna. Crea la tuya\ny ábrela a cualquiera.", 20, Ui.Muted);
+        if (rooms.Count == 0) Ui.Write(_rooms, "AHORA NO HAY NINGUNA.\nCREA LA TUYA Y ÁBRELA A CUALQUIERA.", 30, Tone.Quiet);
         foreach (OpenRoom room in rooms)
         {
-            Button tile = Ui.Tile(_rooms, new Vector2(0, 74), false, () => Join(room.Code));
-            var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
-            foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 14);
-            HBoxContainer row = Ui.Row(margin, 14);
-            row.MouseFilter = MouseFilterEnum.Ignore;
-            row.AddChild(new ModeIcon(room.Mode));
-            VBoxContainer text = Ui.Column(row, 0);
-            (text.Alignment, text.SizeFlagsHorizontal) = (BoxContainer.AlignmentMode.Center, SizeFlags.ExpandFill);
-            Ui.Label(text, GameMode.TitleOf(room.Mode), 20);
-            Ui.Label(text, $"{room.Host}  ·  {(room.Map == "" ? "mapa al azar" : MapInfo.Get(room.Map).Title)}{(room.Phase == "lobby" ? "" : "  ·  jugando")}", 16, Ui.Muted);
-            Ui.Title(row, $"{room.Players}/{room.Max}", 22, Ui.Accent).SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            string where = room.Map == "" ? "mapa al azar" : MapInfo.Get(room.Map).Title;
+            Button line = Ui.Key(_rooms, $"{GameMode.TitleOf(room.Mode).ToUpper()} · {where} · {room.Host}{(room.Phase == "lobby" ? "" : " · jugando")}", () => Join(room.Code), Look.Line);
+            (line.Alignment, line.ClipText, line.TextOverrunBehavior, line.CustomMinimumSize) = (HorizontalAlignment.Left, true, TextServer.OverrunBehavior.TrimEllipsis, new Vector2(0, 42));
+            foreach (string state in new[] { "normal", "hover", "pressed" })
+            {
+                var box = (StyleBoxFlat)line.GetThemeStylebox(state).Duplicate();
+                (box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (70, 3, 3); // para cuántos hay
+                line.AddThemeStyleboxOverride(state, box);
+            }
+            Label count = Ui.Write(line, $"{room.Players}/{room.Max}", 31, align: HorizontalAlignment.Right);
+            count.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            count.OffsetRight = -10;
+            count.VerticalAlignment = VerticalAlignment.Center;
+            void Light(bool on) { if (on) count.AddThemeColorOverride("font_color", Look.Glass); else count.RemoveThemeColorOverride("font_color"); }
+            line.MouseEntered += () => Light(true);
+            line.MouseExited += () => Light(false);
         }
     }
 }

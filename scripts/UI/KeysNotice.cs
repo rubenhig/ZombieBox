@@ -6,7 +6,7 @@ public partial class KeysNotice : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        Theme = Ui.Theme;
+        this.On(Surface.Desk);
         VBoxContainer column = Ui.Dialog(this, new Color(Ui.Background, 0.85f), 760);
         Ui.Title(column, "Han cambiado las teclas", 38, Ui.Accent, HorizontalAlignment.Center);
         Ui.Label(column, "Las barricadas, los señuelos y las alarmas ya no están.\nAhora hay aparatos y puedes llevar dos: humo, cegadora o cámara.", 22, null, HorizontalAlignment.Center);

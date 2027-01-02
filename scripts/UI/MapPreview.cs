@@ -2,15 +2,18 @@ using Godot;
 using System.Collections.Generic;
 using System.Linq;
 
-/// <summary>Un mapa en pequeño. Sin mapa, un interrogante: saldrá al azar.</summary>
+/// <summary>El plano de un mapa, con los sitios donde se empieza. Sin mapa, un interrogante: saldrá al azar.</summary>
 public partial class MapPreview : Control
 {
     private record Plan(Rect2 Bounds, Rect2[] Walls, Vector2[] Spawns);
     private static readonly Dictionary<string, Plan> Plans = new();
 
+    private readonly bool _screen;
     private Plan _plan;
 
-    public MapPreview() => MouseFilter = MouseFilterEnum.Ignore;
+    public MapPreview() : this(screen: false) { }
+    /// <param name="screen">En un monitor, con la luz del tubo; si no, impreso en papel.</param>
+    public MapPreview(bool screen) => (_screen, MouseFilter) = (screen, MouseFilterEnum.Ignore);
 
     public void Show(string map)
     {
@@ -29,17 +32,18 @@ public partial class MapPreview : Control
 
     public override void _Draw()
     {
+        (Color floor, Color wall, Color start) = _screen ? (new Color(Look.Phosphor, 0.1f), Look.PhosphorDim, new Color("d8ff6a")) : (Look.Photo, Look.Ink, Look.Seal);
         if (_plan == null)
         {
-            DrawRect(new Rect2(Vector2.Zero, Size), new Color("070a0e"));
             int size = (int)(Size.Y * 0.6f);
-            DrawString(Ui.Heavy, new Vector2(0, Size.Y / 2 + size * 0.36f), "?", HorizontalAlignment.Center, Size.X, size, Ui.Muted);
+            Font font = _screen ? Look.Terminal : Look.Bold;
+            DrawString(font, new Vector2(0, Size.Y / 2 + size * 0.34f), "?", HorizontalAlignment.Center, Size.X, size, wall);
             return;
         }
         float scale = Mathf.Min(Size.X / _plan.Bounds.Size.X, Size.Y / _plan.Bounds.Size.Y);
         Vector2 origin = (Size - _plan.Bounds.Size * scale) / 2;
-        DrawRect(new Rect2(origin, _plan.Bounds.Size * scale), new Color("6f5439"));
-        foreach (Rect2 wall in _plan.Walls) DrawRect(new Rect2(origin + wall.Position * scale, wall.Size * scale), new Color("1d242e"));
-        foreach (Vector2 spawn in _plan.Spawns) DrawCircle(origin + spawn * scale, Mathf.Max(1.5f, Size.Y / 60), Ui.Accent);
+        DrawRect(new Rect2(origin, _plan.Bounds.Size * scale), floor);
+        foreach (Rect2 w in _plan.Walls) DrawRect(new Rect2(origin + w.Position * scale, w.Size * scale), wall);
+        foreach (Vector2 spawn in _plan.Spawns) DrawCircle(origin + spawn * scale, Mathf.Max(2.5f, Size.Y / 50), start, true, -1, true);
     }
 }
