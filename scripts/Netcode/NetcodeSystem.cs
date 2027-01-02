@@ -23,7 +23,7 @@ namespace ZombieBox.Netcode
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
         /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12, Camera = 13, Loadout = 14, Flash = 20, SmokeCleared = 21, Mark = 22 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12, Camera = 13, Loadout = 14, Doll = 18, Flash = 20, SmokeCleared = 21, Mark = 22 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
         private const float ShotNoiseCell = 256, StepNoiseCell = 96;
         // Los números bajos son armas.
@@ -60,6 +60,9 @@ namespace ZombieBox.Netcode
         public event Action BlindHit;
         public BarrelSystem Barrels { get; set; }
         public GadgetSystem Gadgets { get; set; }
+        public DollSystem Dolls { get; set; }
+        /// <summary>Servidor: por dónde se va a cada sitio, para los muñecos.</summary>
+        public Func<Level> Level { get; set; }
         /// <summary>Servidor: alguien ha usado un aparato.</summary>
         public event Action<Player, Gadget> GadgetUsed;
         /// <summary>Servidor: tick en que vuelve un aparato que se usa en otro.</summary>
@@ -377,6 +380,7 @@ namespace ZombieBox.Netcode
             player.LoseProtection();
             if (gadget == Gadget.Flash) ThrowFlash(player, command);
             else if (gadget == Gadget.Camera) Cameras.Throw(player, command.Aim, command.Distance, Tick, command.ViewTick); // se cuenta en ServerCameras
+            else if (gadget == Gadget.Doll) TellDoll(Dolls.Throw(player, Level(), command.Aim, command.Distance, Tick, command.ViewTick));
             else ThrowSmoke(player, command);
             GadgetUsed?.Invoke(player, gadget);
         }
@@ -422,21 +426,39 @@ namespace ZombieBox.Netcode
             Send(peer, Message.Smoke, w => s.Write(w, peer, from, start));
         }
 
+        /// <summary>En Zombies son todos compañeros: se cuenta a todos.</summary>
+        private void TellDoll(Doll d)
+        {
+            foreach (int peer in _queues.Keys)
+                Send(peer, Message.Doll, w =>
+                {
+                    w.Write((ushort)d.Id);
+                    w.Write((short)d.Position.X);
+                    w.Write((short)d.Position.Y);
+                    w.Write(d.LandTick);
+                    w.Write((short)d.From.X);
+                    w.Write((short)d.From.Y);
+                    w.Write(d.StartTick);
+                    w.Write(d.Owner);
+                });
+        }
+
         /// <summary>Un bidón dañado lo sabe quien lo ve; que va a reventar, todos y antes de que pase: hasta entonces se choca con él.</summary>
         private void TellBarrels()
         {
             foreach (Barrel b in Barrels.All)
             {
-                if (b.Health == Barrel.MaxHealth || !b.Broken && (Tick + b.Id) % 4 != 0) continue;
+                if (b.Health == Barrel.MaxHealth && !b.Renewed || !b.Broken && !b.Renewed && (Tick + b.Id) % 4 != 0) continue;
                 foreach (int peer in _queues.Keys)
                 {
-                    if (b.KnownBy.Contains(peer) || !b.Broken && !Knows(peer, Watchers(peer), b.Position, Barrel.Size / 2)) continue;
+                    if (b.KnownBy.Contains(peer) || !b.Broken && !b.Renewed && !Knows(peer, Watchers(peer), b.Position, Barrel.Size / 2)) continue;
                     b.KnownBy.Add(peer);
                     Send(peer, Message.Barrel, w =>
                     {
                         w.Write((byte)b.Id);
                         w.Write((byte)b.Health);
                         w.Write(b.GoneTick);
+                        w.Write(b.BackTick);
                     });
                 }
             }
@@ -721,11 +743,19 @@ namespace ZombieBox.Netcode
                     case Message.Flash: ReceiveFlash(reader); break;
                     case Message.SmokeCleared: ReceiveCleared(reader); break;
                     case Message.Camera: ReceiveCamera(reader); break;
-                    case Message.Barrel: Barrels.Set(reader.ReadByte(), reader.ReadByte(), reader.ReadInt32()); break;
+                    case Message.Barrel: Barrels.Set(reader.ReadByte(), reader.ReadByte(), reader.ReadInt32(), reader.ReadInt32()); break;
                     case Message.Gadgets: _gadgets[reader.ReadInt32()] = GadgetSlots.Unpack(reader.ReadUInt16()) with { FirstBack = reader.ReadInt32(), SecondBack = reader.ReadInt32() }; break;
                     case Message.Mark: ReceiveMark(reader, me); break;
                     case Message.Loadout: _loadouts[reader.ReadInt32()] = Loadout.Unpack(reader.ReadByte()); break;
                     case Message.Replay: ReplayReceived?.Invoke(Replay.Read(reader)); break;
+                    case Message.Doll:
+                        var doll = new Doll
+                        {
+                            Id = reader.ReadUInt16(), Position = new Vector2(reader.ReadInt16(), reader.ReadInt16()), LandTick = reader.ReadInt32(),
+                            From = new Vector2(reader.ReadInt16(), reader.ReadInt16()), StartTick = reader.ReadInt32(), Owner = reader.ReadInt32(),
+                        };
+                        if (doll.LandTick - GadgetRules.FlightTicks >= _gameState.RoundStart) Dolls.Add(doll, doll.Owner == Multiplayer.GetUniqueId());
+                        break;
                     case Message.Explosion:
                         ExplosionShown?.Invoke(new Vector2(reader.ReadInt16(), reader.ReadInt16()), reader.ReadInt16());
                         break;
@@ -884,6 +914,7 @@ namespace ZombieBox.Netcode
         {
             _projectiles.Clear();
             Barrels.Restore();
+            Dolls.Clear();
             Gadgets.ForgetBefore(_gameState.RoundStart);
             Cameras.ForgetBefore(_gameState.RoundStart);
             FindPlayer(Multiplayer.GetUniqueId())?.Weapons.Refill();
@@ -1037,6 +1068,7 @@ namespace ZombieBox.Netcode
                     Vector2 landing = GadgetRules.Landing(Sight.Walls, me.Position, command.Aim, command.Distance);
                     if (me.Gadgets[command.Slot] == Gadget.Flash) Flashes.Foresee(command.Slot, me.Position, landing, Tick);
                     else if (me.Gadgets[command.Slot] == Gadget.Camera) Cameras.Foresee(command.Slot, me.PeerId, me.Position, landing, Tick, _renderTick);
+                    else if (me.Gadgets[command.Slot] == Gadget.Doll) Dolls.Foresee(me.Position, landing, Tick, _renderTick);
                     else Gadgets.Foresee(command.Slot, me.Position, landing, Tick, _renderTick);
                     me.Gadgets = me.Gadgets.Spend(command.Slot);
                 }

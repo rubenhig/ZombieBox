@@ -69,7 +69,7 @@ public partial class SoundSystem : Node2D
         voice.Play();
     }
 
-    public static bool IsShot(string sound) => sound is "pistol" or "machine_gun" or "shotgun" or "rifle" or "silenced" or "heavy";
+    public static bool IsShot(string sound) => sound is "pistol" or "machine_gun" or "shotgun" or "rifle" or "silenced" or "heavy" or "grenade_launcher";
 
     /// <summary>Avisos para el jugador, sin posición.</summary>
     public void Play(string sound)

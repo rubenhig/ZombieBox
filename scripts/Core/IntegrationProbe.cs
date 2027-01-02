@@ -67,6 +67,7 @@ public partial class IntegrationProbe : Node
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "z-measure": await MeasureWaves(); break;
+                case "z-chain": await ChainsAndDoll(); break;
                 case "ttk-measure": await MeasureTimeToKill(); break;
                 case "duel-measure": await MeasureDuels(); break;
                 case "screens-zombies": await ZombieScreens(); break;
@@ -77,6 +78,7 @@ public partial class IntegrationProbe : Node
                 case "gadgets3d": await new GadgetFilm(this).Run(); break;
                 case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "guns3d": await new GunFilm(this).Run(); break;
+                case "wild3d": await new WildFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -189,7 +191,7 @@ public partial class IntegrationProbe : Node
     /// <summary>Partidas enteras de bots, tan rápido como se pueda. Cuenta en ticks, no en segundos de verdad. Lo usa tools/zombies-measure.sh.</summary>
     private async Task MeasureWaves()
     {
-        const int near = 500, maxTicks = 30 * 60 * 60;
+        const int near = 500, maxTicks = 90 * 60 * 60; // entre cuatro, alguna pasa de media hora
         int matches = LaunchOptions.Rounds ?? 10;
         var reached = new System.Collections.Generic.List<int>();
         var firsts = EnemyKind.All.Select(_ => new System.Collections.Generic.List<double>()).ToArray();
@@ -241,6 +243,7 @@ public partial class IntegrationProbe : Node
         }
         reached.Sort();
         GD.Print($"MEDIDA oleada alcanzada: {string.Join(" ", reached)} (media {reached.Average():0.0})");
+        GD.Print($"MEDIDA muñecos lanzados: {Session.Dolls.Thrown}, humos: {Session.Gadgets.Thrown}");
         for (int k = 0; k < firsts.Length; k++) GD.Print($"MEDIDA {EnemyKind.All[k].Title}: lo ven en {firsts[k].Count} de {matches}, a los {(firsts[k].Count == 0 ? 0 : firsts[k].Average()):0} s");
         GD.Print("MEDIDA oleada | partidas | acaban aquí | dura | caídas | sin enemigos, máx | sin nadie cerca, máx | cerca a la vez, máx");
         foreach (var (wave, all) in waves)

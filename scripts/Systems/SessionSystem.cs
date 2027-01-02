@@ -28,6 +28,9 @@ public partial class SessionSystem : Node
     public EnemySystem Enemies { get; private set; }
     public BarrelSystem Barrels { get; private set; }
     public GadgetSystem Gadgets { get; private set; }
+    public DollSystem Dolls { get; private set; }
+    /// <summary>Servidor: explosiones en cadena, en los modos que las tienen.</summary>
+    public ChainReactions Chains { get; } = new();
     public MarkSystem Marks { get; private set; }
     public ReplayView Replay { get; private set; }
 
@@ -118,6 +121,12 @@ public partial class SessionSystem : Node
         Netcode.MarkSpots = player => Mode.MarkSpots(player);
         Netcode.MapBounds = () => Level?.Bounds;
         _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
+        Dolls = new DollSystem { Name = "Dolls", ViewTick = () => Netcode.ViewTick };
+        GetNode("World").AddChild(Dolls);
+        Netcode.Dolls = Dolls;
+        Netcode.Level = () => Level;
+        Dolls.Launched += doll => Sound.PlayAt("smoke_throw", doll.From);
+        Dolls.Landed += doll => Sound.PlayAt("doll", doll.Position);
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
         Netcode.GadgetBack = (gadget, tick) => Mode.BackAt(gadget, tick);
@@ -126,7 +135,7 @@ public partial class SessionSystem : Node
         // Se guardan: si se cargan en cada uso, el recolector puede liberarlos a la vez y el servidor se cae.
         WeaponData barrelBlast = Blast.Barrel, spit = GD.Load<WeaponData>("res://resources/weapons/spit.tres");
         _enemyBurst = GD.Load<WeaponData>("res://resources/weapons/burst.tres");
-        Netcode.BarrelExploded += barrel => Explode(barrel.Position, FindPlayer(barrel.BrokenBy), barrelBlast);
+        Netcode.BarrelExploded += barrel => Explode(barrel.Position, FindPlayer(barrel.BrokenBy), barrelBlast, Chains.Of(barrel));
         Netcode.ExplosionShown += (position, radius) =>
         {
             _effects.Blast(position, radius);
@@ -169,6 +178,7 @@ public partial class SessionSystem : Node
         {
             Name = "Enemies", Container = enemies, CurrentTick = () => Netcode.Tick, Playing = () => _gameState.CurrentState == global::GameState.Playing,
             Targets = () => Mode.Targets,
+            Lure = enemy => Mode is ZombiesMode { IsHunt: false } ? Dolls.Lure(enemy.Position, Netcode.Tick) : null,
             CanSee = (from, to) => Mode is ZombiesMode { Event.Lures: not null } || Netcode.Sight.Smokes.IsClear(Netcode.Tick, from, to),
             Bite = (enemy, victim) =>
             {
@@ -263,12 +273,14 @@ public partial class SessionSystem : Node
         Level.SetDoors(_gameState.Doors);
         Netcode.Sight.Walls = _fog.Map = Level.Visibility;
         Barrels.Configure(Level); // antes que el modo, que reparte sus cosas donde no estorben
+        Barrels.TakeTurns = Mode.ChainsBlasts;
         Mode.Dress(Level);
         Enemies.Configure(Level);
         Netcode.MatesBlock = _projectiles.MatesBlock = Mode.MatesBlock;
         Netcode.Loaded = true;
         Marks.Clear();
         Gadgets.Clear();
+        Dolls.Clear();
         Netcode.ClearCameras();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
         _cameraOwner = null; // los límites son los del mapa
@@ -513,6 +525,7 @@ public partial class SessionSystem : Node
         Netcode.ForgetBlindHits();
         Barrels.Restore();
         Gadgets.Clear();
+        Dolls.Clear();
         Netcode.ClearCameras();
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
@@ -540,6 +553,7 @@ public partial class SessionSystem : Node
         Netcode.ForgetBlindHits();
         Barrels.Restore();
         Gadgets.Clear();
+        Dolls.Clear();
         Netcode.ClearCameras();
         FillWithBots();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
@@ -797,23 +811,55 @@ public partial class SessionSystem : Node
         enemy.Died += (dead, damage) =>
         {
             if (damage.Attacker != null) Mode.EnemyKilled(damage.Attacker, dead);
-            if (dead.Kind.Behaviour == EnemyBehaviour.Bomber) Explode(dead.Position, damage.Attacker, _enemyBurst);
+            if (dead.Kind.Behaviour == EnemyBehaviour.Bomber)
+            {
+                // Lo ha reventado otra explosión: le toca un poco después.
+                if (Chains.Current != null) Chains.Add(dead.Position, _enemyBurst, Netcode.Tick);
+                else Explode(dead.Position, damage.Attacker, _enemyBurst);
+            }
         };
     }
 
     /// <summary>Servidor: daña a todo lo que haya cerca y no esté tras una pared, también a quien la provocó.</summary>
-    public void Explode(Vector2 at, Player attacker, WeaponData weapon)
+    /// <param name="chain">La cadena a la que pertenece, o null si empieza ella.</param>
+    public void Explode(Vector2 at, Player attacker, WeaponData weapon, Chain chain = null)
     {
         Netcode.SendExplosion(at, weapon.BlastRadius);
         if (!Mode.AllowsDamage) return;
+        if (Mode.ChainsBlasts) Chains.Link(chain ??= new Chain(attacker), Netcode.Tick, () => Blow(at, chain.Starter, weapon, chain));
+        else Blow(at, attacker, weapon, null);
+    }
+
+    private void Blow(Vector2 at, Player attacker, WeaponData weapon, Chain chain)
+    {
         int DamageTo(Vector2 target) => Level.Visibility.LineOfSight(at, target) ? Blast.Damage(weapon, at.DistanceTo(target)) : 0;
         foreach (Player p in Players.Where(p => p.IsAlive).ToList())
-            if (DamageTo(p.Position) is > 0 and var damage && (attacker == null || p == attacker || weapon.HurtsMates || Mode.CanHit(attacker.PeerId, p)))
-                p.TakeDamage(new DamageInfo(Mathf.Min(damage, weapon.MaxPlayerDamage), attacker, at, weapon));
+            if (DamageTo(p.Position) is > 0 and var damage && (attacker == null || p == attacker || weapon.HurtsMates || Mode.ChainsBlasts || Mode.CanHit(attacker.PeerId, p)))
+                HurtByBlast(p, Mathf.Min(damage, weapon.MaxPlayerDamage), attacker, at, weapon, chain);
         foreach (Enemy e in Enemies.All.ToList())
             if (DamageTo(e.Position) is > 0 and var damage) e.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
         foreach (Barrel b in Barrels.All)
-            if (Blast.Damage(weapon, at.DistanceTo(at.Clamp(b.Rect.Position, b.Rect.End))) is > 0 and var damage) Barrels.Damage(b, damage, Netcode.Tick, attacker?.PeerId ?? 0);
+            if (Blast.Damage(weapon, at.DistanceTo(at.Clamp(b.Rect.Position, b.Rect.End))) is > 0 and var damage && !b.Broken)
+            {
+                Barrels.Damage(b, damage, Netcode.Tick, attacker?.PeerId ?? 0);
+                if (b.Broken && chain != null) Chains.Lit(b);
+            }
+    }
+
+    /// <summary>En una cadena, el daño tiene un límite y se dice de quién era.</summary>
+    private void HurtByBlast(Player victim, int damage, Player attacker, Vector2 at, WeaponData weapon, Chain chain)
+    {
+        bool first = false, stood = victim.Standing;
+        if (chain != null)
+        {
+            if (victim.Invulnerable) return;
+            (damage, first) = chain.Take(victim, damage);
+            if (damage <= 0) return;
+        }
+        victim.TakeDamage(new DamageInfo(damage, attacker, at, weapon));
+        if (chain == null || attacker == null || attacker == victim) return;
+        if (stood && !victim.Standing) Tell(null, $"{attacker.DisplayName} ha tumbado a {victim.DisplayName} con una explosión");
+        else if (first) Tell(victim, $"Te ha dado una explosión de {attacker.DisplayName}");
     }
 
     // --- Reacción a lo que ocurre (servidor y clientes) ---
