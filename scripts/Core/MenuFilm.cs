@@ -54,6 +54,11 @@ public class MenuFilm
         while (_host.GetNode("/root/Master").GetChildren().OfType<Menu>().FirstOrDefault(m => m.IsNodeReady()) is null) await Frame();
         Menu menu = _host.GetNode("/root/Master").GetChildren().OfType<Menu>().First();
         menu.Visible = false;
+        string[] size = (System.Environment.GetEnvironmentVariable("SIZE") ?? "1280x720").Split('x');
+        DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+        DisplayServer.WindowSetSize(new Vector2I(int.Parse(size[0]), int.Parse(size[1])));
+        await Seconds(0.5);
+        GD.Print($"MENUS: ventana de {DisplayServer.WindowGetSize()}");
         var layer = new CanvasLayer();
         _host.AddChild(layer);
         _root = Ui.Root(layer);
@@ -122,7 +127,21 @@ public class MenuFilm
         cover.AddChild(wait);
         await Page("espera", cover, async () => { wait.ShowPlayers(new[] { "Lola", "Marcos" }, 4); await Frame(); });
         await Page("piezas-partida", MatchPieces());
+        await Notices(menu);
         GD.Print("MENUS: correcto");
+    }
+
+    /// <summary>El menú de verdad, con una invitación y un aviso a la vez.</summary>
+    private async Task Notices(Menu menu)
+    {
+        if (Only != "" && !Only.Contains("invitacion")) return;
+        _root.Visible = false;
+        menu.Visible = true;
+        Set("Invited", new Online.Invitation("K7PXQ", "Marcos", GameMode.CaptureFlag));
+        foreach (var (method, argument) in new (string, object[])[] { ("Refresh", null), ("Say", new object[] { "Código copiado. Pásaselo a tus amigos." }) })
+            typeof(Menu).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(menu, argument);
+        await Seconds(0.6);
+        await Shot("invitacion");
     }
 
     /// <summary>Las piezas de Plates sobre un fondo claro y otro oscuro, que es donde cuesta leerlas.</summary>

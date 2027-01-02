@@ -12,6 +12,7 @@ public partial class OfflinePage : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Ui.Page(this);
+        Photos.Prepare();
         (Studio studio, Label subject) = HomePage.MainMonitor(this, 48, 36, 1150, 860);
         subject.Text = "SIN CONEXIÓN\nEL OTRO NO LO NOTA";
         void Dressed() => studio.Dress(PlayerSettings.Skin, LoadoutScreen.Catalog[PlayerSettings.Loadout.First]);

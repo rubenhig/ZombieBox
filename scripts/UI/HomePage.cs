@@ -57,6 +57,7 @@ public partial class HomePage : Control
 
         Online.Changed += Refresh;
         Refresh();
+        Photos.Prepare();
         _ = Try(LoadRooms);
     }
 

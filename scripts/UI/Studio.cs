@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 /// <summary>
 /// El personaje en 3D dentro de un monitor de los menús. Tiene su propio mundo, pequeño: se dibuja a menos
@@ -174,7 +175,7 @@ public partial class Studio : TextureRect
 public partial class Photos : Node
 {
     private static readonly Dictionary<string, Texture2D> Taken = new();
-    private static readonly Queue<(string Name, Vector2I Size, Func<Node3D> Build, Action<Camera3D> Aim)> Waiting = new();
+    private static readonly Queue<(string Name, Vector2I Size, Func<Node3D> Build, bool Face)> Waiting = new();
     private static readonly Dictionary<string, List<TextureRect>> Wanting = new();
     private static Photos _camera;
 
@@ -185,19 +186,25 @@ public partial class Photos : Node
 
     /// <summary>La cabeza de un personaje, mirando hacia un lado.</summary>
     /// <param name="left">Mira hacia la izquierda.</param>
-    public static TextureRect Head(int skin, bool left = false) => Ask($"head{skin}{left}", new Vector2I(360, 300), () => Person(skin, left ? 2.2f : 0.94f), c =>
-    {
-        c.Fov = 13.5f;
-        c.LookAtFromPosition(new Vector3(0, 2.4f, 6.1f), new Vector3(0, 1.97f, 0));
-    });
+    public static TextureRect Head(int skin, bool left = false) => Ask($"head{skin}{left}", new Vector2I(360, 300), () => Person(skin, left ? 2.2f : 0.94f), face: true);
 
     public static TextureRect Gun(WeaponData weapon) => Ask($"gun{weapon.Id}", new Vector2I(760, 330), () =>
     {
         Guns3D.Gun gun = Guns3D.For(weapon);
         return Thing(gun.Mesh, "gun", new Vector3(0, 90, 0), 2);
-    }, null);
+    });
 
-    public static TextureRect Gadget(Gadget gadget) => Ask($"gadget{gadget}", new Vector2I(360, 360), () => Thing(Guns3D.Thrown(gadget), "prop", new Vector3(0, gadget == global::Gadget.Camera ? 40 : 25, 0), 1.75f), null);
+    public static TextureRect Gadget(Gadget gadget) => Ask($"gadget{gadget}", new Vector2I(360, 360), () => Thing(Guns3D.Thrown(gadget), "prop", new Vector3(0, gadget == global::Gadget.Camera ? 40 : 25, 0), 1.75f));
+
+    /// <summary>Las va haciendo mientras se está en el menú, para que al abrir «Personalizar» ya estén.</summary>
+    public static void Prepare()
+    {
+        var all = new List<TextureRect>();
+        foreach (WeaponData weapon in LoadoutScreen.Catalog.Where((w, i) => w.Selectable || i == Loadout.Pistol)) all.Add(Gun(weapon));
+        foreach (Gadget gadget in GadgetInfo.All) all.Add(Gadget(gadget));
+        for (int i = 0; i < CharacterSkins.Count; i++) all.Add(Head(i));
+        foreach (TextureRect picture in all) picture.Free(); // aquí solo se piden
+    }
 
     private static Node3D Person(int skin, float facing)
     {
@@ -223,7 +230,7 @@ public partial class Photos : Node
         return holder;
     }
 
-    private static TextureRect Ask(string name, Vector2I size, Func<Node3D> build, Action<Camera3D> aim)
+    private static TextureRect Ask(string name, Vector2I size, Func<Node3D> build, bool face = false)
     {
         var picture = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore };
         if (Taken.TryGetValue(name, out Texture2D ready)) { picture.Texture = ready; return picture; }
@@ -231,7 +238,7 @@ public partial class Photos : Node
         if (!Wanting.TryGetValue(name, out List<TextureRect> list))
         {
             Wanting[name] = list = new List<TextureRect>();
-            Waiting.Enqueue((name, size, build, aim));
+            Waiting.Enqueue((name, size, build, face));
         }
         list.Add(picture);
         if (!IsInstanceValid(_camera)) ((SceneTree)Engine.GetMainLoop()).Root.CallDeferred(Node.MethodName.AddChild, _camera = new Photos { Name = "Photos" });
@@ -252,32 +259,35 @@ public partial class Photos : Node
         Godot.Environment air = Stage3D.Air();
         (air.BackgroundMode, air.GlowEnabled) = (Godot.Environment.BGMode.ClearColor, false);
         _view.AddChild(new WorldEnvironment { Environment = air });
-        _view.AddChild(_lens = new Camera3D { Near = 0.3f, Far = 40, Current = true });
     }
 
     public override void _Process(double delta)
     {
         if (Waiting.Count == 0) return;
-        var (name, size, build, aim) = Waiting.Peek();
+        var (name, size, build, face) = Waiting.Peek();
         if (_model == null)
         {
             _view.Size = size;
             _view.AddChild(_model = build());
-            if (aim != null) aim(_lens);
-            else
+            // Que llene la foto, sea larga o alta. De una persona, solo la cabeza.
+            (Vector3 from, Vector3 to, float view) = (new Vector3(0, 2.4f, 6.1f), new Vector3(0, 1.97f, 0), 13.5f);
+            if (!face)
             {
-                // Que llene la foto, sea larga o alta.
-                var from = new Vector3(0, 1.1f, 6.1f);
+                (from, to) = (new Vector3(0, 1.1f, 6.1f), Vector3.Zero);
                 Vector3 thing = _model.GetMeta("size").AsVector3();
-                _lens.Fov = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Max(thing.Y + thing.Z * 0.2f, thing.X * size.Y / size.X) * 0.64f / from.Length()));
-                _lens.LookAtFromPosition(from, Vector3.Zero);
+                view = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Max(thing.Y + thing.Z * 0.2f, thing.X * size.Y / size.X) * 0.64f / from.Length()));
             }
+            // Una cámara para cada foto: al cambiar el ángulo de la misma, Godot tarda unos frames en llegar a él.
+            _lens?.QueueFree();
+            _view.AddChild(_lens = new Camera3D { Fov = view, Near = 0.3f, Far = 40 });
+            _lens.LookAtFromPosition(from, to);
+            _lens.MakeCurrent();
             _frames = 0;
             return;
         }
-        // Un frame para que se coloque y se dibuje, y otro para leerla.
-        if (++_frames == 1) _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
-        if (_frames < 2) return;
+        // Un frame para que se coloque la cámara, otro para dibujarla y otro para leerla.
+        if (++_frames == 2) _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        if (_frames < 3) return;
         Waiting.Dequeue();
         Texture2D picture = Taken[name] = ImageTexture.CreateFromImage(_view.GetTexture().GetImage());
         foreach (TextureRect rect in Wanting[name]) if (IsInstanceValid(rect)) rect.Texture = picture;

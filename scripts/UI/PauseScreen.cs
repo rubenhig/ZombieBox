@@ -18,7 +18,7 @@ public partial class PauseScreen : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         (MouseFilter, Visible) = (MouseFilterEnum.Ignore, false);
-        VBoxContainer sheet = Ui.Dialog(this, new Color(Look.Deep, 0.55f), 520);
+        VBoxContainer sheet = Ui.Dialog(this, new Color(Look.Deep, 0.55f), 520, Surface.Paper);
         Ui.Write(sheet, "Pausa", 54, Tone.Title, HorizontalAlignment.Center);
         Ui.Write(sheet, "La partida sigue en marcha", 24, Tone.Alert, HorizontalAlignment.Center);
         Ui.Button(sheet, "Seguir jugando", () => Visible = false, primary: true).CustomMinimumSize = new Vector2(0, 84);

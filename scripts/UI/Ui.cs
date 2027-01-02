@@ -78,8 +78,8 @@ public static class Ui
         return Put(page, Column(null, 16), 48, 124, 1824, 920);
     }
 
-    /// <summary>Un papel en medio de la pantalla, sobre la partida o lo que haya. Devuelve la columna donde poner cosas.</summary>
-    public static VBoxContainer Dialog(Control root, Color backdrop, float width, Surface surface = Surface.Paper)
+    /// <summary>Una placa, o un papel, en medio de la pantalla, sobre la partida o lo que haya. Devuelve la columna donde poner cosas.</summary>
+    public static VBoxContainer Dialog(Control root, Color backdrop, float width, Surface surface = Surface.Desk)
     {
         Full(root, new ColorRect { Color = backdrop });
         root.AddChild(new TabStart { Page = root });
