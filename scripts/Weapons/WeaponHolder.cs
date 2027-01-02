@@ -162,7 +162,7 @@ public partial class WeaponHolder : Node
     }
 
     /// <summary>Dispersión de ahora mismo, en grados a cada lado. Pararse la cierra en 200 ms, y apuntar, en 150.</summary>
-    public float Spread => Current.SpreadDegrees * Aim.SpreadShare(Current.AimGain) + Current.MovingSpreadDegrees * _movement.Average * Aim.SpreadShare(1);
+    public float Spread => (Current.SpreadDegrees + Current.MovingSpreadDegrees * _movement.Average) * Aim.SpreadShare(Current.AimGain);
 
     /// <summary>
     /// Dirección con la dispersión del arma, mayor en movimiento. Sale del jugador y del tick,

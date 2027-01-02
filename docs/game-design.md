@@ -61,7 +61,9 @@ Todo lo de esta sección funciona igual en todos los modos.
 
 ### 3.2 Apuntado y disparo
 
-El personaje mira hacia el cursor, sin ayuda de apuntado. Se dispara con el click izquierdo, con una cadencia propia de cada arma. Las balas son proyectiles visibles que se pueden esquivar.
+El personaje mira hacia el cursor, sin ayuda de apuntado: si el ratón está sobre alguien a la vista se le apunta a él, sea a la cabeza o a los pies, pero a su lado no atrae. Se dispara con el click izquierdo, con una cadencia propia de cada arma. Las balas son proyectiles visibles que se pueden esquivar.
+
+**Apuntar**: con clic derecho o Shift vas al 55 % de velocidad, la dispersión se queda en la mitad y la vista se adelanta hacia el cursor. Entra en 0,15 s. Compensa de lejos; de cerca es mejor seguir moviéndose ([D5](./decisions.md#apuntar)).
 
 Cómo se resuelve en red: [decisión D1](./decisions.md).
 
@@ -71,7 +73,7 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 
 - El terreno oscurecido se reconoce.
 - Los enemigos que hay en él no se muestran.
-- Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si no camina despacio.
+- Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si se mueve.
 - Un arco rojo indica de dónde viene cada disparo que recibes.
 
 La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre, salvo los de la silenciada, y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
@@ -105,7 +107,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Click izquierdo | Disparar (mantener en automáticas) | Todos |
 | 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
-| Shift | Caminar despacio, sin que se oigan los pasos | Todos |
+| Clic derecho o Shift | Apuntar con el arma, manteniendo o alternando | Todos |
 | Q y F | Aparatos: un toque lanza al cursor; mantener enseña antes dónde cae, y clic derecho cancela | Todos |
 | E | Comprar, abrir puertas y reanimar | Zombies |
 | T | Marcar: un toque señala lo que hay bajo el cursor y mantener abre la rueda de mensajes | Con compañeros |

@@ -32,8 +32,8 @@ public partial class WeaponData : Resource
     /// <summary>Lo que se añade al ir a toda velocidad.</summary>
     [Export] public float MovingSpreadDegrees { get; set; } = 0;
     /// <summary>
-    /// De 0 a 1, cuánto le cierra apuntar la dispersión que tiene quieta. La de moverse se cierra igual en todas. En la
-    /// escopeta, nada: nunca llega más lejos que quieta.
+    /// De 0 a 1, cuánto le cierra la dispersión apuntar. La escopeta, nada: no debe llegar más lejos. La pesada, la mitad:
+    /// al disparar ya va frenada, así que apuntar le cuesta menos que a las demás.
     /// </summary>
     [Export] public float AimGain { get; set; } = 1;
     /// <summary>Píxeles que se adelanta la vista hacia el cursor al apuntar.</summary>
