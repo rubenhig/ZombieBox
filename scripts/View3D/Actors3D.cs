@@ -295,6 +295,7 @@ public partial class Actors3D : Node3D
         t.Body.Reload(p.Weapons.Reloading || p.Visuals.RemoteReloading);
         t.Body.Carry(p == Session.LocalPlayer && p.Input.Holding > 0 && p.Gadgets[p.Input.Holding] is not Gadget.None and var held ? Guns3D.Thrown(held) : null);
         t.Body.Pose(t.Place, t.Angle, p.Velocity, p.Downed, delta, _helping.Contains(p));
+        t.Body.Lean(Session.Dashes.IsDashing(p) ? p.Velocity.Angle() : null, t.Angle, delta);
         float blink = p.Invulnerable && Time.GetTicksMsec() / 120 % 2 == 0 ? 0.35f : 1;
         // La niebla no tapa a uno mismo, a los compañeros ni a quien solo ven ellos.
         t.Body.Shade(t.Clarity * blink, !me && p.ZIndex == 0, delta);

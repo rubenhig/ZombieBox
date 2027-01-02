@@ -67,6 +67,7 @@ public partial class View3D : Node3D
         AddChild(Replay = new Replay3D { Name = "Replay", View = this });
         AddChild(new Gadgets3D { Name = "Gadgets", View = this });
         AddChild(new Wild3D { Name = "Wild", View = this });
+        AddChild(new Dash3D { Name = "Dash", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
         _labels.AddChild(new Blind3D { Name = "Blind", View = this });
         _labels.AddChild(new Labels3D { View = this });

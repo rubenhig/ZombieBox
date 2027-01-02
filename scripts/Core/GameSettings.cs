@@ -14,4 +14,15 @@ public partial class GameSettings : Resource
     [Export] public float VisionDegrees { get; set; } = 360;
     /// <summary>Con menos de 360, hasta esta distancia se nota a alguien aunque esté detrás.</summary>
     [Export] public float VisionNear { get; set; } = 170;
+
+    // El impulso (ver Dash). Es una prueba (#194).
+    [Export] public float DashDistance { get; set; } = 130;
+    [Export] public float DashSeconds { get; set; } = 0.18f;
+    /// <summary>De un impulso al siguiente, contando desde que empieza.</summary>
+    [Export] public float DashCooldown { get; set; } = 4;
+    /// <summary>Al caer se corre a esta parte de la velocidad durante este rato.</summary>
+    [Export] public float DashLandingSeconds { get; set; } = 0.3f;
+    [Export] public float DashLandingShare { get; set; } = 0.4f;
+    /// <summary>Hasta dónde lo oye quien no lo ve. Los pasos llegan a 450.</summary>
+    [Export] public float DashNoise { get; set; } = 650;
 }

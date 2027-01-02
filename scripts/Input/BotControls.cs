@@ -31,10 +31,18 @@ public class BotControls : IControlSource
     public bool SwitchWeapon { get; set; }
 
     /// <param name="plansGadgets">Usa los aparatos cuando le convienen; si no, cada pocos segundos, para probarlos.</param>
-    public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets, _cameras, _flashes) = (peaceful, plansGadgets, new BotCameras(_rng), new BotFlashes(_rng));
+    public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets, _cameras, _flashes, _cover) = (peaceful, plansGadgets, new BotCameras(_rng), new BotFlashes(_rng), new BotCover(_rng));
 
     private readonly BotCameras _cameras;
     private readonly BotFlashes _flashes;
+    private readonly BotCover _cover;
+
+    /// <summary>Le han dado, desde allí.</summary>
+    public void Struck(Vector2 from)
+    {
+        Hear(from);
+        _cover.Struck();
+    }
 
     private readonly bool _plansGadgets;
     private int _heardTick = -10000, _seenTick = -10000;
@@ -174,6 +182,7 @@ public class BotControls : IControlSource
         // Con un ruido cerca se acerca sin hacerlo él.
         if (_seenSince < 0 && _tick - _heardTick < RememberTicks && _lastSeen.DistanceTo(player.Position) < 500) state.Move *= Footsteps.WalkShare;
         if (_tick < _fleeUntil) state.Move = ((player.Position - _lastSeen).Normalized() + _strafe * 0.4f).LimitLength(1);
+        if (session?.Level != null) _cover.Plan(player, session, _seenSince >= 0, _lastSeen, ref state);
         // Lo primero es no quedarse fuera de la caja.
         bool outside = session?.Mode?.SafeArea(session.Netcode.Tick) is { } area && !area.Grow(-120).HasPoint(player.Position)
             && player.Position.DistanceTo(session.GameState.BoxCenter) > 60 && area != session.Level.Bounds;
@@ -322,7 +331,8 @@ public class BotControls : IControlSource
             return state;
         }
 
-        Vector2 lead = offset + target.Velocity * (distance / player.Weapons.Current.BulletSpeed);
+        // A dónde va un impulso no lo adivina nadie.
+        Vector2 lead = offset + target.Velocity.LimitLength(GameSettings.Current.PlayerSpeed * 1.2f) * (distance / player.Weapons.Current.BulletSpeed);
         state.Aim = lead.Rotated(_aimError);
         // Cada arma tiene su distancia: con una escopeta hay que acercarse.
         WeaponHolder weapons = player.Weapons;

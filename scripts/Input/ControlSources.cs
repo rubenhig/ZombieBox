@@ -17,6 +17,8 @@ public struct ControlState
     public bool Throw;
     /// <summary>Ha tocado la tecla de un aparato sin mantenerla: no gasta nada y se le recuerda cómo va.</summary>
     public bool Tapped;
+    /// <summary>Acaba de pulsar el impulso.</summary>
+    public bool Dash;
     /// <summary>Mantiene pulsado el botón de usar lo que tiene delante.</summary>
     public bool Interact;
     /// <summary>Marca para su equipo: un toque (Here) o un mensaje de la rueda, en qué sitio del mapa y qué tick veía al pulsar.</summary>
@@ -65,6 +67,7 @@ public class KeyboardMouseControls : IControlSource
             Distance = toCursor.Length(),
             Interact = Input.IsActionPressed("interact"),
             Reload = Input.IsActionJustPressed("reload"),
+            Dash = Input.IsActionJustPressed("dash"),
             SwitchWeapon = !overPanel && Input.IsActionJustPressed(KeyMap.NextWeapon),
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };

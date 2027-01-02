@@ -78,7 +78,8 @@ namespace ZombieBox.Test
             AssertThat(Keys(map, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2", "mark")).IsEqual("O U Y H Key9 Key8 T");
             AssertThat(Keys(map, "walk", "scoreboard")).IsEqual("Semicolon Backspace");
             AssertThat(map.ActionOf(Key.G)).IsNull();
-            AssertThat(map.ActionOf(Key.Space) ?? KeyMap.Default.ActionOf(Key.Space)).IsNull(); // ya no dispara: queda libre
+            // El impulso, con cualquiera de los dos pulgares: no se refleja ni se mueve.
+            foreach (KeyMap any in new[] { map, KeyMap.Default, KeyMap.Default.Moved(8), map.Moved(-5) }) AssertThat(any.ActionOf(Key.Space)?.Action).IsEqual("dash");
         }
 
         [TestCase]

@@ -309,6 +309,13 @@ namespace ZombieBox.Netcode
             ImpactShown?.Invoke(position, direction, true, true);
         }
 
+        /// <summary>Cliente: de dónde salió una bala que se conoce, o null.</summary>
+        public Vector2? OriginOf(int id)
+        {
+            int i = _bullets.FindIndex(b => b.Id == id);
+            return i < 0 ? null : _bullets[i].Origin;
+        }
+
         /// <param name="wounded">Me ha dado a mí: el golpe se enseña donde estoy, no donde estaba.</param>
         public void ConfirmHit(int id, Vector2 position, int me, bool wounded)
         {

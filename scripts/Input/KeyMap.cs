@@ -29,6 +29,8 @@ public class KeyMap
         new("move_right", "Derecha", "", Key.D, Key.L),
         // A la derecha no vale Shift: mantener ocho segundos el derecho abre un aviso de Windows.
         new("walk", "Caminar sin ruido", "Caminar", Key.Shift, Near: new[] { Key.Semicolon, Key.Apostrophe, Key.Slash }),
+        // La misma para zurdos y con el bloque movido: cualquiera de los dos pulgares cae en ella.
+        new("dash", "Impulso", "Impulso", Key.Space),
         new("reload", "Recargar", "Recargar", Key.R, Key.Y),
         new("interact", "Usar o reanimar", "Usar", Key.E, Key.U),
         new("gadget_1", "Primer aparato", "Aparato 1", Key.Q, Key.O),

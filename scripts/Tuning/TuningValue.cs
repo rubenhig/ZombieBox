@@ -14,6 +14,12 @@ public record TuningValue(string Key, string Group, string Label, float Min, flo
             new("zoom", "General", "Zoom de cámara", 0.6f, 2, 0.05f, () => s.CameraZoom, v => s.CameraZoom = v),
             new("vision", "General", "Campo de visión (°)", 90, 360, 10, () => s.VisionDegrees, v => s.VisionDegrees = v),
             new("near", "General", "Con menos de 360°, se nota detrás hasta (px)", 0, 500, 10, () => s.VisionNear, v => s.VisionNear = v),
+            new("dash.distance", "Impulso (prueba)", "Distancia (px)", 60, 200, 5, () => s.DashDistance, v => s.DashDistance = v),
+            new("dash.time", "Impulso (prueba)", "Duración (s)", 0.1f, 0.3f, 0.01f, () => s.DashSeconds, v => s.DashSeconds = v),
+            new("dash.cooldown", "Impulso (prueba)", "Espera (s)", 1, 15, 0.5f, () => s.DashCooldown, v => s.DashCooldown = v),
+            new("dash.landing", "Impulso (prueba)", "Frenada al caer (s)", 0, 1, 0.05f, () => s.DashLandingSeconds, v => s.DashLandingSeconds = v),
+            new("dash.landingpace", "Impulso (prueba)", "Velocidad en la frenada (parte)", 0.1f, 1, 0.05f, () => s.DashLandingShare, v => s.DashLandingShare = v),
+            new("dash.noise", "Impulso (prueba)", "Se oye hasta (px)", 0, 1100, 50, () => s.DashNoise, v => s.DashNoise = v),
         };
         for (int i = 0; i < weapons.Length; i++)
         {

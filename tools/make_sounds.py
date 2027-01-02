@@ -117,6 +117,8 @@ SOUNDS = {
     "camera_beep": (0.5, lambda: mix(0.28, (0, 1, tone(0.07, 2090) * decay(0.07, 18)), (0.11, 0.8, tone(0.07, 2090) * decay(0.07, 18)))),
     "camera_break": (0.6, lambda: mix(0.5, (0, 1, noise(0.12, 1800, 9000) * decay(0.12, 30)), (0.02, 0.7, tone(0.4, 1900, 260) * decay(0.4, 9)))),
     "camera_alert": (0.55, lambda: notes(988, 1319, each=0.09, length=0.28)),
+    # El impulso: un soplo que sube y baja deprisa, con el arrastre de las botas al salir.
+    "dash": (0.6, lambda: mix(0.34, (0, 1, noise(0.3, 500, 3800) * np.sin(np.pi * np.minimum(1, t(0.3) / 0.3) ** 0.6) ** 2), (0, 0.8, noise(0.1, 90, 700) * decay(0.1, 40)))),
     "mark": (0.45, lambda: notes(880, 1175, each=0.07, length=0.2)),
     "mark_alert": (0.6, lambda: notes(988, 988, 740, each=0.08, length=0.25)),
     "medal": (0.5, lambda: notes(1175, 1760, each=0.07, length=0.45)),

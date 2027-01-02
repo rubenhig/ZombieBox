@@ -260,6 +260,7 @@ public partial class Character3D : Node3D
         _clips.Stop();
         _tree.Active = true;
         _body.Position = Vector3.Zero;
+        if (!_enemy) (_lean, _body.Basis) = (0, Basis.Identity);
         if (_gun != null) _gun.Visible = true;
     }
 
@@ -310,6 +311,17 @@ public partial class Character3D : Node3D
             if (Paced && _tree.Active) _tree.Advance(delta);
         }
     }
+
+    /// <summary>Se echa hacia donde salta, o se endereza si es null. Después de Pose.</summary>
+    /// <param name="angle">Hacia dónde mira.</param>
+    public void Lean(float? way, float angle, float delta)
+    {
+        if (way is { } to) _leanWay = Basis.FromEuler(new Vector3(0, Space3D.Yaw(angle), 0)).Inverse() * Space3D.Direction(to);
+        _lean = Mathf.MoveToward(_lean, way != null ? 1 : 0, delta * (way != null ? 20 : 6)); // entra de golpe y se levanta más despacio
+        _body.Basis = _lean <= 0 ? Basis.Identity : new Basis(Vector3.Up.Cross(_leanWay).Normalized(), _lean * 0.6f);
+    }
+    private float _lean;
+    private Vector3 _leanWay = Vector3.Back;
 
     /// <summary>Sube del suelo o se hunde en él, en unidades.</summary>
     public void Sink(float depth) => _body.Position = Vector3.Down * depth;

@@ -62,6 +62,7 @@ public partial class SessionSystem : Node
 
     public MatchLog Log { get; } = new();
     public TuningSystem Tuning { get; private set; }
+    public DashSystem Dashes { get; private set; }
     public NetcodeSystem Netcode { get; private set; }
     public GameMode Mode { get; private set; }
     public Level Level { get; private set; }
@@ -205,6 +206,9 @@ public partial class SessionSystem : Node
         Netcode.Interacted += player => Mode.Interact(player);
         _gameState.DoorsChanged += () => Level?.SetDoors(_gameState.Doors);
         Netcode.Configure(_playersContainer, enemies, _gameState, _projectiles);
+        Netcode.Dashed += player => Log.Dashed(player);
+        AddChild(Dashes = new DashSystem { Name = "Dashes", Session = this });
+        Dashes.Started += player => Sound.PlayAt("dash", player.Position);
         Netcode.ServerTicked += OnServerTick;
         Netcode.Spectated = dead => Mode.Spectated(dead);
         Netcode.NoiseHeard += (position, sound) => Sound.PlayAt(sound, position, hidden: true);

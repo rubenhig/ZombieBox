@@ -24,6 +24,11 @@ public partial class PlayerInput : Node
     private Player _player;
     private float _lastAim;
 
+    /// <summary>Pulsar el impulso algo antes de que esté listo, o de elegir hacia dónde, también vale: 0,13 s.</summary>
+    private const int DashBufferTicks = 8;
+    private int _dashUntil = -1;
+    private bool _clickedInDash;
+
     public override void _Ready()
     {
         _player = GetParent<Player>();
@@ -45,8 +50,15 @@ public partial class PlayerInput : Node
         if (state.Aim != Vector2.Zero) _lastAim = state.Aim.Angle();
         if (state.Tapped) Tapped?.Invoke(Holding);
         if (state.Mark is { } mark) Marked?.Invoke(mark.Kind, mark.Place, mark.SeenTick);
-        bool throws = state.Throw && _player.Controller.CanUse(_player.Gadgets[Holding], tick);
-        if (state.Throw && !throws) TooSoon?.Invoke();
+        if (state.Dash) _dashUntil = tick + DashBufferTicks;
+        bool starts = tick <= _dashUntil && state.Move != Vector2.Zero && !_player.Downed && _player.Dash.IsReady(tick), dashing = starts || _player.Dash.IsActive(tick);
+        if (starts) _dashUntil = -1;
+        // Un clic en pleno impulso no se pierde: dispara al caer.
+        bool fires = !dashing && (state.Fire || _clickedInDash);
+        _clickedInDash = dashing && (_clickedInDash || state.Fire);
+        state.Fire = fires;
+        bool throws = state.Throw && !dashing && _player.Controller.CanUse(_player.Gadgets[Holding], tick);
+        if (state.Throw && !throws && !dashing) TooSoon?.Invoke();
         return new PlayerCommand
         {
             Tick = tick,
@@ -55,6 +67,7 @@ public partial class PlayerInput : Node
             Aim = _lastAim,
             Fire = _player.Weapons.WantsToFire(tick, state),
             Reload = _player.Weapons.Reloading,
+            Dash = dashing,
             Weapon = _player.Weapons.Index,
             Use = throws ? (Use)Holding : state.Interact ? Use.Interact : Use.Nothing,
             Distance = throws ? Distance : 0,

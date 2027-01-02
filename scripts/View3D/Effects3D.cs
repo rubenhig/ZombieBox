@@ -183,6 +183,15 @@ public partial class Effects3D : Node3D
         for (int i = 0; i < pieces; i++) Fly(Shape.Chunk, place, Space3D.Direction(Chance(0, Mathf.Tau)) * Chance(40, 190) + Vector3.Up * Chance(80, 240), Chance(3, 6), Chance(0.4f, 0.8f), 620, Scorch.Lightened(0.25f), from);
     }
 
+    /// <summary>El polvo que levanta un impulso, hacia atrás.</summary>
+    public void Kick(Vector2 at, float way, int puffs)
+    {
+        Source from = Happens(at);
+        var place = new Vector3(at.X, 8, at.Y);
+        for (int i = 0; i < puffs; i++)
+            Fly(Shape.Puff, place + Space3D.Direction(Chance(0, Mathf.Tau)) * Chance(0, 14), -Space3D.Direction(way + Chance(-0.7f, 0.7f)) * Chance(20, 110) + Vector3.Up * Chance(8, 40), Chance(9, 17), Chance(0.25f, 0.5f), -10, new Color(Dust.Lightened(0.25f), 0.45f), from);
+    }
+
     /// <summary>Una mecha encendida: un par de chispas que saltan y algo de humo.</summary>
     public void Fizz(Vector2 at, float height)
     {

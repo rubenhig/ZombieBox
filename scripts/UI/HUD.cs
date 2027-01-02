@@ -23,6 +23,7 @@ public partial class HUD : CanvasLayer
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
     private GadgetBar _gadgets;
+    private DashBar _dash;
     public MedalPopup Medals { get; private set; }
     private Label _help;
     private ColorRect _hurt;
@@ -72,6 +73,7 @@ public partial class HUD : CanvasLayer
         _health.AddThemeStyleboxOverride("fill", _healthFill);
 
         VBoxContainer bottomRight = Corner(Control.LayoutPreset.BottomRight);
+        bottomRight.AddChild(_dash = new DashBar());
         bottomRight.AddChild(_gadgets = new GadgetBar());
         _weapon = Ui.Label(bottomRight, "", 22, null, HorizontalAlignment.Right).Outlined();
         _ammo = Ui.Label(bottomRight, "", 40, null, HorizontalAlignment.Right).Outlined();
@@ -260,6 +262,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         WeaponHolder weapons = me.Weapons;
         _gadgets.Show(me, _session.Netcode.Tick, _session.Mode?.NextTurn ?? "");
         _help.Text = _gadgets.Help;
+        _dash.Show(me, _session.Netcode.Tick);
         _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint($"weapon_{(weapons.Index == weapons.Carried.First ? 2 : 1)}")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";

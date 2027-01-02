@@ -31,11 +31,13 @@ public partial class PlayerController : Node
     public void Move(PlayerCommand command)
     {
         _player.Rotation = command.Aim;
-        _player.Velocity = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare * _player.Weapons.SpeedShareAt(command.Tick);
+        Vector2 run = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare * _player.Weapons.SpeedShareAt(command.Tick);
+        _player.Velocity = _player.Dash.Velocity(command, !_player.Downed, run);
         _player.MoveAndSlide();
 
         // A quien está en el suelo se le pasa por encima: con una horda encima no pararían de empujarlo.
         if (_player.Downed) return;
+        float push = _player.Dash.IsActive(command.Tick) ? Mathf.Max(MaxPushPerTick, Dash.Step * 1.2f) : MaxPushPerTick; // ni con impulso
         foreach ((Vector2 rival, float radius) in RivalsAt(command.ViewTick))
         {
             float contact = ProjectileSystem.PlayerRadius + radius;
@@ -43,7 +45,7 @@ public partial class PlayerController : Node
             float distance = away.Length();
             if (distance >= contact) continue;
             Vector2 direction = distance > 0.01f ? away / distance : Vector2.Right;
-            _player.MoveAndCollide(direction * Mathf.Min(contact - distance, MaxPushPerTick)); // sin entrar en paredes
+            _player.MoveAndCollide(direction * Mathf.Min(contact - distance, push)); // sin entrar en paredes
         }
     }
 
@@ -52,7 +54,7 @@ public partial class PlayerController : Node
     {
         if (!_player.IsAlive) return false;
         Move(command);
-        command.Fire &= CanShoot(command.Tick) && !_player.Downed;
+        command.Fire &= CanShoot(command.Tick) && !_player.Downed && !_player.Dash.IsActive(command.Tick);
         bool fired = _player.Weapons.Apply(command);
         _player.TickInvulnerability(fired);
         return fired;

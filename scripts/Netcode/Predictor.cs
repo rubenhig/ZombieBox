@@ -55,6 +55,7 @@ namespace ZombieBox.Netcode
             {
                 // Al ajustar el reloj puede faltar un tick; el servidor repite el anterior.
                 if (_commands.TryGet((uint)t, out var c)) last = c;
+                else if (last.Tick > 0) (last.ViewTick, last.Tick, last.Dash) = (last.ViewTick + t - last.Tick, t, false);
                 corrected = move(corrected, last);
                 _positions.Add((uint)t, corrected);
             }
