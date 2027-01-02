@@ -15,7 +15,7 @@ namespace ZombieBox.Netcode
         private const int CalmTicks = 180;
 
         private readonly int _min, _max;
-        private int _lowest = int.MaxValue, _ticks;
+        private int _lowest = int.MaxValue, _ticks, _owed;
 
         /// <param name="min">Si alguna vez queda menos que esto, crece.</param>
         /// <param name="max">Si el peor momento deja más que esto, se recorta.</param>
@@ -25,13 +25,27 @@ namespace ZombieBox.Netcode
         public int Update(int left)
         {
             if (++_ticks <= SettleTicks) return 0;
+            // Lo que sobraba de más ya se sabe: se recorta seguido, sin esperar otra vez a que haya calma.
+            if (_owed > 0)
+            {
+                _owed--;
+                Reset(settled: false);
+                return -1;
+            }
             _lowest = Math.Min(_lowest, left);
             int change = _lowest < _min ? 1 : _ticks < SettleTicks + CalmTicks ? 0 : _lowest > _max ? -1 : 0;
-            if (change != 0 || _ticks >= SettleTicks + CalmTicks) Restart(settled: change == 0);
+            if (change < 0) _owed = _lowest - _max - 1;
+            if (change != 0 || _ticks >= SettleTicks + CalmTicks) Reset(settled: change == 0);
             return change;
         }
 
         /// <summary>Tras un salto de reloj, lo medido antes no sirve.</summary>
-        public void Restart(bool settled = false) => (_lowest, _ticks) = (int.MaxValue, settled ? SettleTicks : 0);
+        public void Restart()
+        {
+            _owed = 0;
+            Reset(settled: false);
+        }
+
+        private void Reset(bool settled) => (_lowest, _ticks) = (int.MaxValue, settled ? SettleTicks : 0);
     }
 }
