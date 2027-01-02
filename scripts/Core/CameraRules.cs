@@ -54,6 +54,27 @@ public static class CameraRules
     }
     private static float Until(float way, float from, float size) => way == 0 ? float.MaxValue : (way > 0 ? size - from : from) / Mathf.Abs(way);
 
+    /// <summary>
+    /// Cuánto se adelanta al apuntar con el arma: con el cursor al lado del personaje, nada; a media pantalla de alto,
+    /// del todo. Va en la dirección en que se apunta, así que no desvía el tiro.
+    /// </summary>
+    /// <param name="cursor">Del personaje al cursor, en el mapa y sin contar lo que ya se ha adelantado: no se persigue a sí misma.</param>
+    /// <param name="reach">Cuánto, como mucho: depende del arma (WeaponData.AimReach).</param>
+    public static Vector2 Aimed(Vector2 cursor, float reach, float zoom) => (cursor * zoom / (ViewFrame.Size.Y / 2)).LimitLength(1) * reach / zoom;
+
+    /// <summary>
+    /// Suma apuntar a lo que ya se adelantaba la cámara. Entre los dos no pasan del alcance común o, si es mayor, del
+    /// arma: apuntando se ve igual de lejos con cualquier cámara. Al llegar se acorta, sin torcerse.
+    /// </summary>
+    public static Vector2 Add(Vector2 lead, Vector2 aimed, float reach, float zoom)
+    {
+        Vector2 most = MaxLead(zoom).Max(Vector2.One * reach / zoom);
+        float share = 1;
+        for (int axis = 0; axis < 2; axis++)
+            if (aimed[axis] != 0) share = Mathf.Min(share, Mathf.Max(0, (most[axis] * Mathf.Sign(aimed[axis]) - lead[axis]) / aimed[axis]));
+        return lead + aimed * share;
+    }
+
     /// <summary>A esta distancia del borde de la pantalla, el ratón empuja la cámara.</summary>
     public const float EdgeSize = 6;
 

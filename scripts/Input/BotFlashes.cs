@@ -16,8 +16,8 @@ public class BotFlashes
     public BotFlashes(Random rng) => _rng = rng;
 
     /// <summary>
-    /// A dónde tirarla para cegar a alguien que no ve pero sabe por dónde anda, o null si no merece la pena:
-    /// muy cerca o muy lejos, o si cae donde una pared lo protege.
+    /// A dónde tirarla para cegar a alguien que no ve pero sabe por dónde anda, por encima de lo que haya en medio,
+    /// o null si no merece la pena: muy cerca o muy lejos, o si cae donde una pared lo protege.
     /// </summary>
     public static Vector2? Landing(VisibilityMap map, Vector2 from, Vector2 rival)
     {

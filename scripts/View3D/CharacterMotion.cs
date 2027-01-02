@@ -7,6 +7,8 @@ using System.Linq;
 /// </summary>
 public static class CharacterMotion
 {
+    /// <summary>A qué parte de la velocidad normal le toca la de andar: al apuntar se va algo más deprisa.</summary>
+    private const float WalkShare = 0.5f;
     private const string Skeleton = "Rig/Skeleton3D:";
     private static readonly string[] Torso =
     {
@@ -56,7 +58,7 @@ public static class CharacterMotion
         var move = new AnimationNodeBlendSpace2D { Sync = true };
         move.AddBlendPoint(Clip("Idle"), Vector2.Zero);
         move.AddBlendPoint(Clip("Running_A"), Vector2.Down);
-        move.AddBlendPoint(Clip("Walking_A"), Vector2.Down * Footsteps.WalkShare);
+        move.AddBlendPoint(Clip("Walking_A"), Vector2.Down * WalkShare);
         move.AddBlendPoint(Clip("Walking_Backwards"), Vector2.Up);
         move.AddBlendPoint(Clip("Running_Strafe_Left"), Vector2.Left);
         move.AddBlendPoint(Clip("Running_Strafe_Right"), Vector2.Right);

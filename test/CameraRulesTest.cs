@@ -78,6 +78,24 @@ namespace ZombieBox.Test
             AssertThat(Near(Follow(new Vector2(-960, 540), 1.5f), new Vector2(-288, 162))).IsTrue();
         }
 
+        [TestCase]
+        public void AimingReachesTheSameFromAnyCamera()
+        {
+            for (int i = 0; i < 64; i++)
+                foreach (float reach in new[] { 120f, 220, 320 })
+                    foreach (float zoom in new[] { 1f, 1.6f })
+                    {
+                        Vector2 way = Vector2.FromAngle(i * Mathf.Tau / 64), aimed = way * reach / zoom, most = CameraRules.MaxLead(zoom).Max(Vector2.One * reach / zoom);
+                        AssertThat(Near(CameraRules.Add(Vector2.Zero, aimed, reach, zoom), aimed, 0.01f)).IsTrue(); // fija: lo del arma, entero
+                        foreach (Vector2 lead in new[] { Follow(way * 1200, zoom), CameraRules.MaxLead(zoom), CameraRules.MaxLead(zoom) * new Vector2(-1, 0) })
+                        {
+                            Vector2 sum = CameraRules.Add(lead, aimed, reach, zoom), added = sum - lead;
+                            AssertThat(Mathf.Abs(sum.X) < most.X + 0.01f && Mathf.Abs(sum.Y) < most.Y + 0.01f).IsTrue();
+                            AssertThat(added.Length() < 0.1f || Mathf.Abs(added.AngleTo(way)) < 0.01f).IsTrue(); // no se tuerce
+                        }
+                    }
+        }
+
         /// <summary>El mapa de prueba, y cuánto se aparta la vista del personaje al pedirle ese adelanto.</summary>
         private static Func<Vector2, Vector2> Shift(Vector2 eyes, float zoom = 1) => lead => ViewFrame.Within(eyes + lead, new Rect2(0, 0, 3200, 2400), ViewFrame.Size / zoom) - eyes;
 

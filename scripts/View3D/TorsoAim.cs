@@ -11,6 +11,9 @@ public partial class TorsoAim : SkeletonModifier3D
     public float Share { get; set; } = 1;
     /// <summary>El giro de cadera con el que están hechas las animaciones de apuntar.</summary>
     public float Meant { get; set; }
+    /// <summary>De 0 a 1, lo plantado que está: la cadera de lado, el cuerpo bajo y el torso echado sobre el arma.</summary>
+    public float Brace { get; set; }
+    private const float BraceTurn = 1f, BraceLean = 0.5f, BraceDrop = 0.18f;
 
     private Skeleton3D _skeleton;
     private int _hips, _spine;
@@ -26,9 +29,14 @@ public partial class TorsoAim : SkeletonModifier3D
     public override void _ProcessModification()
     {
         if (Share <= 0) return;
+        if (Brace > 0)
+        {
+            Transform3D hips = _skeleton.GetBoneGlobalPose(_hips);
+            _skeleton.SetBoneGlobalPose(_hips, new Transform3D(new Basis(Vector3.Up, BraceTurn * Brace) * hips.Basis, hips.Origin + Vector3.Down * BraceDrop * Brace));
+        }
         float off = Mathf.Wrap(TurnOf(_skeleton.GetBoneGlobalPose(_hips).Basis * _straight) - Meant, -Mathf.Pi, Mathf.Pi);
         Transform3D spine = _skeleton.GetBoneGlobalPose(_spine);
-        spine.Basis = new Basis(Vector3.Up, -off * Share) * spine.Basis;
+        spine.Basis = new Basis(Vector3.Right, BraceLean * Brace * Share) * new Basis(Vector3.Up, -off * Share) * spine.Basis;
         _skeleton.SetBoneGlobalPose(_spine, spine);
     }
 

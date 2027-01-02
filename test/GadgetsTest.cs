@@ -50,18 +50,6 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
-        public void ThrowingStopsAtItsReachAndAtTheFirstWall()
-        {
-            var map = new VisibilityMap(new[] { new Rect2(200, -100, 64, 200) });
-            AssertThat(GadgetRules.Landing(map, Vector2.Zero, Mathf.Pi, 300)).IsEqual(new Vector2(-300, 0));
-            AssertThat(GadgetRules.Landing(map, Vector2.Zero, Mathf.Pi, 9000)).IsEqual(new Vector2(-GadgetRules.MaxReach, 0));
-            Vector2 atWall = GadgetRules.Landing(map, Vector2.Zero, 0, 400);
-            AssertThat(atWall.X).IsBetween(150f, 199f);
-            AssertThat(GadgetRules.Landing(map, new Vector2(198, 0), 0, 400)).IsEqual(new Vector2(198, 0)); // pegado a ella, a los pies
-            AssertThat(GadgetRules.Landing(map, Vector2.Zero, 0, -50)).IsEqual(Vector2.Zero);
-        }
-
-        [TestCase]
         public void ABarrelHoldsUntilItsFuseEndsAndComesBack()
         {
             var level = GD.Load<PackedScene>(MapInfo.Get(MapInfo.Warehouse).Path).Instantiate<TextLevel>();

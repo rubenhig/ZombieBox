@@ -213,8 +213,9 @@ public partial class View3D : Node3D
     /// <summary>De 0 a 1, si ese sitio entra en la pantalla 2D. Quien juega en 3D no ve más lejos.</summary>
     public float InFrame(Vector2 at) => 1 - Mathf.SmoothStep(15, 50, at.DistanceTo(at.Clamp(Frame.Position, Frame.End)));
 
-    /// <summary>A qué punto del juego señala el ratón: donde su rayo corta el plano por el que vuelan las balas.</summary>
-    public Vector2 Cursor() => Under(Mouse, Space3D.GunHeight);
+    /// <summary>A qué punto del juego apunta el ratón: donde su rayo corta el plano por el que vuelan las balas o, sobre alguien, a él (ver Silhouette).</summary>
+    public Vector2 Cursor() => AimAt(Mouse);
+    public Vector2 AimAt(Vector2 screen) => Silhouette.Aim(Under(screen, 0), Under(screen, Space3D.GunHeight), Actors.Silhouettes());
 
     /// <summary>
     /// El ratón en la pantalla: el último sitio que ha dicho el sistema. Preguntárselo en cada frame obliga en
@@ -335,8 +336,10 @@ public partial class View3D : Node3D
     private static readonly Vector2 HudTopLeft = new(150, 250), HudBottomRight = new(420, 260);
     private const float LeadRoom = 90;
 
-    /// <summary>Dónde queda en la pantalla quien mira cuando la cámara no se adelanta.</summary>
+    /// <summary>Dónde queda en la pantalla quien mira cuando la cámara no se adelanta hacia el cursor. Con la manual, donde se ha dejado.</summary>
     public Vector2 Home { get; private set; } = new(960, 540);
+    /// <summary>Del personaje al cursor, en el mapa, con la cámara ahí. Con la cámara inclinada no es lo mismo que en la pantalla.</summary>
+    public Vector2 FromHome { get; private set; }
     /// <summary>A dónde mira la cámara al pedirle ese sitio, sin salirse del mapa.</summary>
     public Vector2 CenterOf(Vector2 at) => _level?.Bounds is { } bounds ? ViewFrame.Within(at, bounds, _close) : _level == null ? at : new Vector2(960, 540);
     private Vector2 _close = new(1920, 1080);
@@ -376,9 +379,9 @@ public partial class View3D : Node3D
         void Look(Vector2 at) => Camera.Position = Space3D.At(at + Vector2.Down * (ground / 2 - GroundShift / closer + height * near), height);
         if (leads)
         {
-            Look(CenterOf(home));
-            StepAside(Vector2.Zero);
-            Home = OnScreen(home, Space3D.GunHeight);
+            Look(CenterOf(home + Session.PlayerCamera.Placed));
+            StepAside(Session.PlayerCamera.Placed / CameraRules.MaxLead(closer));
+            (Home, FromHome) = (OnScreen(home, Space3D.GunHeight), Under(Mouse, Space3D.GunHeight) - home);
         }
         Look(center);
         Camera.Near = NearPlane / closer;

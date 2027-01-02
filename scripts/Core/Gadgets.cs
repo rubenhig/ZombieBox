@@ -55,14 +55,15 @@ public readonly partial record struct GadgetSlots(Gadget First, int FirstLeft, G
     public GadgetSlots Pick(Gadget gadget) => Full(Second, Has(gadget) ? First : gadget);
 }
 
-/// <summary>Dónde cae lo que se lanza. Igual en el servidor, que decide, y en el cliente, que lo enseña antes.</summary>
+/// <summary>Dónde cae lo que se lanza, que pasa por encima de las paredes. Igual en el servidor, que decide, y en el cliente, que lo enseña antes.</summary>
 public static class GadgetRules
 {
     /// <summary>Lo más lejos que se lanza.</summary>
     public const float MaxReach = 450;
     /// <summary>Ticks desde que se suelta hasta que hace algo. Da tiempo a que el aviso llegue a todos antes.</summary>
     public const int FlightTicks = 30;
-    private const float WallMargin = 24;
+    /// <summary>A qué distancia de una pared cae como poco. Quien lanza pegado a una puede dejarlo igual de cerca de ella que él.</summary>
+    public const float WallMargin = 24;
 
     /// <summary>Lo que ve caer quien no sabe de dónde sale, y desde qué distancia.</summary>
     public const int FallTicks = 12;
@@ -70,11 +71,32 @@ public static class GadgetRules
     /// <summary>El final de un vuelo de mentira: misma dirección, pero lo mismo de largo venga de donde venga.</summary>
     public static Vector2 Falling(Vector2 from, Vector2 to, float ticksLeft) => (to + (from - to).Normalized() * FallDistance * Mathf.Clamp(ticksLeft / FallTicks, 0, 1)).Round();
 
-    /// <summary>Hacia el cursor, sin pasar del alcance ni de la primera pared. En píxeles enteros, que es como viaja.</summary>
+    private static readonly List<(float Enter, float Exit)> Walls = new();
+
+    /// <summary>
+    /// Donde señala el cursor, sin pasar del alcance y por encima de las paredes. Si ahí hay una, el hueco libre más
+    /// cercano al cursor por esa misma línea, a un lado o al otro. Solo vale el suelo al que quien lanza podría ir
+    /// andando: ni fuera del mapa, ni un hueco sellado, ni una zona con la puerta aún cerrada. En píxeles enteros,
+    /// que es como viaja.
+    /// </summary>
     public static Vector2 Landing(VisibilityMap map, Vector2 from, float aim, float distance)
     {
-        Vector2 forward = Vector2.FromAngle(aim);
-        float reach = Mathf.Clamp(distance, 0, MaxReach);
-        return (from + forward * Mathf.Clamp(map.FreeDistance(from, forward * (reach + WallMargin)) - WallMargin, 0, reach)).Round();
+        Vector2 line = Vector2.FromAngle(aim) * MaxReach;
+        float wanted = Mathf.Clamp(distance / MaxReach, 0, 1), best = 0; // a los pies siempre se puede
+        map.Crossed(from, line, WallMargin, Walls);
+        void Consider(float t)
+        {
+            if (t > 1 || Mathf.Abs(t - wanted) >= Mathf.Abs(best - wanted)) return;
+            foreach (var (enter, exit) in Walls) if (t > enter && t < exit) return;
+            if (map.AreConnected(from, from + line * t)) best = t;
+        }
+        // Lo más cercano es el propio cursor o el borde de alguna pared.
+        Consider(wanted);
+        for (int i = 0; i < Walls.Count; i++)
+        {
+            Consider(Walls[i].Enter);
+            Consider(Walls[i].Exit);
+        }
+        return (from + line * best).Round();
     }
 }

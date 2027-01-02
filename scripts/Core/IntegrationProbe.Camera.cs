@@ -22,6 +22,7 @@ public partial class IntegrationProbe
         await Zoom();
         await FollowMode();
         await ManualMode();
+        await Aiming();
         await FlatModes();
         await Films();
         (PlayerSettings.CameraMode, PlayerSettings.Zoom) = (CameraMode.Fixed, 1);
@@ -40,9 +41,14 @@ public partial class IntegrationProbe
         Vector2 goal = Enumerable.Range(0, 400).Select(i => map.GetCenter() + Vector2.FromAngle(i * 2.4f) * Mathf.Sqrt(i) * 20).First(Free);
         var path = new FlowField(Session.Level.Visibility, map);
         path.Update(new[] { goal });
+        int ticks = 0, free = 0;
+        Vector2 last = Me.Position, astray = default;
         for (double end = Time.GetTicksMsec() + 25000; Time.GetTicksMsec() < end && Me.Position.DistanceTo(goal) > 20;)
         {
             Vector2 way = Me.Position.DistanceTo(goal) < 90 ? goal - Me.Position : path.Direction(Me.Position);
+            // Enganchado en una esquina: un paso a cualquier lado.
+            if (++ticks % 60 == 0) { if (Me.Position.DistanceTo(last) < 20) { astray = Vector2.FromAngle(ticks) * 10; free = ticks + 20; } last = Me.Position; }
+            if (ticks < free) way = astray;
             Press(Key.D, way.X > 4 || way.X > 0.3f && way.Length() < 2);
             Press(Key.A, way.X < -4 || way.X < -0.3f && way.Length() < 2);
             Press(Key.S, way.Y > 4 || way.Y > 0.3f && way.Length() < 2);
@@ -77,7 +83,8 @@ public partial class IntegrationProbe
             if (View3D.Current.CenterOf(eyes + Cam.Lead) == eyes + Cam.Lead) spots.Add(MeOnScreen);
         }
         GetTree().ProcessFrame += Note;
-        foreach (Key key in new[] { Key.D, Key.W, Key.A, Key.S, Key.A, Key.D }) await Run(0.3, key);
+        for (int lap = 0; lap < 5 && leads.Count < 60; lap++) // con el ordenador ocupado salen pocas imágenes por vuelta
+            foreach (Key key in new[] { Key.D, Key.W, Key.A, Key.S, Key.A, Key.D }) await Run(0.3, key);
         GetTree().ProcessFrame -= Note;
         float Spread(List<Vector2> all) => all.Count == 0 ? 0 : all.Max(a => a.DistanceTo(all[0]));
         Check($"{when}, corriendo con el ratón quieto no se mueve sola ({Spread(leads):0.00} px del mapa; mi personaje, {Spread(spots):0.0} px de pantalla en {spots.Count} de {frames} frames)", leads.Count > 20 && Spread(leads) < 1 && Spread(spots) < 2.5f);
@@ -168,6 +175,45 @@ public partial class IntegrationProbe
         Check("MANUAL: caído, se queda donde estaba", Cam.Lead.Length() > 50);
         Me.Health = Player.MaxHealth;
         await Until("MANUAL: al reaparecer vuelve sola", () => Me.IsAlive && Cam.Lead == Vector2.Zero, 3);
+    }
+
+    /// <summary>Apuntar con el rifle desde cada cámara: cuánto se adelanta, si tuerce el tiro al moverse y si vuelve.</summary>
+    private async Task Aiming()
+    {
+        PlayerSettings.AimToggles = false;
+        await Tap(PlayerSettings.Keys["weapon_1"]);
+        await Seconds(0.6);
+        float reach = Me.Weapons.Current.AimReach;
+        Vector2 most = CameraRules.MaxLead(1).Max(Vector2.One * reach);
+        foreach (CameraMode mode in Enum.GetValues<CameraMode>())
+        {
+            PlayerSettings.CameraMode = mode;
+            await GoToTheMiddle();
+            foreach (var (name, at) in new[] { ("arriba a la derecha", new Vector2(1500, 200)), ("abajo", new Vector2(900, 900)) })
+            {
+                if (mode == CameraMode.Manual) { Point(new Vector2(1919, 540)); await Seconds(0.3); }
+                Point(at);
+                await Seconds(1);
+                Vector2 before = Cam.Lead;
+                float Aim() => (View3D.Current.Under(at, Space3D.GunHeight) - Session.Fog.Eyes).Angle();
+                float way = Aim(), bent = 0;
+                void Note() => bent = Mathf.Max(bent, Mathf.Abs(Mathf.AngleDifference(way, Aim())));
+                Button(MouseButton.Right, true);
+                GetTree().ProcessFrame += Note;
+                await Seconds(1);
+                GetTree().ProcessFrame -= Note;
+                string when = $"APUNTAR con {mode}, {name}";
+                GD.Print($"PROBE {LaunchOptions.Probe}: {when}: de {before.Round()} a {Cam.Lead.Round()}, el tiro se tuerce {Mathf.RadToDeg(bent):0.00} grados");
+                Check($"{when}: se adelanta más y no pasa del tope", Me.Input.Aiming && Cam.Lead.DistanceTo(before) > 30 && Mathf.Abs(Cam.Lead.X) <= most.X + 0.1f && Mathf.Abs(Cam.Lead.Y) <= most.Y + 0.1f);
+                Check($"{when}: no tuerce el tiro", bent < 0.01f);
+                CheckInSight(when);
+                CheckExact(when);
+                await ShotIfVisible($"camara-apuntar-{mode}-{name.Split(' ')[0]}");
+                Button(MouseButton.Right, false);
+                await Seconds(1);
+                Check($"{when}: al soltar vuelve a donde estaba", Cam.Lead.DistanceTo(before) < 1);
+            }
+        }
     }
 
     /// <summary>Lo mismo en el panorama 2D de F3. Allí el juego lee el cursor de verdad, así que la cámara se aparta antes, en 3D.</summary>

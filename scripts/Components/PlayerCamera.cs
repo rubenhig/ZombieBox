@@ -21,11 +21,14 @@ public partial class PlayerCamera : Node
     public Vector2 Lead { get; private set; }
     public SessionSystem Session { get; set; }
 
-    private const float FollowSeconds = 0.2f, CenterSeconds = 0.06f, PushSeconds = 0.05f;
+    private const float FollowSeconds = 0.2f, AimSeconds = 0.12f, CenterSeconds = 0.06f, PushSeconds = 0.05f;
     /// <summary>Moverse más que esto de golpe es aparecer en otro sitio.</summary>
     private const float Jump = 300;
     private Vector2 _wanted, _followed, _speed; // la que sigue al ratón
-    private Vector2 _placed, _push; // la manual: dónde se ha dejado, y el empujón, que arranca y frena con suavidad
+    private Vector2 _aimWanted, _aimed, _aimSpeed; // lo que añade apuntar con el arma, con cualquiera de ellas
+    /// <summary>La manual: dónde se ha dejado.</summary>
+    public Vector2 Placed { get; private set; }
+    private Vector2 _push; // el empujón de la manual, que arranca y frena con suavidad
     private bool _centering, _aiming, _wasAlive;
     private Vector2 _eyes;
 
@@ -51,14 +54,14 @@ public partial class PlayerCamera : Node
     private void Move(float delta)
     {
         Player me = Session.Viewed;
-        // Al seguir a un compañero, a él. Un bot no tiene ratón.
-        if (me == null || me != Session.LocalPlayer || Session.Level == null || me.Input.Controls is not KeyboardMouseControls keyboard) { Center(); return; }
+        if (me == null || me != Session.LocalPlayer || Session.Level == null) { Center(); return; } // al seguir a un compañero, a él
+        var keyboard = me.Input.Controls as KeyboardMouseControls; // un bot no tiene ratón
         Vector2 eyes = Session.Fog.Eyes;
         if (me.IsAlive && !_wasAlive || eyes.DistanceTo(_eyes) > Jump) Center();
         (_wasAlive, _eyes) = (me.IsAlive, eyes);
 
         // En la pausa, caído o eligiendo un mensaje de la rueda, el ratón está a otra cosa: se queda como estaba.
-        bool free = _aiming && me.IsAlive && HasFocus && keyboard.Marks.Wheel == null;
+        bool free = _aiming && me.IsAlive && HasFocus && keyboard is { Marks.Wheel: null };
         Vector2 mouse = View3D.Current?.Mouse ?? GetViewport().GetMousePosition(), screen = GetViewport().GetVisibleRect().Size;
         CameraMode mode = PlayerSettings.CameraMode;
 
@@ -71,23 +74,29 @@ public partial class PlayerCamera : Node
         if (way == Vector2.Zero && _push.Length() < 0.01f) _push = Vector2.Zero;
         if (mode != CameraMode.Manual || free && Input.IsActionJustPressed(KeyMap.Center)) _centering = true;
         if (way != Vector2.Zero) _centering = false;
-        if (_centering) (_placed, _push) = (_placed.Length() < 0.5f ? Vector2.Zero : _placed * Mathf.Exp(-delta / CenterSeconds), Vector2.Zero);
-        else if (_push != Vector2.Zero) _placed = CameraRules.Push(_placed, _push * PlayerSettings.CameraSpeed * delta / Zoom, Zoom, lead => CenterOf(eyes + lead) - eyes);
+        if (_centering) (Placed, _push) = (Placed.Length() < 0.5f ? Vector2.Zero : Placed * Mathf.Exp(-delta / CenterSeconds), Vector2.Zero);
+        else if (_push != Vector2.Zero) Placed = CameraRules.Push(Placed, _push * PlayerSettings.CameraSpeed * delta / Zoom, Zoom, lead => CenterOf(eyes + lead) - eyes);
 
-        Lead = CameraRules.Limit(_followed + _placed, Zoom);
+        float reach = me.Weapons.Current.AimReach;
+        if (!me.Input.Aiming) _aimWanted = Vector2.Zero;
+        else if (keyboard == null) _aimWanted = Vector2.FromAngle(me.Rotation) * reach / Zoom;
+        else if (free) _aimWanted = CameraRules.Aimed(View3D.Current?.FromHome ?? (mouse - HomeOnScreen(eyes, screen)) / (GameSettings.Current.CameraZoom * Zoom), reach, Zoom);
+        _aimed = CameraRules.Approach(_aimed, _aimWanted, ref _aimSpeed, AimSeconds, delta);
+
+        Lead = CameraRules.Add(CameraRules.Limit(_followed + Placed, Zoom), _aimed, reach, Zoom);
         // En 2D la mueve aquí, encima de las sacudidas; en 3D la lee View3D.
         if (View3D.Current == null && me.GetNodeOrNull<Camera2D>("Camera") is { } camera) camera.Offset += CenterOf(eyes + Lead) - CenterOf(eyes);
     }
 
     /// <summary>Encima del personaje, de golpe.</summary>
-    private void Center() => (Lead, _wanted, _followed, _speed, _placed, _push) = (default, default, default, default, default, default);
+    private void Center() => (Lead, _wanted, _followed, _speed, _aimWanted, _aimed, _aimSpeed, Placed, _push) = (default, default, default, default, default, default, default, default, default);
 
     /// <summary>El centro de la vista si se mira a ese sitio: nunca más allá del mapa.</summary>
     private Vector2 CenterOf(Vector2 at) => View3D.Current?.CenterOf(at) ?? (Session.Level.Bounds is { } bounds ? ViewFrame.Within(at, bounds, Seen) : at);
     private Vector2 Seen => GetViewport().GetVisibleRect().Size / (GameSettings.Current.CameraZoom * Zoom);
 
-    /// <summary>Dónde se dibuja el personaje sin adelantar la cámara: junto al borde del mapa no es el centro.</summary>
-    private Vector2 HomeOnScreen(Vector2 eyes, Vector2 screen) => View3D.Current?.Home ?? (eyes - CenterOf(eyes)) * GameSettings.Current.CameraZoom * Zoom + screen / 2;
+    /// <summary>Dónde se dibuja el personaje sin adelantar la cámara hacia el cursor: junto al borde del mapa no es el centro.</summary>
+    private Vector2 HomeOnScreen(Vector2 eyes, Vector2 screen) => View3D.Current?.Home ?? (eyes - CenterOf(eyes + Placed)) * GameSettings.Current.CameraZoom * Zoom + screen / 2;
 
     // --- El ratón ---
 

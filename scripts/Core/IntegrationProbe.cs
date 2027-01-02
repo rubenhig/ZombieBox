@@ -70,6 +70,7 @@ public partial class IntegrationProbe : Node
                 case "z-measure": await MeasureWaves(); break;
                 case "z-chain": await ChainsAndDoll(); break;
                 case "ttk-measure": await MeasureTimeToKill(); break;
+                case "aim-measure": await MeasureAiming(); break;
                 case "duel-measure": await MeasureDuels(); break;
                 case "screens-zombies": await ZombieScreens(); break;
                 case "g-measure": await MeasureGadgets(); break;
@@ -77,8 +78,11 @@ public partial class IntegrationProbe : Node
                 case "film": await new Film(this).Run(); break;
                 case "replay": await new ReplayShots(this).Run(); break;
                 case "gadgets3d": await new GadgetFilm(this).Run(); break;
+                case "throws3d": await new ThrowFilm(this).Throws(); break;
+                case "hits3d": await new ThrowFilm(this).Hits(); break;
                 case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "guns3d": await new GunFilm(this).Run(); break;
+                case "aim3d": await new AimFilm(this).Run(); break;
                 case "wild3d": await new WildFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
@@ -525,7 +529,7 @@ public partial class IntegrationProbe : Node
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
-        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}, lanzamientos y disparos {Session.Netcode.Stats.BlindNews}");
+        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}, lanzamientos y disparos {Session.Netcode.Stats.BlindNews}, vuelos de rivales comprobados {Session.Netcode.FlightsJudged}");
         CheckGadgetsAreSecret();
     }
 
@@ -1102,7 +1106,7 @@ public partial class IntegrationProbe : Node
     /// <summary>Cambia las teclas desde la pausa, con ratón y teclado simulados, y juega con ellas. Lo usa tools/keys.sh.</summary>
     private async Task Keys()
     {
-        (PlayerSettings.Keys, PlayerSettings.SwapMouse, PlayerSettings.WalkToggles) = (KeyMap.Default, false, false); // puede quedar lo de otra vez
+        (PlayerSettings.Keys, PlayerSettings.SwapMouse, PlayerSettings.AimToggles) = (KeyMap.Default, false, false); // puede quedar lo de otra vez
         PlayerSettings.Keys.Apply();
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing, 60);
         await Tap(Key.Escape);
@@ -1120,7 +1124,7 @@ public partial class IntegrationProbe : Node
         }
         Button(MouseButton.Left, false);
         await Until("arrastro el bloque seis columnas", () => PlayerSettings.Keys.Offset == 6);
-        Check("conserva la forma", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.P && PlayerSettings.Keys["gadget_2"] == Key.Semicolon && PlayerSettings.Keys["walk"] == Key.Apostrophe);
+        Check("conserva la forma", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.P && PlayerSettings.Keys["gadget_2"] == Key.Semicolon && PlayerSettings.Keys["aim"] == Key.Apostrophe);
         await ShotIfVisible("teclas-arrastradas");
         await Click(Named("Zurdos"));
         Check("la de zurdos va en espejo", KeyMap.MoveLabel == "IJKL" && PlayerSettings.Keys["reload"] == Key.Y && PlayerSettings.Keys["scoreboard"] == Key.Backspace);
@@ -1136,9 +1140,9 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Up);
         await ShotIfVisible("teclas-flecha");
         await Click(Named("Disparar:"));
-        await Click(Named("Caminar:"));
+        await Click(Named("Apuntar:"));
         PlayerSettings.Load();
-        Check("queda guardado", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["gadget_1"] == Key.Up && PlayerSettings.Keys.IsMirrored && PlayerSettings.SwapMouse && PlayerSettings.WalkToggles);
+        Check("queda guardado", PlayerSettings.Keys["reload"] == Key.U && PlayerSettings.Keys["gadget_1"] == Key.Up && PlayerSettings.Keys.IsMirrored && PlayerSettings.SwapMouse && PlayerSettings.AimToggles);
         await Tap(Key.Escape);
         await Tap(Key.Escape);
 
@@ -1159,14 +1163,16 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Semicolon);
         Press(Key.K, true);
         await Seconds(0.2);
-        Check("camino sin mantener la tecla", Mathf.IsEqualApprox(Me.Velocity.Length(), GameSettings.Current.PlayerSpeed * Footsteps.WalkShare, 3));
+        Check("apunto sin mantener la tecla", Me.Input.Aiming && Mathf.IsEqualApprox(Me.Velocity.Length(), GameSettings.Current.PlayerSpeed * GameSettings.Current.AimSpeedShare, 3));
         Press(Key.K, false);
         await Tap(Key.Semicolon);
         Point(new Vector2(500, 500));
         await Seconds(0.2);
         int ammo = Me.Weapons.Ammo;
         await Hold(MouseButton.Left);
-        Check("el botón izquierdo ya no dispara", Me.Weapons.Ammo == ammo);
+        Check("el botón izquierdo ya no dispara: apunta", Me.Weapons.Ammo == ammo && Me.Input.Aiming);
+        await Hold(MouseButton.Left);
+        Check("y otra vez lo deja", !Me.Input.Aiming);
         await Hold(MouseButton.Right);
         Check("el derecho, sí", Me.Weapons.Ammo < ammo);
         Press(Key.U, true);
@@ -1200,9 +1206,9 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Space);
         Check("el espacio no dispara", Me.Weapons.Ammo == ammo);
         await Tap(Key.Up);
-        await Seconds(0.3);
-        Check("un toque no gasta nada", Left() == had && Me.Input.Holding == 0);
-        Check("pero dice cómo se usa", Session.GetNode("UI").FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.IsVisibleInTree() && l.Text.StartsWith("Mantén")));
+        await Until("un toque lo lanza", () => Left() == had - 1);
+        Check("y deja de apuntar", Me.Input.Holding == 0);
+        had--;
         Press(Key.Up, true);
         await Seconds(0.3);
         Check("mantener apunta", Me.Input.Holding == 1);
@@ -1211,6 +1217,10 @@ public partial class IntegrationProbe : Node
         Press(Key.Up, false);
         await Seconds(0.3);
         Check("sin gastarlo", Left() == had);
+        Check("ni ponerse a apuntar el arma", !Me.Input.Aiming);
+        await Hold(MouseButton.Left);
+        Check("volver a pulsarlo, sí", Me.Input.Aiming);
+        await Hold(MouseButton.Left);
         Press(Key.Up, true);
         await Seconds(0.3);
         Press(Key.Up, false);
@@ -1232,7 +1242,7 @@ public partial class IntegrationProbe : Node
         await Hold(MouseButton.Left);
         Press(Key.H, false);
 
-        // Con un hueco vacío o un toque, la ráfaga no se corta.
+        // Ni con un hueco vacío ni al lanzar con un toque se corta la ráfaga.
         if (!Me.Weapons.Current.Automatic) await Tap(PlayerSettings.Keys["weapon_2"]);
         if (!Me.Weapons.Current.Automatic) await Tap(PlayerSettings.Keys["weapon_1"]);
         Check("llevo una automática", Me.Weapons.Current.Automatic);
@@ -1576,7 +1586,11 @@ public partial class IntegrationProbe : Node
         Check("no cuenta para las estadísticas", Profile.Get("matches") == matches);
         GetNode<NetworkSystem>("/root/NetworkSystem").StartSinglePlayer();
         await Until("y Zombies sigue siendo Zombies, yo solo", () => Me != null && State == GameState.Playing && Session.Setup.Mode == GameMode.Zombies && Session.Players.Count() == 1);
+        Me.Input.Controls = new BotControls(false);
+        await Until("yo solo, oigo que doy y que mato zombies", () => HasHeard(HitKind.Bullet) && HasHeard(HitKind.Kill), 90);
     }
+
+    private bool HasHeard(HitKind kind) => Session.Sound.Played.ContainsKey(HitKindInfo.Sound(kind));
 
     /// <summary>Sin conexión, señalar a un rival a la vista dice «Enemigo»: se pide como con la tecla, al leer los controles.</summary>
     private async Task MarkOffline()
@@ -1584,12 +1598,12 @@ public partial class IntegrationProbe : Node
         var hand = new MarkingHand(Session);
         int asked = 0, enemies = 0;
         Session.Netcode.MarkShown += m => { if (m.Author == Me.PeerId) { asked++; if (m.Kind == MarkKind.Enemy) enemies++; } };
-        await Until("sin conexión, marco a los rivales que veo", () =>
+        await Until("sin conexión, marco a los rivales que veo y oigo que les doy", () =>
         {
             // La partida puede acabar antes de cinco marcas: se sigue en la revancha.
             if (State == GameState.GameOver) Session.RequestRestart();
             else if (Me != null && Me.Input.Controls != hand) Me.Input.Controls = hand;
-            return asked >= 5;
+            return asked >= 5 && HasHeard(HitKind.Bullet);
         }, 120);
         GD.Print($"RESULT sin conexión, {enemies} de {asked} marcas sobre un rival dicen «Enemigo»");
         Check("todas dicen «Enemigo»", enemies == asked);

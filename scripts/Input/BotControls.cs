@@ -30,6 +30,12 @@ public class BotControls : IControlSource
     /// <summary>Lo activan las pruebas para pedir un cambio de arma.</summary>
     public bool SwitchWeapon { get; set; }
 
+    /// <summary>Cuándo apunta el arma. Lo normal es de lejos; lo demás es para medir si compensa.</summary>
+    public enum Aiming { Far, Never, Always }
+    public Aiming Aims { get; set; }
+    /// <summary>Más cerca que esto, apuntar solo lo haría más lento.</summary>
+    private const float AimDistance = 350;
+
     /// <param name="plansGadgets">Usa los aparatos cuando le convienen; si no, cada pocos segundos, para probarlos.</param>
     public BotControls(bool peaceful, bool plansGadgets = false) => (_peaceful, _plansGadgets, _cameras, _flashes) = (peaceful, plansGadgets, new BotCameras(_rng), new BotFlashes(_rng));
 
@@ -92,7 +98,9 @@ public class BotControls : IControlSource
         if (_rng.Next(20) != 0) return false;
         _lastSeen = player.Position + toThem;
         _fleeUntil = _tick + 120;
-        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toThem, slot, 340, true, false);
+        // Detrás de una pared no lo oirían: se queda de este lado.
+        float reach = session.Level.Visibility.FreeDistance(player.Position, toThem.Normalized() * (340 + GadgetRules.WallMargin)) - GadgetRules.WallMargin;
+        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toThem, slot, Mathf.Max(0, reach), true, false);
         return true;
     }
 
@@ -100,23 +108,26 @@ public class BotControls : IControlSource
     private static int SlotOf(Player player, Gadget gadget) => player.Gadgets[1] == gadget && player.Gadgets.Left(1) > 0 ? 1 : player.Gadgets[2] == gadget && player.Gadgets.Left(2) > 0 ? 2 : 0;
 
     private int _flashUntil;
-    private Vector2 _flashAt;
+    private Vector2 _flashAt, _flashedRival;
 
-    /// <summary>Cegadora antes de entrar donde sabe que hay alguien a quien no ve. Espera de espaldas a que estalle y entonces va.</summary>
+    /// <summary>
+    /// Cegadora antes de entrar donde sabe que hay alguien a quien no ve, también por encima de una pared. Espera a
+    /// que estalle y entonces va: de espaldas, o ya mirando hacia él si una pared lo cubre.
+    /// </summary>
     private bool PlanFlash(Player player, SessionSystem session, ref ControlState state)
     {
         if (_tick < _flashUntil)
         {
             _lastSeenTick = _tick; // parado no avanza: que no se le olvide a dónde iba
             // Si aparece alguien, lo primero es disparar.
-            if (_seenSince < 0) (state.Aim, state.Move, state.Fire) = (player.Position - _flashAt, Vector2.Zero, false);
+            if (_seenSince < 0) (state.Aim, state.Move, state.Fire) = (session.Level.Visibility.LineOfSight(player.Position, _flashAt) ? player.Position - _flashAt : _flashedRival - player.Position, Vector2.Zero, false);
             return true;
         }
         int slot = SlotOf(player, Gadget.Flash);
         if (slot == 0 || _seenSince >= 0 || _tick - Math.Max(_heardTick, _seenTick) > RememberTicks || session?.Mode?.CanUse(Gadget.Flash, session.Netcode.Tick) != true) return false;
         if (_rng.Next(40) != 0 || BotFlashes.Landing(session.Level.Visibility, player.Position, _lastSeen) is not { } landing) return false;
         Vector2 toRival = _lastSeen - player.Position;
-        (_flashAt, _flashUntil) = (landing, _tick + Flash.TotalTicks + 2);
+        (_flashAt, _flashedRival, _flashUntil) = (landing, _lastSeen, _tick + Flash.TotalTicks + 2);
         _path.Clear();
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, toRival.Length(), true, false);
         return true;
@@ -171,8 +182,6 @@ public class BotControls : IControlSource
             && (!session.Mode.ChainsBlasts || session.Players.All(p => !p.Standing || p.Position.DistanceTo(barrel.Position) > session.Barrels.SafeDistance))) state.Aim = barrel.Position - player.Position;
         // A través de un bidón pegado a él, no: le estallaría encima. Se aparta hasta tener tiro.
         if (state.Fire && session?.Barrels.WouldBackfire(player.Position, state.Aim) == true) (state.Fire, state.Move) = (false, state.Aim.Normalized().Orthogonal() * (_strafeUntil % 2 == 0 ? 1 : -1));
-        // Con un ruido cerca se acerca sin hacerlo él.
-        if (_seenSince < 0 && _tick - _heardTick < RememberTicks && _lastSeen.DistanceTo(player.Position) < 500) state.Move *= Footsteps.WalkShare;
         if (_tick < _fleeUntil) state.Move = ((player.Position - _lastSeen).Normalized() + _strafe * 0.4f).LimitLength(1);
         // Lo primero es no quedarse fuera de la caja.
         bool outside = session?.Mode?.SafeArea(session.Netcode.Tick) is { } area && !area.Grow(-120).HasPoint(player.Position)
@@ -323,7 +332,8 @@ public class BotControls : IControlSource
         }
 
         Vector2 lead = offset + target.Velocity * (distance / player.Weapons.Current.BulletSpeed);
-        state.Aim = lead.Rotated(_aimError);
+        // Quien se planta a apuntar tiene también mejor pulso.
+        state.Aim = lead.Rotated(_aimError * (1 - 0.5f * player.Weapons.Aim.Precision(session?.Netcode.Tick - 1 ?? 0)));
         // Cada arma tiene su distancia: con una escopeta hay que acercarse.
         WeaponHolder weapons = player.Weapons;
         bool rival = target is Player;
@@ -334,6 +344,10 @@ public class BotControls : IControlSource
         // Recargando se aleja; si no, mantiene la distancia.
         float approach = player.Weapons.Reloading ? -1.2f : distance > far ? 0.9f : distance < near ? -0.9f : 0;
         state.Move = (_strafe * 0.8f + offset.Normalized() * approach).LimitLength(1);
+
+        // De lejos apunta y, si ya está a su distancia, se queda quieto.
+        state.Aiming = !weapons.Reloading && rival && (Aims == Aiming.Always || Aims == Aiming.Far && distance > AimDistance);
+        if (state.Aiming && Aims == Aiming.Far && approach == 0) state.Move = Vector2.Zero;
 
         int now = session?.Netcode.Tick ?? 0;
         if (rival && weapons.Current.MovingSpreadDegrees > NeedsStillness && distance > NearDistance)
