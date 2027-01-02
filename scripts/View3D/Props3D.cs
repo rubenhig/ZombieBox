@@ -71,11 +71,16 @@ public partial class Props3D : Node3D
             if (!_barrels.TryGetValue(b, out Piece piece)) _barrels[b] = piece = Make(BarrelMesh(), b.Position);
             float damage = 1 - b.Health / (float)Barrel.MaxHealth;
             piece.Material.SetShaderParameter(Base, Colors.White.Darkened(damage * 0.5f));
+            // Repuesto a media partida, crece al aparecer. Encendido, se hincha.
+            float size = tick - b.BackTick < GrowTicks && b.BackTick > 0 ? Mathf.Max(0.05f, Mathf.SmoothStep(0, 1, (tick - b.BackTick) / (float)GrowTicks))
+                : b.Broken && Session.Mode.ChainsBlasts ? 1.16f - 0.16f * Mathf.Clamp((b.GoneTick - tick) / (float)BarrelSystem.FuseTicks, 0, 1) : 1;
+            if (piece.Node.Scale.X != size) piece.Node.Scale = Vector3.One * size;
             // Parpadea justo antes de explotar.
             piece.Material.SetShaderParameter(Flash, new Color(1, 0.9f, 0.7f, b.Broken && tick / 3 % 2 == 0 ? 0.9f : 0));
         }
     }
 
+    private const int GrowTicks = 18;
     private static Mesh _barrel;
 
     public static Mesh BarrelMesh()

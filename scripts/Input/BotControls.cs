@@ -63,14 +63,9 @@ public class BotControls : IControlSource
     /// <summary>Humo para escapar si está herido y lo ven, para acercarse en campo abierto a alguien que sabe por dónde anda o para tapar lo que pida el modo. No siempre: depende de la suerte.</summary>
     private void PlanGadget(Player player, SessionSystem session, ref ControlState state)
     {
-        if (PlanFlash(player, session, ref state)) return;
+        if (PlanFlash(player, session, ref state) || PlanDoll(player, session, ref state)) return;
         int slot = SlotOf(player, Gadget.Smoke);
         if (slot == 0 || session?.Mode?.CanUse(player.Gadgets[slot], session.Netcode.Tick) != true) return;
-        if (player.Gadgets[slot] == Gadget.Doll)
-        {
-            PlanDoll(player, session, slot, ref state);
-            return;
-        }
         Vector2 toRival = _lastSeen - player.Position;
         float distance = toRival.Length();
         bool escapes = _seenSince >= 0 && player.Health < player.FullHealth / 2 && distance > NearDistance && _rng.Next(25) == 0;
@@ -86,17 +81,19 @@ public class BotControls : IControlSource
     }
 
     /// <summary>Rodeado, el muñeco: cae detrás de los que lo rodean y él sale por el otro lado.</summary>
-    private void PlanDoll(Player player, SessionSystem session, int slot, ref ControlState state)
+    private bool PlanDoll(Player player, SessionSystem session, ref ControlState state)
     {
-        if (!player.Standing || session.Mode is not ZombiesMode { IsHunt: false } || session.Dolls.All.Count > 0) return;
+        int slot = SlotOf(player, Gadget.Doll);
+        if (slot == 0 || !player.Standing || session?.Mode is not ZombiesMode { IsHunt: false } mode || !mode.CanUse(Gadget.Doll, session.Netcode.Tick) || session.Dolls.All.Count > 0) return false;
         List<Vector2> near = session.Enemies.All.Where(e => e.Visible && e.Position.DistanceTo(player.Position) < 280).Select(e => e.Position).ToList();
-        if (near.Count < (player.Health <= ZombiesMode.Heart ? 3 : 5)) return;
+        if (near.Count < (player.Health <= ZombiesMode.Heart ? 3 : 5)) return false;
         Vector2 toThem = near.Aggregate((a, b) => a + b) / near.Count - player.Position;
         // Entre una reacción y otra, que no todos los bots lo lancen en el mismo tick.
-        if (_rng.Next(20) != 0) return;
+        if (_rng.Next(20) != 0) return false;
         _lastSeen = player.Position + toThem;
         _fleeUntil = _tick + 120;
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toThem, slot, 340, true, false);
+        return true;
     }
 
     /// <summary>En qué hueco le queda uno de esos, o 0.</summary>

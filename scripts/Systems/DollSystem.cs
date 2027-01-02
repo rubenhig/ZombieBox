@@ -48,27 +48,37 @@ public partial class DollSystem : Node2D
 
     public IReadOnlyList<Doll> All => _all;
 
-    /// <summary>Lo que hay que dibujar en este instante: los que vuelan y los que suenan.</summary>
-    public IEnumerable<FlightView> Flights
+    /// <summary>Lo que hay que dibujar en este instante: los que vuelan y los que suenan. Cada lista vale hasta volver a pedirla.</summary>
+    public List<FlightView> Flights
     {
         get
         {
+            _flights.Clear();
             float tick = ViewTick();
-            return _all.Concat(_foreseen).Where(d => tick >= d.StartTick && tick < d.LandTick).Select(d =>
-            {
-                float t = (tick - d.StartTick) / Math.Max(1, d.LandTick - d.StartTick);
-                return new FlightView(d.From, d.Position, d.From.Lerp(d.Position, t), t);
-            });
+            foreach (List<Doll> some in _both)
+                foreach (Doll d in some)
+                {
+                    if (tick < d.StartTick || tick >= d.LandTick) continue;
+                    float t = (tick - d.StartTick) / Math.Max(1, d.LandTick - d.StartTick);
+                    _flights.Add(new FlightView(d.From, d.Position, d.From.Lerp(d.Position, t), t));
+                }
+            return _flights;
         }
     }
-    public IEnumerable<DollView> Playing
+    public List<DollView> Playing
     {
         get
         {
+            _playing.Clear();
             float tick = ViewTick();
-            return _all.Where(d => tick >= d.LandTick && tick < d.EndTick).Select(d => new DollView(d.Position, (tick - d.LandTick) / Doll.SongTicks, d.Id));
+            foreach (Doll d in _all) if (tick >= d.LandTick && tick < d.EndTick) _playing.Add(new DollView(d.Position, (tick - d.LandTick) / Doll.SongTicks, d.Id));
+            return _playing;
         }
     }
+    private readonly List<FlightView> _flights = new();
+    private readonly List<DollView> _playing = new();
+    private readonly List<Doll>[] _both;
+    public DollSystem() => _both = new[] { _all, _foreseen };
 
     public void Clear()
     {
@@ -142,7 +152,12 @@ public partial class DollSystem : Node2D
 
     public override void _Process(double delta)
     {
-        float tick = ViewTick();
+        if (View3D.Current == null) QueueRedraw(); // en 3D no se ve
+        if (_all.Count + _foreseen.Count > 0) Pass(ViewTick());
+    }
+
+    private void Pass(float tick)
+    {
         _foreseen.RemoveAll(d => tick >= d.LandTick);
         if (!NetworkUtils.IsServer()) _all.RemoveAll(d => tick >= d.EndTick);
         foreach (Doll d in _all)
@@ -151,7 +166,6 @@ public partial class DollSystem : Node2D
             d.HasLanded = true;
             Landed?.Invoke(d);
         }
-        QueueRedraw();
     }
 
     public override void _Draw()

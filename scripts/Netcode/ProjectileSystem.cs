@@ -432,13 +432,10 @@ namespace ZombieBox.Netcode
             return Geometry2D.GetClosestPointToSegment(target, b.From, b.Position).DistanceTo(target) <= radius;
         }
 
-        /// <summary>Las granadas que hay en el aire, para quien las dibuje: dónde, hacia dónde, de 0 a 1 lo que llevan de mecha y su arma.</summary>
-        public IEnumerable<(Vector2 Position, Vector2 Direction, float Fuse, WeaponData Weapon)> Grenades =>
-            _bullets.Where(b => b.Weapon.Bounces && b.StoppedAt == 0 && Clarity(b.Position) > 0).Select(b => (b.Position, b.Direction, b.Age / (float)b.Weapon.LifetimeTicks, b.Weapon));
-
         /// <summary>Una bala tal como se enseña en este tick.</summary>
         /// <param name="Step">Lo que ha avanzado en él.</param>
-        public readonly record struct ShownBullet(Vector2 Tail, Vector2 Head, Vector2 Step, Color Color, float Clarity, WeaponData Weapon);
+        /// <param name="Fuse">De 0 a 1, lo que lleva de su tiempo: la mecha de una granada.</param>
+        public readonly record struct ShownBullet(Vector2 Tail, Vector2 Head, Vector2 Step, Color Color, float Clarity, WeaponData Weapon, float Fuse);
 
         /// <summary>Las balas que se ven. Las que no, no salen de aquí.</summary>
         public IEnumerable<ShownBullet> ShownBullets()
@@ -449,7 +446,7 @@ namespace ZombieBox.Netcode
                 float clarity = Clarity(b.Position);
                 if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Max(b.Streak, Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age));
-                yield return new ShownBullet(tail, b.Position, b.Direction * b.Streak, TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity, b.Weapon);
+                yield return new ShownBullet(tail, b.Position, b.Direction * b.Streak, TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity, b.Weapon, 1 - (b.Life - b.Age) / (float)b.Weapon.LifetimeTicks);
             }
         }
 
@@ -457,6 +454,13 @@ namespace ZombieBox.Netcode
         {
             foreach (ShownBullet b in ShownBullets())
             {
+                if (b.Weapon.Bounces)
+                {
+                    // Una granada: parpadea más deprisa según se acaba la mecha.
+                    DrawCircle(b.Head, 9, new Color(0.15f, 0.1f, 0.05f, b.Clarity));
+                    DrawCircle(b.Head, 7, new Color(b.Fuse * (4 + 8 * b.Fuse) % 1 < 0.5f ? b.Weapon.BulletColor : Ui.Danger, b.Clarity));
+                    continue;
+                }
                 DrawLine(b.Tail, b.Head, new Color(0.15f, 0.1f, 0.05f, b.Clarity), 7);
                 DrawLine(b.Tail, b.Head, new Color(b.Color, b.Clarity), 4);
             }
