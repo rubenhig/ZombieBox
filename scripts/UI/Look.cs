@@ -81,6 +81,7 @@ public static class Look
             case Surface.Screen:
                 Tones(Terminal, Terminal, Terminal, Terminal, Phosphor, PhosphorDim, Cream, new Color("ff7a4a"), new Color("d8ff6a"));
                 theme.DefaultFontSize = 30;
+                theme.SetConstant("line_spacing", "Label", -8); // la de repuesto es más alta y separa de más
                 // El resplandor del tubo.
                 theme.SetColor("font_shadow_color", "Label", new Color("ff8a1a", 0.28f));
                 theme.SetConstant("shadow_outline_size", "Label", 12);
@@ -114,8 +115,8 @@ public static class Look
         Buttons(Chosen, s => Frame(s, surface == Surface.Paper || manual ? Seal : Phosphor, true), Bold, surface == Surface.Paper ? Ink : manual ? Print : Cream, 24);
         // Una línea de una lista: se enciende entera al señalarla.
         Color light = surface == Surface.Screen ? Phosphor : surface == Surface.Desk ? new Color(Cream, 0.16f) : new Color(keyInk, 0.14f);
-        Buttons(Line, s => Flat(s is "normal" or "disabled" ? Colors.Transparent : light, 3, 8), surface == Surface.Screen ? Terminal : Body, surface == Surface.Screen ? Phosphor : surface == Surface.Desk ? Cream : keyInk, surface == Surface.Screen ? 31 : 24);
-        Buttons(LineChosen, s => Flat(surface == Surface.Screen ? Phosphor : keyInk, 3, 8), surface == Surface.Screen ? Terminal : Bold, surface == Surface.Screen ? Glass : surface == Surface.Desk ? Cream : surface == Surface.Paper ? Paper : Sheet, surface == Surface.Screen ? 31 : 24);
+        Buttons(Line, s => Row(s is "normal" or "disabled" ? Colors.Transparent : light), surface == Surface.Screen ? Terminal : Body, surface == Surface.Screen ? Phosphor : surface == Surface.Desk ? Cream : keyInk, surface == Surface.Screen ? 31 : 24);
+        Buttons(LineChosen, s => Row(surface == Surface.Screen ? Phosphor : keyInk), surface == Surface.Screen ? Terminal : Bold, surface == Surface.Screen ? Glass : surface == Surface.Desk ? Cream : surface == Surface.Paper ? Paper : Sheet, surface == Surface.Screen ? 31 : 24);
         if (surface == Surface.Screen)
             foreach (string state in new[] { "font_hover_color", "font_pressed_color", "font_hover_pressed_color" }) theme.SetColor(state, Line, Glass);
 
@@ -162,6 +163,13 @@ public static class Look
         var box = new StyleBoxFlat { BgColor = color, DrawCenter = color.A > 0 };
         box.SetCornerRadiusAll(radius);
         box.SetContentMarginAll(padding);
+        return box;
+    }
+
+    private static StyleBoxFlat Row(Color color)
+    {
+        StyleBoxFlat box = Flat(color, 3, 3);
+        (box.ContentMarginLeft, box.ContentMarginRight) = (10, 10);
         return box;
     }
 

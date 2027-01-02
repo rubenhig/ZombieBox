@@ -96,13 +96,20 @@ public class MenuFilm
         foreach (var (name, room) in Rooms())
         {
             Set("Room", room);
-            await Page(name, new RoomPage { Say = say, Try = attempt });
+            // Aquí no hay conexión y la tecla de empezar sale apagada: se enciende para la foto.
+            await Page(name, new RoomPage { Say = say, Try = attempt }, async () =>
+            {
+                foreach (Button key in _root.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => b.Text == "Empezar")) key.Disabled = false;
+                await Frame();
+            });
         }
         Set("Room", null);
 
         var loadout = new LoadoutScreen();
         await Page("personalizar", loadout);
+        await Page("personalizar-aparato", loadout = new LoadoutScreen { Note = "El arma cambia en tu próxima vida; el personaje, al volver a entrar." }, async () => { loadout.Pick(Gadget.Camera); await Seconds(0.8); });
         await Page("practica", new PracticeScreen());
+        await Page("practica-mapa", new PracticeScreen(), async () => { Named("Estación").EmitSignal(BaseButton.SignalName.Pressed); await Frame(); });
         await Page("logros", new AchievementsScreen());
         await Page("ajustes", new SettingsScreen { Logout = () => { } });
         await Page("teclas-nuevas", new KeysNotice());

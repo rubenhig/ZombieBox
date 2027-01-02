@@ -187,8 +187,8 @@ public partial class Photos : Node
     /// <param name="left">Mira hacia la izquierda.</param>
     public static TextureRect Head(int skin, bool left = false) => Ask($"head{skin}{left}", new Vector2I(360, 300), () => Person(skin, left ? 2.2f : 0.94f), c =>
     {
-        c.Fov = 16;
-        c.LookAtFromPosition(new Vector3(0, 2.3f, 6.1f), new Vector3(0, 1.86f, 0));
+        c.Fov = 13.5f;
+        c.LookAtFromPosition(new Vector3(0, 2.4f, 6.1f), new Vector3(0, 1.97f, 0));
     });
 
     public static TextureRect Gun(WeaponData weapon) => Ask($"gun{weapon.Id}", new Vector2I(760, 330), () =>
@@ -275,9 +275,9 @@ public partial class Photos : Node
             _frames = 0;
             return;
         }
-        // Un frame para que se coloque, otro para dibujarla y otro para leerla.
-        if (++_frames == 2) _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
-        if (_frames < 4) return;
+        // Un frame para que se coloque y se dibuje, y otro para leerla.
+        if (++_frames == 1) _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        if (_frames < 2) return;
         Waiting.Dequeue();
         Texture2D picture = Taken[name] = ImageTexture.CreateFromImage(_view.GetTexture().GetImage());
         foreach (TextureRect rect in Wanting[name]) if (IsInstanceValid(rect)) rect.Texture = picture;

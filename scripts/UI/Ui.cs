@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Linq;
 
 /// <summary>
 /// Las piezas con las que se hacen todas las pantallas: textos, teclas, papeles y listas. Cómo son lo dice Look;
@@ -59,7 +60,7 @@ public static class Ui
     /// Página que se abre encima de otra, con su título y la tecla de volver. Mientras está, lo de debajo no se
     /// dibuja. Devuelve una columna con todo el sitio libre, por si no se coloca cada pieza a mano.
     /// </summary>
-    public static VBoxContainer Overlay(Control page, string title, string back, Action close)
+    public static VBoxContainer Overlay(Control page, string title, string back, Action close, bool primary = true)
     {
         Page(page);
         page.MouseFilter = Control.MouseFilterEnum.Stop;
@@ -73,7 +74,7 @@ public static class Ui
             }
         page.TreeExiting += () => { foreach (CanvasItem item in under) if (GodotObject.IsInstanceValid(item)) item.Visible = true; };
         Tape(Put(page, new HBoxContainer(), 48, 30, 0, 0), title, Look.Deep, 38);
-        Put(page, Button(null, back, close, primary: true), 1652, 22, 220, 83);
+        Put(page, Button(null, back, close, primary), 1652, 22, 220, 83);
         return Put(page, Column(null, 16), 48, 124, 1824, 920);
     }
 
@@ -239,7 +240,7 @@ public static class Ui
         var body = new PanelContainer();
         body.AddThemeStyleboxOverride("panel", Look.Folder(tab: false));
         Put(page, body, x, y + 40, width, height - 40);
-        Put(page, tab.On(Surface.Paper), x, y, 200, 46);
+        Put(page, tab.On(Surface.Paper), x, y, 0, 46).CustomMinimumSize = new Vector2(200, 46);
         Write(tab, title, 27, Tone.Title);
         var sheet = new PanelContainer();
         body.AddChild(sheet);
@@ -381,6 +382,16 @@ public static class Ui
         box.SetBorderWidthAll(width);
         box.BorderColor = line;
         return box;
+    }
+
+    /// <summary>Vuelve a hacer lo de dentro. Si el teclado estaba en una tecla, sigue en la que queda en su sitio.</summary>
+    public static void Rebuild(Node parent, Action build)
+    {
+        static Button[] Keys(Node node) => node.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
+        int at = Array.FindIndex(Keys(parent), k => k.HasFocus());
+        Clear(parent);
+        build();
+        if (at >= 0 && at < Keys(parent).Length && Keys(parent)[at] is { Disabled: false } key) key.GrabFocus();
     }
 
     public static void Clear(Node parent)

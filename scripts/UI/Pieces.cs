@@ -55,6 +55,27 @@ public partial class Crt : PanelContainer
         return picture;
     }
 
+    /// <summary>Pone una foto de Photos, entera y con una luz detrás.</summary>
+    /// <param name="light">Cuánto brilla.</param>
+    public void Show(TextureRect photo, bool color, float light = 1.12f)
+    {
+        Show(photo, color ? 0.16f : 1);
+        var tube = (ShaderMaterial)photo.Material;
+        tube.SetShaderParameter("whole", true);
+        tube.SetShaderParameter("gain", light);
+    }
+
+    /// <summary>Un rótulo que se lee encima de la imagen.</summary>
+    public Label Tag(string text, int size = 30)
+    {
+        Label tag = Ui.Write(Glass, text, size);
+        StyleBoxFlat dark = Look.Flat(new Color(Look.Glass, 0.82f), 0, 0);
+        (dark.ContentMarginLeft, dark.ContentMarginRight) = (8, 8);
+        tag.AddThemeStyleboxOverride("normal", dark);
+        tag.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        return tag;
+    }
+
     public override void _Draw()
     {
         if (!Mine) return;
@@ -105,9 +126,10 @@ public partial class Tick : Control
 
     public override void _Draw()
     {
-        var at = new Vector2(-15, 15);
-        DrawRect(new Rect2(at - Vector2.One * 15, Vector2.One * 30), Look.Seal);
-        foreach (int side in new[] { -1, 1 }) DrawLine(at + new Vector2(-7 * side, -7), at + new Vector2(7 * side, 7), Look.Paper, 4, true);
+        float half = GetParent<Control>().Size.X < 80 ? 9 : 15;
+        var at = new Vector2(-half, half);
+        DrawRect(new Rect2(at - Vector2.One * half, Vector2.One * half * 2), Look.Seal);
+        foreach (int side in new[] { -1, 1 }) DrawLine(at + new Vector2(-side, -1) * half * 0.47f, at + new Vector2(side, 1) * half * 0.47f, Look.Paper, half * 0.27f, true);
     }
 }
 
@@ -122,9 +144,10 @@ public partial class Checkbox : Button
         _on = on;
         (Text, Alignment, ThemeTypeVariation, FocusMode) = (text, HorizontalAlignment.Left, Look.Line, FocusModeEnum.All);
         AddThemeFontOverride("font", GD.Load<Font>($"res://assets/fonts/B612Mono-{(on ? "Bold" : "Regular")}.ttf"));
-        AddThemeFontSizeOverride("font_size", 21);
+        AddThemeFontSizeOverride("font_size", 20);
         StyleBoxFlat rest = Look.Flat(Colors.Transparent, 3, 6), over = Look.Flat(new Color(Look.Ink, 0.1f), 3, 6);
-        rest.ContentMarginLeft = over.ContentMarginLeft = 42;
+        rest.ContentMarginLeft = over.ContentMarginLeft = 38;
+        rest.ContentMarginRight = over.ContentMarginRight = 2;
         foreach (string state in new[] { "normal", "disabled" }) AddThemeStyleboxOverride(state, rest);
         foreach (string state in new[] { "hover", "pressed", "hover_pressed" }) AddThemeStyleboxOverride(state, over);
         AddThemeColorOverride("font_disabled_color", on ? Look.Ink : Look.InkQuiet);
