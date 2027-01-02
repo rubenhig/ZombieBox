@@ -191,7 +191,7 @@ public partial class IntegrationProbe : Node
     /// <summary>Partidas enteras de bots, tan rápido como se pueda. Cuenta en ticks, no en segundos de verdad. Lo usa tools/zombies-measure.sh.</summary>
     private async Task MeasureWaves()
     {
-        const int near = 500, maxTicks = 30 * 60 * 60;
+        const int near = 500, maxTicks = 90 * 60 * 60; // entre cuatro, alguna pasa de media hora
         int matches = LaunchOptions.Rounds ?? 10;
         var reached = new System.Collections.Generic.List<int>();
         var firsts = EnemyKind.All.Select(_ => new System.Collections.Generic.List<double>()).ToArray();
