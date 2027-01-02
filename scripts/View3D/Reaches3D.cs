@@ -10,6 +10,8 @@ public readonly record struct Reach(Vector2 At, float Radius, Color Color, float
 public partial class Reaches3D : Node3D
 {
     private const float Height = 1.25f;
+    // Guardados: con el texto suelto se crea uno nuevo en cada uso (ver «Rendimiento» en la guía visual).
+    private static readonly StringName CenterKey = "center", RadiusKey = "radius", TintKey = "tint", FillKey = "fill", EdgeKey = "edge", WavesKey = "waves", RaysKey = "rays", ClockKey = "clock";
 
     private class Piece
     {
@@ -48,14 +50,14 @@ public partial class Reaches3D : Node3D
         // Quieta, no hay que volver a mirar las paredes.
         if (piece.At != reach.At || piece.Walls != walls) Cut(piece, reach.At, walls);
         ShaderMaterial paint = piece.Paint;
-        paint.SetShaderParameter("center", reach.At);
-        paint.SetShaderParameter("radius", reach.Radius);
-        paint.SetShaderParameter("tint", reach.Color);
-        paint.SetShaderParameter("fill", reach.Fill);
-        paint.SetShaderParameter("edge", reach.Edge);
-        paint.SetShaderParameter("waves", reach.Waves ? 1f : 0);
-        paint.SetShaderParameter("rays", reach.Rays ? 1f : 0);
-        paint.SetShaderParameter("clock", _clock);
+        paint.SetShaderParameter(CenterKey, reach.At);
+        paint.SetShaderParameter(RadiusKey, reach.Radius);
+        paint.SetShaderParameter(TintKey, reach.Color);
+        paint.SetShaderParameter(FillKey, reach.Fill);
+        paint.SetShaderParameter(EdgeKey, reach.Edge);
+        paint.SetShaderParameter(WavesKey, reach.Waves ? 1f : 0);
+        paint.SetShaderParameter(RaysKey, reach.Rays ? 1f : 0);
+        paint.SetShaderParameter(ClockKey, _clock);
         piece.Shown.Visible = true;
     }
 

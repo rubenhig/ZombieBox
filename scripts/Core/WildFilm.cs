@@ -57,6 +57,7 @@ public class WildFilm
         await Shot("muneco-3-empieza-la-musica");
         await Until("los atrae", () => Session.Dolls.Playing.Any(d => d.Progress > 0.55f));
         await Shot("muneco-4-los-atrae");
+        Cost("el muñeco");
         await Until("a punto", () => Session.Dolls.Playing.Any(d => d.Progress > 0.93f));
         await Shot("muneco-5-a-punto");
         await Until("explota", () => Session.Dolls.All.Count == 0);
@@ -79,6 +80,7 @@ public class WildFilm
         _state.Fire = false;
         await Until("bota", () => Fuse() > 0.45f);
         await Shot("granadas-3-bota");
+        Cost("una granada");
         await Until("a punto", () => Fuse() > 0.88f);
         await Shot("granadas-4-a-punto");
         // Y a un grupo.
@@ -109,10 +111,23 @@ public class WildFilm
         {
             await Until("sigue", () => Tick >= from + after);
             await Shot($"cadena-{++last + 1}");
+            if (last == 2) Cost("los bidones encendidos");
         }
         GD.Print($"WILD cadena x{Session.Chains.Longest}");
         await Task.WhenAll(_saving);
         Offscreen.Idle = false;
+    }
+
+    /// <summary>Lo que cuesta dibujarlo en cada frame, sin la gráfica: el tiempo y la basura, que debe ser casi nada (ver «Rendimiento» en la guía visual).</summary>
+    private static void Cost(string what)
+    {
+        const int times = 400;
+        Wild3D wild = View3D.Current.GetNode<Wild3D>("Wild");
+        for (int i = 0; i < 50; i++) wild._Process(0); // que esté compilado
+        long garbage = GC.GetAllocatedBytesForCurrentThread();
+        ulong start = Time.GetTicksUsec();
+        for (int i = 0; i < times; i++) wild._Process(0);
+        GD.Print($"WILD con {what}: {(Time.GetTicksUsec() - start) / 1000.0 / times:0.000} ms y {(GC.GetAllocatedBytesForCurrentThread() - garbage) / times} bytes de basura por frame");
     }
 
     private void Stand(Vector2 at, float way)
