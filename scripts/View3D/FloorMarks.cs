@@ -15,6 +15,8 @@ public class FloorMarks
     private enum Ink { Whole, Worn, Stain }
 
     private readonly SurfaceTool _tool = new();
+    /// <summary>Lo que un nombre no puede pisar.</summary>
+    private readonly List<Rect2> _taken = new();
     private readonly Func<int, int, bool> _solid;
     private readonly Vector2I _size;
     private readonly MapTheme _theme;
@@ -88,7 +90,7 @@ public class FloorMarks
 
     private bool Free(Rect2 r)
     {
-        if (_theme.Lines.Any(l => r.Intersects(new Rect2(l.Cells.Position * Cell, l.Cells.Size * Cell)))) return false;
+        if (_taken.Any(t => r.Intersects(t))) return false;
         for (int y = Mathf.FloorToInt(r.Position.Y / Cell); y <= Mathf.FloorToInt(r.End.Y / Cell); y++)
             for (int x = Mathf.FloorToInt(r.Position.X / Cell); x <= Mathf.FloorToInt(r.End.X / Cell); x++)
                 if (_solid(x, y)) return false;
@@ -104,7 +106,8 @@ public class FloorMarks
 
     /// <param name="lanes">Los bloques que llevan una franja pintada alrededor.</param>
     /// <param name="places">Los sitios con nombre. Si hay, se pinta cada nombre en su sitio en vez de números.</param>
-    public ArrayMesh Build(IEnumerable<Rect2> lanes, IReadOnlyList<Vector2> keepClear, IReadOnlyList<(string Name, Rect2 Area)> places)
+    /// <param name="goals">Dónde van las banderas y las zonas: ahí no se escribe ningún nombre.</param>
+    public ArrayMesh Build(IEnumerable<Rect2> lanes, IReadOnlyList<Vector2> keepClear, IReadOnlyList<(string Name, Rect2 Area)> places, IReadOnlyList<Vector2> goals)
     {
         Color paint = new(_theme.Ink, 0.5f);
         var open = new List<Vector2I>();
@@ -128,12 +131,14 @@ public class FloorMarks
             }
 
         foreach (var (cells, color) in _theme.Lines) Patch(cells.GetCenter() * Cell, cells.Size * Cell, 0, new Color(color, 0.62f), Ink.Worn);
+        _taken.AddRange(_theme.Lines.Select(l => new Rect2(l.Cells.Position * Cell, l.Cells.Size * Cell)));
+        _taken.AddRange(goals.Select(g => new Rect2(g - new Vector2(75, 60), new Vector2(150, 160)))); // el mástil y, debajo, su letra
         foreach (var (name, area) in places)
         {
             // Sobre un suelo claro, en oscuro.
             Floor3D floor = _theme.Floors[_theme.Zones.LastOrDefault(z => z.Cells.HasPoint((Vector2I)area.GetCenter() / (int)Cell)).Floor];
             bool pale = floor.A.Luminance + floor.B.Luminance > 0.95f;
-            Name(name[(name.IndexOf(' ') + 1)..].ToUpper(), area, pale ? new Color(_theme.Grime, 0.7f) : new Color(_theme.Ink, 0.62f));
+            Name(name[(name.IndexOf(' ') + 1)..].ToUpper(), area, pale ? new Color(_theme.Grime, 0.62f) : new Color(_theme.Ink, 0.5f));
         }
 
         // Números y flechas, repartidos y donde caben enteros.

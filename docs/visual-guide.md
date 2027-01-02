@@ -37,6 +37,8 @@ Es como se ve el juego en todos los modos. F3 pasa a la de antes, en 2D, y vuelv
 
 - **Solo dibujo** (`scripts/View3D/`): lee el estado 2D. Reglas, física, red y servidor no cambian. En un servidor no se crea.
 - **La vista es luz**: lo que se ve está iluminado, como si la mirada fuera la lámpara. Lo que no, es el mismo sitio más apagado y algo más frío, nunca negro. La luz cae con la distancia, pero a los personajes no los apaga: un rival visible al fondo se ve bien.
+- **El decorado de un mapa** está en `MapTheme.cs`: colores, tipo de pared, suelos y en qué se convierte cada bloque. Cada objeto (`Scenery*.cs`) ocupa justo lo que la pared a la que sustituye y llega a la misma altura: lo que se ve es lo que para las balas. Lo de encima sube como mucho 5 px.
+- **Mapas con sitios** (Calle Mayor y Estación): `Blocks` dice qué es cada bloque por casillas, para que en el bar haya una barra, y cada sitio de `Places` lleva su suelo y su nombre escrito en él. El nombre busca solo un hueco lejos de banderas y zonas. Si se cambia el plano hay que cambiar `Blocks`: lo avisa `MapTest`. Fotos sin partida: `tools/scenery-view3d.sh carpeta street station`.
 - **No enseña nada nuevo**: la sombra es la niebla de 2D, proyectada, y nadie se dibuja, ni da sombra ni luz, fuera de lo que cabría en la pantalla 2D.
 - **Apuntar**: las balas se dibujan a la altura del arma y el ratón se busca en ese mismo plano. La bala pasa por la mirilla.
 - **Marcar**: se señala el suelo, salvo con el ratón sobre un rival, un compañero caído o una bandera: entonces cuenta la altura en que el rayo pasa más cerca (`View3D.Pointed`). Apuntando al cuerpo, el suelo de detrás queda a unos 50 px. Lo comprueba `tools/marks.sh` con rivales que corren.

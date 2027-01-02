@@ -130,7 +130,7 @@ public record MapTheme(Color Side, Color Top, Color Stripe, Color Lamp, WallKind
             Blocks = new[]
             {
                 B(Prop.Mailboxes, 3, 6, 2, 2), B(Prop.Tyres, 36, 15, 2, 2), B(Prop.Dumpster, 16, 1, 2, 1), B(Prop.Dumpster, 23, 2, 2, 1),
-                B(Prop.Bread, 11, 3, 2, 3), B(Prop.Bread, 11, 8, 3, 1), B(Prop.Bar, 18, 6, 1, 2), B(Prop.Bar, 18, 8, 2, 1), B(Prop.Bar, 22, 8, 2, 1), B(Prop.Bar, 24, 4, 1, 2),
+                B(Prop.Bread, 11, 3, 2, 1), B(Prop.Bread, 11, 4, 1, 2), B(Prop.Bread, 11, 8, 3, 1), B(Prop.Bar, 18, 6, 1, 2), B(Prop.Bar, 18, 8, 2, 1), B(Prop.Bar, 22, 8, 2, 1), B(Prop.Bar, 24, 4, 1, 2),
                 B(Prop.Medicine, 24, 8, 3, 1), B(Prop.Medicine, 29, 3, 2, 1), B(Prop.Medicine, 30, 6, 1, 2), B(Prop.Medicine, 29, 8, 2, 1),
                 B(Prop.Bus, 10, 10, 2, 3), B(Prop.Truck, 29, 10, 2, 3), B(Prop.Awning, 15, 9, 3, 1), B(Prop.Fountain, 21, 10, 2, 1), B(Prop.Hedge, 18, 12, 2, 1), B(Prop.Awning, 23, 13, 3, 1),
                 B(Prop.Vault, 10, 14, 2, 1), B(Prop.Vault, 10, 15, 1, 2), B(Prop.Vault, 10, 19, 2, 1), B(Prop.Vault, 14, 14, 2, 1),

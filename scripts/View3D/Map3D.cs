@@ -134,7 +134,8 @@ public partial class Map3D : Node3D
         marking.RenderPriority = -10; // debajo de la sangre y de todo lo demás
         Materials.Add(marking);
         IEnumerable<Rect2> blocks = _walls.Walls.Where(w => w.Position.X > 0 && w.Position.Y > 0 && w.End.X < Area.End.X && w.End.Y < Area.End.Y && w.Area <= 12 * Cell * Cell);
-        ArrayMesh marks = new FloorMarks((x, y) => !Inside(x, y) || Solid(x, y), _size, _theme).Build(blocks, level.EnemySpawns.ToList(), ((TextLevel)level).NamedPlaces);
+        ArrayMesh marks = new FloorMarks((x, y) => !Inside(x, y) || Solid(x, y), _size, _theme).Build(blocks, level.EnemySpawns.ToList(), ((TextLevel)level).NamedPlaces,
+            DominationMode.SpotsOf(level.PlayerSpawns, level.Visibility));
         AddChild(new MeshInstance3D { Mesh = marks, MaterialOverride = marking, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
