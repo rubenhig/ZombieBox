@@ -28,8 +28,10 @@ public partial class HUD : CanvasLayer
     public HurtEdge Hurt { get; private set; }
     public MomentBanner Banner { get; private set; }
     public Finale Finale { get; private set; }
+    public bool ResultsShown => _results.Visible;
     private Button _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
+    private bool _started;
     private double _achievementFor;
     private double _messageFor;
     private string _messageText = "", _achievementText = "";
@@ -188,6 +190,12 @@ public partial class HUD : CanvasLayer
         bool playing = _session.GameState.CurrentState == GameState.Playing;
         GameMode mode = _session.Mode;
         int tick = _session.Netcode.Tick;
+
+        // Con un rival debajo, lo de los bordes se aclara: nadie se esconde detrás de una placa. En el primer frame la cámara aún no está puesta.
+        List<Vector2> rivals = _started ? NotToCover().Skip(1).ToList() : new();
+        _started = true;
+        foreach (Control plate in _corners.SelectMany(c => c.GetChildren().OfType<Control>()).Where(c => c.Visible))
+            plate.Modulate = new Color(1, 1, 1, Popping.Clear(plate.GetGlobalRect(), rivals, plate.Modulate.A, delta, 0.4f));
 
         _score.Show(_session, me, ranking, tick, delta);
         // La carta o el evento, en grande mientras se puede leer con calma y después solo su nombre.

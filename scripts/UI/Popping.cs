@@ -11,10 +11,11 @@ public static class Popping
     public static float Fade(double left, float seconds = 0.2f) => Mathf.Clamp((float)left / seconds, 0, 1);
 
     /// <summary>Cuánto se debe ver lo que ocupa ese sitio: con un rival o la mirilla debajo, casi nada.</summary>
-    public static float Clear(Rect2 place, IEnumerable<Vector2> busy, float now, double delta)
+    /// <param name="least">Lo que se sigue viendo entonces.</param>
+    public static float Clear(Rect2 place, IEnumerable<Vector2> busy, float now, double delta, float least = 0.22f)
     {
         bool covers = false;
         foreach (Vector2 at in busy) covers |= place.HasPoint(at);
-        return Mathf.MoveToward(now, covers ? 0.22f : 1, (float)delta * 9);
+        return Mathf.MoveToward(now, covers ? least : 1, (float)delta * 9);
     }
 }

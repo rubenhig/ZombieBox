@@ -18,11 +18,26 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 | **Ajustes** | Volumen, pantalla completa, teclas y cerrar sesión. Se abre también desde la pausa |
 | **Personalizar** | Personaje, arma principal y aparatos. La pistola va siempre. Se abre desde el inicio, la sala y la pausa, y se recuerda |
 | **Espera** | "Entrando en la partida…" y después cuántos faltan y quién está. Cancelar |
-| **Partida** | Vida, arma y balas, tiempo, puesto y bajas, las muertes de los últimos 5 s y, encima del personaje, las medallas que ganas, de una en una y dos por baja como mucho. La primera vez explican por qué |
-| **Muerte** | Quién te ha matado, por qué no lo viste venir (a través del humo, fuera de la caja) y cuánto falta para volver |
-| **Marcador** (Tab) | Bajas y muertes de todos |
+| **Partida** | Arriba, el marcador: lo tuyo en azul, el reloj y lo del rival en rojo, y debajo las banderas, las zonas o cuántos quedan. Las últimas cuatro bajas a la derecha, con las tuyas enmarcadas. Abajo, la vida, los aparatos con su tecla y lo que les falta, y el arma con sus balas. En Zombies, puntos, oleada y bajas. Lo que pasa se dice bajo el marcador (ver Momentos) |
+| **Muerte** | Abajo en el centro: quién, con qué arma, por qué no lo viste venir (a través del humo, fuera de la caja) y cuánto falta para volver |
+| **Clasificación** (Tab) | Lo que cuenta en el modo, por equipos si los hay |
 | **Pausa** (Esc) | Seguir, ajustes, silenciar las marcas de un compañero o salir. En línea la partida no se detiene |
-| **Resultados** | Ganador o empate, marcador con las mejores medallas de cada uno, todas las tuyas, y Volver a la sala. En un servidor suelto, Revancha y Salir |
+| **Resultados** | Primero, en grande, victoria, derrota o empate y con qué se ha decidido. A los dos segundos, la clasificación con las mejores medallas de cada uno, tus mejores jugadas, y Volver a la sala. En un servidor suelto, Revancha y Salir |
+
+## Momentos
+
+Lo que se ve y se oye cuando pasa algo, todo a la vez y cuando lo confirma el servidor. Está en `scripts/Moments/`; `tools/moments.sh carpeta` graba un vídeo con sonido de cada uno.
+
+| Qué | Cómo se nota |
+|---|---|
+| Una baja | Cae hacia donde iba la bala, más con escopeta o explosión; empujón de cámara, aspa roja, golpe grave y una nota que sube con cada baja sin morir. Su nombre, menos de un segundo |
+| Varias seguidas | Además, cómo se llama la jugada, y una aspa mayor. La medalla, si la hay, encima |
+| La que cierra la ronda o la partida | Un golpe más largo, y el final dice que ha sido la tuya |
+| Bandera, zona, ronda u oleada | Un aviso bajo el marcador, de uno en uno: lo importante pasa delante y lo viejo se descarta (`MomentQueue`) |
+| Te dan | El borde, en rojo, y de qué lado solo si ya lo sabías |
+| Un zombi | Un golpe corto y nada escrito. Los grandes y la oleada superada, algo más |
+
+Nada tapa a un rival ni la mirilla: el aviso que tuviera uno debajo se vuelve casi transparente, y las placas de los bordes se aclaran.
 
 ## Reglas
 

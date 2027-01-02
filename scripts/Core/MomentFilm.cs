@@ -159,6 +159,17 @@ public class MomentFilm
         await Seconds(0.8);
 
         await Back();
+        Mark("apunto y lanzo un aparato");
+        Put(Me, _home, _way);
+        await Seconds(0.3);
+        _does[Me] = new ControlState { Aim = Vector2.FromAngle(_way), Holding = 1, Distance = 400 };
+        await Seconds(1);
+        _does[Me] = _does[Me] with { Throw = true };
+        await Seconds(0.2);
+        _does[Me] = new ControlState { Aim = Vector2.FromAngle(_way) };
+        await Seconds(2.5);
+
+        await Back();
         Mark("me dan y caigo");
         Put(r[0], Ahead(330), _way + Mathf.Pi, Gun("machine_gun"));
         await Seconds(0.4);
@@ -265,7 +276,7 @@ public class MomentFilm
             Me.Health = Me.FullHealth;
             if (Session.Enemies.All.Where(e => e.Health > 0 && Map.LineOfSight(Me.Position, e.Position)).MinBy(e => e.Position.DistanceSquaredTo(Me.Position)) is { } near) Aim(Me, near.Position);
             _does[Me] = _does[Me] with { Fire = i % 4 < 2 || Me.Weapons.Current.Automatic };
-            if (i == 420) { Mark("el tanque"); Session.SpawnEnemy(Ahead(330), EnemyKind.Tank); }
+            if (i == 120) { Mark("el tanque"); Session.SpawnEnemy(Ahead(330), EnemyKind.Tank); }
             await Frames(1);
         }
         _does[Me] = default;

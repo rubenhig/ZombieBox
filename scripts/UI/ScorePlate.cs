@@ -9,7 +9,7 @@ using System.Linq;
 /// </summary>
 public partial class ScorePlate : VBoxContainer
 {
-    private const float Tall = 84, SideWidth = 200, MiddleWidth = 156;
+    private const float Tall = 84, SideWidth = 212, MiddleWidth = 156;
 
     /// <summary>Un lado: un nombre, algo más pequeño debajo y su número.</summary>
     private sealed class Half
@@ -28,6 +28,7 @@ public partial class ScorePlate : VBoxContainer
             {
                 if (Shown != "") Pop = 1; // al sumar, el número da un salto
                 Score.Text = Shown = score;
+                Score.AddThemeFontSizeOverride("font_size", score.Length switch { < 4 => 60, 4 => 50, _ => 40 }); // los puntos de Zombies
             }
             Pop = Mathf.MoveToward(Pop, 0, (float)delta * 4);
             Score.PivotOffset = Score.Size / 2;
@@ -155,7 +156,7 @@ public partial class ObjectiveStrip : HBoxContainer
         switch (session.Mode)
         {
             case CaptureFlagMode flags when me.Team != 0:
-                said = $"flag|{FlagText(flags, state, me.Team)}|{FlagText(flags, state, 3 - me.Team)}";
+                said = $"flag|{FlagText(flags, state, me.Team, true)}|{FlagText(flags, state, 3 - me.Team, false)}";
                 break;
             case DominationMode when me.Team != 0:
                 said = $"zone|{state.ZoneOwners}|{state.ZoneProgress}|{me.Team}";
@@ -184,8 +185,8 @@ public partial class ObjectiveStrip : HBoxContainer
 
     private static Side Mine(int team, int my) => team == 0 ? Side.Nobody : team == my ? Side.Ours : Side.Theirs;
 
-    private static string FlagText(CaptureFlagMode mode, GameStateManager state, int team) =>
-        mode.Holder(team) is { } holder ? $"La lleva {holder.DisplayName}" : state.FlagReturns[team - 1] is > 0 and var left ? $"En el suelo · {left}" : "En su base";
+    private static string FlagText(CaptureFlagMode mode, GameStateManager state, int team, bool mine) =>
+        mode.Holder(team) is { } holder ? $"La lleva {holder.DisplayName}" : state.FlagReturns[team - 1] is > 0 and var left ? $"En el suelo · {left}" : mine ? "En vuestra base" : "En su base";
 
     private HBoxContainer Small(Color color)
     {

@@ -92,6 +92,8 @@ public partial class ResultsScreen : Control
         KillRun run = session.Moments.Run;
         var plays = new List<(Sign Sign, string Title, string What)>();
         foreach (string title in session.EarnedNow) plays.Add((Sign.Crown, title, "Logro conseguido"));
+        // Lo que da puntos en el modo: capturas, zonas, placas o rondas.
+        if (session.Mode is ObjectiveMode or LastStandingMode && me.Wins > 0) plays.Add((Sign.Crown, $"{session.Mode.Columns[0].Title}: {me.Wins}", "Tu parte del marcador"));
         if (run.BestBurst > 1) plays.Add((Sign.Cross, KillRun.Named(run.BestBurst), "Tu mejor jugada"));
         if (run.BestStreak > 2) plays.Add((Sign.Cross, $"{run.BestStreak} sin morir", "Tu mejor racha"));
         if (session.MedalTable.TryGetValue(me.PeerId, out int[] counts))

@@ -120,7 +120,7 @@ public partial class MomentSystem : Node
         if (Session.Mode == null || Session.LocalPlayer is not { } me) return;
         if (State.CurrentState == GameState.GameOver && !_ended)
         {
-            if (_overFor == 0 && ClosedByMe) Close(me);
+            if (_overFor == 0 && WonByMe(me)) Close(me);
             _overFor += delta;
             if (_overFor >= Settle) Finish(me);
         }
@@ -164,6 +164,9 @@ public partial class MomentSystem : Node
 
     private bool ClosedByMe => _now - _mineAt < Closing + Settle;
 
+    /// <summary>Si la partida la ha ganado esa baja: no si ha acabado por tiempo, ni donde lo que puntúa es otra cosa.</summary>
+    private bool WonByMe(Player me) => ClosedByMe && Session.Mode is not ObjectiveMode && State.SecondsLeft != 0 && MatchEnd.Of(Session.Mode, Session.Ranking.ToList(), me).Side == Side.Ours;
+
     private void RoundDone(Player me)
     {
         bool won = State.RoundWinner == me.DisplayName;
@@ -186,7 +189,7 @@ public partial class MomentSystem : Node
         List<Player> ranking = Session.Ranking.ToList();
         MatchEnd end = MatchEnd.Of(Session.Mode, ranking, me);
         string closing = Flags(me).FirstOrDefault(m => m.Weight == Moment.Great).Detail?.Split(". ")[0] is { } flag ? me.PeerId == _holders[2 - me.Team] ? "Con tu bandera" : flag
-            : ClosedByMe ? $"Con tu baja a {_mine}" : "";
+            : WonByMe(me) ? $"Con tu baja a {_mine}" : "";
         string detail = Zombies ? $"{me.Kills} bajas tuyas" : closing != "" ? closing : end.Winner;
         Hud.Finale.Play(Zombies ? $"Oleada {State.Wave}" : end.Word, detail, Zombies ? Side.Nobody : end.Side);
         Session.Sound.Play(Zombies || end.Side == Side.Nobody ? "match_end" : end.Side == Side.Ours ? "win" : "lose");

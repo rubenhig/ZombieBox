@@ -165,5 +165,36 @@ namespace ZombieBox.Tests
             AssertThat(popup.Count).IsEqual(0); // no es una medalla
             popup.Free();
         }
+
+        [TestCase]
+        public void TheBestPlaysOfTheMatchSurviveDyingButNotTheNextMatch()
+        {
+            var run = new KillRun();
+            foreach (double at in new[] { 1, 2, 3, 20.0 }) run.Add(at);
+            run.Died();
+            run.Add(30);
+            AssertInt(run.BestStreak).IsEqual(4);
+            AssertInt(run.BestBurst).IsEqual(3);
+            run.Restart();
+            AssertInt(run.BestStreak + run.BestBurst + run.Streak).IsEqual(0);
+        }
+
+        [TestCase]
+        public void TheFeedKeepsOnlyTheLastKills()
+        {
+            var feed = AutoFree(new KillFeed());
+            for (int i = 0; i < 7; i++) feed.Add("Ana", $"Rival {i}", "Rifle", false, null, null);
+            var said = feed.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text).Where(t => t.StartsWith("Rival"));
+            AssertArray(said.ToArray()).ContainsExactly("Rival 3", "Rival 4", "Rival 5", "Rival 6");
+        }
+
+        [TestCase]
+        public void WhatCoversARivalStepsAsideAndComesBack()
+        {
+            var place = new Rect2(0, 0, 100, 100);
+            float clear = Popping.Clear(place, new[] { new Vector2(50, 50) }, 1, 1, 0.4f);
+            AssertFloat(clear).IsEqualApprox(0.4f, 0.001f);
+            AssertFloat(Popping.Clear(place, new[] { new Vector2(150, 50) }, clear, 1)).IsEqualApprox(1, 0.001f);
+        }
     }
 }
