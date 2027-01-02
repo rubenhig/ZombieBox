@@ -153,7 +153,7 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Marcas**: las reglas están en `Marks.cs`, el gesto de la tecla en `MarkGesture`, y en `NetcodeMarks.cs` el servidor decide qué se ha señalado y lo cuenta solo al equipo. `MarkSystem.All` da lo que hay que dibujar (sitio, tipo, texto, autor y vida) y `MarkSystem.Wheel`, la rueda. `MarkOverlay` escribe lo que dicen sobre la pantalla y pone las flechas del borde, en 2D y en 3D; el aro del suelo en 3D es de `Gadgets3D`.
 
-**Zombies más alocado**: `ChainReactions` (`scripts/Zombies/Chains.cs`) reparte en el tiempo las explosiones que provocan otras, como mucho una de un zombie cada 4 ticks, y recuerda de quién es cada cadena. `DollSystem` lleva los muñecos; para dibujarlos da `Flights` y `Playing`, y `ProjectileSystem.Grenades`, las granadas del lanzagranadas. Una granada frena según su edad y nada más: por eso quien la descubre a medio camino la mueve igual que el servidor.
+**Zombies más alocado**: `ChainReactions` (`scripts/Zombies/Chains.cs`) reparte en el tiempo las explosiones que provocan otras, como mucho una de un zombie cada 4 ticks, y recuerda de quién es cada cadena. `DollSystem` lleva los muñecos; para dibujarlos da `Flights` y `Playing`. Las granadas del lanzagranadas son balas que rebotan (`WeaponData.Bounces`) y salen con las demás en `ShownBullets`. En 3D dibuja todo eso `Wild3D`. Una granada frena según su edad y nada más: por eso quien la descubre a medio camino la mueve igual que el servidor.
 
 **Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición, `X` bidón) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 
