@@ -784,7 +784,7 @@ namespace ZombieBox.Netcode
             var received = new Dictionary<int, Vector2>();
             // Por los ojos de quién ha decidido el servidor: los de a quien sigo y los de los compañeros.
             var eyes = new List<Eyes>();
-            var watchers = new List<(int Player, Vector2 At)>();
+            var watchers = new List<(int Player, Vector2 Camera)>();
             Eyes viewer = default;
             int count = r.ReadByte();
             for (int i = 0; i < count; i++)
@@ -804,7 +804,7 @@ namespace ZombieBox.Netcode
                 if (id == ViewedId || (state & MateFlag) != 0)
                 {
                     eyes.Add(new Eyes(position, rotation, SightRange(FindPlayer(id)), id == ViewedId ? ahead : default, blind));
-                    watchers.Add((id, position));
+                    watchers.Add((id, default));
                 }
                 if (id == ViewedId) viewer = eyes[^1];
                 int weapon = state & 15;

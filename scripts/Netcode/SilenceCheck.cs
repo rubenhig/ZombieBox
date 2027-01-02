@@ -13,10 +13,8 @@ namespace ZombieBox.Netcode
     {
         /// <summary>Lo que se espera a que lleguen el disparo y el snapshot de su mismo tick, que van por separado.</summary>
         private const int SettleTicks = 30;
-        /// <summary>Unos ojos que se mueven más que esto en un tick no han andado: han reaparecido en otro sitio.</summary>
-        private const float Jump = 32;
 
-        private readonly CircularBuffer<(HashSet<int> Players, List<(int Player, Vector2 At)> Eyes)> _shown = new(128);
+        private readonly CircularBuffer<(HashSet<int> Players, HashSet<(int Player, Vector2 Camera)> Eyes)> _shown = new(128);
         private readonly Queue<(int Shooter, int Tick)> _pending = new();
 
         /// <summary>Balas de alguien a la vista, y las que han entrado en ella sin decir de quién son.</summary>
@@ -49,20 +47,20 @@ namespace ZombieBox.Netcode
 
         /// <summary>
         /// Juzga los disparos de hace un rato: quien dispara tiene que venir en el snapshot de ese tick. El servidor
-        /// cuenta los disparos antes de mover las balas y envía el snapshot después, así que si en medio cayó él, o
-        /// alguien por cuyos ojos se veía, o reapareció en otro sitio, o se rompió la cámara que lo enseñaba, no se puede
-        /// saber. Tampoco si se perdió un snapshot.
+        /// cuenta los disparos antes de mover las balas y envía el snapshot después, así que si en medio cayó él no se
+        /// puede saber. Tampoco si en ese tick cambió por qué ojos se ve: cae o vuelve alguien, se rompe una cámara o se
+        /// pasa una ceguera. Ni si se perdió un snapshot.
         /// </summary>
         /// <param name="players">Quiénes vienen en él.</param>
-        /// <param name="eyes">Por qué ojos se ve: a quien se sigue, los compañeros y las cámaras (jugador 0).</param>
-        public void Snapshot(int tick, IEnumerable<int> players, IEnumerable<(int Player, Vector2 At)> eyes, Func<int, bool> alive)
+        /// <param name="eyes">Por qué ojos se ve: a quien se sigue, los compañeros y las cámaras, que no se mueven.</param>
+        public void Snapshot(int tick, IEnumerable<int> players, IEnumerable<(int Player, Vector2 Camera)> eyes, Func<int, bool> alive)
         {
-            _shown.Add((uint)tick, (players.ToHashSet(), eyes.ToList()));
+            _shown.Add((uint)tick, (players.ToHashSet(), eyes.ToHashSet()));
             while (_pending.TryPeek(out var shot) && shot.Tick < tick - SettleTicks)
             {
                 _pending.Dequeue();
                 if (!alive(shot.Shooter) || !_shown.TryGet((uint)shot.Tick, out var then) || !_shown.TryGet((uint)shot.Tick - 1, out var before)) continue;
-                if (before.Eyes.All(e => then.Eyes.Any(n => n.Player == e.Player && n.At.DistanceTo(e.At) < Jump)) && !then.Players.Contains(shot.Shooter))
+                if (before.Eyes.SetEquals(then.Eyes) && !then.Players.Contains(shot.Shooter))
                     Leaked?.Invoke($"llega el disparo de {shot.Shooter}, a quien no veo, en el tick {shot.Tick}");
             }
         }
