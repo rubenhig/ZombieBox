@@ -13,18 +13,18 @@ public partial class SettingsScreen : Control
 
     private KeyboardView _keyboard;
     private Label _message;
-    private Button _mouse, _walk;
+    private Button _mouse, _hold;
+    /// <summary>La que se mantiene pulsada o, si se prefiere, se pulsa una vez para empezar y otra para dejarlo.</summary>
+    private static readonly GameKey Held = KeyMap.All.First(k => k.Action == "aim");
     private readonly Dictionary<string, (Button Tile, Label Key)> _tiles = new();
 
     public override void _Ready()
     {
         Keyboard.Forget();
-        VBoxContainer page = Ui.Overlay(this, "Ajustes", "Volver", QueueFree);
-        HBoxContainer columns = Ui.Row(page, 28);
-        columns.SizeFlagsVertical = SizeFlags.ExpandFill;
+        Ui.Overlay(this, "Ajustes", "Volver", QueueFree);
 
-        VBoxContainer left = Ui.Card(columns, "Sonido y pantalla", 440);
-        left.AddThemeConstantOverride("separation", 24);
+        VBoxContainer left = Ui.Well(this, 48, 126, 430, 930, 20);
+        Ui.Write(left, "Sonido y pantalla", 30, Tone.Title);
         Ui.VolumeSlider(left);
         Button full = Ui.Button(left, "", () => { });
         void Tell() => full.Text = PlayerSettings.Fullscreen ? "Pantalla completa: sí" : "Pantalla completa: no";
@@ -46,18 +46,21 @@ public partial class SettingsScreen : Control
             TellShake();
         };
         TellShake();
+        CameraOptions.Add(left);
         Ui.Spring(left);
         if (Logout != null) Ui.Button(left, "Cerrar sesión", Logout);
 
-        VBoxContainer right = Ui.Card(columns, "Controles");
-        right.AddThemeConstantOverride("separation", 16);
+        // El teclado, con su pantalla: dice qué se está cambiando.
+        VBoxContainer desk = Ui.Panel(Ui.Put(this, new PanelContainer(), 506, 126, 1366, 486), Look.Bezel(small: false), Surface.Desk, 12);
+        var strip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        desk.AddChild(strip);
+        _message = Ui.Write(Ui.Panel(strip, Look.Flat(Look.Glass, 8, 4), Surface.Screen), Help, 31, Tone.Normal, HorizontalAlignment.Center);
         _keyboard = new KeyboardView { Dragged = (map, done) => Use(map, done), Picked = Pick };
-        right.AddChild(_keyboard);
-        _message = Ui.Label(right, Help, 20, Ui.Muted, HorizontalAlignment.Center);
+        desk.AddChild(_keyboard);
 
-        HBoxContainer block = Ui.Row(right);
-        Ui.Button(block, "«", () => Use(PlayerSettings.Keys.Moved(-1)));
-        Ui.Button(block, "»", () => Use(PlayerSettings.Keys.Moved(1)));
+        HBoxContainer block = Ui.Put(this, Ui.Row(null, 14), 506, 626, 1366, 71);
+        Ui.Button(block, "«", () => Use(PlayerSettings.Keys.Moved(-1))).TooltipText = "Mover todas a la izquierda";
+        Ui.Button(block, "»", () => Use(PlayerSettings.Keys.Moved(1))).TooltipText = "Mover todas a la derecha";
         Ui.Button(block, "Por defecto", () => Use(KeyMap.Default));
         Ui.Button(block, "Zurdos", () => Use(KeyMap.LeftHanded));
         _mouse = Ui.Button(block, "", () =>
@@ -65,20 +68,20 @@ public partial class SettingsScreen : Control
             PlayerSettings.SwapMouse = !PlayerSettings.SwapMouse;
             Use(PlayerSettings.Keys);
         });
-        _walk = Ui.Button(block, "", () =>
+        _hold = Ui.Button(block, "", () =>
         {
-            PlayerSettings.WalkToggles = !PlayerSettings.WalkToggles;
+            PlayerSettings.AimToggles = !PlayerSettings.AimToggles;
             Use(PlayerSettings.Keys);
         });
-        foreach (Button option in new[] { _mouse, _walk }) option.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        foreach (Button option in new[] { _mouse, _hold }) option.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
         // También las que no salen en el dibujo, como las flechas.
-        var grid = new GridContainer { Columns = 4, SizeFlagsVertical = SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 10);
-        grid.AddThemeConstantOverride("v_separation", 10);
-        right.AddChild(grid);
+        var sheet = Ui.Put(this, new PanelContainer(), 506, 712, 1366, 344);
+        VBoxContainer list = Ui.Manual(sheet, "Qué hace cada tecla", 10, margin: 12);
+        GridContainer grid = Ui.Grid(list, 4, 10, 6);
+        grid.SizeFlagsVertical = SizeFlags.ExpandFill;
         foreach (GameKey k in KeyMap.All) _tiles[k.Action] = Tile(grid, k);
-        Ui.Label(right, "El ratón apunta  ·  Esc es la pausa  ·  En los menús se pulsa siempre con el botón izquierdo", 18, Ui.Muted, HorizontalAlignment.Center);
+        Ui.Write(list, "El otro botón del ratón también apunta  ·  Esc es la pausa  ·  En los menús se pulsa siempre con el botón izquierdo", 20, Tone.Quiet, HorizontalAlignment.Center);
         Refresh();
     }
 
@@ -95,20 +98,17 @@ public partial class SettingsScreen : Control
             Tell();
         };
         Tell();
-        Ui.Label(parent, "F3 cambia entre 3D y 2D, y F4 enseña los fps", 18, Ui.Muted).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Ui.Write(parent, "F3 cambia entre 3D y 2D, y F4 enseña los fps", 22, Tone.Quiet).Wrap();
     }
 
     private (Button, Label) Tile(Node parent, GameKey k)
     {
-        Button tile = Ui.Tile(parent, new Vector2(0, 54), false, () => Pick(k.Action));
+        Button tile = Ui.Tile(parent, new Vector2(0, 50), false, () => Pick(k.Action));
         tile.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
-        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 14);
-        HBoxContainer row = Ui.Row(margin);
-        row.MouseFilter = MouseFilterEnum.Ignore;
-        Label key = Ui.Label(row, "", 20, Ui.Accent);
-        key.CustomMinimumSize = new Vector2(66, 0);
-        Label title = Ui.Label(row, k.Title, 18);
+        HBoxContainer row = Ui.Row(Ui.Full(tile, Ui.Margin(null, 14, 0)));
+        Label key = Ui.Write(row, "", 22, Tone.Loud);
+        key.CustomMinimumSize = new Vector2(70, 0);
+        Label title = Ui.Write(row, k.Title, 20);
         foreach (Label label in new[] { key, title }) label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         return (tile, key);
     }
@@ -157,7 +157,7 @@ public partial class SettingsScreen : Control
     private void Say(string text, bool important = false)
     {
         _message.Text = text;
-        _message.AddThemeColorOverride("font_color", important ? Ui.Accent : Ui.Muted);
+        _message.ThemeTypeVariation = important ? Tone.Loud : Tone.Normal;
     }
 
     private void Refresh()
@@ -165,7 +165,7 @@ public partial class SettingsScreen : Control
         _keyboard.Map = PlayerSettings.Keys;
         _keyboard.QueueRedraw();
         _mouse.Text = PlayerSettings.SwapMouse ? "Disparar: botón derecho" : "Disparar: botón izquierdo";
-        _walk.Text = PlayerSettings.WalkToggles ? "Caminar: alternar" : "Caminar: mantener";
+        _hold.Text = $"{Held.Short}: {(PlayerSettings.AimToggles ? "alternar" : "mantener")}";
         foreach (var (action, (tile, key)) in _tiles)
         {
             key.Text = KeyMap.Label(action);

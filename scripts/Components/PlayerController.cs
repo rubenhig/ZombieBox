@@ -25,13 +25,23 @@ public partial class PlayerController : Node
     public Func<Gadget, int, bool> CanUse { get; set; } = (_, _) => true;
 
     /// <summary>
+    /// Antes de moverse, en todos los ticks: cuánto se mueve y si apunta. Un impulso corta el apuntado desde que empieza
+    /// hasta que acaba, diga lo que diga el comando; si se sigue pulsando, al caer vuelve a entrar poco a poco.
+    /// </summary>
+    public void Track(PlayerCommand command)
+    {
+        command.Aiming &= !_player.Dash.Covers(command, !_player.Downed);
+        _player.Weapons.Track(command);
+    }
+
+    /// <summary>
     /// Movimiento y giro. Lo usan igual el servidor y la predicción del cliente:
     /// cualquier diferencia entre ambos sería una corrección visible.
     /// </summary>
     public void Move(PlayerCommand command)
     {
         _player.Rotation = command.Aim;
-        Vector2 run = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare * _player.Weapons.SpeedShareAt(command.Tick);
+        Vector2 run = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare * _player.Weapons.SpeedShareAt(command.Tick) * _player.Weapons.Aim.SpeedShareAt(command.Tick);
         _player.Velocity = _player.Dash.Velocity(command, !_player.Downed, run);
         Vector2 from = _player.Position;
         _player.MoveAndSlide();

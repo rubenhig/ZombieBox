@@ -184,6 +184,37 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public async Task ItCutsAimingUntilItLands()
+        {
+            // Apunta todo el rato, y el comando lo dice siempre: da igual lo que diga un cliente modificado.
+            var (player, stage) = await Stage();
+            Steadiness aim = player.Weapons.Aim;
+            void Tick(int t, bool dash)
+            {
+                PlayerCommand command = Ask(t, dash: dash) with { Aiming = true, Weapon = player.Weapons.Index };
+                player.Controller.Track(command);
+                player.Controller.Simulate(command);
+            }
+            for (int t = 1; t <= 20; t++) Tick(t, false);
+            bool before = aim.Precision(20) == 1;
+            var cut = new List<bool>();
+            for (int t = 21; t < 21 + Dash.Ticks; t++)
+            {
+                Tick(t, true);
+                cut.Add(aim.Precision(t) == 0 && !aim.IsOn(t));
+            }
+            var back = new List<float>();
+            for (int t = 21 + Dash.Ticks; t < 21 + Dash.Ticks + Steadiness.Ticks; t++)
+            {
+                Tick(t, false);
+                back.Add(aim.Precision(t));
+            }
+            stage.Free();
+            AssertThat(before && cut.All(c => c)).OverrideFailureMessage(string.Join(" ", cut)).IsTrue();
+            AssertThat(back[0] < 0.2f && back[^1] == 1 && back.Zip(back.Skip(1)).All(p => p.Second > p.First)).OverrideFailureMessage(string.Join(" ", back)).IsTrue();
+        }
+
+        [TestCase]
         public async Task NobodyShootsInTheAir()
         {
             var (player, stage) = await Stage();
@@ -269,9 +300,9 @@ namespace ZombieBox.Test
         public void ItTravelsWithTheCommand()
         {
             foreach (bool dashes in new[] { true, false })
-                foreach (int delay in new[] { 0, 21, 45, 127 })
+                foreach (int delay in new[] { 0, 21, 45, 63 })
                 {
-                    PlayerCommand sent = Ask(500, dash: dashes) with { ViewTick = 500 - delay };
+                    PlayerCommand sent = Ask(500, dash: dashes) with { Aiming = delay % 2 == 1, ViewTick = 500 - delay };
                     var stream = new MemoryStream();
                     PlayerCommand.WriteAll(new BinaryWriter(stream), new[] { sent });
                     var got = new List<PlayerCommand>();

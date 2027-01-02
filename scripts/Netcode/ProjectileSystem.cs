@@ -78,7 +78,7 @@ namespace ZombieBox.Netcode
             /// <summary>Si al dar, en la pantalla de quien disparó, el humo tapaba a la víctima desde donde disparó. Haberse movido después no cuenta.</summary>
             public bool ThroughSmoke(SmokeField smokes, int tick) => !smokes.IsClear(tick - Rewind, Origin, SeenAt);
         }
-        /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos.</summary>
+        /// <summary>Cualquiera: una bala ha llegado a algo en esta pantalla. Para efectos. Lo último, si es mía y da por sí misma: lo que explota avisa al explotar.</summary>
         public event Action<Vector2, Vector2, bool, bool> ImpactShown;
         /// <summary>Servidor: una bala ha chocado con una pared o un bidón.</summary>
         public event Action<GodotObject, WeaponData, int> WallHit;
@@ -273,7 +273,7 @@ namespace ZombieBox.Netcode
                     _enemies.GetChildren().OfType<Enemy>().Any(e => e.Visible && Touches(bullet, e.Position, e.Radius, out _));
                 if (!hit) return false;
                 if (_ownShots.TryGetValue((bullet.ShotTick, bullet.Pellet), out var shot)) _ownShots[(bullet.ShotTick, bullet.Pellet)] = (true, shot.Confirmed);
-                ImpactShown?.Invoke(bullet.Position, bullet.Direction, true, true);
+                ImpactShown?.Invoke(bullet.Position, bullet.Direction, true, bullet.Weapon.BlastRadius == 0);
                 return true;
             }, Reaches);
         }
@@ -304,9 +304,9 @@ namespace ZombieBox.Netcode
             if (_ownShots.TryGetValue((shotTick, pellet), out var shot)) _ownShots[(shotTick, pellet)] = (shot.Seen, true);
             int bullet = _bullets.FindIndex(b => b.Shooter == me && b.ShotTick == shotTick && b.Pellet == pellet);
             if (bullet < 0) return; // ya se vio dar
-            Vector2 direction = _bullets[bullet].Direction;
+            (Vector2 direction, bool explodes) = (_bullets[bullet].Direction, _bullets[bullet].Weapon.BlastRadius > 0);
             _bullets.RemoveAt(bullet);
-            ImpactShown?.Invoke(position, direction, true, true);
+            ImpactShown?.Invoke(position, direction, true, !explodes);
         }
 
         /// <summary>Cliente: de dónde salió una bala que se conoce, o null.</summary>
@@ -315,6 +315,9 @@ namespace ZombieBox.Netcode
             int i = _bullets.FindIndex(b => b.Id == id);
             return i < 0 ? null : _bullets[i].Origin;
         }
+
+        /// <summary>Quien juega en el propio servidor: una bala ha dado a alguien a la vista.</summary>
+        public void ShowHit(in HitEvent hit, bool mine) => ImpactShown?.Invoke(hit.Position, (hit.Position - hit.From).Normalized(), true, mine && hit.Weapon.BlastRadius == 0);
 
         /// <param name="wounded">Me ha dado a mí: el golpe se enseña donde estoy, no donde estaba.</param>
         public void ConfirmHit(int id, Vector2 position, int me, bool wounded)

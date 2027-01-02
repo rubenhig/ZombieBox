@@ -43,6 +43,10 @@ public class Dash
     /// <summary>Hacia dónde va o fue el último, como lo pidió el comando.</summary>
     public Vector2 MoveAt(int tick) => Last(tick)?.Move ?? Vector2.Zero;
 
+    private bool Begins(in PlayerCommand command, bool allowed) => command.Dash && allowed && command.Move != Vector2.Zero && IsReady(command.Tick);
+    /// <summary>Si en el tick de este comando va a estar en el aire, también si es justo el que lo empieza.</summary>
+    public bool Covers(in PlayerCommand command, bool allowed) => allowed && (IsActive(command.Tick) || Begins(command, allowed));
+
     /// <summary>
     /// La velocidad en el tick de este comando, empezando uno si lo pide y se puede. Parado no hay hacia dónde: no
     /// se gasta. Al caer se corre menos un momento, para que encadenarlos no sea la forma de ir más deprisa.
@@ -53,7 +57,7 @@ public class Dash
         int tick = command.Tick;
         // Al repetir, los de después se vuelven a decidir.
         for (int i = _starts.Count - 1; i >= 0; i--) if (_starts[i].Tick >= tick || _starts[i].Tick < tick - Memory) _starts.RemoveAt(i);
-        if (command.Dash && allowed && command.Move != Vector2.Zero && IsReady(tick)) _starts.Add((tick, command.Move));
+        if (Begins(command, allowed)) _starts.Add((tick, command.Move));
         if (!allowed) return run; // ha caído en pleno salto
         int ago = Ago(tick);
         return ago < Ticks ? MoveAt(tick).Normalized() * Step * 60 : ago < Ticks + LandingTicks ? run * Rules.DashLandingShare : run;

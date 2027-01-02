@@ -28,7 +28,7 @@ public class KeyMap
         new("move_down", "Abajo", "", Key.S, Key.K),
         new("move_right", "Derecha", "", Key.D, Key.L),
         // A la derecha no vale Shift: mantener ocho segundos el derecho abre un aviso de Windows.
-        new("walk", "Caminar sin ruido", "Caminar", Key.Shift, Near: new[] { Key.Semicolon, Key.Apostrophe, Key.Slash }),
+        new("aim", "Apuntar", "Apuntar", Key.Shift, Near: new[] { Key.Semicolon, Key.Apostrophe, Key.Slash }),
         // La misma para zurdos y con el bloque movido: cualquiera de los dos pulgares cae en ella.
         new("dash", "Impulso", "Impulso", Key.Space),
         new("reload", "Recargar", "Recargar", Key.R, Key.Y),
@@ -37,6 +37,7 @@ public class KeyMap
         new("gadget_2", "Segundo aparato", "Aparato 2", Key.F, Key.H),
         // Está en el centro del espejo: para zurdos es la misma.
         new("mark", "Marcar para tu equipo", "Marcar", Key.T, Key.T),
+        new(Center, "Centrar la cámara", "Centrar", Key.C, Key.M),
         new("weapon_1", "Primera arma", "Arma 1", Key.Key1, Key.Key9),
         new("weapon_2", "Segunda arma", "Arma 2", Key.Key2, Key.Key8),
         new("scoreboard", "Marcador", "Marcador", Key.Tab, Near: Key.Backspace),
@@ -71,13 +72,13 @@ public class KeyMap
     /// <summary>
     /// Mueve las teclas esas columnas, cada una en su fila, o las que quepan. Van todas las que estén en
     /// las filas de letras, también las cambiadas: así no se pisan nunca y se conserva la forma.
-    /// La de marcar no pone límite: llegó después, y quien tenía el bloque en el extremo no debe notarlo.
+    /// La de marcar y la de centrar no ponen límite: llegaron después, y quien tenía el bloque en el extremo no debe notarlo.
     /// </summary>
     public KeyMap Moved(int columns)
     {
         // Las de la orilla se buscan sitio después, salvo que el jugador les haya puesto otra.
         List<GameKey> edges = All.Where(k => k.Near.Length > 0 && (_keys[k.Action] == k.Default || k.Near.Contains(_keys[k.Action]))).ToList();
-        List<string> loose = edges.Select(k => k.Action).Append(Mark).ToList();
+        List<string> loose = edges.Select(k => k.Action).Append(Mark).Append(Center).ToList();
         var block = _keys.Where(k => !loose.Contains(k.Key) && Keyboard.Find(k.Value) != null).Select(k => (Action: k.Key, At: Keyboard.Find(k.Value).Value)).ToList();
         if (block.Count == 0) return this;
         columns = Math.Clamp(columns, -block.Min(k => k.At.Column), block.Min(k => Keyboard.Rows[k.At.Row].Length - 1 - k.At.Column));
@@ -85,11 +86,29 @@ public class KeyMap
         var keys = new Dictionary<string, Key>(_keys);
         foreach (var (action, at) in block) keys[action] = Keyboard.Rows[at.Row][at.Column + columns];
         keys[Mark] = MarkMoved(keys.Where(k => !loose.Contains(k.Key)).Select(k => k.Value).ToList(), columns);
+        // La de centrar, la última: con las demás ya en su sitio.
+        bool inRows = Keyboard.Find(this[Center]) != null;
+        if (inRows) keys.Remove(Center);
         PlaceEdges(keys, edges);
+        if (inRows) keys[Center] = CenterMoved(keys.Values, columns);
         return new KeyMap(keys, IsMirrored, Offset + columns);
     }
 
     private const string Mark = "mark";
+    /// <summary>Devuelve la cámara manual al personaje.</summary>
+    public const string Center = "center_camera";
+
+    /// <summary>La de centrar, igual: con las demás o, si su tecla no existe o la ocupa otra, a la libre más cercana de su fila.</summary>
+    private Key CenterMoved(ICollection<Key> others, int columns)
+    {
+        GameKey center = All.First(k => k.Action == Center);
+        (int row, int column) = Keyboard.Find(IsMirrored ? center.Mirrored : center.Default).Value;
+        static Key Nearest(int row, int column, ICollection<Key> taken) => Keyboard.Rows[row].Where(k => !taken.Contains(k)).MinBy(k => Math.Abs(Array.IndexOf(Keyboard.Rows[row], k) - column));
+        // Si está donde le toca con este bloque, aunque sea apartada, vuelve a salir de su sitio; si la ha cambiado el jugador, de la suya.
+        if (this[Center] == Nearest(row, column + Offset, _keys.Where(k => k.Key != Center).Select(k => k.Value).ToList())) return Nearest(row, column + Offset + columns, others);
+        (row, column) = Keyboard.Find(this[Center]).Value;
+        return Nearest(row, column + columns, others);
+    }
 
     /// <summary>La de marcar va con las demás y, si se sale del teclado, a la libre de su fila más cercana a ese borde.</summary>
     /// <param name="others">Dónde quedan las demás.</param>
@@ -148,7 +167,12 @@ public class KeyMap
         bool mirrored = file.GetValue(Section, "mirrored", false).AsBool();
         int offset = file.GetValue(Section, "offset", 0).AsInt32();
         var map = new KeyMap((mirrored ? LeftHanded : Default).Moved(offset)._keys, mirrored, offset);
-        foreach (GameKey k in All) if (file.HasSectionKey(Section, k.Action)) map = map.With(k.Action, (Key)file.GetValue(Section, k.Action).AsInt64(), out _);
+        foreach (GameKey k in All)
+        {
+            // Hasta la 0.5 esa tecla era la de caminar: quien la cambió conserva la suya.
+            string saved = k.Action == "aim" && !file.HasSectionKey(Section, k.Action) ? "walk" : k.Action;
+            if (file.HasSectionKey(Section, saved)) map = map.With(k.Action, (Key)file.GetValue(Section, saved).AsInt64(), out _);
+        }
         return map;
     }
 
@@ -164,17 +188,14 @@ public class KeyMap
             InputMap.ActionEraseEvents(k.Action);
             InputMap.ActionAddEvent(k.Action, new InputEventKey { PhysicalKeycode = this[k.Action] });
         }
-        // El ratón: disparar y, con la rueda, la otra arma.
-        foreach (var (action, button) in new[] { (Shoot, ShootButton), (NextWeapon, MouseButton.WheelUp), (NextWeapon, MouseButton.WheelDown) })
-        {
-            if (!InputMap.HasAction(action)) InputMap.AddAction(action);
-            if (button != MouseButton.WheelDown) InputMap.ActionEraseEvents(action);
-            InputMap.ActionAddEvent(action, new InputEventMouseButton { ButtonIndex = button });
-        }
+        // La rueda no está aquí: un gesto suyo son muchos avisos (ver WheelGesture).
+        if (!InputMap.HasAction(Shoot)) InputMap.AddAction(Shoot);
+        InputMap.ActionEraseEvents(Shoot);
+        InputMap.ActionAddEvent(Shoot, new InputEventMouseButton { ButtonIndex = ShootButton });
     }
 
-    /// <summary>Acciones del ratón, que no se cambian de sitio.</summary>
-    public const string Shoot = "shoot", NextWeapon = "next_weapon";
+    /// <summary>Acción del ratón, que no se cambia de sitio.</summary>
+    public const string Shoot = "shoot";
 
     public static MouseButton ShootButton => PlayerSettings.SwapMouse ? MouseButton.Right : MouseButton.Left;
     public static MouseButton CancelButton => PlayerSettings.SwapMouse ? MouseButton.Left : MouseButton.Right;

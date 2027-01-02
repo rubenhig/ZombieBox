@@ -18,6 +18,8 @@ namespace ZombieBox.Netcode
         public float Aim;
         /// <summary>Dispara en este tick. No es "gatillo pulsado": la cadencia ya está aplicada.</summary>
         public bool Fire;
+        /// <summary>Está apuntando con el arma (ver Steadiness).</summary>
+        public bool Aiming;
         /// <summary>Está recargando. Se repite cada tick, para que perder un paquete no importe.</summary>
         public bool Reload;
         /// <summary>Impulso. Se repite mientras dura, para que perder un paquete no importe: la espera la lleva el servidor.</summary>
@@ -45,10 +47,10 @@ namespace ZombieBox.Netcode
         public readonly int Slot => Use is Use.FirstGadget or Use.SecondGadget ? (int)Use : 0;
 
         /// <summary>
-        /// El byte de las órdenes está lleno (disparar, recargar, usar y arma). Las que faltan van en lo que le sobra al del
-        /// retraso, que nunca se usa más allá de 45 ticks (MaxTouchRewindTicks). Para otra orden, el bit 64 y LongestDelay = 63.
+        /// El byte de las órdenes está lleno (disparar, recargar, usar y arma). Apuntar y el impulso van en lo que le sobra al
+        /// del retraso, que nunca se usa más allá de 45 ticks (MaxTouchRewindTicks). Con los dos, también está lleno.
         /// </summary>
-        private const int DashFlag = 128, LongestDelay = 127;
+        private const int LongestDelay = 63, AimingFlag = 64, DashFlag = 128;
         private const float DistanceStep = 2;
         private static byte PackDistance(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp(v / DistanceStep, 0, 255));
 
@@ -65,7 +67,7 @@ namespace ZombieBox.Netcode
                 w.Write(Pack(c.Move.Y));
                 w.Write(c.Aim);
                 w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | (int)c.Use << 2 | c.Weapon << 4));
-                w.Write((byte)(Math.Clamp(c.Tick - c.ViewTick, 0, LongestDelay) | (c.Dash ? DashFlag : 0)));
+                w.Write((byte)(Math.Clamp(c.Tick - c.ViewTick, 0, LongestDelay) | (c.Aiming ? AimingFlag : 0) | (c.Dash ? DashFlag : 0)));
                 if (c.Slot > 0) w.Write(PackDistance(c.Distance));
             }
         }
@@ -90,8 +92,9 @@ namespace ZombieBox.Netcode
                     c.Use = (Use)(flags >> 2 & 3);
                     c.Weapon = flags >> 4;
                     byte delay = r.ReadByte();
-                    c.Dash = (delay & DashFlag) != 0;
                     c.ViewTick = c.Tick - (delay & LongestDelay);
+                    c.Aiming = (delay & AimingFlag) != 0;
+                    c.Dash = (delay & DashFlag) != 0;
                     if (c.Slot > 0) c.Distance = r.ReadByte() * DistanceStep;
                     if (!float.IsFinite(c.Aim)) return false;
                     result.Add(c);

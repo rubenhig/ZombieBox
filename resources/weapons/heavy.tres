@@ -12,6 +12,7 @@ ShotsPerSecond = 8.0
 BulletSpeed = 900.0
 SpreadDegrees = 3.0
 MovingSpreadDegrees = 7.0
+AimGain = 0.5
 MagazineSize = 60
 ReloadSeconds = 4.0
 Automatic = true

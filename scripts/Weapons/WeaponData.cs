@@ -31,6 +31,13 @@ public partial class WeaponData : Resource
     [Export] public float SpreadDegrees { get; set; } = 0;
     /// <summary>Lo que se añade al ir a toda velocidad.</summary>
     [Export] public float MovingSpreadDegrees { get; set; } = 0;
+    /// <summary>
+    /// De 0 a 1, cuánto le cierra la dispersión apuntar. La escopeta, nada: no debe llegar más lejos. La pesada, la mitad:
+    /// al disparar ya va frenada, así que apuntar le cuesta menos que a las demás.
+    /// </summary>
+    [Export] public float AimGain { get; set; } = 1;
+    /// <summary>Píxeles que se adelanta la vista hacia el cursor al apuntar.</summary>
+    [Export] public float AimReach { get; set; } = 220;
     [Export] public int MagazineSize { get; set; } = 10;
     [Export] public float ReloadSeconds { get; set; } = 1.5f;
     /// <summary>True: dispara mientras se mantiene pulsado. False: una vez por pulsación.</summary>

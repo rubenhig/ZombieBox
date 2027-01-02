@@ -89,6 +89,14 @@ tools/zombies4.sh 21
 tools/chain.sh
 # How long each weapon takes to kill by distance, and bot duels between every pair of mains (~1 min; argument: duels per pair)
 tools/weapons-measure.sh
+# Always aiming against never aiming, per weapon and distance (~2 min)
+AIM=1 tools/weapons-measure.sh
+
+# Wheel and trackpad gestures, zoom and the three cameras (fixed, follows the mouse, manual), aiming with each, with simulated mouse: checks, pictures and videos (~2 min)
+tools/camera.sh [folder] [map]
+
+# Aiming in 3D with simulated mouse: guide against cursor while the camera leads, rifle hits with the mouse on head, chest and feet, pictures (~1 min)
+tools/aim3d.sh folder
 
 # How far bots get in Zombies and what each wave is like, to compare before and after a change: players, matches (~1 min)
 tools/zombies-measure.sh 2 3
@@ -136,8 +144,12 @@ tools/integration.sh
 | scripts/Progress/Medal.cs, MedalJudge.cs | Good-play medals of the multiplayer: conditions as data, and the server's counting. Only the winner is told until the match ends |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls. `KeyMap.cs`: every key of the game, as data |
+| scripts/Core/Steadiness.cs, scripts/Input/AimGesture.cs | Aiming: slower and steadier, computed the same by server and owner; the gesture |
+| scripts/Components/PlayerCamera.cs, scripts/Core/CameraRules.cs, scripts/Input/WheelGesture.cs | The player's camera: zoom, fixed/follow/manual, leading when aiming, mouse confinement; wheel and trackpad gestures. View3D and, in 2D, Camera2D only draw it |
+| scripts/View3D/Silhouette.cs | With the mouse over someone in sight, the point aimed at is them, at any height. Not aim assist: nothing changes outside the drawing |
 | scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range, smoke and blindness. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |
 | scripts/Core/VisibilityMap.cs | Line of sight through walls |
+| scripts/Moments/ | What the player feels when something happens: kills, streaks, objectives, rounds, the end. Only from what the server already confirmed to this client. Films: `tools/moments.sh` |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
 | scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |

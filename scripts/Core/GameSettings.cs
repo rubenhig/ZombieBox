@@ -27,4 +27,12 @@ public partial class GameSettings : Resource
     [Export] public float DashLandingShare { get; set; } = 0.4f;
     /// <summary>Hasta dónde lo oye quien no lo ve. Los pasos llegan a 450.</summary>
     [Export] public float DashNoise { get; set; } = 650;
+
+    // Apuntar (ver Steadiness). Lo de cada arma, cuánto gana y cuánto más lejos enseña, está en su WeaponData.
+    /// <summary>Lo que queda de la velocidad.</summary>
+    [Export] public float AimSpeedShare { get; set; } = 0.55f;
+    /// <summary>Lo que queda de la dispersión, en un arma que gane todo (ver WeaponData.AimGain).</summary>
+    [Export] public float AimSpreadShare { get; set; } = 0.5f;
+    /// <summary>Lo que tarda en entrar del todo.</summary>
+    [Export] public float AimSeconds { get; set; } = 0.15f;
 }
