@@ -61,7 +61,7 @@ public partial class SceneryShots : Node3D
                 foreach (var (slot, texture) in new[] { ("fog_mask", fog), ("lamp_light", map.LampLight), ("wall_distance", map.WallDistance), ("wall_tops", map.Tops.Texture) }) m.SetShaderParameter(slot, texture);
                 m.SetShaderParameter("map_area", V(area));
             }
-            foreach (var (shot, center, ground) in new[] { ("juego", eyes, 1150f), ("cerca", eyes + new Vector2(0, -40), 520f), ("mapa", area.GetCenter(), Mathf.Max(area.Size.Y, area.Size.X * 0.56f) * 1.06f) })
+            foreach (var (shot, center, ground) in new[] { ("juego", eyes, 1150f), ("cerca", eyes + new Vector2(0, -40), 520f), ("mapa", area.GetCenter(), Mathf.Max(area.Size.Y, area.Size.X * 0.68f) * 1.06f) })
             {
                 float far = 1 / Mathf.Tan(Mathf.DegToRad(View3D.Pitch - View3D.FieldOfView / 2)), near = 1 / Mathf.Tan(Mathf.DegToRad(View3D.Pitch + View3D.FieldOfView / 2)), height = ground / (far - near);
                 camera.Position = Space3D.At(center + Vector2.Down * (ground / 2 - 15 + height * near), height);

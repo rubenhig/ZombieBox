@@ -21,7 +21,7 @@ dotnet build
 godot --path .
 
 # Run as dedicated server (headless). Raffles mode and map each match; --mode deathmatch|last-standing|zombies
-# and --map warehouse|patio|corridors fix them, --bots 4 fills the room
+# and --map warehouse|market|offices|street|station|patio|corridors|crossing fix them, --bots 4 fills the room
 godot --headless --path . -- --server --port 7777
 
 # Run client connecting directly (add --bot to let it play by itself)
@@ -47,6 +47,9 @@ tools/online.sh
 
 # Measure netcode under simulated latency and loss (~40 s)
 tools/netcode-bench.sh
+
+# Measure maps for team play: what each cell sees, lanes, routes between bases, first contact, balance. --draw saves a plan (~20 s)
+tools/map_report.py [--draw folder] [scenes/modes/CalleMayor.tscn]
 
 # Save a picture of every screen, and the audio (~30 s)
 tools/screens.sh [folder]

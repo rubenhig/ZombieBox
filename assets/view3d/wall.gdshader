@@ -7,7 +7,7 @@ uniform vec3 top : source_color = vec3(0.35);
 uniform vec3 edge : source_color = vec3(0.65, 0.75, 0.78);
 uniform vec3 stripe : source_color = vec3(0.8, 0.5, 0.2);
 uniform float height = 50.0; // px
-uniform int pattern = 0; // de los muros: 0 ladrillo, 1 paneles
+uniform int pattern = 0; // de los muros: 0 ladrillo, 1 paneles, 2 fachada con tejas, 3 azulejo de estación
 uniform sampler2D wood : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D coat : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 
@@ -54,6 +54,22 @@ void fragment() {
 		bump *= rim;
 		rough = 0.66;
 		line = mix(block.rgb, edge, 0.55);
+	} else if (above && pattern >= 2 && min(min(at.x - map_area.x, map_area.x + map_area.z - at.x), min(at.y - map_area.y, map_area.y + map_area.w - at.y)) > 64.0) {
+		// Los edificios de dentro. El borde del mapa sigue siendo el bastidor del plató.
+		float skin = luma(texture(coat, at / 260.0).rgb);
+		if (pattern == 2) {
+			// Tejas: canales de 16 px, en filas que se pisan.
+			float row = floor(at.y / 21.333), down = fract(at.y / 21.333), round_ = abs(fract(at.x / 16.0) - 0.5) * 2.0;
+			color = stripe * mix(1.1, 0.62, round_ * round_) * mix(0.74, 1.06, smoothstep(0.0, 0.3, down)) * mix(0.8, 1.16, hash(vec2(floor(at.x / 16.0), row))) * mix(0.75, 1.25, skin);
+			bump = (1.0 - round_ * round_) * 3.2 + down * 1.2;
+		} else {
+			// Losas de piedra con su junta, y una moldura a lo largo.
+			vec2 slab = mod(at, 64.0);
+			float gap = smoothstep(0.5, 2.0, min(min(slab.x, 64.0 - slab.x), min(slab.y, 64.0 - slab.y))), groove = smoothstep(0.6, 1.8, abs(inside - 13.0));
+			color = stripe * mix(0.6, 1.0, gap) * mix(0.72, 1.0, groove) * mix(0.9, 1.08, hash(floor(at / 64.0))) * mix(0.7, 1.3, skin);
+			bump = gap * 1.2 + groove;
+			rough = 0.62;
+		}
 	} else if (above) {
 		// Por arriba se ve que son paredes de plató: un bastidor de listones sobre la tabla.
 		vec2 bay = mod(at, 64.0);
@@ -69,6 +85,20 @@ void fragment() {
 		float skin = luma(texture(coat, uv / 120.0).rgb);
 		color = side * mix(0.68, 1.0, joint) * mix(0.84, 1.14, hash(vec2(floor(x / 32.0), row))) * mix(0.7, 1.3, skin);
 		bump = joint * 1.8 + skin * 1.5;
+	} else if (pattern == 2) {
+		// Revoco pintado, con su zócalo y unas grietas.
+		float skin = luma(texture(coat, uv / 180.0).rgb), foot = 1.0 - smoothstep(10.0, 11.0, up);
+		color = side * mix(0.78, 1.18, skin) * mix(0.9, 1.06, noise(uv * 0.04));
+		color = mix(color, side * 0.52 * mix(0.8, 1.2, skin), foot);
+		bump = skin * 1.2 + foot * 1.4;
+	} else if (pattern == 3) {
+		// Azulejo biselado a matajunta, con una cenefa.
+		float row = floor(up / 8.0), x = along + mod(row, 2.0) * 8.0;
+		vec2 tile = vec2(mod(x, 16.0), mod(up, 8.0));
+		float joint = smoothstep(0.2, 1.3, min(min(tile.x, 16.0 - tile.x), min(tile.y, 8.0 - tile.y)));
+		color = mix(side, edge * 0.55, step(3.0, row) * step(row, 3.5)) * mix(0.66, 1.0, joint) * mix(0.92, 1.06, hash(vec2(floor(x / 16.0), row)));
+		bump = joint * 1.3;
+		rough = 0.38;
 	} else {
 		float panel = mod(along, 64.0), gap = smoothstep(0.5, 2.0, min(panel, 64.0 - panel));
 		color = side * mix(0.66, 1.0, gap) * mix(0.8, 1.2, luma(texture(coat, uv / 200.0).rgb));
