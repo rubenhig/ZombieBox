@@ -179,7 +179,7 @@ public partial class HUD : CanvasLayer
         bool aiming = playing && me.IsAlive && !_pause.Visible && GetViewport().GuiGetHoveredControl() == null;
         _crosshair.Player = me;
         _crosshair.Visible = aiming;
-        if (DisplayServer.GetName() != "headless") Input.MouseMode = aiming ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+        if (DisplayServer.GetName() != "headless") Input.MouseMode = _session.PlayerCamera.MouseMode(aiming, playing && !_pause.Visible);
 
         _messageFor -= delta;
         _achievementFor -= delta;

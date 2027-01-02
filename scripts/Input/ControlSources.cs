@@ -45,7 +45,7 @@ public class KeyboardMouseControls : IControlSource
     private readonly AimGesture _aim = new();
     /// <summary>De las teclas que cuentan una vez por pulsación, las que ya estaban pulsadas al leerlas.</summary>
     private readonly HashSet<string> _down = new();
-    private static readonly string[] Once = { "gadget_1", "gadget_2", "reload" };
+    private static readonly string[] Once = { "gadget_1", "gadget_2", "reload", "weapon_1", "weapon_2" };
 
     public ControlState Read(Player player)
     {
@@ -66,8 +66,8 @@ public class KeyboardMouseControls : IControlSource
             Distance = toCursor.Length(),
             Interact = Input.IsActionPressed("interact"),
             Reload = IsNew("reload"),
-            SwitchWeapon = !overPanel && Input.IsActionJustPressed(KeyMap.NextWeapon),
-            Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
+            SwitchWeapon = PlayerCamera.Current?.TakeSwitch() == true,
+            Weapon = IsNew("weapon_1") ? 1 : IsNew("weapon_2") ? 2 : 0,
         };
         ReadGadget(player, first, second, click, cancel: overPanel || _aim.Cancels, ref state);
         state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || _aim.Cancels, View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);

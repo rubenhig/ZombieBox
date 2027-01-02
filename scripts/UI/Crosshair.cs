@@ -19,7 +19,7 @@ public partial class Crosshair : Control
     {
         if (Player is { } p && IsInstanceValid(p))
         {
-            float distance = View3D.Current?.Cursor().DistanceTo(p.Position) ?? p.GetGlobalTransformWithCanvas().Origin.DistanceTo(GetViewport().GetMousePosition());
+            float distance = View3D.Current?.Cursor().DistanceTo(p.Position) * GameSettings.Current.CameraZoom * PlayerCamera.Current?.Zoom ?? p.GetGlobalTransformWithCanvas().Origin.DistanceTo(GetViewport().GetMousePosition());
             _gap = 7 + distance * Mathf.Tan(Mathf.DegToRad(p.Weapons.Spread));
         }
         QueueRedraw();

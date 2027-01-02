@@ -261,6 +261,43 @@ Quien apunta es un blanco más fácil, y por eso de cerca pierde. Rifle y pesada
 
 **El servidor no limita lo que se envía fuera de la pantalla.** Envía a quien se ve sin paredes por medio, también más allá de lo que cabe. De las parejas de sitios que se ven, caen fuera de la pantalla entre el 0 % (Patio, Pasillos y Cruce) y el 17 % (Warehouse). Con un margen de 280 px, que es lo que hará falta para apuntar y para mover la cámara a mano, quedaría entre el 1 y el 5 %: es todo lo que se ganaría a cualquier tramposo. A cambio habría que tocar las balas, el sitio de los disparos, la silenciada y lo que ven las cámaras del equipo. Si se hace, en una sola función del servidor que diga hasta dónde ve cada uno, junto a `Sight`, y solo para las posiciones de rivales.
 
+### Cámara, zoom y rueda
+
+**Decisión** ([#198](https://github.com/rubenhig/ZombieBox/issues/198)): hay tres cámaras, a elegir en Ajustes, y se juega con la fija hasta que se decida cuál queda. Las cuentas están en `CameraRules` y todo pasa por `PlayerCamera`.
+
+| Cámara | Qué hace |
+|---|---|
+| Fija | Siempre encima del personaje |
+| Sigue al ratón | Con el cursor a menos de 200 px del personaje no se mueve. Más lejos se adelanta hacia él, y en el borde de la pantalla, del todo |
+| Manual | El ratón en el borde la empuja, y se queda donde se deje. C la centra; al reaparecer vuelve sola |
+
+**Mismo alcance**: 432 px a los lados y 243 arriba y abajo para las dos que se mueven. Con más, el personaje queda bajo lo escrito en pantalla.
+
+**La manual se queda a esa distancia del personaje, no en un sitio del mapa.** Es la «semibloqueada» de League of Legends y no la libre: allí se camina con clics y la cámara puede irse a otra parte. Aquí se corre con WASD y el personaje tiene que verse siempre: quieta en el mapa, llegaría a su tope con el personaje corriendo hacia el lado por el que menos se ve, y habría que empujarla sin parar con el mismo ratón con el que se apunta.
+
+**No se persigue a sí misma.** Lo que se adelanta sale del sitio del cursor en la pantalla, medido desde donde estaría el personaje sin adelantarla. Corriendo con el ratón quieto, el personaje no se mueve ni un píxel de su sitio.
+
+**Apuntar completa lo que falte** hasta el alcance del arma, no se suma. Con cualquier cámara se ve igual de lejos, y la que ya iba adelantada da un salto menor al empezar: con el rifle y el cursor a media distancia, 156 px en lugar de 234. Solo la manual, ya en su tope, no añade nada: habría que torcer el tiro.
+
+**Qué se ve de más.** % de parejas de sitios sin paredes por medio que caben en la pantalla:
+
+| | Fija | Sigue o manual | Fija, apuntando con rifle | Las otras, apuntando con rifle |
+|---|---|---|---|---|
+| Calle Mayor | 88,3 | 93,7 | 94,9 | 94,9 |
+| Estación | 93,5 | 97,5 | 97,9 | 97,9 |
+| Mercado | 85,5 | 92,3 | 92,9 | 93,2 |
+| Oficinas | 88,4 | 93,8 | 93,5 | 93,9 |
+| Warehouse | 82,9 | 91,1 | 92,1 | 92,4 |
+| Cruce, Pasillos y Patio | 100 | 100 | 100 | 100 |
+
+Sin apuntar, las dos que se mueven enseñan entre 4 y 8 puntos más que la fija. La tiene quien la elija, pero si al final queda una sola será lo más justo. Entre ellas el alcance es el mismo; la diferencia es que con la manual se puede mirar a un lado y apuntar a otro. Si el servidor limitara lo que envía al alcance de la manual, quitaría entre el 0 y el 9 % de esas parejas.
+
+**El ratón no sale de la ventana** con la manual, solo mientras se juega: en la pausa, los menús y al cambiar de programa queda suelto. En un Mac usa la pantalla completa que esconde el Dock y la barra de menús, para que el borde sea de la cámara.
+
+**El zoom solo acerca**, hasta 1,6: la vista normal es la más lejana. No cambia a quién se dibuja (`View3D.Frame`) ni la repetición. Va con Ctrl y la rueda, con Cmd en un Mac (allí Ctrl y la rueda puede ser la lupa del sistema) o pellizcando.
+
+**Un gesto de la rueda, un cambio de arma** ([#199](https://github.com/rubenhig/ZombieBox/issues/199)). Un Mac manda decenas de avisos por gesto, también por inercia. Cuenta el primero, y los demás no hasta 0,2 s de silencio o hasta que se da la vuelta (`WheelGesture`). Godot 4.5.1 entrega dos veces cada gesto de los dedos: se descarta el repetido.
+
 | Deathmatch | Valor |
 |---|---|
 | Final | 5 minutos o 15 bajas |
@@ -282,6 +319,7 @@ Los números de Zombies se fijan en [#7](https://github.com/rubenhig/ZombieBox/i
 - **Apuntar** tiene además el botón del ratón que no dispara; con los botones cambiados, el otro. Se puede mantener o alternar. Lo que alguien tuviera puesto para caminar pasa a ser de apuntar.
 - **Esc y las F** no se mueven ni se pueden cambiar. Espacio queda libre: solo se dispara con el ratón.
 - **Aparatos en Q y F** ([#141](https://github.com/rubenhig/ZombieBox/issues/141)), al lado de la mano que mueve, y las armas en 1, 2 y la rueda. A quien ya jugaba se le avisa una vez.
+- **Centrar la cámara** va en la C, y en la M para zurdos. Se mueve con el bloque sin ponerle límite, como la de marcar. No es Espacio, que queda para otra cosa.
 - **Nunca dos acciones en una tecla**: si ya era de otra, se intercambian y se dice.
 
 Se guarda solo lo que se aparta de la disposición elegida: si cambian las teclas normales, a quien no las ha tocado le llegan las nuevas.

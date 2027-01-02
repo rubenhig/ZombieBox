@@ -46,6 +46,7 @@ public partial class SettingsScreen : Control
             TellShake();
         };
         TellShake();
+        CameraOptions.Add(left);
         Ui.Spring(left);
         if (Logout != null) Ui.Button(left, "Cerrar sesión", Logout);
 

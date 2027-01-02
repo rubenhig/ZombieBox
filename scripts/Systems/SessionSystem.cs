@@ -60,7 +60,7 @@ public partial class SessionSystem : Node
     private readonly Dictionary<long, (Loadout Loadout, GadgetSlots Gadgets, int Skin, int Trail, int Badge)> _choices = new();
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
-    public AimCamera AimCamera { get; private set; }
+    public PlayerCamera PlayerCamera { get; private set; }
     public MatchLog Log { get; } = new();
     /// <summary>Lo que se siente al jugar: bajas, rachas, objetivos y finales.</summary>
     public MomentSystem Moments { get; private set; }
@@ -100,7 +100,7 @@ public partial class SessionSystem : Node
         GetNode("World").AddChild(new BoxOverlay { Name = "Box", Session = this });
         _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Viewed = () => Viewed, Players = () => Players };
         GetNode("World").AddChild(_effects);
-        AddChild(AimCamera = new AimCamera { Name = "AimCamera", Session = this });
+        AddChild(PlayerCamera = new PlayerCamera { Name = "PlayerCamera", Session = this });
         Barrels = new BarrelSystem { Name = "Barrels", CurrentTick = () => Netcode.Tick };
         Netcode.Barrels = Barrels;
         Gadgets = new GadgetSystem { Name = "Gadgets", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Me = () => Multiplayer.GetUniqueId(), Eyes = () => _fog.Eyes, Aiming = Aiming };
@@ -1052,7 +1052,7 @@ public partial class SessionSystem : Node
     /// <summary>No enseña más allá del mapa y, si cabe entero, lo deja centrado.</summary>
     private void FitCamera(Rect2 bounds)
     {
-        _camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom;
+        _camera.Zoom = Vector2.One * GameSettings.Current.CameraZoom * PlayerCamera.Zoom;
         Vector2 spare = (GetViewport().GetVisibleRect().Size / _camera.Zoom - bounds.Size).Max(Vector2.Zero) / 2;
         (_camera.LimitLeft, _camera.LimitTop) = ((int)(bounds.Position.X - spare.X), (int)(bounds.Position.Y - spare.Y));
         (_camera.LimitRight, _camera.LimitBottom) = ((int)(bounds.End.X + spare.X), (int)(bounds.End.Y + spare.Y));

@@ -15,7 +15,7 @@ Para ver las pantallas: `tools/menus.sh carpeta` (todos los menús, sin partida)
 | **Sin conexión** | Practicar con bots, Zombies en solitario, personalizar, logros y ajustes |
 | **Inicio** | Crear sala, unirse con código, salas abiertas, tu personaje y tus números, y los amigos |
 | **Sala** | Un monitor por jugador, equipos, ajustes que cambia quien la lleva, chat y amigos a los que invitar |
-| **Ajustes** | Volumen, pantalla completa, teclas y cerrar sesión. Se abre también desde la pausa |
+| **Ajustes** | Volumen, pantalla completa, cámara y zoom, teclas y cerrar sesión. Se abre también desde la pausa |
 | **Personalizar** | Personaje, arma principal y aparatos en 3D, y la ficha de lo que se señala. La pistola va siempre. Se abre desde el inicio, la sala y la pausa, y se recuerda |
 | **Espera** | El manual, con lo justo para jugar, y "Entrando en la partida…"; después, cuántos faltan y quién está. Personalizar y cancelar |
 | **Partida** | Arriba, el marcador: lo tuyo en azul, el reloj y lo del rival en rojo, y debajo las banderas, las zonas o cuántos quedan. Las últimas cuatro bajas a la derecha, con las tuyas enmarcadas. Abajo, la vida, los aparatos con su tecla y lo que les falta, y el arma con sus balas. En Zombies, puntos, oleada y bajas. Lo que pasa se dice bajo el marcador (ver Momentos) |
