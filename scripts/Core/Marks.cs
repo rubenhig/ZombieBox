@@ -8,7 +8,7 @@ public enum MarkKind : byte { Here, Enemy, Goal, Fallen, Gadget, Danger, Help, A
 
 /// <summary>Una marca tal como la recibe un equipo.</summary>
 /// <param name="What">Cómo se llama lo señalado, o vacío.</param>
-public readonly record struct Mark(int Author, MarkKind Kind, Vector2 Position, int Born, string What = "")
+public readonly record struct TeamMark(int Author, MarkKind Kind, Vector2 Position, int Born, string What = "")
 {
     public const int LifeTicks = 300;
 

@@ -377,7 +377,7 @@ namespace ZombieBox.Netcode
                 _bullets[i] = b;
                 while (count-- > 0 && StepOne(i, space, hitsSomeone, stops)) { }
             }
-            QueueRedraw();
+            if (View3D.Current == null) QueueRedraw(); // en 3D no se ve
         }
 
         /// <summary>Un paso de una bala. False si ya no sigue.</summary>
@@ -421,7 +421,12 @@ namespace ZombieBox.Netcode
             return Geometry2D.GetClosestPointToSegment(target, b.From, b.Position).DistanceTo(target) <= radius;
         }
 
-        public override void _Draw()
+        /// <summary>Una bala tal como se enseña en este tick.</summary>
+        /// <param name="Step">Lo que ha avanzado en él.</param>
+        public readonly record struct ShownBullet(Vector2 Tail, Vector2 Head, Vector2 Step, Color Color, float Clarity, WeaponData Weapon);
+
+        /// <summary>Las balas que se ven. Las que no, no salen de aquí.</summary>
+        public IEnumerable<ShownBullet> ShownBullets()
         {
             foreach (Bullet b in _bullets)
             {
@@ -429,8 +434,16 @@ namespace ZombieBox.Netcode
                 float clarity = Clarity(b.Position);
                 if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Max(b.Streak, Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age));
-                DrawLine(tail, b.Position, new Color(0.15f, 0.1f, 0.05f, clarity), 7);
-                DrawLine(tail, b.Position, new Color(TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity), 4);
+                yield return new ShownBullet(tail, b.Position, b.Direction * b.Streak, TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity, b.Weapon);
+            }
+        }
+
+        public override void _Draw()
+        {
+            foreach (ShownBullet b in ShownBullets())
+            {
+                DrawLine(b.Tail, b.Head, new Color(0.15f, 0.1f, 0.05f, b.Clarity), 7);
+                DrawLine(b.Tail, b.Head, new Color(b.Color, b.Clarity), 4);
             }
         }
     }

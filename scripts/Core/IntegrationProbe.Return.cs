@@ -15,7 +15,12 @@ public partial class IntegrationProbe
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
         // Una cámara suya justo antes de acabar, sin tiempo de que la rompan.
         await Until("queda un segundo", () => Session.GameState.SecondsLeft == 1 && Session.Players.Any(p => p.PeerId > 0), MatchTimeout);
-        Session.Cameras.Throw(Session.Players.First(p => p.PeerId > 0), 0, 60, Session.Netcode.Tick, Session.Netcode.Tick);
+        void Place() => Session.Cameras.Throw(Session.Players.First(p => p.PeerId > 0), 0, 60, Session.Netcode.Tick, Session.Netcode.Tick);
+        void Again(SpyCamera camera) { if (camera.Owner > 0 && State == GameState.Playing) Callable.From(Place).CallDeferred(); } // si se la rompen, otra
+        Session.Cameras.Broke += Again;
+        Place();
+        await Until("acaba", () => State == GameState.GameOver);
+        Session.Cameras.Broke -= Again;
         int entered = 1, most = 0;
         bool emptied = false;
         Multiplayer.PeerConnected += _ => entered++;

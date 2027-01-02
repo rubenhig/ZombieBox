@@ -6,9 +6,9 @@ using System.Linq;
 public class DominationMode : ObjectiveMode
 {
     public const int Zones = 3;
-    private const float Radius = 120;
+    public const float Radius = 120;
     private const int TakeTicks = 4 * TicksPerSecond;
-    private static readonly string[] Names = { "A", "B", "C" };
+    public static readonly string[] Names = { "A", "B", "C" };
 
     // Cuánto lleva cada equipo tomando cada zona: positivo el 1 y negativo el 2.
     private readonly int[] _progress = new int[Zones];
@@ -23,7 +23,7 @@ public class DominationMode : ObjectiveMode
     private Level _level;
     private Vector2[] _spots;
     /// <summary>Una junto a cada base y otra en medio.</summary>
-    private Vector2[] Spots
+    public Vector2[] Spots
     {
         get
         {
@@ -43,7 +43,7 @@ public class DominationMode : ObjectiveMode
     }
 
     /// <summary>De quién es una zona: 1, 2 o 0.</summary>
-    private int Owner(int zone) => State.ZoneOwners >> zone * 2 & 3;
+    public int Owner(int zone) => State.ZoneOwners >> zone * 2 & 3;
 
     public override void Begin()
     {

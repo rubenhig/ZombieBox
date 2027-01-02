@@ -47,7 +47,9 @@ public class KeyboardMouseControls : IControlSource
 
     public ControlState Read(Player player)
     {
-        Vector2 toCursor = player.GetGlobalMousePosition() - player.GlobalPosition;
+        // Lo que se lanza cae en el suelo, no a la altura de las armas: se señala justo donde va a caer.
+        bool throwing = _holding > 0 || Input.IsActionPressed("gadget_1") || Input.IsActionPressed("gadget_2");
+        Vector2 toCursor = ToCursor(player, throwing);
         // Con el ratón sobre un panel, el click es para el panel.
         bool overPanel = player.GetViewport().GuiGetHoveredControl() != null, click = Input.IsActionPressed(KeyMap.Shoot) && !overPanel;
         if (!click) _untilReleased = false;
@@ -72,6 +74,10 @@ public class KeyboardMouseControls : IControlSource
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;
     }
+
+    /// <param name="ground">Al suelo, y no a la altura a la que vuelan las balas.</param>
+    public static Vector2 ToCursor(Player player, bool ground) =>
+        (View3D.Current is { } view ? view.Under(view.Mouse, ground ? 0 : Space3D.GunHeight) : player.GetGlobalMousePosition()) - player.GlobalPosition;
 
     private void ReadGadget(Player player, bool click, bool cancel, ref ControlState state)
     {

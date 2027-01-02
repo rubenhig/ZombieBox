@@ -10,7 +10,7 @@ public abstract class ObjectiveMode : TeamDeathmatchMode
 {
     protected const int TicksPerSecond = 60;
     /// <summary>A qué distancia se coge algo del suelo.</summary>
-    protected const float Touch = 46;
+    public const float Touch = 46;
 
     protected GameStateManager State => Session.GameState;
     protected IEnumerable<Player> Alive => Session.Players.Where(p => p.IsAlive);
@@ -26,7 +26,7 @@ public abstract class ObjectiveMode : TeamDeathmatchMode
     }
 
     /// <summary>La base de un equipo: los dos puntos de aparición más separados.</summary>
-    protected Vector2 Base(int team) => Bases(Session.Level.PlayerSpawns)[team - 1];
+    public Vector2 Base(int team) => Bases(Session.Level.PlayerSpawns)[team - 1];
 
     public static Vector2[] Bases(IReadOnlyList<Vector2> spawns) => (
         from a in spawns
@@ -52,7 +52,7 @@ public partial class ObjectiveView : Node2D
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
     }
 
-    public override void _Process(double delta) => QueueRedraw();
+    public override void _Process(double delta) { if (View3D.Current == null) QueueRedraw(); } // en 3D no se ve
 
     public override void _Draw()
     {

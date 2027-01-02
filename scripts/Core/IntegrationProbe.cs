@@ -72,6 +72,11 @@ public partial class IntegrationProbe : Node
                 case "screens-zombies": await ZombieScreens(); break;
                 case "g-measure": await MeasureGadgets(); break;
                 case "measure": await Measure(); break;
+                case "film": await new Film(this).Run(); break;
+                case "replay": await new ReplayShots(this).Run(); break;
+                case "gadgets3d": await new GadgetFilm(this).Run(); break;
+                case "tricks3d": await new TrickFilm(this).Run(); break;
+                case "guns3d": await new GunFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -510,7 +515,7 @@ public partial class IntegrationProbe : Node
         PlayerSettings.Keys.Apply();
         await Until("juego con compañeros", () => Me != null && State == GameState.Playing && Session.Players.Any(p => p.IsMate(Me)), 60);
         await Seconds(1);
-        var got = new System.Collections.Generic.List<Mark>();
+        var got = new System.Collections.Generic.List<TeamMark>();
         Session.Netcode.MarkShown += got.Add;
         await Tap(Key.T);
         await Until("un toque marca", () => got.Count == 1 && got[0].Author == Me.PeerId, 3);
@@ -572,6 +577,7 @@ public partial class IntegrationProbe : Node
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
         // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie.
         int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera));
+        await UntilEveryoneSees();
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
         int played = 0;
@@ -595,6 +601,21 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
+    }
+
+    /// <summary>
+    /// Servidor: en la primera ronda nadie cae hasta que empieza a cerrarse la caja, y hay un humo junto a cada uno.
+    /// Así lo que miran los clientes no depende de cuánto aguanten los bots ni de qué aparatos les toquen.
+    /// </summary>
+    private async Task UntilEveryoneSees()
+    {
+        List<Player> playing = Session.Players.Where(p => p.IsAlive).ToList();
+        if (Session.Mode.Card.GadgetUses > 0) foreach (Player p in playing) Session.Gadgets.Throw(p, p.Rotation, 150, Session.Netcode.Tick);
+        void Hold() { foreach (Player p in playing) if (IsInstanceValid(p) && p.IsAlive) p.Health = 250; }
+        GetTree().PhysicsFrame += Hold;
+        await Until("empieza a cerrarse la caja", () => Session.Mode.SafeArea(Session.Netcode.Tick) is { } area && area != Session.Level.Bounds || State != GameState.Playing);
+        GetTree().PhysicsFrame -= Hold;
+        foreach (Player p in playing) if (IsInstanceValid(p) && p.IsAlive) p.Health = Session.Mode.Card.Health;
     }
 
     /// <summary>Servidor: lo que han hecho las cegadoras.</summary>
@@ -971,6 +992,7 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Escape);
         await Tap(Key.Escape);
 
+        Offscreen.Idle = true; // se mide cuánto ando en 0,4 s: con el procesador dibujando no cabe ni un frame
         await Until("estoy vivo", () => Me.IsAlive);
         Press(Key.D, true);
         await Seconds(0.3);

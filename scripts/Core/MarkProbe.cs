@@ -28,7 +28,7 @@ public class MarkProbe
     public int Betrayed { get; private set; }
     private readonly Dictionary<int, Vector2> _lastSeen = new();
     private readonly List<int> _plain = new();
-    private readonly List<Mark> _toJudge = new();
+    private readonly List<TeamMark> _toJudge = new();
     private Vector2? _throughCamera;
     private bool _wasBlind;
 
@@ -40,7 +40,7 @@ public class MarkProbe
 
     private Player Me => _session.LocalPlayer;
 
-    private void Received(Mark mark)
+    private void Received(TeamMark mark)
     {
         if (Me is not { } me) return;
         if (mark.Author == me.PeerId) Mine++;
@@ -66,7 +66,7 @@ public class MarkProbe
         if (me.IsAlive) _deadSince = -1;
         else if (_deadSince < 0) _deadSince = tick;
         // Con lo que dice el servidor de ese tick, no con lo que se prevé aquí.
-        foreach (Mark m in _toJudge.Where(m => _session.Netcode.ViewTick > m.Born).ToList())
+        foreach (TeamMark m in _toJudge.Where(m => _session.Netcode.ViewTick > m.Born).ToList())
         {
             _toJudge.Remove(m);
             // En el tick en que estalla aún podía marcar.

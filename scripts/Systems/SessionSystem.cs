@@ -20,6 +20,9 @@ public partial class SessionSystem : Node
     private ProjectileSystem _projectiles;
     private FogOverlay _fog;
     private EffectsSystem _effects;
+    public ProjectileSystem Projectiles => _projectiles;
+    public FogOverlay Fog => _fog;
+    public EffectsSystem Effects => _effects;
     /// <summary>La explosión de un explosivo.</summary>
     private WeaponData _enemyBurst;
     public EnemySystem Enemies { get; private set; }
@@ -29,7 +32,10 @@ public partial class SessionSystem : Node
     public ReplayView Replay { get; private set; }
 
     public SoundSystem Sound { get; private set; }
-    public Player LocalPlayer => _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
+    public Player LocalPlayer => _local ??= _playersContainer.GetNodeOrNull<Player>(Multiplayer.GetUniqueId().ToString());
+    // Se preguntan muchas veces por frame. Se olvidan en cuanto entra o sale alguien.
+    private Player _local;
+    private Player[] _roster;
 
     /// <summary>A quién seguimos: a nosotros mismos o, al caer, a quien diga el servidor.</summary>
     public Player Viewed => LocalPlayer is not { IsAlive: false } me ? LocalPlayer : _playersContainer.GetNodeOrNull<Player>(Netcode.ViewedId.ToString()) ?? me;
@@ -62,7 +68,7 @@ public partial class SessionSystem : Node
     // Se cuenta en el momento, en lugar de llevar un contador que haya que mantener
     // al día con cada muerte, desconexión o reinicio.
     public IEnumerable<Player> Players =>
-        _playersContainer.GetChildren().OfType<Player>().Where(p => !p.IsQueuedForDeletion());
+        (_roster ??= _playersContainer.GetChildren().OfType<Player>().ToArray()).Where(p => !p.IsQueuedForDeletion());
     public int AlivePlayers => Players.Count(p => p.IsAlive);
     public IEnumerable<Player> Ranking => Players.OrderByDescending(p => p.Team == 0 ? 0 : Mode.TeamScore(p.Team)).ThenBy(p => p.Team).ThenByDescending(p => Mode.Score(p)).ThenBy(p => p.Deaths).ThenBy(p => p.PeerId);
 
@@ -78,6 +84,8 @@ public partial class SessionSystem : Node
         GetNode("UI").AddChild(_raffle);
         _gameState = GetNode<GameStateManager>("Managers/GameStateManager");
         _playersContainer = GetNode("World/Entities/Players");
+        _playersContainer.ChildOrderChanged += () => (_local, _roster) = (null, null);
+        Keyboard.Forget();
         _projectiles = GetNode<ProjectileSystem>("World/Projectiles");
         Netcode = GetNode<NetcodeSystem>("Managers/NetcodeSystem");
         Node enemies = GetNode("World/Entities/Enemies");
@@ -207,6 +215,9 @@ public partial class SessionSystem : Node
 
         if (NetworkUtils.IsServer()) _gameState.Setup = FirstSetup().ToString();
         else if (_gameState.Setup != "") LoadSetup(_gameState.Setup);
+
+        // Sin pantalla solo se crea para medir lo que trabaja el procesador (--crowd).
+        if (LaunchOptions.View3D && (DisplayServer.GetName() != "headless" || LaunchOptions.Crowd > 0) && !GetNode<NetworkSystem>("/root/NetworkSystem").IsDedicatedServer) AddChild(new View3D { Name = "View3D", Session = this });
 
         _gameState.Initialize(GetNode("World"));
         OnGameStateChanged((long)_gameState.CurrentState);
@@ -354,9 +365,14 @@ public partial class SessionSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
     private void ClientKill(string killer, string victim, string weapon, int killerId, int victimId, DeathCause cause)
     {
-        _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId(), cause);
-        if (killerId == Multiplayer.GetUniqueId() && killerId != victimId) Sound.Play("kill");
+        _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId(), cause, TeamColor(killerId), TeamColor(victimId));
+        if (killerId != Multiplayer.GetUniqueId() || killerId == victimId) return;
+        Sound.Play("kill");
+        _hud.ShowMyKill();
     }
+
+    /// <summary>De compañero o de rival, como en los letreros, o null si no se juega por equipos.</summary>
+    private Color? TeamColor(int id) => FindPlayer(id) is not { Team: not 0 } p || LocalPlayer == null ? null : p == LocalPlayer || LocalPlayer.IsMate(p) ? Ui.Mate : Ui.Rival;
 
     private void OnPeerConnected(long id)
     {
@@ -924,13 +940,24 @@ public partial class SessionSystem : Node
     /// <param name="margin">Lo que sobresale lo que hay en ese punto, o null para no contar las paredes.</param>
     private float ClarityAt(Vector2 at, float? margin)
     {
-        if (Viewed == null || Level == null) return 1; // aún cargando
-        if (Cameras.Sees(Viewed, Netcode.ViewTick, at, margin)) return 1;
-        return Watching.Max(w => Netcode.Sight.Clarity(Netcode.ViewTick, EyesOf(w), at, margin));
+        if (Viewed is not { } me || Level == null) return 1; // aún cargando
+        float tick = Netcode.ViewTick;
+        if (Cameras.Field.All.Count > 0 && Cameras.Sees(me, tick, at, margin)) return 1;
+        float best = Netcode.Sight.Clarity(tick, EyesOf(me), at, margin);
+        if (me.Team == 0 || ViewedBlind) return best;
+        foreach (Player p in Watching) if (best < 1 && p != me) best = Mathf.Max(best, Netcode.Sight.Clarity(tick, EyesOf(p), at, margin));
+        return best;
     }
 
-    private AimView? Aiming() => LocalPlayer is { Standing: true, Input.Holding: > 0 } me
-        ? new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, me.Rotation, me.Input.Distance), GadgetRules.MaxReach, GadgetInfo.Radius(me.Gadgets[me.Input.Holding]), Mode.CanUse(me.Gadgets[me.Input.Holding], Netcode.Tick)) : null;
+    private AimView? Aiming()
+    {
+        if (LocalPlayer is not { Standing: true, Input.Holding: > 0 } me) return null;
+        // Con ratón, dónde está ahora mismo: esperar al siguiente tick se nota.
+        Vector2 way = me.Input.Controls is KeyboardMouseControls ? KeyboardMouseControls.ToCursor(me, true) : Vector2.FromAngle(me.Rotation) * me.Input.Distance;
+        Vector2 wanted = me.Position + way.LimitLength(GadgetRules.MaxReach);
+        Gadget gadget = me.Gadgets[me.Input.Holding];
+        return new(_fog.Eyes, GadgetRules.Landing(Level.Visibility, me.Position, way.Angle(), way.Length()), GadgetRules.MaxReach, GadgetInfo.Radius(gadget), Mode.CanUse(gadget, Netcode.Tick), wanted, gadget);
+    }
 
     private Player _cameraOwner;
     private Camera2D _camera;

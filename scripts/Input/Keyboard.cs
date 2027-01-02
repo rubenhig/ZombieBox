@@ -49,8 +49,15 @@ public static class Keyboard
     private const Key Unwritable = (Key)0xFFFD;
     private static bool HasNoScreen => DisplayServer.GetName() == "headless";
 
+    private static readonly Dictionary<Key, string> Known = new();
+    /// <summary>Por si ha cambiado de teclado. Al entrar en una partida y en los ajustes.</summary>
+    public static void Forget() => Known.Clear();
+
     /// <summary>Lo que pone en esa tecla en el teclado de quien juega: en uno español, la de la derecha de la L es la Ñ.</summary>
-    public static string Label(Key physical)
+    /// <remarks>Se guarda: preguntárselo al sistema tarda, y el HUD lo enseña en cada frame.</remarks>
+    public static string Label(Key physical) => Known.TryGetValue(physical, out string label) ? label : Known[physical] = Ask(physical);
+
+    private static string Ask(Key physical)
     {
         if (Names.TryGetValue(physical, out string name)) return name;
         if (physical >= Key.Special) return OS.GetKeycodeString(physical);

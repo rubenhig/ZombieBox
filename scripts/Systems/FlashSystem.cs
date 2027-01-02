@@ -194,11 +194,12 @@ public partial class FlashSystem : Node2D
         bool blind = Viewed() is { IsAlive: true } me && Sight.Blind.IsBlind(me.PeerId, ViewTick());
         if (blind && !_wasBlind) Blinded?.Invoke();
         _wasBlind = blind;
-        QueueRedraw();
+        if (View3D.Current == null) QueueRedraw();
     }
 
     public override void _Draw()
     {
+        if (View3D.Current != null) return; // lo dibuja Gadgets3D
         foreach (FlashView f in Flights)
         {
             DrawCircle(f.Position + new Vector2(3, 5 + 14 * f.Height), 7, new Color(0, 0, 0, 0.3f));

@@ -88,6 +88,9 @@ tools/weapons-measure.sh
 # How far bots get in Zombies and what each wave is like, to compare before and after a change: players, matches (~1 min)
 tools/zombies-measure.sh 2 3
 
+# Pictures of the "how they saw you" replay in 3D. MODE=teams shows staged ones without waiting to fall (~60 s)
+MODE=teams tools/replay.sh folder market
+
 # Integration: Zombies, single player and a 4-bot Deathmatch on a bad network, headless (~60 s)
 tools/integration.sh
 ```

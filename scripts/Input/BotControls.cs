@@ -168,10 +168,10 @@ public class BotControls : IControlSource
     }
 
     private const float CallReach = 900;
-    private Mark? _call;
+    private TeamMark? _call;
 
     /// <summary>Un compañero ha marcado algo: si le pilla cerca y no tiene a nadie delante, va o mira.</summary>
-    public void Called(Mark mark)
+    public void Called(TeamMark mark)
     {
         if (mark.Kind == MarkKind.Coming) return; // ya va él
         _call = mark;

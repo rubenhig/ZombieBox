@@ -70,7 +70,7 @@ public partial class MarkOverlay : Node2D
             bool chosen = wheel.Chosen == kind;
             float angle = (i - 1) * Mathf.Pi / 2;
             if (chosen) _wheel.DrawArc(wheel.Center, WheelRadius - 5, angle - Mathf.Pi / 4, angle + Mathf.Pi / 4, 24, ColorOf(kind), 10);
-            Text(_wheel, wheel.Center + Vector2.FromAngle(angle) * 74, new Mark(0, kind, default, 0).Text, chosen ? 24 : 19, chosen ? ColorOf(kind) : Colors.White);
+            Text(_wheel, wheel.Center + Vector2.FromAngle(angle) * 74, new TeamMark(0, kind, default, 0).Text, chosen ? 24 : 19, chosen ? ColorOf(kind) : Colors.White);
         }
     }
 

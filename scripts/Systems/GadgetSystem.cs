@@ -19,7 +19,12 @@ public readonly record struct FlightView(Vector2 From, Vector2 To, Vector2 Posit
 }
 
 /// <summary>Lo que se está apuntando: de dónde sale, dónde cae, hasta dónde se llega, lo que ocupará y si ya se puede lanzar.</summary>
-public readonly record struct AimView(Vector2 From, Vector2 To, float Reach, float Radius, bool Ready);
+/// <param name="Wanted">Dónde caería sin paredes.</param>
+public readonly record struct AimView(Vector2 From, Vector2 To, float Reach, float Radius, bool Ready, Vector2 Wanted, Gadget Gadget = Gadget.Smoke)
+{
+    /// <summary>Una pared lo acorta.</summary>
+    public bool Blocked => Wanted.DistanceSquaredTo(To) > 36;
+}
 
 /// <summary>
 /// Aparatos lanzados: el vuelo, el humo y la ayuda para apuntar. El servidor los crea; todos los abren en el
@@ -169,6 +174,7 @@ void fragment() {
             // Las que se descubren ya abiertas no suenan.
             if (tick < s.PopTick + Smoke.GrowTicks) Popped?.Invoke(s);
         }
+        if (View3D.Current != null) return; // en 3D no se ve
         QueueRedraw();
         _clouds.QueueRedraw();
         _aim.QueueRedraw();

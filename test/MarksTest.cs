@@ -81,7 +81,7 @@ namespace ZombieBox.Test
         [TestCase]
         public void AMarkLastsFiveSeconds()
         {
-            var mark = new Mark(1, MarkKind.Here, default, 1000);
+            var mark = new TeamMark(1, MarkKind.Here, default, 1000);
             AssertThat(mark.LifeAt(990)).IsEqual(1f); // en un cliente, los demás se ven un poco en el pasado
             AssertThat(mark.LifeAt(1150)).IsEqual(0.5f);
             AssertThat(mark.IsOver(1299)).IsFalse();
@@ -129,7 +129,7 @@ namespace ZombieBox.Test
             player.Name = "1"; // sin número, parecería que lleva una bandera
             var match = new GameStateManager { RoundStart = matchStart };
             var bot = new BotControls(peaceful: false, plansGadgets: true);
-            bot.Called(new Mark(5, kind, new Vector2(400, 0), 1000));
+            bot.Called(new TeamMark(5, kind, new Vector2(400, 0), 1000));
             goes = bot.AnswerCall(player, now, match, ref state);
             player.Free();
             match.Free();
@@ -152,8 +152,8 @@ namespace ZombieBox.Test
         public void ACallEndsWithTheMarkOrTheMatch()
         {
             var state = new ControlState { Aim = Vector2.Up };
-            Answer(state, MarkKind.Help, 1000 + Mark.LifeTicks - 1, 0, out bool inTime);
-            Answer(state, MarkKind.Help, 1000 + Mark.LifeTicks, 0, out bool late);
+            Answer(state, MarkKind.Help, 1000 + TeamMark.LifeTicks - 1, 0, out bool inTime);
+            Answer(state, MarkKind.Help, 1000 + TeamMark.LifeTicks, 0, out bool late);
             Answer(state, MarkKind.Help, 1010, 1005, out bool nextMatch);
             AssertThat((inTime, late, nextMatch)).IsEqual((true, false, false));
         }
@@ -163,19 +163,19 @@ namespace ZombieBox.Test
         {
             var sounds = new System.Collections.Generic.List<string>();
             var marks = new MarkSystem { Sound = sounds.Add, ViewTick = () => 1000 };
-            marks.Add(new Mark(1, MarkKind.Enemy, default, 1000));
-            marks.Add(new Mark(1, MarkKind.Here, Vector2.One, 1010));
-            marks.Add(new Mark(2, MarkKind.Help, default, 1000 + MarkSystem.AlarmGapTicks - 1));
-            marks.Add(new Mark(3, MarkKind.Help, default, 1000 + MarkSystem.AlarmGapTicks));
+            marks.Add(new TeamMark(1, MarkKind.Enemy, default, 1000));
+            marks.Add(new TeamMark(1, MarkKind.Here, Vector2.One, 1010));
+            marks.Add(new TeamMark(2, MarkKind.Help, default, 1000 + MarkSystem.AlarmGapTicks - 1));
+            marks.Add(new TeamMark(3, MarkKind.Help, default, 1000 + MarkSystem.AlarmGapTicks));
             AssertThat(marks.All.Select(m => (m.AuthorId, m.Kind)).ToArray()).IsEqual(new[] { (1, MarkKind.Here), (2, MarkKind.Help), (3, MarkKind.Help) });
             AssertThat(sounds.ToArray()).IsEqual(new[] { "mark_alert", "mark", "mark", "mark_alert" });
             // De quien se silencia, ni la que hay ni las que vengan, también en la partida siguiente.
             marks.Mute(2, true);
             marks.Clear();
-            marks.Add(new Mark(2, MarkKind.Help, default, 2000));
+            marks.Add(new TeamMark(2, MarkKind.Help, default, 2000));
             AssertThat(marks.All.Any() || sounds.Count != 4).IsFalse();
             marks.Mute(2, false);
-            marks.Add(new Mark(2, MarkKind.Help, default, 2000));
+            marks.Add(new TeamMark(2, MarkKind.Help, default, 2000));
             AssertThat(marks.All.Count()).IsEqual(1);
             marks.Free();
         }

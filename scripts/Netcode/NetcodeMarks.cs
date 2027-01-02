@@ -13,7 +13,7 @@ namespace ZombieBox.Netcode
     public partial class NetcodeSystem
     {
         /// <summary>Una marca de mi equipo, o mía.</summary>
-        public event Action<Mark> MarkShown;
+        public event Action<TeamMark> MarkShown;
         /// <summary>Servidor: lo que se puede señalar en este modo y el tamaño del mapa.</summary>
         public Func<Player, IEnumerable<MarkSpot>> MarkSpots { get; set; } = _ => Array.Empty<MarkSpot>();
         public Func<Rect2?> MapBounds { get; set; } = () => null;
@@ -60,7 +60,7 @@ namespace ZombieBox.Netcode
             string what = "";
             if (kind == MarkKind.Here) (kind, at, what) = MarkRules.Pointed(at, RivalsOnScreen(id, viewTick), MarkSpots(author).Concat(OwnGadgets(id)));
             MarksPlaced++;
-            var mark = new Mark(id, kind, at.Round(), Tick, what);
+            var mark = new TeamMark(id, kind, at.Round(), Tick, what);
             foreach (int peer in Listeners)
             {
                 if (!IsSide(peer, id)) continue;
@@ -104,7 +104,7 @@ namespace ZombieBox.Netcode
 
         private void ReceiveMark(BinaryReader r, Player me)
         {
-            var mark = new Mark(r.ReadInt32(), (MarkKind)r.ReadByte(), new Vector2(r.ReadInt16(), r.ReadInt16()), r.ReadInt32(), r.ReadString());
+            var mark = new TeamMark(r.ReadInt32(), (MarkKind)r.ReadByte(), new Vector2(r.ReadInt16(), r.ReadInt16()), r.ReadInt32(), r.ReadString());
             if (me != null && FindPlayer(mark.Author) is { } author && author != me && !me.IsMate(author))
             {
                 Stats.Leaks++;

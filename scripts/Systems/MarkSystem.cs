@@ -16,7 +16,7 @@ public partial class MarkSystem : Node
     public Func<Player> LocalPlayer { get; set; } = () => null;
     public Action<string> Sound { get; set; } = _ => { };
 
-    private readonly List<Mark> _all = new();
+    private readonly List<TeamMark> _all = new();
 
     /// <summary>Lo que hay que dibujar en este instante.</summary>
     public IEnumerable<MarkView> All
@@ -39,7 +39,7 @@ public partial class MarkSystem : Node
     private readonly HashSet<int> _muted = new();
 
     /// <summary>De cada uno se ve solo la última. De quien se ha silenciado, ninguna.</summary>
-    public void Add(Mark mark)
+    public void Add(TeamMark mark)
     {
         if (IsMuted(mark.Author)) return;
         _all.RemoveAll(m => m.Author == mark.Author);
