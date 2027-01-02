@@ -63,7 +63,7 @@ public partial class RaffleScreen : CanvasLayer
         }
         Add(KeyMap.MoveLabel, "Moverse");
         bool marks = known && (_session.Mode.HasTeams || _session.Setup.Mode == GameMode.Zombies);
-        foreach (GameKey k in KeyMap.All.Where(k => k.Short != "" && !k.Action.StartsWith("gadget") && (k.Action != "mark" || marks))) Add(KeyMap.Label(k.Action), k.Short);
+        foreach (GameKey k in KeyMap.All.Where(k => k.Short != "" && !k.Action.StartsWith("gadget") && (k.Action != "mark" || marks))) Add(k.Action == "aim" ? $"{KeyMap.CancelClick} o {KeyMap.Label(k.Action)}" : KeyMap.Label(k.Action), k.Short);
         if (!known || _session.Mode.Equip(PlayerSettings.Gadgets) is not { FirstLeft: > 0 } mine) return;
         foreach (int slot in new[] { 1, 2 }.Where(slot => mine.Left(slot) > 0)) Add(KeyMap.Label($"gadget_{slot}"), $"{GadgetInfo.Title(mine[slot])}: toca y sale al cursor");
     }

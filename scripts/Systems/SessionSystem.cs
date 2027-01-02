@@ -60,6 +60,7 @@ public partial class SessionSystem : Node
     private readonly Dictionary<long, (Loadout Loadout, GadgetSlots Gadgets, int Skin, int Trail, int Badge)> _choices = new();
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
+    public AimCamera AimCamera { get; private set; }
     public MatchLog Log { get; } = new();
     public TuningSystem Tuning { get; private set; }
     public NetcodeSystem Netcode { get; private set; }
@@ -97,6 +98,7 @@ public partial class SessionSystem : Node
         GetNode("World").AddChild(new BoxOverlay { Name = "Box", Session = this });
         _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Viewed = () => Viewed, Players = () => Players };
         GetNode("World").AddChild(_effects);
+        AddChild(AimCamera = new AimCamera { Name = "AimCamera", Session = this });
         Barrels = new BarrelSystem { Name = "Barrels", CurrentTick = () => Netcode.Tick };
         Netcode.Barrels = Barrels;
         Gadgets = new GadgetSystem { Name = "Gadgets", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Me = () => Multiplayer.GetUniqueId(), Eyes = () => _fog.Eyes, Aiming = Aiming };
@@ -945,7 +947,7 @@ public partial class SessionSystem : Node
         player.Input.TooSoon += () => _hud.ShowMessage("En la preparación todavía no se puede lanzar");
         player.Input.Marked += (kind, place, seenTick) => { if (MarkRules.CanMark(player)) Netcode.AskMark(kind, Level?.Bounds is { } map ? place.Clamp(map.Position, map.End - Vector2.One) : place, seenTick); };
         _effects.Watch(player);
-        player.Visuals.Stepped += () => { if (!Footsteps.AreQuiet(player.Velocity.Length())) Sound.PlayAt("step", player.Position); };
+        player.Visuals.Stepped += () => Sound.PlayAt("step", player.Position);
         int last = player.Health;
         player.HealthChanged += health =>
         {

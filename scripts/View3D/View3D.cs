@@ -210,8 +210,9 @@ public partial class View3D : Node3D
     /// <summary>De 0 a 1, si ese sitio entra en la pantalla 2D. Quien juega en 3D no ve más lejos.</summary>
     public float InFrame(Vector2 at) => 1 - Mathf.SmoothStep(15, 50, at.DistanceTo(at.Clamp(Frame.Position, Frame.End)));
 
-    /// <summary>A qué punto del juego señala el ratón: donde su rayo corta el plano por el que vuelan las balas.</summary>
-    public Vector2 Cursor() => Under(Mouse, Space3D.GunHeight);
+    /// <summary>A qué punto del juego apunta el ratón: donde su rayo corta el plano por el que vuelan las balas o, sobre alguien, a él (ver Silhouette).</summary>
+    public Vector2 Cursor() => AimAt(Mouse);
+    public Vector2 AimAt(Vector2 screen) => Silhouette.Aim(Under(screen, 0), Under(screen, Space3D.GunHeight), Actors.Silhouettes());
 
     /// <summary>
     /// El ratón en la pantalla: el último sitio que ha dicho el sistema. Preguntárselo en cada frame obliga en
@@ -338,14 +339,10 @@ public partial class View3D : Node3D
         float far = 1 / Mathf.Tan(Mathf.DegToRad(Pitch - FieldOfView / 2)), near = 1 / Mathf.Tan(Mathf.DegToRad(Pitch + FieldOfView / 2));
         float ground = GroundHeight / zoom, height = ground / (far - near);
 
-        Vector2 size = new Vector2(1920, 1080) / zoom, eyes = Replay.On ? Replay.Center : _viewed == null ? size / 2 : Session.Fog.Eyes, center = size / 2;
+        Vector2 size = new Vector2(1920, 1080) / zoom, eyes = Replay.On ? Replay.Center : _viewed == null ? size / 2 : Session.Fog.Eyes + Session.AimCamera.Lead, center = size / 2;
         if (_level.Bounds is { } bounds)
         {
-            Vector2 Within(Vector2 view)
-            {
-                Vector2 room = (bounds.Size - view).Max(Vector2.Zero) / 2;
-                return eyes.Clamp(bounds.GetCenter() - room, bounds.GetCenter() + room);
-            }
+            Vector2 Within(Vector2 view) => ViewFrame.Within(eyes, bounds, view);
             Frame = new Rect2(Within(size) - size / 2, size);
             // Con la cámara inclinada, abajo cabe menos ancho: se arrima más al borde del mapa para no dejar fuera a nadie.
             float narrow = 2 * height / Mathf.Sin(Mathf.DegToRad(Pitch + FieldOfView / 2)) * Mathf.Sin(Mathf.DegToRad(FieldOfView / 2)) * size.Aspect();

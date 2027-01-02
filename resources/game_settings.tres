@@ -9,3 +9,6 @@ RespawnSeconds = 3.0
 CameraZoom = 1.0
 VisionDegrees = 360.0
 VisionNear = 170.0
+AimSpeedShare = 0.55
+AimSpreadShare = 0.5
+AimSeconds = 0.15

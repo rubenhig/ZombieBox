@@ -16,11 +16,13 @@ namespace ZombieBox.Test
 
         [TestCase]
         [RequireGodotRuntime]
-        public void RunningIsHeardAndWalkingIsNot()
+        public void EveryStepIsHeardAndStandingStillIsNot()
         {
-            float run = GameSettings.Current.PlayerSpeed;
-            AssertThat(Steps(600, _ => run)).IsGreater(40);
-            AssertThat(Steps(600, _ => run * Footsteps.WalkShare)).IsEqual(0);
+            GameSettings s = GameSettings.Current;
+            int run = Steps(600, _ => s.PlayerSpeed), aim = Steps(600, _ => s.PlayerSpeed * s.AimSpeedShare);
+            AssertThat(run).IsGreater(40);
+            AssertThat(aim).IsGreater(20); // menos, porque se dan menos pasos, pero todos suenan
+            AssertThat(Steps(600, _ => 0)).IsEqual(0);
         }
 
         [TestCase]
@@ -28,9 +30,8 @@ namespace ZombieBox.Test
         public void RunningInBurstsIsStillHeard()
         {
             float run = GameSettings.Current.PlayerSpeed;
-            // Se para o camina un tick justo antes de cada paso.
+            // Se para un tick justo antes de cada paso.
             AssertThat(Steps(600, i => i % 10 == 9 ? 0 : run)).IsGreater(40);
-            AssertThat(Steps(600, i => i % 10 == 9 ? run * Footsteps.WalkShare : run)).IsGreater(40);
         }
     }
 }

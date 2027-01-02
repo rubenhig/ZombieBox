@@ -45,7 +45,7 @@ Piezas que sirven para los dos modos.
 | **Humo**: corta la vista, no las balas | Hecho |
 | **Barricada**, **señuelo** y **alarma** | Se hicieron y se quitaron en favor de los aparatos que se lanzan ([D7](./decisions.md)) |
 | **Zombis atraídos por el ruido** | Solo en el modo Zombies |
-| **Caminar en silencio**: más lento, pero no se te oye | Segunda tanda |
+| **Caminar en silencio**: más lento, pero no se te oye | Se hizo y se cambió por apuntar ([D5](./decisions.md#apuntar)) |
 | **Bidón explosivo**: cobertura hasta que alguien le dispara | Hecho, fijo en algunos mapas |
 | **Puertas** que se abren, se atrancan y chirrían | Más adelante |
 | **Paredes finas** que se pueden reventar | Más adelante |

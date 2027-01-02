@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 /// <summary>Lo que quiere hacer el jugador en este instante, venga del dispositivo que venga.</summary>
 public struct ControlState
@@ -7,6 +8,8 @@ public struct ControlState
     /// <summary>Dirección de apuntado. Cero significa "mantener la anterior".</summary>
     public Vector2 Aim;
     public bool Fire;
+    /// <summary>Apunta con el arma.</summary>
+    public bool Aiming;
     /// <summary>Cambiar a la otra arma, o sacar la primera o la segunda (1 o 2).</summary>
     public bool SwitchWeapon;
     public int Weapon;
@@ -31,64 +34,65 @@ public interface IControlSource
 
 /// <summary>
 /// Teclado y ratón. Un toque a la tecla de un aparato lo lanza al cursor; mantenerla enseña antes dónde cae, y sale
-/// al soltarla o con el clic de disparar. El otro botón cancela.
+/// al soltarla o con el clic de disparar. El otro botón cancela; sin nada a medias, apunta con el arma (ver AimGesture).
 /// </summary>
 public class KeyboardMouseControls : IControlSource
 {
     public MarkGesture Marks { get; } = new();
 
     private int _holding;
-    private bool _untilReleased, _walkPressed, _walking;
-    /// <summary>Si la tecla de cada aparato ya estaba pulsada la última vez que se leyó.</summary>
-    private readonly bool[] _wasDown = new bool[2];
+    private bool _untilReleased;
+    private readonly AimGesture _aim = new();
+    /// <summary>De las teclas que cuentan una vez por pulsación, las que ya estaban pulsadas al leerlas.</summary>
+    private readonly HashSet<string> _down = new();
+    private static readonly string[] Once = { "gadget_1", "gadget_2", "reload" };
 
     public ControlState Read(Player player)
     {
         // Lo que se lanza cae en el suelo, no a la altura de las armas: se señala justo donde va a caer.
         // Un toque muy corto ya está soltado al llegar aquí: cuenta que se acabe de pulsar.
-        (bool first, bool second) = (IsNew(1), IsNew(2));
+        (bool first, bool second) = (IsNew("gadget_1"), IsNew("gadget_2"));
         Vector2 toCursor = ToCursor(player, _holding > 0 || first || second);
         // Con el ratón sobre un panel, el click es para el panel.
         bool overPanel = player.GetViewport().GuiGetHoveredControl() != null, click = Input.IsActionPressed(KeyMap.Shoot) && !overPanel;
         if (!click) _untilReleased = false;
 
-        bool walk = Input.IsActionPressed("walk");
-        if (!PlayerSettings.WalkToggles) _walking = walk;
-        else if (walk && !_walkPressed) _walking = !_walking;
-        _walkPressed = walk;
+        if (!player.Standing) _aim.Clear();
+        bool aims = _aim.Read(Input.IsMouseButtonPressed(KeyMap.CancelButton), Input.IsActionPressed("aim"), _holding > 0 || Marks.IsHeld, overPanel, PlayerSettings.AimToggles);
         var state = new ControlState
         {
-            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down") * (_walking ? Footsteps.WalkShare : 1),
+            Move = Input.GetVector("move_left", "move_right", "move_up", "move_down"),
             Aim = toCursor.LengthSquared() > 1f ? toCursor.Normalized() : Vector2.Zero,
             Distance = toCursor.Length(),
             Interact = Input.IsActionPressed("interact"),
-            Reload = Input.IsActionJustPressed("reload"),
+            Reload = IsNew("reload"),
             SwitchWeapon = !overPanel && Input.IsActionJustPressed(KeyMap.NextWeapon),
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
-        ReadGadget(player, first, second, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
-        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
+        ReadGadget(player, first, second, click, cancel: overPanel || _aim.Cancels, ref state);
+        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || _aim.Cancels, View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
         if (Marks.Wheel != null) state.Aim = Vector2.Zero; // el ratón elige el mensaje: se sigue apuntando a donde estaba
+        state.Aiming = aims && state.Holding == 0;
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;
     }
 
     /// <param name="ground">Al suelo, y no a la altura a la que vuelan las balas.</param>
     public static Vector2 ToCursor(Player player, bool ground) =>
-        (View3D.Current is { } view ? view.Under(view.Mouse, ground ? 0 : Space3D.GunHeight) : player.GetGlobalMousePosition()) - player.GlobalPosition;
+        (View3D.Current is { } view ? ground ? view.Under(view.Mouse, 0) : view.Cursor() : player.GetGlobalMousePosition()) - player.GlobalPosition;
 
     /// <summary>A qué sitio del mapa se señala al marcar.</summary>
     private static Vector2 Pointed(Player player) => View3D.Current is { } view ? view.Pointed(view.Mouse) : player.GetGlobalMousePosition();
 
     /// <summary>
-    /// Si se acaba de pulsar la tecla de ese aparato. No basta con IsActionJustPressed: solo vale en un tick, y al
-    /// ajustar el reloj con el servidor alguno no se lee y otros se leen dos veces.
+    /// Si se acaba de pulsar esa tecla. No basta con IsActionJustPressed: solo vale en un tick, y al ajustar el reloj
+    /// con el servidor alguno no se lee y otros se leen dos veces.
     /// </summary>
-    private bool IsNew(int slot)
+    private bool IsNew(string action)
     {
-        bool down = Input.IsActionPressed($"gadget_{slot}") || Input.IsActionJustPressed($"gadget_{slot}"), isNew = down && !_wasDown[slot - 1];
-        _wasDown[slot - 1] = down;
-        return isNew;
+        if (Input.IsActionPressed(action) || Input.IsActionJustPressed(action)) return _down.Add(action);
+        _down.Remove(action);
+        return false;
     }
 
     private void ReadGadget(Player player, bool first, bool second, bool click, bool cancel, ref ControlState state)
@@ -110,6 +114,7 @@ public class KeyboardMouseControls : IControlSource
     public void Cancel()
     {
         _holding = 0;
-        System.Array.Fill(_wasDown, true); // lo que se pulse mientras no se juega no cuenta al volver
+        _aim.Clear();
+        _down.UnionWith(Once); // lo que se pulse mientras no se juega no cuenta al volver
     }
 }

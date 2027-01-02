@@ -19,8 +19,8 @@ public static class PlayerSettings
     /// <summary>Las teclas y, para zurdos, disparar con el botón derecho. Tras cambiarlos hay que aplicarlos (ver KeyMap).</summary>
     public static KeyMap Keys { get; set; } = KeyMap.Default;
     public static bool SwapMouse { get; set; }
-    /// <summary>La tecla de caminar se pulsa una vez para empezar y otra para dejarlo.</summary>
-    public static bool WalkToggles { get; set; }
+    /// <summary>Apuntar: se pulsa una vez para empezar y otra para dejarlo, sea el botón o la tecla.</summary>
+    public static bool AimToggles { get; set; }
 
     /// <summary>Sube cuando cambian las teclas normales, para avisar a quien ya jugaba.</summary>
     private const int KeysVersion = 2;
@@ -67,7 +67,7 @@ public static class PlayerSettings
         Shake = file.GetValue("video", "shake", Shake).AsBool();
         Quality = Mathf.Clamp(file.GetValue("video", "quality", Quality).AsInt32(), -1, global::Quality.All.Length - 1);
         Keys = KeyMap.Load(file);
-        WalkToggles = file.GetValue("controls", "walk_toggles", WalkToggles).AsBool();
+        AimToggles = file.GetValue("controls", "aim_toggles", file.GetValue("controls", "walk_toggles", AimToggles)).AsBool(); // antes, la de caminar
         SwapMouse = file.GetValue("controls", "swap_mouse", SwapMouse).AsBool();
         KeysChanged = file.GetValue("controls", "version", 1).AsInt32() < KeysVersion;
     }
@@ -86,7 +86,7 @@ public static class PlayerSettings
         file.SetValue("video", "quality", Quality);
         file.SetValue("video", "shake", Shake);
         Keys.Save(file);
-        file.SetValue("controls", "walk_toggles", WalkToggles);
+        file.SetValue("controls", "aim_toggles", AimToggles);
         file.SetValue("controls", "swap_mouse", SwapMouse);
         file.SetValue("controls", "version", KeysChanged ? 1 : KeysVersion);
         file.Save(Path);

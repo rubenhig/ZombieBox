@@ -26,7 +26,7 @@ public partial class KeysNotice : Control
         Line("Tus aparatos: un toque los lanza al cursor; mantén para ver antes dónde caen", KeyMap.Label("gadget_1"), KeyMap.Label("gadget_2"));
         Line("Tus armas. También con la rueda", KeyMap.Label("weapon_1"), KeyMap.Label("weapon_2"));
         Line("Disparar. Ya no se dispara con el teclado", KeyMap.ShootClick);
-        Line("Dejar de apuntar sin gastar nada", KeyMap.CancelClick);
+        Line("Apuntar el arma. Con un aparato en la mano, guardarlo sin gastarlo", KeyMap.CancelClick);
         Line("Usar, comprar y reanimar, como siempre", KeyMap.Label("interact"));
 
         Ui.Write(page, "Puedes cambiarlas en Ajustes.", 23, Tone.Quiet);

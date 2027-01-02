@@ -20,8 +20,9 @@ public static class ManualCover
         Ui.Write(steps, "Léelo antes de entrar.\nDentro no da tiempo.", 40, Tone.Title);
         Step(steps, 1, "Muévete", KeyMap.MoveLabel);
         Step(steps, 2, "Apunta con el ratón y dispara", KeyMap.ShootClick);
-        Step(steps, 3, "Recarga antes de que haga falta", KeyMap.Label("reload"));
-        Step(steps, 4, "Aparatos: un toque los lanza al cursor", KeyMap.Label("gadget_1"), KeyMap.Label("gadget_2"));
+        Step(steps, 3, "Mantén para apuntar mejor, pero más despacio", KeyMap.CancelClick, KeyMap.Label("aim"));
+        Step(steps, 4, "Recarga antes de que haga falta", KeyMap.Label("reload"));
+        Step(steps, 5, "Aparatos: un toque los lanza al cursor", KeyMap.Label("gadget_1"), KeyMap.Label("gadget_2"));
         Ui.Spring(steps);
         Ui.Write(steps, "Si algo te muerde, no era de tu equipo.", 24, Tone.Quiet);
 

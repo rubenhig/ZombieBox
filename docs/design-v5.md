@@ -74,7 +74,7 @@ Un arma principal a elegir, la pistola y dos aparatos, los mismos para todos des
 | Bidón | Deja de llevarse encima y pasa a estar fijo en dos mapas. Su logro sigue siendo posible |
 | Cartas de ronda | Se quedan. «Doble ración» da dos usos, con una sola cámara a la vez |
 | Ventajas y eventos de Zombies | Se quedan |
-| Cono de visión, ruido aproximado y caminar en silencio | Se quedan: todo lo demás se apoya en ellos |
+| Cono de visión, ruido aproximado | Se quedan: todo lo demás se apoya en ellos. Caminar en silencio se cambió después por apuntar ([D5](./decisions.md#apuntar)) |
 
 ## 7. Pactos (después de probar los aparatos)
 
@@ -91,7 +91,8 @@ Solo en **Último en pie** y como opción de la sala: cartas, pactos o nada.
 
 | Tecla | Acción |
 |---|---|
-| WASD, R, Shift, clic izquierdo | Moverse, recargar, caminar, disparar |
+| WASD, R, clic izquierdo | Moverse, recargar, disparar |
+| Clic derecho o Shift | Apuntar |
 | **E** | Usar, comprar y reanimar |
 | **Q** y **F** | Aparatos 1 y 2 |
 | **1 y 2**, o la rueda | Armas |

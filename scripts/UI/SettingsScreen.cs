@@ -15,7 +15,7 @@ public partial class SettingsScreen : Control
     private Label _message;
     private Button _mouse, _hold;
     /// <summary>La que se mantiene pulsada o, si se prefiere, se pulsa una vez para empezar y otra para dejarlo.</summary>
-    private static readonly GameKey Held = KeyMap.All.First(k => k.Default == Key.Shift);
+    private static readonly GameKey Held = KeyMap.All.First(k => k.Action == "aim");
     private readonly Dictionary<string, (Button Tile, Label Key)> _tiles = new();
 
     public override void _Ready()
@@ -69,7 +69,7 @@ public partial class SettingsScreen : Control
         });
         _hold = Ui.Button(block, "", () =>
         {
-            PlayerSettings.WalkToggles = !PlayerSettings.WalkToggles;
+            PlayerSettings.AimToggles = !PlayerSettings.AimToggles;
             Use(PlayerSettings.Keys);
         });
         foreach (Button option in new[] { _mouse, _hold }) option.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -80,7 +80,7 @@ public partial class SettingsScreen : Control
         GridContainer grid = Ui.Grid(list, 4, 10, 6);
         grid.SizeFlagsVertical = SizeFlags.ExpandFill;
         foreach (GameKey k in KeyMap.All) _tiles[k.Action] = Tile(grid, k);
-        Ui.Write(list, "El ratón apunta  ·  Esc es la pausa  ·  En los menús se pulsa siempre con el botón izquierdo", 20, Tone.Quiet, HorizontalAlignment.Center);
+        Ui.Write(list, "El otro botón del ratón también apunta  ·  Esc es la pausa  ·  En los menús se pulsa siempre con el botón izquierdo", 20, Tone.Quiet, HorizontalAlignment.Center);
         Refresh();
     }
 
@@ -164,7 +164,7 @@ public partial class SettingsScreen : Control
         _keyboard.Map = PlayerSettings.Keys;
         _keyboard.QueueRedraw();
         _mouse.Text = PlayerSettings.SwapMouse ? "Disparar: botón derecho" : "Disparar: botón izquierdo";
-        _hold.Text = $"{Held.Short}: {(PlayerSettings.WalkToggles ? "alternar" : "mantener")}";
+        _hold.Text = $"{Held.Short}: {(PlayerSettings.AimToggles ? "alternar" : "mantener")}";
         foreach (var (action, (tile, key)) in _tiles)
         {
             key.Text = KeyMap.Label(action);

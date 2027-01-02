@@ -81,6 +81,8 @@ public partial class Character3D : Node3D
     }
 
     private TorsoAim _aim;
+    /// <summary>Está apuntando: se planta de lado y se echa sobre el arma.</summary>
+    public bool Aims { get; set; }
 
     private void Dress(MeshInstance3D mesh)
     {
@@ -261,6 +263,8 @@ public partial class Character3D : Node3D
         _tree.Active = true;
         _body.Position = Vector3.Zero;
         if (_gun != null) _gun.Visible = true;
+        Aims = false;
+        if (_aim != null) _aim.Brace = 0;
     }
 
     // --- Cada frame ---
@@ -304,8 +308,9 @@ public partial class Character3D : Node3D
             _tree.Set(Help, _help);
             _busy -= delta;
             _aim.Share = 1 - _down;
+            _aim.Brace = Mathf.MoveToward(_aim.Brace, Aims && !downed && !helping ? 1 : 0, delta * 7);
             _kick = Mathf.MoveToward(_kick, 0, delta * 9);
-            _gun.Position = new Vector3(0, 0, -0.16f * _kick);
+            _gun.Position = new Vector3(0, 0, 0.1f * _aim.Brace - 0.16f * _kick);
             _gun.Visible = !downed && !helping && _busy <= 0;
             if (Paced && _tree.Active) _tree.Advance(delta);
         }

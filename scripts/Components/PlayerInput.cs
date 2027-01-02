@@ -10,6 +10,8 @@ public partial class PlayerInput : Node
     /// <summary>Hueco del aparato que se está apuntando, 1 o 2, o 0, y a qué distancia.</summary>
     public int Holding { get; private set; }
     public float Distance { get; private set; }
+    /// <summary>Apunta con el arma: va más despacio, dispersa menos y ve más lejos.</summary>
+    public bool Aiming { get; private set; }
 
     /// <summary>Ha querido lanzarlo cuando las reglas aún no dejan.</summary>
     public event System.Action TooSoon;
@@ -31,7 +33,7 @@ public partial class PlayerInput : Node
     /// <summary>Ha caído o la partida no está en marcha: deja de apuntar.</summary>
     public void Release()
     {
-        Holding = 0;
+        (Holding, Aiming) = (0, false);
         Controls.Cancel();
     }
 
@@ -40,6 +42,7 @@ public partial class PlayerInput : Node
         SeenTick = viewTick;
         ControlState state = Controls.Read(_player);
         (Holding, Distance) = (state.Holding, state.Distance);
+        Aiming = state.Aiming && Holding == 0 && _player.Standing;
         if (state.Aim != Vector2.Zero) _lastAim = state.Aim.Angle();
         if (state.Mark is { } mark) Marked?.Invoke(mark.Kind, mark.Place, mark.SeenTick);
         bool throws = state.Throw && _player.Controller.CanUse(_player.Gadgets[Holding], tick);
@@ -50,6 +53,7 @@ public partial class PlayerInput : Node
             ViewTick = viewTick,
             Move = state.Move,
             Aim = _lastAim,
+            Aiming = Aiming,
             Fire = _player.Weapons.WantsToFire(tick, state),
             Reload = _player.Weapons.Reloading,
             Weapon = _player.Weapons.Index,

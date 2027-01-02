@@ -13,14 +13,16 @@ public partial class IntegrationProbe
     private async Task MeasureTimeToKill()
     {
         await Until("empieza la partida", () => Me != null);
-        float[] distances = { 100, 200, 300, 450, 600, 900 };
+        float[] distances = { 100, 170, 300, 450, 600, 900 };
         int tries = LaunchOptions.Rounds ?? 2000;
         var measure = new TimeToKill(seed: 7);
-        GD.Print($"MEDIDA arma | {string.Join(" | ", distances.Select(d => $"{d} quieto"))} | {string.Join(" | ", distances.Select(d => $"{d} andando"))}");
+        var ways = new[] { (Moving: false, Aiming: false, Name: "quieto"), (false, true, "quieto y apuntando"), (true, false, "andando"), (true, true, "andando y apuntando") };
+        GD.Print($"MEDIDA arma | cómo | {string.Join(" | ", distances.Select(d => $"{d} px"))}");
         foreach (int weapon in Mains.Prepend(Loadout.Pistol))
         {
-            string Cell(float distance, bool moving) => measure.Seconds(Me.Weapons, weapon, distance, moving, tries) is var s && s > 14.5 ? "-" : s.ToString("0.00");
-            GD.Print($"MEDIDA {LoadoutScreen.Catalog[weapon].DisplayName} | {string.Join(" | ", distances.Select(d => Cell(d, false)))} | {string.Join(" | ", distances.Select(d => Cell(d, true)))}");
+            string Cell(float distance, bool moving, bool aiming) => measure.Seconds(Me.Weapons, weapon, distance, moving, tries, aiming) is var s && s > 14.5 ? "-" : s.ToString("0.00");
+            foreach (var (moving, aiming, name) in ways) GD.Print($"MEDIDA {LoadoutScreen.Catalog[weapon].DisplayName} | {name} | {string.Join(" | ", distances.Select(d => Cell(d, moving, aiming)))}");
+            GD.Print($"MEDIDA {LoadoutScreen.Catalog[weapon].DisplayName} | % que gana apuntar | {string.Join(" | ", distances.Select(d => (100 * measure.WinsAiming(Me.Weapons, weapon, d, 3 * tries)).ToString("0")))}");
         }
     }
 
@@ -90,6 +92,61 @@ public partial class IntegrationProbe
         while (duel < duels) await Seconds(1);
         GetTree().PhysicsFrame -= Look;
         foreach (var (weapon, (fired, hit)) in shots) GD.Print($"PUNTERÍA {weapon} {fired} {hit}");
+    }
+
+    /// <summary>
+    /// Con cada principal, duelos entre dos bots iguales salvo en que uno apunta siempre y el otro nunca, a la vista el
+    /// uno del otro y a tres distancias. Dice a partir de dónde compensa. Con AIM=1 en tools/weapons-measure.sh.
+    /// </summary>
+    private async Task MeasureAiming()
+    {
+        const int maxTicks = 20 * 60, restTicks = 20;
+        await Until("empieza la partida", () => Session != null && State == GameState.Playing && Session.Players.Count() == 2);
+        foreach (string path in new[] { "World/Fog", "World/Effects", "UI/HUD", "Sound" }) Session.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
+        GameSettings.Current.RespawnSeconds = 100000;
+        Player[] two = Session.Players.ToArray();
+        var random = new Random(LaunchOptions.Port);
+        (int Near, int Far)[] bands = { (120, 200), (300, 420), (550, 800) };
+        int[] guns = Mains.Prepend(Loadout.Pistol).ToArray();
+        int duel = -1, kinds = guns.Length * bands.Length, duels = kinds * (LaunchOptions.Rounds ?? 50), start = 0, over = 0, aims = 0;
+
+        (Vector2, Vector2) Places((int Near, int Far) band)
+        {
+            Rect2 map = Session.Level.Bounds.Value;
+            bool Free(Vector2 at) => map.Grow(-40).HasPoint(at) && !Session.Level.Visibility.IsInsideWall(at, 21);
+            while (true)
+            {
+                Vector2 a = map.Position + map.Size * new Vector2((float)random.NextDouble(), (float)random.NextDouble());
+                Vector2 b = a + Vector2.FromAngle((float)(random.NextDouble() * Math.Tau)) * random.Next(band.Near, band.Far);
+                if (Free(a) && Free(b) && Session.Level.Visibility.LineOfSight(a, b)) return (a, b);
+            }
+        }
+        void Look()
+        {
+            if (duel >= duels) return;
+            int tick = Session.Netcode.Tick;
+            if (duel < 0 || over > 0 && tick > over + restTicks)
+            {
+                if (++duel >= duels) return;
+                (Vector2 a, Vector2 b) = Places(bands[duel % bands.Length]);
+                aims = duel / kinds % 2;
+                for (int i = 0; i < 2; i++)
+                {
+                    two[i].Input.Controls = new BotControls(peaceful: false) { Aims = i == aims ? BotControls.Aiming.Always : BotControls.Aiming.Never };
+                    two[i].NextLoadout = new Loadout(guns[duel / bands.Length % guns.Length]);
+                    two[i].Respawn(i == 0 ? a : b, 0);
+                }
+                (start, over) = (tick, 0);
+                return;
+            }
+            if (over > 0 || two.All(p => p.IsAlive) && tick - start < maxTicks) return;
+            over = tick;
+            string winner = two.Count(p => p.IsAlive) != 1 ? "nadie" : two[aims].IsAlive ? "apunta" : "no";
+            GD.Print($"APUNTAR {WeaponName(guns[duel / bands.Length % guns.Length])} {bands[duel % bands.Length].Near}-{bands[duel % bands.Length].Far} {winner} {(tick - start) / 60.0:0.0}");
+        }
+        GetTree().PhysicsFrame += Look;
+        while (duel < duels) await Seconds(1);
+        GetTree().PhysicsFrame -= Look;
     }
 
     private static string WeaponName(int weapon) => LoadoutScreen.Catalog[weapon].Id;

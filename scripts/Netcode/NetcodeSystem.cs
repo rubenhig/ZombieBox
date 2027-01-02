@@ -684,6 +684,7 @@ namespace ZombieBox.Netcode
                         w.Write((sbyte)slowing);
                         w.Write((byte)ago);
                     }
+                    WriteAim(w, p, own: p.PeerId == peer);
                     if (IsBlind(p)) w.Write((byte)Sight.Blind.Left(p.PeerId, Tick));
                 }
                 WriteCameraEyes(w, watchers);
@@ -828,6 +829,7 @@ namespace ZombieBox.Netcode
                     int slowing = r.ReadSByte(), ago = r.ReadByte();
                     me?.Weapons.CorrectSlowing(tick, slowing, ago);
                 }
+                ReadAim(r, tick, FindPlayer(id), own: id == Multiplayer.GetUniqueId());
                 bool blind = ReceiveBlindness(r, id, tick, state);
                 if (id == ViewedId || (state & MateFlag) != 0)
                 {

@@ -151,12 +151,18 @@ public partial class WeaponHolder : Node
     }
 
     private readonly RecentMovement _movement = new();
+    /// <summary>Cuánto lleva apuntando.</summary>
+    public Steadiness Aim { get; } = new();
 
     /// <summary>Apunta cuánto se mueve en este tick. Hay que llamarlo en todos, también sin disparar.</summary>
-    public void Track(PlayerCommand command) => _movement.Add(command.Tick, command.Move.LimitLength(1).Length());
+    public void Track(PlayerCommand command)
+    {
+        _movement.Add(command.Tick, command.Move.LimitLength(1).Length());
+        Aim.Track(command.Tick, command.Aiming);
+    }
 
-    /// <summary>Dispersión de ahora mismo, en grados a cada lado. Pararse la cierra en 200 ms.</summary>
-    public float Spread => Current.SpreadDegrees + Current.MovingSpreadDegrees * _movement.Average;
+    /// <summary>Dispersión de ahora mismo, en grados a cada lado. Pararse la cierra en 200 ms, y apuntar, en 150.</summary>
+    public float Spread => (Current.SpreadDegrees + Current.MovingSpreadDegrees * _movement.Average) * Aim.SpreadShare(Current.AimGain);
 
     /// <summary>
     /// Dirección con la dispersión del arma, mayor en movimiento. Sale del jugador y del tick,

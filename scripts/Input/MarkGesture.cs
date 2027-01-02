@@ -18,6 +18,8 @@ public class MarkGesture
     private ulong _lastFrame;
     private Vector2 _center, _place;
 
+    /// <summary>Su tecla está pulsada, con la rueda abierta o todavía no.</summary>
+    public bool IsHeld => _held;
     public WheelView? Wheel { get; private set; }
 
     /// <param name="frame">Si no se lee durante un rato, porque ha muerto, lo que hubiera a medias se olvida.</param>
