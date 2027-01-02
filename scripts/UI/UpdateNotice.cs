@@ -15,11 +15,19 @@ public partial class UpdateNotice : Button
     public override async void _Ready()
     {
         Visible = false;
-        SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        this.On(Surface.Manual);
+        ThemeTypeVariation = Look.MainKey;
+        AddThemeFontSizeOverride("font_size", 25);
+        // Arriba, encima del monitor.
+        (Position, Size) = (new Vector2(248, 6), new Vector2(800, 66));
         Pressed += () => OS.ShellOpen(Web);
         if (LaunchOptions.Web == null && !OS.HasFeature("template")) return;
         string latest = await Latest();
-        if (!IsInstanceValid(this) || !IsNewer(latest, GameVersion.Current)) return;
+        if (IsInstanceValid(this) && IsNewer(latest, GameVersion.Current)) Tell(latest);
+    }
+
+    public void Tell(string latest)
+    {
         Text = $"Hay una versión nueva, la {latest}. Pulsa para descargarla";
         Visible = true;
         GD.Print($"UpdateNotice: {latest}");

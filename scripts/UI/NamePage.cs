@@ -10,13 +10,13 @@ public partial class NamePage : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        VBoxContainer page = Ui.Screen(this, 36);
-        Ui.Spring(page);
-        page.AddChild(new Logo(13));
-        VBoxContainer column = Ui.Card(page, "¿Cómo te llamas?", 680);
-        var card = (Control)column.GetParent();
-        (card.SizeFlagsHorizontal, card.SizeFlagsVertical) = (SizeFlags.ShrinkBegin, SizeFlags.ShrinkBegin);
-        LineEdit name = Ui.Field(column, "Así te verán los demás. No se puede cambiar.", "", "de 3 a 16 letras o números", 16);
+        Ui.Page(this);
+        HomePage.MainMonitor(this, 48, 36, 1150, 860).Subject.Text = "FALTA EL NOMBRE\nEL OTRO TENÍA UNO";
+        Ui.Put(this, Ui.Button(null, "Usar otra cuenta", Online.Logout), 48, 940, 300, 76);
+
+        VBoxContainer form = Ui.Folder(this, "Ficha de ingreso", 1238, 30, 634, 520, 16);
+        Ui.Write(form, "¿Cómo te llamas?", 44, Tone.Title);
+        LineEdit name = Ui.Field(form, "Así te verán los demás. No se puede cambiar.", "", "de 3 a 16 letras o números", 16);
         Button go = null;
         async void Go()
         {
@@ -28,10 +28,8 @@ public partial class NamePage : Control
             if (IsInstanceValid(go)) go.Disabled = false;
         }
         name.TextSubmitted += _ => Go();
-        go = Ui.Button(column, "EMPEZAR", Go, primary: true);
-        Ui.Spring(page);
-        HBoxContainer bottom = Ui.Row(page, 16);
-        Ui.Small(bottom, "Usar otra cuenta", Online.Logout);
-        Ui.Spring(bottom);
+        Ui.Spring(form);
+        go = Ui.Button(form, "Empezar", Go, primary: true);
+        go.CustomMinimumSize = new Vector2(0, 90);
     }
 }
