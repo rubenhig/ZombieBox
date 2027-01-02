@@ -13,12 +13,23 @@ public class KillRun
     /// <summary>Bajas desde la última muerte, y las de esta jugada.</summary>
     public int Streak { get; private set; }
     public int Burst { get; private set; }
+    /// <summary>La mejor racha y la mejor jugada de la partida.</summary>
+    public int BestStreak { get; private set; }
+    public int BestBurst { get; private set; }
 
     public void Add(double now)
     {
         Streak++;
         Burst = now - _last <= Together ? Burst + 1 : 1;
         _last = now;
+        (BestStreak, BestBurst) = (Math.Max(BestStreak, Streak), Math.Max(BestBurst, Burst));
+    }
+
+    /// <summary>Empieza otra partida.</summary>
+    public void Restart()
+    {
+        Died();
+        BestStreak = BestBurst = 0;
     }
 
     public void Died() => (Streak, Burst, _last) = (0, 0, double.MinValue);
@@ -27,5 +38,6 @@ public class KillRun
     public float Pitch => MathF.Pow(2, Scale[Math.Clamp(Streak - 1, 0, Scale.Length - 1)] / 12f);
 
     /// <summary>Cómo se llama la jugada, o vacío si es una baja suelta.</summary>
-    public string Title => Burst switch { < 2 => "", 2 => "Doble baja", 3 => "Triple baja", 4 => "Cuádruple baja", _ => $"{Burst} bajas seguidas" };
+    public string Title => Named(Burst);
+    public static string Named(int burst) => burst switch { < 2 => "", 2 => "Doble baja", 3 => "Triple baja", 4 => "Cuádruple baja", _ => $"{burst} bajas seguidas" };
 }

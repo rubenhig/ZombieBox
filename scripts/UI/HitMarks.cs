@@ -15,6 +15,9 @@ public partial class HitMarks : Control
     private readonly float[] _age = { 9, 9, 9, 9 };
     private int _blinded, _finish;
 
+    /// <summary>Dónde va el ojo si no hay mirilla, porque se ha caído; null si va junto a ella.</summary>
+    public System.Func<Vector2?> Aside { get; set; } = () => null;
+
     public void Show(HitKind kind, int count)
     {
         _age[(int)kind] = 0;
@@ -72,7 +75,7 @@ public partial class HitMarks : Control
             }
         }
         else if (Shown(HitKind.Bullet, out alpha, out open)) Cross(center, 8 + 5 * open, 12, 3.5f, Colors.White, alpha);
-        if (Shown(HitKind.Blind, out alpha, out open)) Eye(center + new Vector2(0, center.Y > 190 ? -104 : 104), alpha, 1 + 0.35f * open);
+        if (Shown(HitKind.Blind, out alpha, out open)) Eye(Aside() ?? center + new Vector2(0, center.Y > 190 ? -104 : 104), alpha, 1 + 0.35f * open);
     }
 
     /// <param name="open">De 1 a 0: entra abierta y se cierra enseguida.</param>

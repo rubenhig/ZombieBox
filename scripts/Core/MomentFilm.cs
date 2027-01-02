@@ -165,9 +165,15 @@ public class MomentFilm
         for (int i = 0; i < 400 && Me.IsAlive; i++) { Aim(r[0], Me.Position); _does[r[0]] = _does[r[0]] with { Fire = true }; await Frames(1); }
         _does[r[0]] = default;
         Mark("he caído");
+        Session.GetNode<HUD>("UI/HUD").Hits.Show(HitKind.Blind, 2);
         await Until("vuelvo", () => Me.IsAlive, 12);
         Mark("vuelvo");
-        await Seconds(1.5);
+        await Seconds(1);
+        Mark("clasificación");
+        Input.ActionPress("scoreboard");
+        await Seconds(1.2);
+        Input.ActionRelease("scoreboard");
+        await Seconds(0.3);
 
         Mark("la que cierra la partida");
         Away(Others);

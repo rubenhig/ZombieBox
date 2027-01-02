@@ -241,7 +241,8 @@ public partial class Photos : Node
     public override void _Ready()
     {
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
-        AddChild(_view = new SubViewport { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, PositionalShadowAtlasSize = 512, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, GuiDisableInput = true });
+        // También en ella: no lo hereda, y la cámara saldría a medio camino.
+        AddChild(_view = new SubViewport { PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off, OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, PositionalShadowAtlasSize = 512, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, GuiDisableInput = true });
         DirectionalLight3D key = Stage3D.Key();
         key.LightEnergy *= 0.8f;
         _view.AddChild(key);

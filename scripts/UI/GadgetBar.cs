@@ -64,43 +64,55 @@ public partial class GadgetIcon : Control
 }
 
 /// <summary>Los aparatos en la partida: con qué tecla, cuántos usos quedan, cuándo vuelven y, al apuntar, qué hacer. Los huecos vacíos no salen.</summary>
-public partial class GadgetBar : VBoxContainer
+public partial class GadgetBar : HBoxContainer
 {
-    private const float Side = 72;
+    private const float Side = 108;
 
-    private readonly (Control Box, GadgetIcon Icon, Label Key, Label Uses, Label Wait, StyleBoxFlat Frame)[] _slots = new (Control, GadgetIcon, Label, Label, Label, StyleBoxFlat)[2];
+    private sealed class Slot
+    {
+        public Control Box, Picture;
+        public PanelContainer Plate, Tag;
+        public Label Key, Uses, Wait, Turn;
+        public ColorRect Track, Bar;
+        public Gadget Gadget;
+        public int Left;
+        public bool? Lit;
+        public float Pop;
+    }
+    private readonly Slot[] _slots = { new(), new() };
 
     /// <summary>Qué hacer mientras se apunta. Lo enseña el HUD abajo en el centro, donde no tapa a nadie.</summary>
     public string Help { get; private set; } = "";
 
     public GadgetBar()
     {
-        AddThemeConstantOverride("separation", 4);
-        HBoxContainer row = Ui.Row(this, 10);
-        row.Alignment = BoxContainer.AlignmentMode.End;
-        for (int i = 0; i < _slots.Length; i++)
+        MouseFilter = MouseFilterEnum.Ignore;
+        SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        AddThemeConstantOverride("separation", 8);
+        foreach (Slot s in _slots)
         {
-            StyleBoxFlat frame = Ui.Framed(new Color(Ui.Background, 0.75f), Ui.Line, 0, 3);
-            var column = new VBoxContainer();
-            row.AddChild(column);
-            var box = new Panel { CustomMinimumSize = new Vector2(Side, Side), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-            box.AddThemeStyleboxOverride("panel", frame);
-            column.AddChild(box);
-            // Siempre ocupa su sitio, para que el icono no salte.
-            Label wait = Ui.Label(column, " ", 20, null, HorizontalAlignment.Center).Outlined();
-            var icon = new GadgetIcon { Position = new Vector2(8, 10), Size = new Vector2(56, 56) };
-            box.AddChild(icon);
-            Label key = Corner(box, LayoutPreset.TopLeft), uses = Corner(box, LayoutPreset.BottomRight);
-            _slots[i] = (column, icon, key, uses, wait, frame);
+            s.Box = new Control { CustomMinimumSize = new Vector2(Side, Side), MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(s.Box);
+            s.Plate = Ui.Full(s.Box, new PanelContainer { MouseFilter = MouseFilterEnum.Ignore });
+            s.Picture = Ui.Full(s.Box, new Control { MouseFilter = MouseFilterEnum.Ignore });
+            (s.Picture.OffsetLeft, s.Picture.OffsetTop, s.Picture.OffsetRight, s.Picture.OffsetBottom) = (10, 10, -10, -10);
+            s.Wait = Plates.Number(s.Box, "", 50);
+            s.Wait.HorizontalAlignment = HorizontalAlignment.Center;
+            s.Wait.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            s.Wait.VerticalAlignment = VerticalAlignment.Center;
+            s.Turn = Ui.Write(s.Box, "", 22, Tone.Strong, HorizontalAlignment.Center).Wrap();
+            s.Turn.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, margin: 8);
+            s.Turn.VerticalAlignment = VerticalAlignment.Center;
+            // Cuánto falta, en una raya.
+            s.Box.AddChild(s.Track = new ColorRect { Color = new Color(Look.Cream, 0.17f), MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(12, Side - 17), Size = new Vector2(Side - 24, 7) });
+            s.Box.AddChild(s.Bar = new ColorRect { Color = Look.Phosphor, MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(12, Side - 17), Size = new Vector2(0, 7) });
+            s.Key = Plates.KeyTag(s.Box, "");
+            s.Tag = s.Key.GetParent<PanelContainer>();
+            s.Tag.Position = new Vector2(-5, -12);
+            s.Uses = Ui.Title(s.Box, "", 28, Colors.White, HorizontalAlignment.Right).Outlined();
+            s.Uses.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, 8);
+            (s.Uses.GrowHorizontal, s.Uses.GrowVertical) = (GrowDirection.Begin, GrowDirection.Begin);
         }
-    }
-
-    private static Label Corner(Control box, LayoutPreset corner)
-    {
-        Label label = Ui.Label(box, "", 20).Outlined();
-        label.SetAnchorsAndOffsetsPreset(corner, LayoutPresetMode.Minsize, 5);
-        (label.GrowHorizontal, label.GrowVertical) = corner == LayoutPreset.TopLeft ? (GrowDirection.End, GrowDirection.End) : (GrowDirection.Begin, GrowDirection.Begin);
-        return label;
     }
 
     /// <param name="nextTurn">Cuándo vuelven los que no vuelven con el tiempo.</param>
@@ -109,17 +121,42 @@ public partial class GadgetBar : VBoxContainer
         int holding = me.Input.Holding;
         for (int i = 0; i < _slots.Length; i++)
         {
-            var (box, icon, key, uses, wait, frame) = _slots[i];
+            Slot s = _slots[i];
+            Gadget gadget = me.Gadgets[i + 1];
+            s.Box.Visible = gadget != Gadget.None;
+            if (!s.Box.Visible) continue;
             int left = me.Gadgets.Left(i + 1);
-            box.Visible = me.Gadgets[i + 1] != Gadget.None;
-            if (icon.Gadget != me.Gadgets[i + 1]) icon.Gadget = me.Gadgets[i + 1];
-            icon.Modulate = left > 0 ? Colors.White : new Color(1, 1, 1, 0.25f);
-            key.Text = KeyMap.Label($"gadget_{i + 1}");
-            key.Modulate = left > 0 ? Ui.Accent : Ui.Muted;
-            wait.Text = me.Gadgets.WaitText(i + 1, tick, nextTurn) is { Length: > 0 } text ? text : " ";
-            uses.Text = left > 1 ? $"×{left}" : "";
-            Color border = holding == i + 1 ? Ui.Accent : Ui.Line;
-            if (frame.BorderColor != border) frame.BorderColor = border; // ponerlo, aunque sea igual, vuelve a dibujar el hueco
+            if (s.Gadget != gadget)
+            {
+                (s.Gadget, s.Left) = (gadget, left);
+                Ui.Clear(s.Picture);
+                Ui.Full(s.Picture, Photos.Gadget(gadget));
+            }
+            if (left > s.Left) s.Pop = 1; // ha vuelto
+            s.Left = left;
+            s.Pop = Mathf.MoveToward(s.Pop, 0, (float)GetProcessDeltaTime() * 3.5f);
+            s.Box.PivotOffset = s.Box.Size / 2;
+            s.Box.Scale = Vector2.One * (1 + 0.18f * s.Pop * s.Pop);
+            s.Picture.Modulate = left > 0 ? Colors.White : new Color(1, 1, 1, 0.16f);
+            s.Key.Text = KeyMap.Label($"gadget_{i + 1}");
+            s.Uses.Text = left > 1 ? $"×{left}" : "";
+
+            string wait = me.Gadgets.WaitText(i + 1, tick, nextTurn);
+            bool counts = wait.EndsWith(" s");
+            s.Wait.Text = counts ? wait[..^2] : "";
+            s.Turn.Text = counts ? "" : wait;
+            s.Track.Visible = s.Bar.Visible = counts;
+            if (counts && GadgetTiming.Of(gadget) is var timing)
+                s.Bar.Size = new Vector2((Side - 24) * Mathf.Clamp(1 - (me.Gadgets.Back(i + 1) - tick) / (float)(timing.EffectTicks + timing.Seconds * 60), 0, 1), 7);
+
+            bool lit = holding == i + 1;
+            if (s.Lit == lit) continue;
+            s.Lit = lit;
+            s.Plate.AddThemeStyleboxOverride("panel", Look.Plate(lit));
+            StyleBoxFlat tag = Look.Flat(lit ? Look.Phosphor : Look.Deep, 2, 3);
+            (tag.ContentMarginLeft, tag.ContentMarginRight) = (10, 10);
+            s.Tag.AddThemeStyleboxOverride("panel", tag);
+            s.Key.AddThemeColorOverride("font_color", lit ? Look.Ink : Look.Cream);
         }
         Help = holding > 0 ? $"Suelta o {KeyMap.ShootClick.ToLower()} para lanzar  ·  {KeyMap.CancelClick.ToLower()} cancela" : "";
         Visible = _slots[0].Box.Visible || _slots[1].Box.Visible;

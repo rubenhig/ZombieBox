@@ -45,7 +45,11 @@ public partial class MomentSystem : Node
         };
         Session.Netcode.Wounded += angle => Hud.Hurt.From(angle);
         Session.GetNode("World/Entities/Enemies").ChildExitingTree += node => { if (node is Enemy enemy) EnemyGone(enemy); };
-        State.StateChanged += _ => Forget();
+        State.StateChanged += state =>
+        {
+            Forget();
+            if ((GameState)state == GameState.Playing) Run.Restart();
+        };
         State.RoundStarted += Forget;
     }
 

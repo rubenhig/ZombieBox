@@ -111,13 +111,6 @@ public class DominationMode : ObjectiveMode
         return null;
     }
 
-    public override Notice Notice(int tick, Player me)
-    {
-        if (me.Team == 0) return default;
-        int ours = Enumerable.Range(0, Zones).Count(z => Owner(z) == me.Team), theirs = Enumerable.Range(0, Zones).Count(z => Owner(z) == 3 - me.Team);
-        return new Notice(string.Join("   ", Enumerable.Range(0, Zones).Select(z => $"{Names[z]}: {(Owner(z) == 0 ? "libre" : Owner(z) == me.Team ? "vuestra" : "rival")}")), theirs > ours);
-    }
-
     public override void Draw(ObjectiveView view)
     {
         for (int z = 0; z < Zones; z++)
