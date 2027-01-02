@@ -82,6 +82,7 @@ public partial class IntegrationProbe : Node
                 case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "guns3d": await new GunFilm(this).Run(); break;
                 case "wild3d": await new WildFilm(this).Run(); break;
+                case "moments": await new MomentFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -434,7 +435,7 @@ public partial class IntegrationProbe : Node
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         GD.Print("SONIDOS " + string.Join(" ", Session.Sound.Played.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
-        Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start", "match_end" }.All(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(SoundSystem.IsShot));
+        Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start" }.All(Session.Sound.Played.ContainsKey) && new[] { "win", "lose", "match_end" }.Any(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(SoundSystem.IsShot));
         if (asksRematch)
         {
             await Seconds(1);

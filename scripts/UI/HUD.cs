@@ -26,7 +26,9 @@ public partial class HUD : CanvasLayer
     public MedalPopup Medals { get; private set; }
     public HitMarks Hits { get; private set; }
     private Label _help;
-    private ColorRect _hurt;
+    public HurtEdge Hurt { get; private set; }
+    public MomentBanner Banner { get; private set; }
+    public Finale Finale { get; private set; }
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
     private Label _prompt, _message, _perks, _pointsChange;
@@ -34,7 +36,6 @@ public partial class HUD : CanvasLayer
     private int _lastPoints;
     private double _achievementFor;
     private double _messageFor;
-    private int _lastHealth;
     private string _killer;
     private DeathCause _cause;
     private double _deadFor;
@@ -45,14 +46,16 @@ public partial class HUD : CanvasLayer
     {
         _root = Ui.Root(this);
 
-        _hurt = Ui.Full(_root, new ColorRect { Color = Colors.White, Modulate = Colors.Transparent, Material = new ShaderMaterial { Shader = new Shader { Code = VignetteShader } } });
+        Hurt = Ui.Full(_root, new HurtEdge { Name = "Hurt" });
         _crosshair = Ui.Full(_root, new Crosshair());
         Hits = Ui.Full(_root, new HitMarks { Name = "HitMarks" });
         Medals = Ui.Full(_root, new MedalPopup
         {
             Shown = () => _session.Sound.Play("medal"), Top = () => _time.GetParent<Control>().GetGlobalRect().End.Y,
             Character = () => _session.LocalPlayer is { } me ? _session.Cameras.ToScreen(me.Position) : null,
+            Busy = NotToCover, Taken = () => Banner.Showing,
         });
+        Banner = Ui.Full(_root, new MomentBanner { Name = "Banner", Top = Medals.Top, Busy = NotToCover });
 
         _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
 
@@ -114,6 +117,7 @@ public partial class HUD : CanvasLayer
         _pause.VisibilityChanged += () => { if (_pause.Visible) FillMutes(mutes); };
         Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
+        Finale = Ui.Full(_root, new Finale { Name = "Finale" });
         _results = Overlay();
         VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
         _resultsTitle = Ui.Title(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
@@ -126,9 +130,16 @@ public partial class HUD : CanvasLayer
         if (!InRoom) Ui.Button(results, "Salir al menú", Leave);
     }
 
-    /// <summary>Bordes rojos al recibir daño: el centro se deja libre para seguir jugando.</summary>
-    private const string VignetteShader = @"shader_type canvas_item;
-void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75, distance(UV, vec2(0.5)))); }";
+    /// <summary>Dónde están en la pantalla los rivales que se ven y la mirilla: los avisos se apartan de ellos.</summary>
+    private IEnumerable<Vector2> NotToCover()
+    {
+        yield return Crosshair.Center(_root);
+        if (_session.LocalPlayer is not { } me) yield break;
+        foreach (Player p in _session.Players)
+            if (p != me && p.IsAlive && p.Visible && !me.IsMate(p) && p.Visuals.Clarity > 0.3f) yield return _session.Cameras.ToScreen(p.Position) + Body;
+        foreach (Enemy e in _session.Enemies.All) if (e.Visible && e.Modulate.A > 0.3f) yield return _session.Cameras.ToScreen(e.Position) + Body;
+    }
+    private static readonly Vector2 Body = new(0, -30);
 
     public override void _ExitTree() => Input.MouseMode = Input.MouseModeEnum.Visible;
 
@@ -186,10 +197,13 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public void OnStateChanged(GameState state)
     {
         _root.Visible = state is GameState.Playing or GameState.GameOver;
-        _results.Visible = state == GameState.GameOver;
+        _results.Visible = false; // sale al acabar Finale
+        if (state == GameState.GameOver) Finale.Wait();
+        else Finale.Stop();
         _pause.Visible = false;
         Medals.Clear();
         Hits.Clear();
+        Banner.Clear();
         if (state == GameState.Playing)
         {
             _killer = null;
@@ -201,6 +215,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     public override void _Process(double delta)
     {
+        if (_session?.GameState?.CurrentState == GameState.GameOver && !Finale.Busy) _results.Visible = true;
         if (_session?.Mode == null || _session.LocalPlayer is not { } me) return;
         _root.Modulate = _session.Replay.Covers ? Colors.Transparent : Colors.White;
         List<Player> ranking = _session.Ranking.ToList();
@@ -218,7 +233,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _cardRule.Visible = _cardRule.Text != "";
         if (_card.GetThemeFontSize("font_size") is var size && size != (reading ? 52 : 22)) _card.AddThemeFontSizeOverride("font_size", reading ? 52 : 22);
         Notice notice = playing ? mode.Notice(tick, me) : default;
-        _notice.Text = notice.Text ?? "";
+        _notice.Text = Banner.Showing ? "" : notice.Text ?? "";
         _notice.Modulate = notice.Urgent ? Ui.Danger : Colors.White;
         _standing.Text = mode.HasTeams && me.Team != 0
             ? $"Tu equipo {mode.TeamScore(me.Team)}  ·  Rivales {mode.TeamScore(3 - me.Team)}   a {_session.ScoreLimit} {mode.ScoreName}"
@@ -245,10 +260,6 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _crosshair.Player = me;
         _crosshair.Visible = aiming;
         if (DisplayServer.GetName() != "headless") Input.MouseMode = aiming ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
-
-        float hurt = me.Health < _lastHealth ? 1 : Mathf.MoveToward(_hurt.Modulate.A, 0, (float)delta * 2);
-        _hurt.Modulate = new Color(1, 1, 1, hurt);
-        _lastHealth = me.Health;
 
         _healthNumber.Text = me.Health.ToString();
         _perks.Text = string.Join("  ·  ", PerkInfo.All.Where(p => me.Has(p.Perk)).Select(p => p.Title));

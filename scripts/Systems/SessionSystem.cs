@@ -61,6 +61,8 @@ public partial class SessionSystem : Node
     private static string MyName => LaunchOptions.PlayerName ?? (LaunchOptions.Bot ? "Bot" : PlayerSettings.Name);
 
     public MatchLog Log { get; } = new();
+    /// <summary>Lo que se siente al jugar: bajas, rachas, objetivos y finales.</summary>
+    public MomentSystem Moments { get; private set; }
     public TuningSystem Tuning { get; private set; }
     public NetcodeSystem Netcode { get; private set; }
     public GameMode Mode { get; private set; }
@@ -146,6 +148,7 @@ public partial class SessionSystem : Node
         Netcode.ReplayReceived += replay => Replay.Play(replay, Level, FindPlayer(replay.KillerId), FindPlayer(replay.VictimId));
         Sound = new SoundSystem { Name = "Sound", Viewed = () => Viewed };
         AddChild(Sound);
+        AddChild(Moments = new MomentSystem { Name = "Moments", Session = this, Hud = _hud });
         _projectiles.ShotShown += (id, angle, weapon, seen) =>
         {
             if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is not { } p) return;
@@ -373,13 +376,17 @@ public partial class SessionSystem : Node
     private void ClientKill(string killer, string victim, string weapon, int killerId, int victimId, DeathCause cause)
     {
         _hud.ShowKill(killer, victim, weapon, victimId == Multiplayer.GetUniqueId(), cause, TeamColor(killerId), TeamColor(victimId));
-        if (killerId != Multiplayer.GetUniqueId() || killerId == victimId) return;
-        Struck(HitKind.Kill, 1);
+        Moments.Killed(victim, victimId, weapon, killerId);
     }
 
     /// <summary>Quien juega aquí ha dado a alguien: se ve y se oye, distinto según con qué.</summary>
     private void Struck(HitKind kind, int count)
     {
+        if (kind == HitKind.Kill)
+        {
+            Moments.KilledEnemy();
+            return;
+        }
         _hud.Hits.Show(kind, count);
         if (_clock - _struckAt[(int)kind] < HitKindInfo.Quiet(kind)) return;
         _struckAt[(int)kind] = _clock;
@@ -896,7 +903,7 @@ public partial class SessionSystem : Node
         }
         if (state == global::GameState.GameOver && !LaunchOptions.Practice && LocalPlayer is { } me)
             Profile.Finished(me, Mode is ZombiesMode, HasWon(me), _gameState.Wave);
-        if (state is global::GameState.Playing or global::GameState.GameOver) Sound.Play(state == global::GameState.Playing ? "match_start" : "match_end");
+        if (state == global::GameState.Playing) Sound.Play("match_start"); // el final lo cuenta MomentSystem
         if (state == global::GameState.Drawing) _raffle.Start();
         else _raffle.Visible = false;
         if (state == global::GameState.Playing && !NetworkUtils.IsServer()) Netcode.ResetForMatch();

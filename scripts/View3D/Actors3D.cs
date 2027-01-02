@@ -44,7 +44,15 @@ public partial class Actors3D : Node3D
 
         private void Blend(float t) => (Place, Angle) = (Before.Lerp(Now, t), Mathf.LerpAngle(AngleBefore, AngleNow, t));
     }
-    private record Corpse(Character3D Body, Vector2 At, float Life) { public float Age; public float Clarity = 1; }
+    /// <summary>Quien ha caído. Sale empujado desde donde estaba y se para donde le deje la pared.</summary>
+    private class Corpse
+    {
+        public Character3D Body;
+        public Vector2 From, At, Push;
+        public int Id;
+        public float Life, Age, Angle, Turn, Hop, Heavy = 1;
+        public bool Bled;
+    }
 
     public View3D View { get; set; }
     private SessionSystem Session => View.Session;
@@ -132,12 +140,43 @@ public partial class Actors3D : Node3D
         stack.Push(body);
     }
 
-    private void Fall(Track track, float life)
+    /// <param name="heavy">Lo que le cuesta salir empujado: 1, una persona.</param>
+    private void Fall(Track track, float life, float heavy = 1, int id = 0)
     {
         track.Body.Die();
-        _corpses.Add(new Corpse(track.Body, track.Place, life) { Clarity = track.Clarity });
+        var c = new Corpse { Body = track.Body, From = track.Place, At = track.Place, Angle = track.Angle, Turn = track.Angle, Life = life, Heavy = heavy, Id = id, Bled = heavy != 1 || id == 0 };
+        _corpses.Add(c);
+        Push(c);
         track.Body = null;
     }
+
+    private const float SlideSeconds = 0.42f, LateSeconds = 0.3f, BodyRoom = 62; // tumbado, lo que ocupa hacia atrás
+
+    /// <summary>Hacia dónde sale, según lo que se ha visto darle. Si aún no se sabe, se vuelve a preguntar (ver Slide).</summary>
+    private void Push(Corpse c)
+    {
+        Vector2 push = Session.Moments.PushOf(c.From, c.Id) / c.Heavy;
+        if (push.LengthSquared() < 1) return;
+        float free = Session.Level.Visibility.FreeDistance(c.From, push.Normalized() * (push.Length() + BodyRoom)) - BodyRoom;
+        // Cae de espaldas: de cara a quien le ha dado.
+        (c.Push, c.Turn, c.Hop) = (push.LimitLength(Mathf.Max(0.1f, free)), (-push).Angle(), Mathf.Min(34, push.Length() * 0.26f));
+        if (c.Id != 0) View.Effects.Gush(c.From, push);
+    }
+
+    private void Slide(Corpse c)
+    {
+        if (c.Push == Vector2.Zero && c.Age < LateSeconds) Push(c); // el impacto puede llegar algo después que la baja
+        float share = 1 - Mathf.Pow(1 - Mathf.Min(1, c.Age / SlideSeconds), 3), up = Mathf.Min(1, c.Age / 0.3f);
+        c.At = c.From + c.Push * share;
+        c.Body.Position = Space3D.At(c.At, 4 * c.Hop * up * (1 - up));
+        c.Body.Rotation = new Vector3(0, Space3D.Yaw(Mathf.LerpAngle(c.Angle, c.Turn, Mathf.Min(1, c.Age / 0.1f))), 0);
+        if (c.Bled || c.Age < 0.3f) return;
+        c.Bled = true;
+        View.Effects.Pool(c.From + c.Push, c.Turn);
+    }
+
+    /// <summary>A quien acaba de rematar a alguien.</summary>
+    public void Flourish(Player player) { if (_players.TryGetValue(player, out Track t)) t.Body?.Flourish(); }
 
     private Track Meet(Player player)
     {
@@ -158,8 +197,7 @@ public partial class Actors3D : Node3D
             // no está colocado: en 2D lo tapa la pared de la esquina, aquí no.
             if (health <= 0 && t.Health > 0 && t.Body != null && player.Visuals.WasShown && IsPlaced(t.Place))
             {
-                View.Effects.Pool(t.Place, t.Angle);
-                Fall(t, CorpseSeconds);
+                Fall(t, CorpseSeconds, 1, player.PeerId);
             }
             t.Health = health;
             t.Fresh = true;
@@ -174,7 +212,7 @@ public partial class Actors3D : Node3D
         enemy.TreeExiting += () =>
         {
             if (!_enemies.Remove(enemy, out Track gone) || gone.Body == null) return;
-            if (gone.Body.Visible && gone.Clarity > 0.1f && Session.GameState.CurrentState == GameState.Playing && IsInsideTree() && !IsQueuedForDeletion()) Fall(gone, BonesSeconds);
+            if (gone.Body.Visible && gone.Clarity > 0.1f && Session.GameState.CurrentState == GameState.Playing && IsInsideTree() && !IsQueuedForDeletion()) Fall(gone, BonesSeconds, enemy.Kind.Scale > 1.2f ? 2.5f : 0.9f);
             else Return(gone.Body);
         };
         return track;
@@ -235,6 +273,7 @@ public partial class Actors3D : Node3D
                 _corpses.RemoveAt(i);
                 continue;
             }
+            Slide(c);
             float left = c.Life - c.Age;
             c.Body.Sink(Mathf.Max(0, 0.7f - left) * 0.8f);
             c.Body.Shade(Mathf.Min(1, left / 0.8f) * View.InFrame(c.At) * (blind ? BlindField.Clarity(Session.Fog.Eyes, c.At) : 1), true, dt);

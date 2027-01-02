@@ -81,7 +81,6 @@ public class DominationMode : ObjectiveMode
         if (inside.Count == 0 || inside[0].Team == owner || _progress[zone] != goal) return;
         SetOwner(zone, inside[0].Team);
         foreach (Player p in inside) p.Wins++;
-        Session.Tell(null, $"{inside[0].DisplayName} ha tomado la zona {Names[zone]}");
     }
 
     public override bool GuardsAlone(Player guard, Player rival) => guard.IsAlive && Enumerable.Range(0, Zones).Any(z => Owner(z) == guard.Team

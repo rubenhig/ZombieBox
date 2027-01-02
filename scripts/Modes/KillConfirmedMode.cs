@@ -50,7 +50,7 @@ public class KillConfirmedMode : ObjectiveMode
                 near.Wins++;
                 Score(near.Team);
             }
-            Session.Tell(near, near.Team != tag.Team ? "Baja confirmada" : "Baja anulada");
+            else Session.Tell(near, "Baja anulada"); // la confirmada la cuenta MomentSystem
         }
         if (_tags.Count != before) Publish();
     }
