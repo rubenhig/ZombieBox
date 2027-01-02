@@ -18,6 +18,8 @@ public partial class PlayerVisuals : Node
 
     /// <summary>De los demás jugadores solo se sabe por la red si están recargando.</summary>
     public bool RemoteReloading { get; set; }
+    /// <summary>Y si apuntan.</summary>
+    public bool RemoteAiming { get; set; }
     /// <summary>De 0 a 1, con qué claridad lo ve quien mira la pantalla: a los lados se desvanece y detrás no se ve.</summary>
     public float Clarity { get; set; } = 1;
     /// <summary>Si se le veía en el último frame. Al morir ya no está visible y hace falta saberlo.</summary>

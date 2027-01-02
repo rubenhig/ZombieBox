@@ -71,26 +71,48 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void TheCenterKeyGoesWithTheBlockWithoutHoldingItBack()
+        {
+            foreach (bool european in new[] { true, false })
+            {
+                Keyboard.IsEuropean = european;
+                AssertThat(Keys(KeyMap.Default, KeyMap.Center) + Keys(KeyMap.LeftHanded, KeyMap.Center)).IsEqual("CM");
+                AssertThat(Keys(KeyMap.Default.Moved(2), KeyMap.Center)).IsEqual("B");
+                foreach (KeyMap map in new[] { KeyMap.Default, KeyMap.LeftHanded })
+                    for (int to = -9; to <= 9; to++)
+                    {
+                        KeyMap moved = map.Moved(to);
+                        AssertThat(AreDifferent(moved)).IsTrue();
+                        AssertThat(Same(moved.Moved(-moved.Offset), map)).IsTrue(); // vuelve a su sitio aunque se apartara
+                    }
+            }
+            // La que elige el jugador se mueve desde donde la puso, y fuera de las letras no se mueve.
+            AssertThat(Keys(KeyMap.Default.With(KeyMap.Center, Key.X, out _).Moved(1), KeyMap.Center)).IsEqual("C");
+            AssertThat(Keys(KeyMap.Default.With(KeyMap.Center, Key.Ctrl, out _).Moved(3), KeyMap.Center)).IsEqual("Ctrl");
+        }
+
+        [TestCase]
         public void LeftHandedIsAMirror()
         {
             KeyMap map = KeyMap.LeftHanded;
             AssertThat(Moving(map)).IsEqual("I J K L");
             AssertThat(Keys(map, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2", "mark")).IsEqual("O U Y H Key9 Key8 T");
-            AssertThat(Keys(map, "walk", "scoreboard")).IsEqual("Semicolon Backspace");
+            AssertThat(Keys(map, "aim", "scoreboard")).IsEqual("Semicolon Backspace");
             AssertThat(map.ActionOf(Key.G)).IsNull();
-            AssertThat(map.ActionOf(Key.Space) ?? KeyMap.Default.ActionOf(Key.Space)).IsNull(); // ya no dispara: queda libre
+            // El impulso, con cualquiera de los dos pulgares: no se refleja ni se mueve.
+            foreach (KeyMap any in new[] { map, KeyMap.Default, KeyMap.Default.Moved(8), map.Moved(-5) }) AssertThat(any.ActionOf(Key.Space)?.Action).IsEqual("dash");
         }
 
         [TestCase]
         public void TheEdgeKeysFollowTheHand()
         {
-            AssertThat(Keys(KeyMap.Default.Moved(3), "walk", "scoreboard")).IsEqual("Shift Tab");
-            AssertThat(Keys(KeyMap.Default.Moved(4), "walk", "scoreboard")).IsEqual("Semicolon Backspace");
+            AssertThat(Keys(KeyMap.Default.Moved(3), "aim", "scoreboard")).IsEqual("Shift Tab");
+            AssertThat(Keys(KeyMap.Default.Moved(4), "aim", "scoreboard")).IsEqual("Semicolon Backspace");
             // Con el bloque encima de la Ñ, la siguiente libre.
-            AssertThat(Keys(KeyMap.Default.Moved(6), "walk")).IsEqual("Apostrophe");
-            AssertThat(Keys(KeyMap.Default.Moved(7), "walk")).IsEqual("Slash");
+            AssertThat(Keys(KeyMap.Default.Moved(6), "aim")).IsEqual("Apostrophe");
+            AssertThat(Keys(KeyMap.Default.Moved(7), "aim")).IsEqual("Slash");
             // Si la ha elegido el jugador, ni se busca otra ni se pierde.
-            AssertThat(KeyMap.Default.With("walk", Key.Ctrl, out _).Moved(6)["walk"]).IsEqual(Key.Ctrl);
+            AssertThat(KeyMap.Default.With("aim", Key.Ctrl, out _).Moved(6)["aim"]).IsEqual(Key.Ctrl);
         }
 
         [TestCase]
@@ -136,7 +158,7 @@ namespace ZombieBox.Test
             // Así, quien no ha tocado nada recibe las teclas normales de otra versión.
             SaveAndLoad(KeyMap.LeftHanded.Moved(1), out ConfigFile file);
             AssertThat(file.GetSectionKeys("keys").Length).IsEqual(2);
-            SaveAndLoad(KeyMap.Default.With("reload", Key.C, out _), out file);
+            SaveAndLoad(KeyMap.Default.With("reload", Key.V, out _), out file);
             AssertThat(file.GetSectionKeys("keys").Length).IsEqual(3);
         }
 

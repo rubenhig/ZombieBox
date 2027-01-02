@@ -45,7 +45,7 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
-        public void EveryWeaponFitsInTheCommand() => AssertThat(LoadoutScreen.Catalog.Length <= 8).IsTrue(); // tres bits en PlayerCommand
+        public void EveryWeaponFitsInTheCommand() => AssertThat(LoadoutScreen.Catalog.Length <= 15).IsTrue(); // cuatro bits en PlayerCommand, y en Loadout.Pack el cero es «ninguna»
 
         [TestCase]
         public void EveryMainSaysWhatItIsGoodAtAndItsWeakness() =>

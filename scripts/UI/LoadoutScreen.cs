@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>Personalizar al jugador: personaje, arma principal y aparatos que lleva. La pistola va siempre. Se guarda en su ordenador.</summary>
@@ -14,13 +15,16 @@ public partial class LoadoutScreen : Control
     /// <summary>Cuándo se aplica lo que se elija.</summary>
     public string Note { get; set; } = "";
 
-    private TextureRect _portrait;
-    private Button[] _weapons;
-    private (Button Tile, Label Title)[] _gadgets;
+    private Studio _studio;
+    private Button[] _weapons, _skins;
+    private readonly Dictionary<Gadget, (Button Tile, Label Key)> _gadgets = new();
+    private PanelContainer _card;
+    private Button _trailButton, _badgeButton;
+    private Pilot _trailLight;
     private GadgetSlots _pickedGadgets = PlayerSettings.Gadgets;
     private Loadout _picked = PlayerSettings.Loadout;
     private int _skin = PlayerSettings.Skin, _trail = PlayerSettings.Trail, _badge = PlayerSettings.Badge;
-    private Button _trailButton, _badgeButton;
+    private object _shown;
 
     private static WeaponData[] ReadCatalog()
     {
@@ -32,102 +36,118 @@ public partial class LoadoutScreen : Control
 
     public override void _Ready()
     {
-        VBoxContainer page = Ui.Overlay(this, "Tu jugador", "Listo", Close);
-        HBoxContainer columns = Ui.Row(page, 28);
-        columns.SizeFlagsVertical = SizeFlags.ExpandFill;
-
-        VBoxContainer who = Ui.Card(columns, "Aspecto", 520);
-        _portrait = new TextureRect { SizeFlagsVertical = SizeFlags.ExpandFill, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize };
-        who.AddChild(_portrait);
-        HBoxContainer turn = Ui.Row(who);
-        foreach (var (text, step) in new[] { ("‹", -1), ("›", 1) }) Ui.Button(turn, text, () => Turn(step)).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _trailButton = Ui.Button(who, "", () => Next(ref _trail, Trail.All.Length, i => Profile.Has(Trail.All[i].Unlock)));
-        _badgeButton = Ui.Button(who, "", () => Next(ref _badge, Achievement.All.Length + 1, i => i == 0 || Profile.Has(Achievement.All[i - 1].Id)));
-        Ui.Label(who, "Las balas y los títulos se desbloquean con logros.", 18, Ui.Muted, HorizontalAlignment.Center);
-
-        VBoxContainer right = Ui.Column(columns, 20);
-        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        VBoxContainer guns = Ui.Card(right, $"Arma principal  ·  se cambia a la pistola con {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")}, o la rueda");
-        ((Control)guns.GetParent()).SizeFlagsStretchRatio = 2.8f;
-        GridContainer grid = Grid(guns);
-        _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon, () => Pick(i)) : null).ToArray();
-        Choice(grid, Catalog[Loadout.Pistol], () => { }, always: true);
-        VBoxContainer gadgets = Ui.Card(right, "Dos aparatos  ·  mantén su tecla para apuntar y suelta para lanzar");
-        HBoxContainer row = Ui.Row(gadgets, 14);
-        row.SizeFlagsVertical = SizeFlags.ExpandFill;
-        _gadgets = GadgetInfo.All.Select(gadget => GadgetTile(row, gadget, () => Pick(gadget))).ToArray();
-
-        if (Note != "") Ui.Label(page, Note, 20, Ui.Muted, HorizontalAlignment.Center);
+        Ui.Overlay(this, "Tu jugador", "Listo", Close);
+        BuildLocker();
+        BuildSheet();
+        _card = Ui.Put(this, new PanelContainer(), 1342, 126, 530, 930);
         Refresh();
+        Explain(Catalog[_picked.First]);
     }
 
-    private static GridContainer Grid(Node parent)
+    /// <summary>A la izquierda, cómo es: el personaje, su título y el color de sus balas.</summary>
+    private void BuildLocker()
     {
-        var grid = new GridContainer { Columns = 3, SizeFlagsVertical = SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 14);
-        grid.AddThemeConstantOverride("v_separation", 14);
-        parent.AddChild(grid);
-        return grid;
+        var screen = Ui.Put(this, new Crt("Vestuario", padding: 30), 48, 126, 520, 608);
+        _studio = screen.Show(new Studio(Studio.Place.Locker), dusk: 0.3f);
+
+        VBoxContainer looks = Ui.Well(this, 48, 753, 520, 303, 10);
+        GridContainer heads = Ui.Grid(looks, CharacterSkins.Count, 6, 0);
+        _skins = Enumerable.Range(0, CharacterSkins.Count).Select(i =>
+        {
+            Button tile = Ui.Tile(heads, new Vector2(55, 62), false, () => { _skin = i; Refresh(); });
+            tile.TooltipText = $"Personaje {i + 1}";
+            TextureRect photo = Ui.Full(tile, Photos.Head(i));
+            photo.StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered;
+            (photo.OffsetLeft, photo.OffsetTop, photo.OffsetRight, photo.OffsetBottom) = (5, 5, -5, -5);
+            return tile;
+        }).ToArray();
+        _trailButton = Ui.Button(looks, "", () => Next(ref _trail, Trail.All.Length, i => Profile.Has(Trail.All[i].Unlock)));
+        _trailButton.AddChild(_trailLight = new Pilot { Position = new Vector2(24, 24) });
+        _badgeButton = Ui.Button(looks, "", () => Next(ref _badge, Achievement.All.Length + 1, i => i == 0 || Profile.Has(Achievement.All[i - 1].Id)));
+        Ui.Write(looks, "Las balas y los títulos se desbloquean con logros.", 22, Tone.Quiet, HorizontalAlignment.Center);
     }
 
-    private static (Button, Label) GadgetTile(Node parent, Gadget gadget, Action pressed)
+    /// <summary>En medio, lo que lleva.</summary>
+    private void BuildSheet()
     {
-        Button tile = Ui.Tile(parent, Vector2.Zero, false, pressed);
-        (tile.SizeFlagsHorizontal, tile.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
-        var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
-        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 16);
-        HBoxContainer row = Ui.Row(margin, 14);
-        row.MouseFilter = MouseFilterEnum.Ignore;
-        row.AddChild(new GadgetIcon { Gadget = gadget, CustomMinimumSize = new Vector2(64, 64), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-        VBoxContainer text = Ui.Column(row, 4);
-        (text.Alignment, text.MouseFilter, text.SizeFlagsHorizontal) = (BoxContainer.AlignmentMode.Center, MouseFilterEnum.Ignore, SizeFlags.ExpandFill);
-        Label title = Ui.Title(text, GadgetInfo.Title(gadget), 24);
-        Ui.Label(text, GadgetInfo.Description(gadget), 18, Ui.Muted).AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        return (tile, title);
+        VBoxContainer sheet = Ui.Folder(this, "Hoja de dotación", 592, 86, 726, 970, 8);
+        HBoxContainer first = Head(sheet, "Arma principal", KeyMap.Label("weapon_1"));
+        Ui.Write(first, "o cambia con la rueda", 22, Tone.Quiet, HorizontalAlignment.Right).Stretch();
+        _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? WeaponLine(sheet, weapon, () => Pick(i)) : null).ToArray();
+
+        HBoxContainer second = Head(sheet, "Pistola", KeyMap.Label("weapon_2"));
+        Button pistol = Ui.Key(second, "Ver su ficha", () => Explain(Catalog[Loadout.Pistol]), Look.Line);
+        pistol.MouseEntered += () => Explain(Catalog[Loadout.Pistol]);
+        TextureRect photo = Photos.Gun(Catalog[Loadout.Pistol]);
+        (photo.CustomMinimumSize, photo.SizeFlagsHorizontal) = (new Vector2(110, 52), SizeFlags.ExpandFill);
+        second.AddChild(photo);
+        second.AddChild(new Stamp("De serie", 24, -4) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+
+        HBoxContainer third = Head(sheet, "Aparatos", "");
+        Ui.Write(third, "elige dos", 22, Tone.Quiet).Stretch();
+        HBoxContainer row = Ui.Row(sheet, 12);
+        row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        foreach (Gadget gadget in GadgetInfo.All) _gadgets[gadget] = GadgetTile(row, gadget);
+        if (Note != "") Ui.Write(sheet, Note, 22, Tone.Loud, HorizontalAlignment.Center).Wrap();
     }
 
-    private static Button Choice(Node parent, WeaponData weapon, Action pressed, bool always = false)
+    private static HBoxContainer Head(Node parent, string title, string key)
     {
-        Button tile = Ui.Tile(parent, new Vector2(0, 250), false, pressed);
-        (tile.SizeFlagsHorizontal, tile.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
-        var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
-        foreach (string side in new[] { "left", "right" }) margin.AddThemeConstantOverride($"margin_{side}", 18);
-        tile.Disabled = always;
-        VBoxContainer column = Ui.Column(margin, 4);
-        column.Alignment = BoxContainer.AlignmentMode.Center;
-        HBoxContainer top = Ui.Row(column);
-        top.MouseFilter = MouseFilterEnum.Ignore;
-        Ui.Title(top, weapon.DisplayName, 24).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        if (always) Ui.Label(top, "Siempre contigo", 16, Ui.Accent);
-        Line(column, "+", weapon.Description, Ui.Good);
-        Line(column, "–", weapon.Weakness, Ui.Danger);
-        Bar(column, "Daño", weapon.Damage * weapon.Pellets, 110);
-        Bar(column, "Cadencia", weapon.ShotsPerSecond, 9);
-        Bar(column, "Alcance", weapon.BulletSpeed * weapon.RangeSeconds, 2550);
-        Bar(column, "Cargador", weapon.MagazineSize, 60);
+        HBoxContainer row = Ui.Row(parent, 12);
+        row.CustomMinimumSize = new Vector2(0, 44);
+        Ui.Write(row, title, 30, Tone.Title);
+        if (key != "") row.AddChild(new KeyPicture(key, 19));
+        return row;
+    }
+
+    private Button WeaponLine(Node parent, WeaponData weapon, Action pressed)
+    {
+        Button tile = Ui.Tile(parent, new Vector2(0, 80), false, pressed);
+        HBoxContainer row = Ui.Row(Ui.Full(tile, Ui.Margin(null, 20, 6)), 16);
+        VBoxContainer text = Ui.Column(row, -4);
+        (text.Alignment, text.SizeFlagsHorizontal) = (BoxContainer.AlignmentMode.Center, SizeFlags.ExpandFill);
+        Ui.Write(text, weapon.DisplayName, 28, Tone.Title);
+        Ui.Write(text, weapon.Description, 21, Tone.Quiet).Stretch();
+        TextureRect photo = Photos.Gun(weapon);
+        photo.CustomMinimumSize = new Vector2(170, 0);
+        row.AddChild(photo);
+        Watch(tile, weapon);
         return tile;
     }
 
-    /// <summary>Para qué es buena o su punto débil. El signo lo dice también sin el color.</summary>
-    private static void Line(Node parent, string sign, string text, Color color)
+    private (Button, Label) GadgetTile(Node parent, Gadget gadget)
     {
-        HBoxContainer row = Ui.Row(parent, 8);
-        row.MouseFilter = MouseFilterEnum.Ignore;
-        Ui.Label(row, sign, 20, color).SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        Label label = Ui.Label(row, text, 18);
-        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Button tile = Ui.Tile(parent, Vector2.Zero, false, () => Pick(gadget));
+        (tile.SizeFlagsHorizontal, tile.SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
+        VBoxContainer column = Ui.Column(Ui.Full(tile, Ui.Margin(null, 12, 10)), 2);
+        TextureRect photo = Photos.Gadget(gadget);
+        photo.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(photo);
+        Ui.Write(column, GadgetInfo.Title(gadget), 27, Tone.Title, HorizontalAlignment.Center);
+        Label key = Ui.Write(column, "", 21, Tone.Quiet, HorizontalAlignment.Center);
+        Watch(tile, gadget);
+        return (tile, key);
     }
 
-    private static void Bar(Node parent, string name, float value, float most)
+    // --- La ficha ---
+
+    /// <summary>Al señalarlo, o al llegar con el teclado, enseña su ficha.</summary>
+    private void Watch(Button tile, object item)
     {
-        HBoxContainer row = Ui.Row(parent, 12);
-        row.MouseFilter = MouseFilterEnum.Ignore;
-        Ui.Label(row, name, 16, Ui.Muted).CustomMinimumSize = new Vector2(86, 0);
-        var bar = new ProgressBar { MaxValue = most, Step = 0.01, Value = value, ShowPercentage = false, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 8), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        bar.AddThemeStyleboxOverride("fill", Ui.Box(Ui.Accent, 3, 0));
-        row.AddChild(bar);
+        tile.MouseEntered += () => Explain(item);
+        tile.FocusEntered += () => Explain(item);
     }
+
+    private void Explain(object item)
+    {
+        if (Equals(item, _shown)) return;
+        _shown = item;
+        Ui.Clear(_card);
+        if (item is WeaponData weapon) ItemCard.Fill(_card, weapon);
+        else if (item is Gadget gadget) ItemCard.Fill(_card, gadget, _pickedGadgets.First == gadget ? "gadget_1" : _pickedGadgets.Second == gadget ? "gadget_2" : "");
+    }
+
+    // --- Elegir ---
 
     /// <summary>El siguiente de los que ya tiene.</summary>
     private void Next(ref int index, int count, Func<int, bool> has)
@@ -136,42 +156,36 @@ public partial class LoadoutScreen : Control
         Refresh();
     }
 
-    private void Turn(int step)
-    {
-        _skin = Mathf.PosMod(_skin + step, CharacterSkins.Count);
-        Refresh();
-    }
-
     public void Pick(int weapon)
     {
         _picked = Loadout.WithPistol(weapon);
         Refresh();
+        Explain(Catalog[weapon]);
     }
 
     public void Pick(Gadget gadget)
     {
         _pickedGadgets = _pickedGadgets.Pick(gadget);
         Refresh();
+        _shown = null; // puede haber cambiado de tecla
+        Explain(gadget);
     }
 
     private void Refresh()
     {
         _trailButton.Text = $"Balas: {Trail.All[_trail].Title}";
-        _trailButton.AddThemeColorOverride("font_color", Trail.All[_trail].Color ?? Ui.Text);
+        _trailLight.Visible = Trail.All[_trail].Color != null;
+        _trailLight.Color = Trail.All[_trail].Color ?? Colors.White;
         _badgeButton.Text = $"Título: {(_badge == 0 ? "ninguno" : Achievement.All[_badge - 1].Title)}";
-        _portrait.Texture = CharacterSkins.Portrait(_skin, Catalog[_picked.First].Pose);
-        for (int i = 0; i < _weapons.Length; i++) Mark(_weapons[i], _picked.Has(i));
-        for (int i = 0; i < _gadgets.Length; i++)
+        _studio.Dress(_skin, Catalog[_picked.First]);
+        for (int i = 0; i < _skins.Length; i++) Ui.Choose(_skins[i], i == _skin);
+        for (int i = 0; i < _weapons.Length; i++) if (_weapons[i] != null) Ui.Choose(_weapons[i], _picked.Has(i));
+        foreach (var (gadget, (tile, key)) in _gadgets)
         {
-            Gadget gadget = GadgetInfo.All[i];
-            Mark(_gadgets[i].Tile, _pickedGadgets.Has(gadget));
-            _gadgets[i].Title.Text = (_pickedGadgets.Has(gadget) ? KeyMap.Hint($"gadget_{(_pickedGadgets.First == gadget ? 1 : 2)}") + " " : "") + GadgetInfo.Title(gadget);
+            bool has = _pickedGadgets.Has(gadget);
+            Ui.Choose(tile, has);
+            key.Text = has ? $"con {KeyMap.Hint(_pickedGadgets.First == gadget ? "gadget_1" : "gadget_2")}" : "";
         }
-    }
-
-    private static void Mark(Button button, bool chosen)
-    {
-        if (button != null) Ui.Choose(button, chosen);
     }
 
     public void Close()

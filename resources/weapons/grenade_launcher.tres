@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponData.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Lanzagranadas"
+Description = "Granadas que rebotan y revientan al segundo y medio. También a tus compañeros"
+Selectable = false
+Damage = 120
+MaxPlayerDamage = 67
+BlastRadius = 140.0
+HurtsMates = true
+ShotsPerSecond = 1.6
+BulletSpeed = 640.0
+Bounces = true
+Slowdown = 0.9
+MovingSpreadDegrees = 4.0
+MagazineSize = 4
+ReloadSeconds = 2.8
+RangeSeconds = 1.5
+BulletColor = Color(0.6, 1, 0.35, 1)
+Pose = "machine"
+Sound = "grenade_launcher"
+BarrelLength = 14.0
+BarrelWidth = 13.0
+BarrelColor = Color(0.24, 0.34, 0.2, 1)

@@ -69,14 +69,16 @@ public partial class SoundSystem : Node2D
         voice.Play();
     }
 
-    public static bool IsShot(string sound) => sound is "pistol" or "machine_gun" or "shotgun" or "rifle" or "silenced" or "heavy";
+    public static bool IsShot(string sound) => sound is "pistol" or "machine_gun" or "shotgun" or "rifle" or "silenced" or "heavy" or "grenade_launcher";
 
     /// <summary>Avisos para el jugador, sin posición.</summary>
-    public void Play(string sound)
+    /// <param name="pitch">A cuánta velocidad: 2 es una octava más aguda.</param>
+    /// <param name="volume">En decibelios sobre lo normal.</param>
+    public void Play(string sound, float pitch = 1, float volume = 0)
     {
         if (Silent) return;
         Count(sound);
-        var player = new AudioStreamPlayer { Stream = Load(sound) };
+        var player = new AudioStreamPlayer { Stream = Load(sound), PitchScale = pitch, VolumeDb = volume };
         player.Finished += player.QueueFree;
         AddChild(player);
         player.Play();

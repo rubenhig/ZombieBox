@@ -13,9 +13,6 @@ public static class CharacterSkins
     };
     private static readonly Dictionary<(int, string), Texture2D> Loaded = new();
 
-    /// <summary>El mismo dibujo en grande, para los menús. Solo gun y machine.</summary>
-    public static Texture2D Portrait(int skin, string pose) => GD.Load<Texture2D>($"res://assets/sprites/characters/portraits/{Skins[Mathf.PosMod(skin, Count)]}_{pose}.png");
-
     public static int Count => Skins.Length;
 
     /// <summary>pose: gun, machine, reload o stand.</summary>

@@ -79,11 +79,9 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 
 **Por qué**: el aviso llega antes de que cuente, así que el cliente predice el choque en el mismo tick que el servidor.
 
-### Pasos en silencio
+### Pasos
 
-**Decisión** ([#89](https://github.com/rubenhig/ZombieBox/issues/89)): por debajo del 60 % de la velocidad normal no se oyen los pasos. Shift camina al 50 %. No hay ningún aviso nuevo en la red: el servidor lo decide por la velocidad.
-
-**Por qué**: funcionará igual con la palanca de un mando y nadie puede fingir que camina. Correr a tirones sí se oye.
+**Decisión** ([#195](https://github.com/rubenhig/ZombieBox/issues/195)): todo el que se mueve se oye, también apuntando. Solo hay silencio quieto. Lo decide el servidor por la velocidad. Antes se podía caminar sin ruido con Shift ([#89](https://github.com/rubenhig/ZombieBox/issues/89)); apuntar ocupa su sitio, y las dos cosas a la vez harían que ir despacio lo diera todo.
 
 ## D2. Se ve todo alrededor salvo tras las paredes, y lo impone el servidor
 
@@ -93,7 +91,7 @@ Lo que queda es a corta distancia: la bala llega antes de poder alcanzar tu inst
 
 | Pregunta | Respuesta |
 |----------|-----------|
-| ¿Qué se pierde? | Acercarse por detrás en campo abierto. Para sorprender quedan las paredes, el humo y el silencio |
+| ¿Qué se pierde? | Acercarse por detrás en campo abierto. Para sorprender quedan las paredes, el humo y quedarse quieto |
 | ¿Para qué sirve entonces hacia dónde miras? | Para apuntar: quien te ve venir aún tiene que girarse |
 | ¿Cómo sabes de dónde te disparan? | Un arco rojo alrededor del personaje indica de dónde viene cada disparo recibido |
 | ¿Visión de equipo? | Compartida: el servidor envía a cada uno lo que ven él o sus compañeros vivos, y nada más |
@@ -236,6 +234,70 @@ Cada principal gana en una distancia y flojea en otra. Segundos hasta eliminar a
 
 Ninguna gana a todas. La escopeta pierde porque casi todos empiezan más lejos de sus 145 px y los bots van de frente: no rodean ni usan humo para acercarse. Los bots no son personas: sirve para comparar un cambio con lo de antes.
 
+### Apuntar
+
+**Decisión** ([#195](https://github.com/rubenhig/ZombieBox/issues/195)): mantener clic derecho o Shift deja la velocidad en el 55 % y la dispersión en la mitad, con una entrada de 0,15 s. Los números están en `GameSettings` y se mueven en el panel F2.
+
+**Nunca hay precisión sin lentitud.** El comando lleva un bit en cada tick, y servidor y cliente cuentan lo mismo (`Steadiness`): la lentitud son los ticks apuntados de los últimos 9, y la precisión, solo los seguidos hasta ahora. Alternar muy deprisa frena y no da nada. El estado propio lleva los últimos 15 ticks (2 bytes), para que un comando perdido se corrija una vez; los demás reciben solo si alguien apunta, para la postura.
+
+**Cada arma** dice cuánto lo aprovecha (`AimGain`) y cuánto se adelanta la vista (`AimReach`): rifle 320 px, silenciada 250, metralleta y pesada 220, pistola 180 y escopeta 120. La escopeta no gana precisión, porque no debe matar de uno a 170 px. La pesada gana la mitad: al disparar ya va frenada y apuntar le cuesta menos.
+
+Segundos hasta eliminar a quien se mueve de lado, andando / andando y apuntando, y % de duelos que gana quien apunta contra quien no, los dos andando y con puntería perfecta (`tools/weapons-measure.sh`):
+
+| | 100 px | 300 px | 600 px |
+|---|---|---|---|
+| Pistola | 1,08 / 1,09 · 15 % | 1,73 / 1,49 · 26 % | 5,54 / 3,61 · 57 % |
+| Metralleta | 0,88 / 0,88 · 9 % | 1,59 / 1,28 · 30 % | 6,26 / 3,95 · 63 % |
+| Silenciada | 1,25 / 1,25 · 5 % | 1,62 / 1,56 · 27 % | 3,65 / 2,65 · 60 % |
+| Escopeta | 0,12 / 0,12 · 47 % | 6,65 / 6,31 · 19 % | No llega |
+| Rifle | 3,93 / 1,89 · 52 % | 8,97 / 5,48 · 66 % | 12,70 / 10,27 · 66 % |
+| Ametralladora pesada | 1,05 / 0,86 · 11 % | 2,87 / 2,15 · 57 % | 8,12 / 6,33 · 49 % |
+
+Quien apunta es un blanco más fácil, y por eso de cerca pierde. Rifle y pesada son las que fallan andando: para ellas apuntar es el punto medio, y quedarse quieto sigue siendo mejor.
+
+**El ratón sobre alguien.** El ratón señala el suelo que hay debajo a la altura de las armas. Con la cámara inclinada, apuntando a la cabeza ese punto queda detrás de él, y disparando de lado la bala pasaba de largo: con el rifle acertaban 8 de 16 direcciones a la cabeza y de 10 a 12 a los pies. Ahora, sobre la silueta de alguien a la vista, se apunta a donde el rayo del ratón pasa más cerca de su eje (`Silhouette`). No es una ayuda: fuera de la silueta no cambia nada, el desvío a un lado se queda como está, no sigue a nadie y quien no se ve, o se ve a medias en el humo, no cuenta. Lo mide `tools/aim3d.sh`.
+
+**La cámara** se adelanta más o menos según lo lejos que esté el cursor en la pantalla, no en el mapa, así que no se persigue a sí misma. Va por la línea del tiro: al empezar a apuntar, el disparo no se desvía. No pasa del borde del mapa; ahí solo se mueve en el eje que queda libre y hay que corregir un poco.
+
+**El servidor no limita lo que se envía fuera de la pantalla.** Envía a quien se ve sin paredes por medio, también más allá de lo que cabe. De las parejas de sitios que se ven, caen fuera de la pantalla entre el 0 % (Patio, Pasillos y Cruce) y el 17 % (Warehouse). Con un margen de 280 px, que es lo que hará falta para apuntar y para mover la cámara a mano, quedaría entre el 1 y el 5 %: es todo lo que se ganaría a cualquier tramposo. A cambio habría que tocar las balas, el sitio de los disparos, la silenciada y lo que ven las cámaras del equipo. Si se hace, en una sola función del servidor que diga hasta dónde ve cada uno, junto a `Sight`, y solo para las posiciones de rivales.
+
+### Cámara, zoom y rueda
+
+**Decisión** ([#198](https://github.com/rubenhig/ZombieBox/issues/198)): hay tres cámaras, a elegir en Ajustes, y se juega con la fija hasta que se decida cuál queda. Las cuentas están en `CameraRules` y todo pasa por `PlayerCamera`.
+
+| Cámara | Qué hace |
+|---|---|
+| Fija | Siempre encima del personaje |
+| Sigue al ratón | Con el cursor a menos de 200 px del personaje no se mueve. Más lejos se adelanta hacia él, y en el borde de la pantalla, del todo |
+| Manual | El ratón en el borde la empuja, y se queda donde se deje. C la centra; al reaparecer vuelve sola |
+
+**Mismo alcance**: 432 px a los lados y 243 arriba y abajo para las dos que se mueven. Con más, el personaje queda bajo lo escrito en pantalla.
+
+**La manual se queda a esa distancia del personaje, no en un sitio del mapa.** Es la «semibloqueada» de League of Legends y no la libre: allí se camina con clics y la cámara puede irse a otra parte. Aquí se corre con WASD y el personaje tiene que verse siempre: quieta en el mapa, llegaría a su tope con el personaje corriendo hacia el lado por el que menos se ve, y habría que empujarla sin parar con el mismo ratón con el que se apunta.
+
+**No se persigue a sí misma.** Lo que se adelanta sale del sitio del cursor en la pantalla, medido desde donde estaría el personaje sin adelantarla. Corriendo con el ratón quieto, el personaje no se mueve ni un píxel de su sitio.
+
+**Apuntar completa lo que falte** hasta el alcance del arma, no se suma. Con cualquier cámara se ve igual de lejos, y la que ya iba adelantada da un salto menor al empezar: con el rifle y el cursor a media distancia, 156 px en lugar de 234. Solo la manual, ya en su tope, no añade nada: habría que torcer el tiro.
+
+**Qué se ve de más.** % de parejas de sitios sin paredes por medio que caben en la pantalla:
+
+| | Fija | Sigue o manual | Fija, apuntando con rifle | Las otras, apuntando con rifle |
+|---|---|---|---|---|
+| Calle Mayor | 88,3 | 93,7 | 94,9 | 94,9 |
+| Estación | 93,5 | 97,5 | 97,9 | 97,9 |
+| Mercado | 85,5 | 92,3 | 92,9 | 93,2 |
+| Oficinas | 88,4 | 93,8 | 93,5 | 93,9 |
+| Warehouse | 82,9 | 91,1 | 92,1 | 92,4 |
+| Cruce, Pasillos y Patio | 100 | 100 | 100 | 100 |
+
+Sin apuntar, las dos que se mueven enseñan entre 4 y 8 puntos más que la fija. La tiene quien la elija, pero si al final queda una sola será lo más justo. Entre ellas el alcance es el mismo; la diferencia es que con la manual se puede mirar a un lado y apuntar a otro. Si el servidor limitara lo que envía al alcance de la manual, quitaría entre el 0 y el 9 % de esas parejas.
+
+**El ratón no sale de la ventana** con la manual, solo mientras se juega: en la pausa, los menús y al cambiar de programa queda suelto. En un Mac usa la pantalla completa que esconde el Dock y la barra de menús, para que el borde sea de la cámara.
+
+**El zoom solo acerca**, hasta 1,6: la vista normal es la más lejana. No cambia a quién se dibuja (`View3D.Frame`) ni la repetición. Va con Ctrl y la rueda, con Cmd en un Mac (allí Ctrl y la rueda puede ser la lupa del sistema) o pellizcando.
+
+**Un gesto de la rueda, un cambio de arma** ([#199](https://github.com/rubenhig/ZombieBox/issues/199)). Un Mac manda decenas de avisos por gesto, también por inercia. Cuenta el primero, y los demás no hasta 0,2 s de silencio o hasta que se da la vuelta (`WheelGesture`). Godot 4.5.1 entrega dos veces cada gesto de los dedos: se descarta el repetido.
+
 | Deathmatch | Valor |
 |---|---|
 | Final | 5 minutos o 15 bajas |
@@ -252,10 +314,12 @@ Los números de Zombies se fijan en [#7](https://github.com/rubenhig/ZombieBox/i
 
 - **Teclas físicas**: cuenta el sitio, no la letra. Lo que se enseña es lo que pone en el teclado de cada uno, así que en uno español sale la Ñ.
 - **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano. La de marcar no pone límite: si no cabe, va a la tecla libre más cercana de su fila y las demás no se mueven.
-- **Zurdos**: en espejo, no desplazadas. Al desplazarlas, recargar y caminar le tocan al meñique.
-- **Caminar y el marcador** están en la orilla. Con la mano a la derecha pasan de Shift a la tecla siguiente a la L, y de Tab a Borrar. Shift derecho no sirve: mantenerlo ocho segundos abre un aviso de Windows.
+- **Zurdos**: en espejo, no desplazadas. Al desplazarlas, recargar y apuntar le tocan al meñique.
+- **Apuntar y el marcador** están en la orilla. Con la mano a la derecha pasan de Shift a la tecla siguiente a la L, y de Tab a Borrar. Shift derecho no sirve: mantenerlo ocho segundos abre un aviso de Windows.
+- **Apuntar** tiene además el botón del ratón que no dispara; con los botones cambiados, el otro. Se puede mantener o alternar. Lo que alguien tuviera puesto para caminar pasa a ser de apuntar.
 - **Esc y las F** no se mueven ni se pueden cambiar. Espacio queda libre: solo se dispara con el ratón.
 - **Aparatos en Q y F** ([#141](https://github.com/rubenhig/ZombieBox/issues/141)), al lado de la mano que mueve, y las armas en 1, 2 y la rueda. A quien ya jugaba se le avisa una vez.
+- **Centrar la cámara** va en la C, y en la M para zurdos. Se mueve con el bloque sin ponerle límite, como la de marcar. No es Espacio, que queda para otra cosa.
 - **Nunca dos acciones en una tecla**: si ya era de otra, se intercambian y se dice.
 
 Se guarda solo lo que se aparta de la disposición elegida: si cambian las teclas normales, a quien no las ha tocado le llegan las nuevas.
@@ -266,7 +330,15 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Decisión** ([#142](https://github.com/rubenhig/ZombieBox/issues/142)): fuera barricada, señuelo y alarma. Su sitio lo ocupan los **aparatos**, que se lanzan. El primero es el humo. El bidón deja de llevarse y pasa a estar fijo en algunos mapas.
 
-**Gesto**: mantener la tecla enseña el alcance y dónde cae; soltarla, o el clic de disparar, lo lanza; el otro clic cancela. Un toque de menos de 0,15 s no gasta nada y recuerda cómo se usa. El comando lleva el hueco y la distancia; dónde cae lo calcula el servidor, hasta 450 px y sin pasar de la primera pared.
+**Gesto** ([#192](https://github.com/rubenhig/ZombieBox/issues/192)): un toque lanza al cursor. Mantener la tecla enseña el alcance y dónde cae; soltarla, o el clic de disparar, lo lanza; el otro clic cancela, y no empieza a apuntar el arma hasta soltarlo y volver a pulsarlo. Antes un toque corto no lanzaba y explicaba cómo se usa: en una pelea hacía perder el lanzamiento.
+
+**Se lanza por encima de las paredes.** El comando lleva el hueco y la distancia; dónde cae lo calcula el servidor con `GadgetRules.Landing`, hasta 450 px. La guía, los bots y el cliente usan la misma cuenta.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Y si se señala una pared? | Cae en el hueco libre más cercano de esa misma línea, a un lado o al otro. La guía marca con una cruz lo señalado |
+| ¿Puede caer donde nadie llega? | No: ni fuera del mapa, ni en un hueco cerrado, ni tras una puerta de Zombies sin abrir. Tiene que poderse ir andando desde quien lanza |
+| ¿Tarda más si va lejos? | No: todos los vuelos duran medio segundo |
 
 **Se eligen dos distintos de los tres** en Personalizar. El servidor no acepta otra cosa (`GadgetSlots.IsValid`).
 
@@ -289,7 +361,7 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 | ¿Y si chocan dentro? | A 80 px ya se conocen, así que el choque se predice como siempre |
 | ¿Y si doy a alguien que no veo? | Sabes que has dado, no dónde. El aviso llega cuando la bala ya habría acabado su recorrido: lo que tarda en dar diría a qué distancia está |
 | ¿Delatan los disparos? | Sí, desde dónde. La bala se ve al salir del humo, y con ella la línea en la que está quien dispara. Aceptado. Qué se puede sacar y qué no, [más abajo](#lo-que-delata-un-disparo) |
-| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve |
+| ¿Se sabe quién lanza? | No. Quien no lo ve recibe solo la caída, los últimos 0,2 s, siempre desde la misma distancia, y la nube cuando alguna parte de su borde se ve. Con la caída le llega también dónde acaba, aunque una pared tape ese sitio: se calcula igual con lo que ve, porque todos los vuelos duran lo mismo. En pantalla solo se dibuja lo que alcanza la vista |
 | ¿Y la vida de un rival? | Solo la recibe quien lo ve. Los demás saben si está vivo |
 
 ### La regla de la cegadora
@@ -307,6 +379,14 @@ Se guarda solo lo que se aparta de la disposición elegida: si cambian las tecla
 
 **Por qué has muerto**: el servidor añade la causa cuando no era evidente (estabas cegado, te vio su cámara, a través del humo, fuera de la caja), nunca el sitio, y solo se la dice a la víctima. Cuenta el humo que había en la pantalla de quien disparó al dar la bala, entre el sitio desde el que disparó y donde veía a la víctima.
 
+### Saber que has dado
+
+**Cada cosa tiene su forma y su sonido** ([#193](https://github.com/rubenhig/ZombieBox/issues/193)): bala, baja, explosión y cegadora (`HitKind`, `HitMarks`). Las formas se distinguen sin el color.
+
+- **La cegadora y la explosión las confirma el servidor** (`NetcodeSystem.Hits.cs`): dos bytes, con qué y a cuántos. Nunca a quién ni dónde, porque puede que no los veas.
+- **A cuántos ha cegado sí se dice**, aunque estén tras una pared. Revela que había alguien a menos de 350 px de donde cayó. Aceptado: es lo que se gana por gastarla bien.
+- No cuentan los compañeros ni uno mismo.
+
 ### Lo que delata un disparo
 
 Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala llega a verse. Si no se ve, solo llega el ruido, situado en una casilla de 256 px.
@@ -322,7 +402,7 @@ Vale para quien dispara a escondidas, tras humo o tras una pared, si su bala lle
 - **Quién dispara no se envía.** Va redondeado a 3 ticks (50 ms) el retraso con el que veía, que hace falta para dibujar la bala en tu instante. Con conexiones muy distintas, un programa modificado aún podría suponer quién es.
 - **Si la bala da a alguien a quien no ves, en tu pantalla sigue**: pararla diría dónde está esa persona.
 
-**Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes.
+**Comprobado**: `tools/rounds8.sh` y `tools/teams8.sh` lanzan humos sin parar y fallan si alguien recibe a un rival que no debería. Quitando la regla solo al enviar, fallan los 8 clientes. Cada cliente comprueba también que lo que ve volar de un rival lo tenía a la vista uno de los suyos en ese mismo tick.
 
 ### La cámara
 

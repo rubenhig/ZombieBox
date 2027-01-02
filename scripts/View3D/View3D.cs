@@ -20,7 +20,7 @@ public partial class View3D : Node3D
     /// En 2D son 1080: aquí entra algo más de alto y algo menos de ancho, la misma superficie.
     /// </summary>
     private const float GazeHeight = 175; // alta, para que las sombras sean cortas
-    private const float GroundHeight = 1150, GroundShift = 15;
+    private const float GroundHeight = 1150, GroundShift = 15, NearPlane = 30;
     /// <summary>La niebla se lee un poco más allá de la pantalla 2D, para que el borde sea suave.</summary>
     private const float FogMargin = 80;
     // Capas de dibujo 2D que no usa nadie más: oculta, niebla y suelo.
@@ -37,6 +37,9 @@ public partial class View3D : Node3D
 
     /// <summary>Lo que enseñaría la pantalla en 2D. Fuera de aquí no se dibuja a nadie.</summary>
     public Rect2 Frame { get; private set; } = new(0, 0, 1920, 1080);
+
+    /// <summary>Lo que se ve ahora de ese trozo, con el zoom de quien juega.</summary>
+    public Rect2 Shown { get; private set; } = new(0, 0, 1920, 1080);
 
     private readonly HashSet<ShaderMaterial> _shared = new();
     private Rect2 _covered;
@@ -66,6 +69,8 @@ public partial class View3D : Node3D
         AddChild(new Events3D { Name = "Events", View = this });
         AddChild(Replay = new Replay3D { Name = "Replay", View = this });
         AddChild(new Gadgets3D { Name = "Gadgets", View = this });
+        AddChild(new Wild3D { Name = "Wild", View = this });
+        AddChild(new Dash3D { Name = "Dash", View = this });
         AddChild(_labels = new CanvasLayer { Name = "Labels", Layer = 0 });
         _labels.AddChild(new Blind3D { Name = "Blind", View = this });
         _labels.AddChild(new Labels3D { View = this });
@@ -173,7 +178,7 @@ public partial class View3D : Node3D
         _rootMsaa = GetViewport().Msaa3D;
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
 
-        AddChild(Camera = new Camera3D { Fov = FieldOfView, Near = 30, Far = 110, Current = true });
+        AddChild(Camera = new Camera3D { Fov = FieldOfView, Near = NearPlane, Far = 110, Current = true });
         AddChild(_gaze = Stage3D.Gaze());
         AddChild(_key = Stage3D.Key());
         AddChild(new WorldEnvironment { Environment = _air = Stage3D.Air() });
@@ -209,8 +214,9 @@ public partial class View3D : Node3D
     /// <summary>De 0 a 1, si ese sitio entra en la pantalla 2D. Quien juega en 3D no ve más lejos.</summary>
     public float InFrame(Vector2 at) => 1 - Mathf.SmoothStep(15, 50, at.DistanceTo(at.Clamp(Frame.Position, Frame.End)));
 
-    /// <summary>A qué punto del juego señala el ratón: donde su rayo corta el plano por el que vuelan las balas.</summary>
-    public Vector2 Cursor() => Under(Mouse, Space3D.GunHeight);
+    /// <summary>A qué punto del juego apunta el ratón: donde su rayo corta el plano por el que vuelan las balas o, sobre alguien, a él (ver Silhouette).</summary>
+    public Vector2 Cursor() => AimAt(Mouse);
+    public Vector2 AimAt(Vector2 screen) => Silhouette.Aim(Under(screen, 0), Under(screen, Space3D.GunHeight), Actors.Silhouettes());
 
     /// <summary>
     /// El ratón en la pantalla: el último sitio que ha dicho el sistema. Preguntárselo en cada frame obliga en
@@ -320,14 +326,24 @@ public partial class View3D : Node3D
     /// Junto al borde del mapa, la cámara se pasa de él lo justo para que quien juega no quede bajo lo escrito en
     /// pantalla. Por ese lado solo aparece lo de fuera, y nadie se dibuja más allá de Frame: no se ve más que antes.
     /// </summary>
-    private void StepAside()
+    /// <param name="lead">De -1 a 1, cuánto se adelanta la cámara. Entonces se deja arrimarse más: dentro del mapa, apartarla enseñaría sitio donde no se dibuja a nadie.</param>
+    private void StepAside(Vector2 lead)
     {
         Vector2 eyes = Session.Fog.Eyes, screen = GetViewport().GetVisibleRect().Size;
-        Vector2 at = OnScreen(eyes, Space3D.GunHeight), free = at.Clamp(HudTopLeft, screen - HudBottomRight);
+        Vector2 at = OnScreen(eyes, Space3D.GunHeight), free = at.Clamp(HudTopLeft - new Vector2(0, LeadRoom * Mathf.Max(0, lead.Y)), screen - HudBottomRight + new Vector2(LeadRoom * Mathf.Max(0, -lead.X), 0));
         if (at != free) Camera.Position += Space3D.At(eyes - Under(free, Space3D.GunHeight), 0);
     }
     /// <summary>Lo que ocupa lo escrito en cada lado: la lista de bajas a la derecha, la vida y los aparatos abajo.</summary>
     private static readonly Vector2 HudTopLeft = new(150, 250), HudBottomRight = new(420, 260);
+    private const float LeadRoom = 90;
+
+    /// <summary>Dónde queda en la pantalla quien mira cuando la cámara no se adelanta hacia el cursor. Con la manual, donde se ha dejado.</summary>
+    public Vector2 Home { get; private set; } = new(960, 540);
+    /// <summary>Del personaje al cursor, en el mapa, con la cámara ahí. Con la cámara inclinada no es lo mismo que en la pantalla.</summary>
+    public Vector2 FromHome { get; private set; }
+    /// <summary>A dónde mira la cámara al pedirle ese sitio, sin salirse del mapa.</summary>
+    public Vector2 CenterOf(Vector2 at) => _level?.Bounds is { } bounds ? ViewFrame.Within(at, bounds, _close) : _level == null ? at : new Vector2(960, 540);
+    private Vector2 _close = new(1920, 1080);
 
     /// <summary>La cámara mira a donde miraría la de 2D, con sus mismos límites y sacudidas.</summary>
     private void Follow()
@@ -335,29 +351,42 @@ public partial class View3D : Node3D
         float zoom = GameSettings.Current.CameraZoom * (Replay.On ? Replay.Zoom : 1);
         // De los dos rayos de arriba y abajo de la pantalla salen la altura y la distancia.
         float far = 1 / Mathf.Tan(Mathf.DegToRad(Pitch - FieldOfView / 2)), near = 1 / Mathf.Tan(Mathf.DegToRad(Pitch + FieldOfView / 2));
-        float ground = GroundHeight / zoom, height = ground / (far - near);
+        // Lo que acerca quien juega no cambia Frame: a quién se dibuja es lo mismo para todos.
+        float closer = Replay.On ? 1 : Session.PlayerCamera.Zoom, ground = GroundHeight / zoom / closer, height = ground / (far - near);
 
         Vector2 size = new Vector2(1920, 1080) / zoom, eyes = Replay.On ? Replay.Center : _viewed == null ? size / 2 : Session.Fog.Eyes, center = size / 2;
+        bool leads = _viewed != null && !Replay.On;
+        Vector2 home = eyes;
+        if (leads) eyes += Session.PlayerCamera.Lead;
         if (_level.Bounds is { } bounds)
         {
-            Vector2 Within(Vector2 view)
-            {
-                Vector2 room = (bounds.Size - view).Max(Vector2.Zero) / 2;
-                return eyes.Clamp(bounds.GetCenter() - room, bounds.GetCenter() + room);
-            }
+            Vector2 Within(Vector2 view) => ViewFrame.Within(eyes, bounds, view);
             Frame = new Rect2(Within(size) - size / 2, size);
             // Con la cámara inclinada, abajo cabe menos ancho: se arrima más al borde del mapa para no dejar fuera a nadie.
             float narrow = 2 * height / Mathf.Sin(Mathf.DegToRad(Pitch + FieldOfView / 2)) * Mathf.Sin(Mathf.DegToRad(FieldOfView / 2)) * size.Aspect();
-            center = new Vector2(Within(new Vector2(narrow - 20, size.Y)).X, Within(size).Y);
+            Vector2 close = size / closer;
+            _close = new Vector2(narrow - 20 / closer, close.Y);
+            center = CenterOf(eyes);
+            _covered = new Rect2(Within(close) - close / 2, close);
         }
-        else Frame = new Rect2(Vector2.Zero, size);
-        _covered = Frame.Grow(FogMargin / zoom);
+        else _covered = Frame = new Rect2(Vector2.Zero, size);
+        zoom *= closer;
+        Shown = _covered;
+        _covered = _covered.Grow(FogMargin / zoom);
         if (_viewed != null && (_shaken != _viewed || !IsInstanceValid(_shake))) (_shaken, _shake) = (_viewed, _viewed.GetNodeOrNull<Camera2D>(CameraPath));
-        if (_viewed != null && !Replay.On && IsInstanceValid(_shake)) center += _shake.Offset;
+        if (_viewed != null && !Replay.On && IsInstanceValid(_shake)) center += _shake.Offset / closer;
 
-        Camera.Position = Space3D.At(center + Vector2.Down * (ground / 2 - GroundShift + height * near), height);
         Camera.Rotation = new Vector3(-Mathf.DegToRad(Pitch), 0, 0);
-        if (_viewed != null && !Replay.On) StepAside();
+        void Look(Vector2 at) => Camera.Position = Space3D.At(at + Vector2.Down * (ground / 2 - GroundShift / closer + height * near), height);
+        if (leads)
+        {
+            Look(CenterOf(home + Session.PlayerCamera.Placed));
+            StepAside(Session.PlayerCamera.Placed / CameraRules.MaxLead(closer));
+            (Home, FromHome) = (OnScreen(home, Space3D.GunHeight), Under(Mouse, Space3D.GunHeight) - home);
+        }
+        Look(center);
+        Camera.Near = NearPlane / closer;
+        if (leads) StepAside(Session.PlayerCamera.Lead / CameraRules.MaxLead(closer));
 
         Lay(_fog, _sheets * 0.5f * zoom);
         Lay(_flat, _sheets * zoom);

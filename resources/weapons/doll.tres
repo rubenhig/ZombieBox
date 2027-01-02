@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponData.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Muñeco"
+Damage = 120
+MaxPlayerDamage = 67
+BlastRadius = 160.0
+HurtsMates = true
+Selectable = false

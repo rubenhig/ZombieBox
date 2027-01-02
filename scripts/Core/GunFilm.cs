@@ -79,21 +79,22 @@ public class GunFilm
         Character3D body = View3D.Current.Actors.Make(CharacterModels.Skin(0), false);
         float worst = 0;
         foreach (WeaponData gun in all.Where(w => w.Id is "pistol" or "rifle" or "heavy"))
-            foreach (Vector2 way in new[] { Vector2.Zero, Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down })
+            foreach (var (way, aims) in new[] { Vector2.Zero, Vector2.Right, Vector2.Left, Vector2.Up, Vector2.Down }.SelectMany(w => new[] { (w, false), (w, true) }))
             {
                 float least = float.MaxValue, most = float.MinValue;
                 body.Hold(gun);
+                body.Aims = aims;
                 for (int i = 0; i < 70; i++)
                 {
                     await Frame();
-                    body.Pose(Me.Position, 0, way * 320, false, (float)_host.GetProcessDeltaTime());
+                    body.Pose(Me.Position, 0, way * 320 * (aims ? GameSettings.Current.AimSpeedShare : 1), false, (float)_host.GetProcessDeltaTime());
                     body.Shade(1, false, 1 / 60f);
                     if (i > 40 && i % 8 == 0) body.Shoot();
                     if (i < 25) continue;
                     float off = Mathf.RadToDeg(body.Aim);
                     (least, most) = (Mathf.Min(least, off), Mathf.Max(most, off));
                 }
-                GD.Print($"GUNS {gun.Id} andando hacia {way}: el cañón se desvía de {least:0} a {most:0} grados");
+                GD.Print($"GUNS {gun.Id} andando hacia {way}{(aims ? ", apuntando" : "")}: el cañón se desvía de {least:0} a {most:0} grados");
                 worst = Mathf.Max(worst, Mathf.Max(Mathf.Abs(least), Mathf.Abs(most)));
             }
         body.QueueFree();

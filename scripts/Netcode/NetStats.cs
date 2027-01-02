@@ -54,7 +54,23 @@ namespace ZombieBox.Netcode
             if (covered) CoveredHits++;
         }
 
+        /// <summary>Cliente: balas que me dan, a qué distancia estoy ya en mi pantalla de donde me dieron, y cuántas estando ya lejos o tras una pared.</summary>
+        public int Wounds, WoundsAway, WoundsCovered;
+        public double WoundGapSum;
+        /// <summary>Más que esto no es el ancho del cuerpo ni lo que avanza la bala en un tick.</summary>
+        private const float Away = 70;
+        /// <summary>Impulsos, y veces que un bot se ha ido a cubierto, con él o sin él.</summary>
+        public int Dashes, Escapes;
+
+        public void AddWound(float gap, bool covered)
+        {
+            Wounds++;
+            WoundGapSum += gap;
+            if (gap > Away) WoundsAway++;
+            if (covered) WoundsCovered++;
+        }
+
         public override string ToString() => FormattableString.Invariant(
-            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px minGap={MinGap:F0}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} shots={Shots} seenHits={SeenHits} confirmed={ConfirmedHits} ({100.0 * ConfirmedHits / Math.Max(1, SeenHits):F1}%) unseenHits={UnseenHits} hidden={HiddenRivals} leaks={Leaks} silentUntold={SilentUntold} blind={BlindSnapshots} viewDelayAvg={RewindSum / (double)Math.Max(1, ServerShots):F1}t viewDelayMax={RewindMax}t missing={Missing} hits={Hits} hitGapAvg={HitGapSum / Math.Max(1, Hits):F0}px hitGapMax={HitGapMax:F0}px covered={CoveredHits} tickAvg={TickMsSum / Math.Max(1, Ticks):F2}ms tickMax={TickMsMax:F1}ms in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps inHits={IncomingHits} inCrossed={IncomingCrossed} inUntouched={IncomingUntouched}");
+            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px minGap={MinGap:F0}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} shots={Shots} seenHits={SeenHits} confirmed={ConfirmedHits} ({100.0 * ConfirmedHits / Math.Max(1, SeenHits):F1}%) unseenHits={UnseenHits} hidden={HiddenRivals} leaks={Leaks} silentUntold={SilentUntold} blind={BlindSnapshots} viewDelayAvg={RewindSum / (double)Math.Max(1, ServerShots):F1}t viewDelayMax={RewindMax}t missing={Missing} hits={Hits} hitGapAvg={HitGapSum / Math.Max(1, Hits):F0}px hitGapMax={HitGapMax:F0}px covered={CoveredHits} tickAvg={TickMsSum / Math.Max(1, Ticks):F2}ms tickMax={TickMsMax:F1}ms in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps inHits={IncomingHits} inCrossed={IncomingCrossed} inUntouched={IncomingUntouched} wounds={Wounds} woundGapAvg={WoundGapSum / Math.Max(1, Wounds):F0}px woundsAway={WoundsAway} woundsCovered={WoundsCovered} dashes={Dashes} escapes={Escapes}");
     }
 }

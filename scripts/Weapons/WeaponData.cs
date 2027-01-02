@@ -31,6 +31,13 @@ public partial class WeaponData : Resource
     [Export] public float SpreadDegrees { get; set; } = 0;
     /// <summary>Lo que se añade al ir a toda velocidad.</summary>
     [Export] public float MovingSpreadDegrees { get; set; } = 0;
+    /// <summary>
+    /// De 0 a 1, cuánto le cierra la dispersión apuntar. La escopeta, nada: no debe llegar más lejos. La pesada, la mitad:
+    /// al disparar ya va frenada, así que apuntar le cuesta menos que a las demás.
+    /// </summary>
+    [Export] public float AimGain { get; set; } = 1;
+    /// <summary>Píxeles que se adelanta la vista hacia el cursor al apuntar.</summary>
+    [Export] public float AimReach { get; set; } = 220;
     [Export] public int MagazineSize { get; set; } = 10;
     [Export] public float ReloadSeconds { get; set; } = 1.5f;
     /// <summary>True: dispara mientras se mantiene pulsado. False: una vez por pulsación.</summary>
@@ -52,13 +59,19 @@ public partial class WeaponData : Resource
     [Export] public Color BarrelColor { get; set; } = Colors.Black;
 
     /// <summary>Hasta dónde llega, en píxeles.</summary>
-    public float Range => BulletSpeed * RangeSeconds;
+    public float Range => BulletSpeed * RangeSeconds * (1 - Slowdown / 2);
     /// <summary>Si explota, hasta dónde alcanza.</summary>
     [Export] public float BlastRadius { get; set; }
     /// <summary>Si su explosión alcanza también a los compañeros, aunque el modo no permita dañarlos.</summary>
     [Export] public bool HurtsMates { get; set; }
     /// <summary>Lo máximo que quita su explosión a un jugador.</summary>
     [Export] public int MaxPlayerDamage { get; set; } = int.MaxValue;
+    /// <summary>Si rebota en las paredes. Revienta al dar a alguien o al acabar RangeSeconds.</summary>
+    [Export] public bool Bounces { get; set; }
+    /// <summary>Qué parte de la velocidad ha perdido al final de RangeSeconds. Depende solo del tiempo: así quien la descubre a medio camino la mueve igual.</summary>
+    [Export] public float Slowdown { get; set; }
+    /// <summary>Píxeles por tick a esa edad.</summary>
+    public float StepAt(int age) => BulletSpeed * (1 - Slowdown * Mathf.Min(1, age / (float)LifetimeTicks)) / Engine.PhysicsTicksPerSecond;
     [Export] public Color BulletColor { get; set; } = new(1f, 0.9f, 0.35f);
     public int CooldownTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond / ShotsPerSecond);
     public int ReloadTicks => Mathf.RoundToInt(Engine.PhysicsTicksPerSecond * ReloadSeconds);

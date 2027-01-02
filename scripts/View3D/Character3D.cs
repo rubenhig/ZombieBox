@@ -81,6 +81,8 @@ public partial class Character3D : Node3D
     }
 
     private TorsoAim _aim;
+    /// <summary>Está apuntando: se planta de lado y se echa sobre el arma.</summary>
+    public bool Aims { get; set; }
 
     private void Dress(MeshInstance3D mesh)
     {
@@ -211,6 +213,9 @@ public partial class Character3D : Node3D
         Fire("shoot");
     }
 
+    /// <summary>El arma da un tirón más al rematar a alguien.</summary>
+    public void Flourish() => _kick = 2.4f;
+
     /// <summary>Empieza o deja de recargar. Dura lo que tarda el arma.</summary>
     public void Reload(bool on)
     {
@@ -260,7 +265,10 @@ public partial class Character3D : Node3D
         _clips.Stop();
         _tree.Active = true;
         _body.Position = Vector3.Zero;
+        if (!_enemy) (_lean, _body.Basis) = (0, Basis.Identity);
         if (_gun != null) _gun.Visible = true;
+        Aims = false;
+        if (_aim != null) _aim.Brace = 0;
     }
 
     // --- Cada frame ---
@@ -304,12 +312,24 @@ public partial class Character3D : Node3D
             _tree.Set(Help, _help);
             _busy -= delta;
             _aim.Share = 1 - _down;
+            _aim.Brace = Mathf.MoveToward(_aim.Brace, Aims && !downed && !helping ? 1 : 0, delta * 7);
             _kick = Mathf.MoveToward(_kick, 0, delta * 9);
-            _gun.Position = new Vector3(0, 0, -0.16f * _kick);
+            _gun.Position = new Vector3(0, 0, 0.1f * _aim.Brace - 0.16f * _kick);
             _gun.Visible = !downed && !helping && _busy <= 0;
             if (Paced && _tree.Active) _tree.Advance(delta);
         }
     }
+
+    /// <summary>Se echa hacia donde salta, o se endereza si es null. Después de Pose.</summary>
+    /// <param name="angle">Hacia dónde mira.</param>
+    public void Lean(float? way, float angle, float delta)
+    {
+        if (way is { } to) _leanWay = Basis.FromEuler(new Vector3(0, Space3D.Yaw(angle), 0)).Inverse() * Space3D.Direction(to);
+        _lean = Mathf.MoveToward(_lean, way != null ? 1 : 0, delta * (way != null ? 20 : 6)); // entra de golpe y se levanta más despacio
+        _body.Basis = _lean <= 0 ? Basis.Identity : new Basis(Vector3.Up.Cross(_leanWay).Normalized(), _lean * 0.6f);
+    }
+    private float _lean;
+    private Vector3 _leanWay = Vector3.Back;
 
     /// <summary>Sube del suelo o se hunde en él, en unidades.</summary>
     public void Sink(float depth) => _body.Position = Vector3.Down * depth;

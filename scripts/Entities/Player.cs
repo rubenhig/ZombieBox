@@ -121,6 +121,9 @@ public partial class Player : CharacterBody2D, IDamageable
     public int FullHealth => MaxHealth + (Has(Perk.Armor) ? PerkInfo.ArmorHealth : 0);
     public float SpeedShare => Downed ? CrawlShare : Has(Perk.Boots) ? PerkInfo.SpeedShare : 1;
 
+    /// <summary>El impulso: cuándo hizo el último. De los rivales no se sabe nada.</summary>
+    public Dash Dash { get; } = new();
+
     /// <summary>Aparatos que lleva y cuántos usos le quedan. No se replica: NetcodeSystem se lo cuenta solo a él y a su equipo.</summary>
     public GadgetSlots Gadgets { get; set; }
 
@@ -211,6 +214,7 @@ public partial class Player : CharacterBody2D, IDamageable
         Position = position;
         Velocity = Vector2.Zero;
         Perks = 0;
+        Dash.Clear();
         CloseChoices();
         Weapons.Carried = NextLoadout;
         Weapons.Refill();

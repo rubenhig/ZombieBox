@@ -15,7 +15,7 @@ public class MatchLog
 
     private class Stats
     {
-        public int Shots, Hits, Lives, Gadgets, Cuts;
+        public int Shots, Hits, Lives, Gadgets, Cuts, Dashes;
         public readonly Dictionary<string, int> ShotsBy = new(), HitsBy = new(), KillsBy = new();
         public readonly List<double> FirstFight = new(), Lifetimes = new();
         public int BornTick, LastShotTick = -1, FirstDamageTick = -1, LastDamageTick = -1;
@@ -92,6 +92,7 @@ public class MatchLog
         Of(player).Gadgets++;
         _kinds[gadget] = _kinds.GetValueOrDefault(gadget) + 1;
     }
+    public void Dashed(Player player) => Of(player).Dashes++;
     /// <summary>Un humo suyo ha tapado la vista a alguien.</summary>
     public void SmokeCut(Player owner) => Of(owner).Cuts++;
 
@@ -152,6 +153,13 @@ public class MatchLog
         return who.Count == 0 ? "-" : Used(who.Sum(s => s.Gadgets), who.Sum(s => s.Lives), who.Sum(s => s.Cuts));
     }
 
+    private string Dashes(bool bots)
+    {
+        var who = _players.Where(p => p.Key.PeerId < 0 == bots).Select(p => p.Value).ToList();
+        int uses = who.Sum(s => s.Dashes), lives = who.Sum(s => s.Lives);
+        return who.Count == 0 ? "-" : $"{uses} en {lives} vidas ({N(uses / (double)Math.Max(1, lives), "0.00")} por vida)";
+    }
+
     /// <summary>Guarda lo de quien se va antes de acabar.</summary>
     public void Left(Player player)
     {
@@ -175,6 +183,10 @@ public class MatchLog
         text.AppendLine($"  Ritmo: {Pace(tick)}");
         text.AppendLine($"  Personas: {Gadgets(bots: false)}");
         text.AppendLine($"  Bots: {Gadgets(bots: true)}");
+        text.AppendLine();
+        text.AppendLine("IMPULSOS (prueba)");
+        text.AppendLine($"  Personas: {Dashes(bots: false)}");
+        text.AppendLine($"  Bots: {Dashes(bots: true)}");
         text.AppendLine();
         text.AppendLine("JUGADORES");
         foreach (Player p in ranking) text.Append(Line(p));

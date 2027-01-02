@@ -21,7 +21,7 @@ dotnet build
 godot --path .
 
 # Run as dedicated server (headless). Raffles mode and map each match; --mode deathmatch|last-standing|zombies
-# and --map warehouse|patio|corridors fix them, --bots 4 fills the room
+# and --map warehouse|market|offices|street|station|patio|corridors|crossing fix them, --bots 4 fills the room
 godot --headless --path . -- --server --port 7777
 
 # Run client connecting directly (add --bot to let it play by itself)
@@ -47,6 +47,9 @@ tools/online.sh
 
 # Measure netcode under simulated latency and loss (~40 s)
 tools/netcode-bench.sh
+
+# Measure maps for team play: what each cell sees, lanes, routes between bases, first contact, balance. --draw saves a plan (~20 s)
+tools/map_report.py [--draw folder] [scenes/modes/CalleMayor.tscn]
 
 # Save a picture of every screen, and the audio (~30 s)
 tools/screens.sh [folder]
@@ -82,8 +85,18 @@ tools/teams8.sh
 # EVENT=potato|zone|magnet|dark to force an event, EVENT=pack|move|fireworks a theme
 tools/zombies4.sh 21
 
+# Chain of explosions and musical doll among 40 zombies: what they cost per tick (~25 s)
+tools/chain.sh
 # How long each weapon takes to kill by distance, and bot duels between every pair of mains (~1 min; argument: duels per pair)
 tools/weapons-measure.sh
+# Always aiming against never aiming, per weapon and distance (~2 min)
+AIM=1 tools/weapons-measure.sh
+
+# Wheel and trackpad gestures, zoom and the three cameras (fixed, follows the mouse, manual), aiming with each, with simulated mouse: checks, pictures and videos (~2 min)
+tools/camera.sh [folder] [map]
+
+# Aiming in 3D with simulated mouse: guide against cursor while the camera leads, rifle hits with the mouse on head, chest and feet, pictures (~1 min)
+tools/aim3d.sh folder
 
 # How far bots get in Zombies and what each wave is like, to compare before and after a change: players, matches (~1 min)
 tools/zombies-measure.sh 2 3
@@ -131,8 +144,12 @@ tools/integration.sh
 | scripts/Progress/Medal.cs, MedalJudge.cs | Good-play medals of the multiplayer: conditions as data, and the server's counting. Only the winner is told until the match ends |
 | scripts/Weapons/, resources/weapons/ | Weapon logic and values |
 | scripts/Input/ | Keyboard/mouse (`ControlSources.cs`) and bot controls. `KeyMap.cs`: every key of the game, as data |
+| scripts/Core/Steadiness.cs, scripts/Input/AimGesture.cs | Aiming: slower and steadier, computed the same by server and owner; the gesture |
+| scripts/Components/PlayerCamera.cs, scripts/Core/CameraRules.cs, scripts/Input/WheelGesture.cs | The player's camera: zoom, fixed/follow/manual, leading when aiming, mouse confinement; wheel and trackpad gestures. View3D and, in 2D, Camera2D only draw it |
+| scripts/View3D/Silhouette.cs | With the mouse over someone in sight, the point aimed at is them, at any height. Not aim assist: nothing changes outside the drawing |
 | scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range, smoke and blindness. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |
 | scripts/Core/VisibilityMap.cs | Line of sight through walls |
+| scripts/Moments/ | What the player feels when something happens: kills, streaks, objectives, rounds, the end. Only from what the server already confirmed to this client. Films: `tools/moments.sh` |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
 | scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |
@@ -142,6 +159,7 @@ tools/integration.sh
 | scripts/Core/SpyCamera.cs, scripts/Systems/CameraSystem.cs, scripts/Netcode/NetcodeSystem.Cameras.cs | Camera gadget: rules, what to draw and warn about, and who is told what |
 | scripts/Core/Marks.cs, scripts/Netcode/NetcodeMarks.cs, scripts/Systems/MarkSystem.cs | Team marks (pings): rules, who receives them, and what to draw. The server decides what was pointed at |
 | scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
+| scripts/Zombies/Chains.cs, scripts/Systems/DollSystem.cs | Chained explosions (staggered, owned by whoever started them) and the musical doll, a Zombies-only gadget |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 

@@ -19,7 +19,7 @@ public partial class RescueView : Node2D
     public override void _Draw()
     {
         if (Session.GameState.CurrentState != GameState.Playing) return;
-        Rect2 screen = GetViewport().GetCanvasTransform().AffineInverse() * GetViewport().GetVisibleRect();
+        Rect2 screen = View3D.Current?.Shown ?? GetViewport().GetCanvasTransform().AffineInverse() * GetViewport().GetVisibleRect();
         foreach (Player p in Session.Players.Where(p => p.Downed))
         {
             Vector2 at = p.GlobalPosition;

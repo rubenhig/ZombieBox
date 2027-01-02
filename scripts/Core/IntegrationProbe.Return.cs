@@ -54,8 +54,8 @@ public partial class IntegrationProbe
         }
         async Task Throw(int slot)
         {
-            // Un comando puede perderse, y caído no se lanza nada.
-            for (int i = 0; i < 40 && Me.Gadgets.Left(slot) > 0; i++)
+            // Un comando puede perderse, y caído no se lanza nada. Lo que queda baja en cuanto se lanza; cuándo vuelve lo dice el servidor.
+            for (int i = 0; i < 40 && Me.Gadgets.Back(slot) == 0; i++)
             {
                 bool now = true;
                 Me.Input.Controls = new Puppet(_ =>

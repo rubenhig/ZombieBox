@@ -11,7 +11,6 @@ public partial class Menu : Control
     private enum Page { None, Waiting, Login, Name, Home, Room, Offline }
 
     private Control _root, _content;
-    private Backdrop _backdrop;
     private Page _page;
     private Label _message;
     private PanelContainer _messageBox, _invitation;
@@ -28,7 +27,7 @@ public partial class Menu : Control
     public override void _Ready()
     {
         _root = Ui.Root(this);
-        AddChild(_backdrop = new Backdrop());
+        Ui.Desk(_root);
         BuildNotices();
         Say(Network.TakeLeaveReason());
 
@@ -67,15 +66,15 @@ public partial class Menu : Control
         _content?.QueueFree();
         _content = page switch
         {
-            Page.Room => new RoomPage { Say = Say, Try = Try, Dressed = _backdrop.Dress },
-            Page.Home => new HomePage { Say = Say, Try = Try, SinglePlayer = SinglePlayer, Practice = Network.StartSinglePlayer, Dressed = _backdrop.Dress },
+            Page.Room => new RoomPage { Say = Say, Try = Try },
+            Page.Home => new HomePage { Say = Say, Try = Try, SinglePlayer = SinglePlayer, Practice = Network.StartSinglePlayer },
             Page.Name => new NamePage { Say = Say },
             Page.Login => new LoginPage { Say = Say, Offline = () => { _offline = true; Refresh(); } },
             Page.Offline => new OfflinePage { SinglePlayer = SinglePlayer, Practice = Network.StartSinglePlayer, Back = () => { _offline = false; Refresh(); } },
             _ => new Control { MouseFilter = MouseFilterEnum.Ignore },
         };
         _root.AddChild(_content);
-        _root.MoveChild(_content, 0); // debajo de los avisos
+        _root.MoveChild(_content, 1); // encima de la mesa y debajo de los avisos
     }
 
     /// <summary>Hace algo que puede fallar y enseña el motivo.</summary>
@@ -100,14 +99,13 @@ public partial class Menu : Control
         top.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, 12);
         top.GrowHorizontal = GrowDirection.Both;
         _messageBox = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        _messageBox.AddThemeStyleboxOverride("panel", Ui.Framed(Ui.Background, Ui.Accent, 14));
         top.AddChild(_messageBox);
-        _message = Ui.Label(_messageBox, "", 22, null, HorizontalAlignment.Center);
+        _message = Ui.Write(Ui.Panel(_messageBox, Look.ManualSheet(), Surface.Manual), "", 24, Tone.Strong, HorizontalAlignment.Center);
 
         _invitation = new PanelContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         top.AddChild(_invitation);
-        HBoxContainer row = Ui.Row(_invitation, 16);
-        _invitationText = Ui.Label(row, "", 24);
+        HBoxContainer row = Ui.Row(Ui.Panel(_invitation, Look.PaperSheet(), Surface.Paper), 16);
+        _invitationText = Ui.Write(row, "", 26, Tone.Strong);
         Ui.Button(row, "Entrar", () => _ = Try(() => Online.JoinRoom(Online.Invited.Code)), primary: true);
         Ui.Button(row, "Ahora no", Online.DropInvitation);
     }

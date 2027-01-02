@@ -99,6 +99,50 @@ namespace ZombieBox.Test
             }
         }
 
+        /// <summary>Los mapas pensados para equipos: los dos lados iguales y cada sitio con su nombre.</summary>
+        [TestCase]
+        public void TacticalMapsAreFairAndTheirPlacesHaveNames()
+        {
+            foreach (string id in new[] { "street", "station" })
+            {
+                var level = GD.Load<PackedScene>(MapInfo.Get(id).Path).Instantiate<TextLevel>();
+                string cells = string.Concat(level.Layout.Split('\n').Select(r => r.Trim()));
+                AssertThat(new string(cells.Reverse().ToArray())).IsEqual(cells);
+
+                Vector2[] bases = ObjectiveMode.Bases(level.PlayerSpawns);
+                var places = level.NamedPlaces;
+                AssertThat(places.Select(p => p.Name).Distinct().Count()).IsEqual(places.Count);
+                AssertThat(places.Any(a => places.Any(b => a != b && a.Area.Intersects(b.Area)))).IsFalse();
+                AssertThat(places.All(p => level.Bounds.Value.Encloses(p.Area))).IsTrue();
+                AssertThat(bases.All(b => level.PlaceAt(b) != null)).IsTrue();
+
+                // El decorado 3D va por casillas: si cambia el plano, hay que cambiarlo.
+                string[] rows = level.Layout.Split('\n');
+                var dressed = MapTheme.For(id).Blocks.SelectMany(b => from y in Enumerable.Range(b.Cells.Position.Y, b.Cells.Size.Y) from x in Enumerable.Range(b.Cells.Position.X, b.Cells.Size.X) select new Vector2I(x, y)).ToList();
+                AssertThat(dressed.Where(c => rows[c.Y][c.X] != '#')).OverrideFailureMessage($"{id}: decorado sin pared debajo").IsEmpty();
+                AssertThat(dressed.Distinct().Count()).IsEqual(dressed.Count);
+                level.Free();
+            }
+        }
+
+        /// <summary>En 3D, lo que se ve es lo que para las balas: ni sobresale de la pared ni tapa más que ella.</summary>
+        [TestCase]
+        public void SceneryFillsExactlyTheWallItReplaces()
+        {
+            foreach (string id in new[] { "street", "station" })
+                foreach (var (cells, prop) in MapTheme.For(id).Blocks)
+                {
+                    var mesh = new SceneryMesh(_ => false);
+                    new Scenery(mesh, MapTheme.For(id)).Build(prop, (from y in Enumerable.Range(cells.Position.Y, cells.Size.Y) from x in Enumerable.Range(cells.Position.X, cells.Size.X) select new Vector2I(x, y)).ToList());
+                    Aabb box = mesh.Commit().GetAabb();
+                    Vector3 low = box.Position * Space3D.PixelsPerUnit, high = box.End * Space3D.PixelsPerUnit;
+                    Rect2 wall = new Rect2(cells.Position * TextLevel.Cell, cells.Size * TextLevel.Cell), top = new(low.X, low.Z, high.X - low.X, high.Z - low.Z);
+                    bool fits = wall.Grow(2).Encloses(top), fills = top.Grow(3).Encloses(wall);
+                    AssertThat(fits && fills && high.Y >= Space3D.WallHeight - 0.1f && high.Y <= Space3D.WallHeight + 8)
+                        .OverrideFailureMessage($"{id}, {prop} en {cells}: de {low} a {high}").IsTrue();
+                }
+        }
+
         [TestCase]
         public void TheWarehouseAndTheMarketHaveBarrels()
         {

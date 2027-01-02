@@ -7,7 +7,9 @@ using System.Linq;
 /// <param name="Progress">De 0, al salir, a 1, al caer.</param>
 /// <param name="Fuse">En el suelo, de 0 a 1, lo que le falta para estallar.</param>
 /// <param name="Harmless">Es de un compañero: no te ciega.</param>
-public readonly record struct FlashView(Vector2 From, Vector2 To, Vector2 Position, float Progress, float Fuse, bool Harmless)
+/// <param name="Ours">Es mía o de un compañero (ver FlightView).</param>
+/// <param name="Drops">Solo se ve caer: no se sabe de dónde sale.</param>
+public readonly record struct FlashView(Vector2 From, Vector2 To, Vector2 Position, float Progress, float Fuse, bool Harmless, bool Ours = true, bool Drops = false)
 {
     public float Height => Mathf.Sin(Progress * Mathf.Pi);
 }
@@ -75,7 +77,7 @@ public partial class FlashSystem : Node2D
         {
             float tick = OwnTick();
             return _all.Concat(_foreseen).Where(f => tick >= f.StartTick && tick < f.PopTick && !IsHidden(f.InFlight(tick)))
-                .Select(f => new FlashView(f.From, f.Position, f.InFlight(tick), f.ProgressAt(tick), Mathf.Clamp((tick - f.LandTick) / Flash.FuseTicks, 0, 1), f.IsMates));
+                .Select(f => new FlashView(f.From, f.Position, f.InFlight(tick), f.ProgressAt(tick), Mathf.Clamp((tick - f.LandTick) / Flash.FuseTicks, 0, 1), f.IsMates, f.IsMine || f.IsMates, f.Drops));
         }
     }
 
