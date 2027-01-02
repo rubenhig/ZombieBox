@@ -470,6 +470,9 @@ public partial class IntegrationProbe : Node
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         CheckLoadouts();
+        // Si volviera a hacerlo, un tirón dejaría al servidor sin comandos durante segundos (ver NetworkSystem.KeepEveryPacket).
+        Check("la conexión no tira paquetes por su cuenta", ((ENetMultiplayerPeer)Multiplayer.MultiplayerPeer).GetPeer(1) is { } server
+            && server.GetStatistic(ENetPacketPeer.PeerStatistic.PacketThrottleDeceleration) == 0 && server.GetStatistic(ENetPacketPeer.PeerStatistic.PacketThrottle) == ENetPacketPeer.PacketThrottleScale);
         GD.Print($"SILENCIADAS vistas={Session.Netcode.Silence.Seen} de paso={Session.Netcode.Silence.Passing}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
@@ -674,8 +677,8 @@ public partial class IntegrationProbe : Node
             return false;
         });
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
-        // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie.
-        int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera));
+        // Lo que lleva cada bot es al azar, y puede no llevarlo nadie: solo se exige lo que llevan al menos dos.
+        int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera)), flashes = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Flash));
         await UntilEveryoneSees();
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
@@ -696,7 +699,7 @@ public partial class IntegrationProbe : Node
         Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || _early > 0);
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
         PrintFlashes();
-        Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || Session.Gadgets.Flashes.Thrown > 0);
+        Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || flashes < 2 || Session.Gadgets.Flashes.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);

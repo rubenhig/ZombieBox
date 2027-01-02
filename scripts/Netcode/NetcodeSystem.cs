@@ -419,18 +419,7 @@ namespace ZombieBox.Netcode
         private void TellSmoke(int peer, Smoke s, Vector2 from, int start)
         {
             if (!s.KnownBy.Add(peer) || peer == Multiplayer.GetUniqueId()) return;
-            Send(peer, Message.Smoke, w =>
-            {
-                w.Write((ushort)s.Id);
-                w.Write((short)s.Position.X);
-                w.Write((short)s.Position.Y);
-                w.Write(s.PopTick);
-                w.Write((short)from.X);
-                w.Write((short)from.Y);
-                w.Write(start);
-                w.Write(s.Owner == peer);
-            });
-            if (s.ClearedTick != Smoke.Never) TellCleared(peer, s);
+            Send(peer, Message.Smoke, w => s.Write(w, peer, from, start));
         }
 
         /// <summary>Un bidón dañado lo sabe quien lo ve; que va a reventar, todos y antes de que pase: hasta entonces se choca con él.</summary>
@@ -724,11 +713,7 @@ namespace ZombieBox.Netcode
                         if (me != null) NoiseHeard?.Invoke(place, what switch { StepNoise => "step", SmokeNoise => "smoke_pop", ExplosionNoise => "explosion", FlashNoise => "flash_pop", GroanNoise => "groan", CameraNoise => "camera_beep", _ => me.Weapons.Weapons[what].Sound });
                         break;
                     case Message.Smoke:
-                        var smoke = new Smoke
-                        {
-                            Id = reader.ReadUInt16(), Position = new Vector2(reader.ReadInt16(), reader.ReadInt16()), PopTick = reader.ReadInt32(),
-                            From = new Vector2(reader.ReadInt16(), reader.ReadInt16()), StartTick = reader.ReadInt32(), Owner = reader.ReadBoolean() ? Multiplayer.GetUniqueId() : 0,
-                        };
+                        Smoke smoke = Smoke.Read(reader, Multiplayer.GetUniqueId());
                         if (smoke.Owner == 0 && smoke.StartTick < smoke.PopTick) _blindNews.Add((smoke.StartTick, smoke.From, 0, "humo"));
                         // Un aviso retrasado de la ronda anterior dejaría uno que el servidor ya no tiene.
                         if (!smoke.IsBefore(_gameState.RoundStart)) Gadgets.Add(smoke);
