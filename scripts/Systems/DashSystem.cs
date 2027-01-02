@@ -31,7 +31,11 @@ public partial class DashSystem : Node
         foreach (Player p in Session.Players)
         {
             if (!(p.Standing && p.Visible && Moves(p))) _dashing.Remove(p);
-            else if (_dashing.Add(p)) Started?.Invoke(p);
+            else if (_dashing.Add(p))
+            {
+                if (p != Session.LocalPlayer && !NetworkUtils.IsServer()) Session.Netcode.Stats.Dashes++;
+                Started?.Invoke(p);
+            }
         }
     }
 

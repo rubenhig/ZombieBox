@@ -27,6 +27,6 @@ grep -h '^ASOMARSE en' "$logs"/* | sort -u
 cat "$logs"/* | awk '$1 == "ASOMARSE" && $2 != "en" { n[$2] += $3; b[$2] += $4; a[$2] += $5; for (i = 6; i <= NF; i++) { c[$2, $i]++; if ($i > l[$2]) l[$2] = $i } }
   function share(k, p,   s, i) { for (i = 0; i <= l[k]; i++) { s += c[k, i]; if (s >= p * a[k]) return i * 1000 / 60 } }
   END { for (k in n) printf "%s: %d veces; por vez, %.2f balas antes de estar a cubierto en su pantalla y %.2f después (%.2f en total); esas llegan %.0f ms tarde (valor central), nueve de cada diez antes de %.0f y la peor a los %.0f\n", k, n[k], b[k] / n[k], a[k] / n[k], (a[k] + b[k]) / n[k], share(k, 0.5), share(k, 0.9), l[k] * 1000 / 60 }'
-grep -h '^RESULT rtt' "$logs"/* | grep -oE 'corrections=[^)]*\)|leaks=[0-9]+' | paste -sd' ' -
+grep -h '^RESULT rtt' "$logs"/* | grep -oE 'corrections=[^)]*\)|leaks=[0-9]+|dashes=[0-9]+' | paste -sd' ' -
 if for f in "$logs"/*; do sed '/^PROBE.*: OK/q' "$f"; done | grep -E '^(ERROR|SCRIPT ERROR|FUGA)|Exception|FAIL' | grep -v 'max channels: 0' | sort | uniq -c | head; then failed=1; fi
 exit $failed

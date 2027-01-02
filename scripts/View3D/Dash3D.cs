@@ -4,7 +4,7 @@ using System.Collections.Generic;
 /// <summary>La estela de un impulso: un trazo en el suelo por donde ha pasado, y polvo. Cada trozo se ve si se ve su sitio.</summary>
 public partial class Dash3D : Node3D
 {
-    private const float Seconds = 0.35f, Wide = 46, MinClarity = 0.1f;
+    private const float Seconds = 0.4f, Wide = 50, Overlap = 60, MinClarity = 0.1f;
     private const int Most = 256;
     private static readonly Color Pale = new("ffe9c2");
 
@@ -49,8 +49,9 @@ public partial class Dash3D : Node3D
             Vector2 middle = (piece.From + piece.To) / 2, way = piece.To - piece.From;
             float clarity = Clarity(middle), left = 1 - piece.Age / Seconds;
             if (clarity <= MinClarity) continue;
-            // Más largo que el tramo, para que no se noten las juntas.
-            _streaks.Add(Space3D.Flat(way.Angle(), new Vector3(way.Length() + 26, 1, Wide * (0.4f + 0.6f * left))), Space3D.At(middle, 4), new Color(Pale, 0.5f * left * clarity * clarity));
+            // Cada trozo se alarga hacia atrás y se pisa con los anteriores, para que no se noten las juntas.
+            Vector2 back = middle - way.Normalized() * Overlap / 2;
+            _streaks.Add(Space3D.Flat(way.Angle(), new Vector3(way.Length() + Overlap, 1, Wide * (0.4f + 0.6f * left))), Space3D.At(back, 4), new Color(Pale, 0.45f * left * clarity * clarity));
         }
         _streaks.End();
     }

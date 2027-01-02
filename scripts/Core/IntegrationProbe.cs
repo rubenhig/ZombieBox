@@ -81,6 +81,7 @@ public partial class IntegrationProbe : Node
                 case "gadgets3d": await new GadgetFilm(this).Run(); break;
                 case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "guns3d": await new GunFilm(this).Run(); break;
+                case "dash3d": await new DashFilm(this).Run(); break;
                 case "wild3d": await new WildFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
