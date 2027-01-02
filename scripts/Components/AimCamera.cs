@@ -1,9 +1,10 @@
 using Godot;
 
 /// <summary>
-/// Al apuntar, la cámara se adelanta hacia el cursor; al dejarlo, vuelve. Solo mueve el dibujo. Sale de dónde está
-/// el cursor en la pantalla y no en el mapa: así no se persigue a sí misma, y como se mueve en la misma dirección
-/// en que se apunta, no desvía el tiro.
+/// Al apuntar, la cámara se adelanta hacia el cursor; al dejarlo, vuelve. Solo mueve el dibujo. Cuánto, según dónde
+/// está el cursor en la pantalla y no en el mapa: así no se persigue a sí misma. Hacia dónde, justo en la dirección
+/// del tiro: el sitio que señala el cursor corre por esa misma línea y no lo desvía. Solo lo desvía algo el borde del
+/// mapa, que para la cámara en un eje y no en el otro.
 /// </summary>
 public partial class AimCamera : Node
 {
@@ -21,7 +22,8 @@ public partial class AimCamera : Node
     /// <param name="cursor">Respecto al centro de la pantalla.</param>
     /// <param name="reach">Cuánto, como mucho: depende del arma.</param>
     /// <param name="player">Dónde queda el personaje respecto al centro cuando no se apunta: junto al borde del mapa no es cero.</param>
-    public static Vector2 Wanted(Vector2 cursor, Vector2 player, float halfHeight, float reach) => ((cursor - player) / halfHeight).LimitLength(1) * reach;
+    /// <param name="way">En el mapa, hacia dónde se dispara.</param>
+    public static Vector2 Wanted(Vector2 cursor, Vector2 player, Vector2 way, float halfHeight, float reach) => way.Normalized() * Mathf.Min(1, cursor.DistanceTo(player) / halfHeight) * reach;
 
     public override void _Process(double delta)
     {
@@ -34,7 +36,11 @@ public partial class AimCamera : Node
         // Lo que se adelante también sin apuntar se decide aquí; lo demás vale igual.
         if (!me.Input.Aiming) _wanted = default;
         else if (me.Input.Controls is not KeyboardMouseControls keyboard) _wanted = Vector2.FromAngle(me.Rotation) * reach; // un bot no tiene ratón
-        else if (keyboard.Marks.Wheel == null) _wanted = Wanted(((View3D.Current?.Mouse ?? GetViewport().GetMousePosition()) - screen / 2) / zoom, eyes - center, size.Y / 2, reach);
+        else if (keyboard.Marks.Wheel == null)
+        {
+            Vector2 mouse = View3D.Current?.Mouse ?? GetViewport().GetMousePosition(), at = View3D.Current?.Under(mouse, Space3D.GunHeight) ?? me.GetGlobalMousePosition();
+            _wanted = Wanted((mouse - screen / 2) / zoom, eyes - center, at - eyes, size.Y / 2, reach);
+        }
         Lead = Approach(Lead, _wanted, ref _speed, (float)delta);
         if (View3D.Current == null && me.GetNodeOrNull<Camera2D>("Camera") is { } camera) camera.Offset += Within(eyes + Lead) - center;
     }

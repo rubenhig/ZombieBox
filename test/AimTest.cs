@@ -261,10 +261,12 @@ namespace ZombieBox.Test
         [TestCase]
         public void TheCameraGoesTowardsTheCursorWithoutOvershooting()
         {
-            AssertThat(AimCamera.Wanted(Vector2.Zero, Vector2.Zero, 540, 220)).IsEqual(Vector2.Zero);
-            AssertThat(Near(AimCamera.Wanted(new Vector2(900, 0), Vector2.Zero, 540, 220).X, 220)).IsTrue();
+            AssertThat(AimCamera.Wanted(Vector2.Zero, Vector2.Zero, Vector2.Right, 540, 220)).IsEqual(Vector2.Zero);
+            AssertThat(Near(AimCamera.Wanted(new Vector2(900, 0), Vector2.Zero, Vector2.Right * 70, 540, 220).X, 220)).IsTrue();
             // Junto al borde del mapa el personaje no está en el centro: cuenta respecto a él.
-            AssertThat(AimCamera.Wanted(new Vector2(-500, 0), new Vector2(-800, 0), 540, 220).X > 0).IsTrue();
+            AssertThat(Near(AimCamera.Wanted(new Vector2(-530, 0), new Vector2(-800, 0), Vector2.Right, 540, 220).X, 110)).IsTrue();
+            // Va por la línea del tiro aunque en la pantalla se vea en otro ángulo.
+            AssertThat(Near(AimCamera.Wanted(new Vector2(300, 200), Vector2.Zero, new Vector2(3, 4), 540, 220).AngleTo(new Vector2(3, 4)), 0)).IsTrue();
             foreach (float fps in new[] { 30f, 60f, 144f })
             {
                 Vector2 at = default, speed = default, to = new(220, 0);

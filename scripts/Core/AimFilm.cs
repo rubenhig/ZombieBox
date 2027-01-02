@@ -85,13 +85,14 @@ public class AimFilm
                 if (walking) Press(Key.D, true);
                 await Seconds(0.5);
                 still = Mathf.Max(still, Off());
-                float most = 0;
+                float most = 0, turned = Me.Rotation;
                 Vector2 before = View.Frame.Position - Session.Fog.Eyes;
                 foreach (bool aiming in new[] { true, false })
                 {
                     Button(MouseButton.Right, aiming);
                     for (int i = 0; i < 45; i++) { await Frame(); most = Mathf.Max(most, Off()); }
-                    if (aiming) GD.Print($"AIM cursor en {cursor}{(walking ? ", andando" : "")}: la cámara se adelanta {View.Frame.Position - Session.Fog.Eyes - before}, la guía se separa {most:0.0} px como mucho; velocidad {Me.Velocity.Length():0}, dispersión {Me.Weapons.Spread:0.0}");
+                    turned = Mathf.Abs(Mathf.RadToDeg(Mathf.AngleDifference(turned, Me.Rotation)));
+                    if (aiming) GD.Print($"AIM cursor en {cursor}{(walking ? ", andando" : "")}: la cámara se adelanta {View.Frame.Position - Session.Fog.Eyes - before}, la guía se separa {most:0.0} px como mucho y el tiro se desvía {turned:0.0} grados; velocidad {Me.Velocity.Length():0}, dispersión {Me.Weapons.Spread:0.0}");
                 }
                 if (walking) Press(Key.D, false);
                 worst = Mathf.Max(worst, most);
