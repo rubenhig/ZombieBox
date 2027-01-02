@@ -1533,9 +1533,13 @@ public partial class IntegrationProbe : Node
         var hand = new MarkingHand(Session);
         int asked = 0, enemies = 0;
         Session.Netcode.MarkShown += m => { if (m.Author == Me.PeerId) { asked++; if (m.Kind == MarkKind.Enemy) enemies++; } };
-        // Al reaparecer sigue siendo el mismo personaje.
-        Me.Input.Controls = hand;
-        await Until("sin conexión, marco a los rivales que veo", () => asked >= 5, 120);
+        await Until("sin conexión, marco a los rivales que veo", () =>
+        {
+            // La partida puede acabar antes de cinco marcas: se sigue en la revancha.
+            if (State == GameState.GameOver) Session.RequestRestart();
+            else if (Me != null && Me.Input.Controls != hand) Me.Input.Controls = hand;
+            return asked >= 5;
+        }, 120);
         GD.Print($"RESULT sin conexión, {enemies} de {asked} marcas sobre un rival dicen «Enemigo»");
         Check("todas dicen «Enemigo»", enemies == asked);
     }
@@ -1552,6 +1556,7 @@ public partial class IntegrationProbe : Node
         {
             ControlState state = _legs.Read(player);
             int tick = _session.Netcode.Tick;
+            if (_next > tick + MarkLimit.Ticks) _next = 0; // revancha: el reloj ha vuelto a empezar
             if (tick < _next || _session.Players.FirstOrDefault(p => p.IsAlive && p.Visible && p.Team != player.Team && p.Visuals.Clarity > 0.9f
                 && _session.Netcode.Sight.Clarity(tick - 1, new Eyes(player.Position, player.Rotation), p.Position, 0) > 0.9f) is not { } rival) return state;
             _next = tick + MarkLimit.Ticks / MarkLimit.Most + 1;
