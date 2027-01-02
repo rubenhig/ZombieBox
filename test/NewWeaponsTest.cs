@@ -180,6 +180,8 @@ namespace ZombieBox.Test
             AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50), cameraBreaksAt: 99)).IsEqual(1);
             AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50), iComeBackAt: 100)).IsEqual(0); // lo veía desde donde caí, y reaparezco
             AssertThat(Leaks(c => c.Shot(silenced, 3, 100, 50), iComeBackAt: 99)).IsEqual(1);
+            AssertThat(Leaks(c => { c.CameraEnded(100); c.Shot(silenced, 3, 100, 50); })).IsEqual(0); // se enciende y se rompe en el mismo tick
+            AssertThat(Leaks(c => { c.CameraEnded(99); c.Shot(silenced, 3, 100, 50); })).IsEqual(1);
             AssertThat(Leaks(c => c.Shot(silenced, 2, 100, 50))).IsEqual(0);
             AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100, silenced.LifetimeTicks))).IsEqual(0);
             AssertThat(Leaks(c => c.Shot(silenced, ProjectileSystem.Nobody, 100, 50))).IsEqual(1);
