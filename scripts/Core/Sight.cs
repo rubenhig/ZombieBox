@@ -7,8 +7,6 @@ public readonly record struct Eyes(Vector2 Position, float Facing, float Range =
 {
     /// <summary>Los de una cámara: ven en redondo y no se mueven, así que tampoco se asoman.</summary>
     public bool IsCamera { get; init; }
-    /// <summary>En pleno impulso: Ahead ya no es una suposición, sino donde va a estar, y cuenta también para las paredes.</summary>
-    public bool Dashes { get; init; }
 
     /// <summary>Si lo tiene en la mitad hacia la que mira, se vea o no.</summary>
     public bool IsInFront(Vector2 target) => (target - Position).Dot(Vector2.FromAngle(Facing)) > 0;
@@ -37,9 +35,8 @@ public class Sight
         // Cegado no se adelanta nada, ni lo que ya lleva andado: cuenta dónde está para el servidor.
         (!eyes.Blind || BlindField.Reaches(eyes.Position, target))
         && (eyes.IsCamera ? eyes.Position.DistanceTo(target) <= eyes.Range + VisibilityMap.PeekMargin : !Walls.HasWalls || Gaze.Reaches(eyes.Position, eyes.Facing, target, eyes.Range))
-        && ((Smokes.IsClear(tick, eyes.Position, target) || eyes.Ahead != Vector2.Zero && Smokes.IsClear(tick, eyes.Position + eyes.Ahead, target))
-            && Walls.CanSee(eyes.Position, target, eyes.IsCamera ? 0 : margin, body)
-            || eyes.Dashes && IsOpen(tick, eyes.Position + eyes.Ahead, target, body));
+        && (Smokes.IsClear(tick, eyes.Position, target) || eyes.Ahead != Vector2.Zero && Smokes.IsClear(tick, eyes.Position + eyes.Ahead, target))
+        && Walls.CanSee(eyes.Position, target, eyes.IsCamera ? 0 : margin, body);
 
     /// <summary>Con qué claridad se ve de verdad, de 0 a 1, sin adelantarse a nada. Para dibujar y para los bots.</summary>
     /// <param name="body">Lo que sobresale lo que hay en ese punto, o null para no contar las paredes.</param>

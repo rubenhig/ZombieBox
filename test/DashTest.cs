@@ -262,18 +262,20 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
-        public void DashingOutOfCoverOnlyShowsWhatIsSeenFromThere()
+        public void NobodyIsKnownThroughSmokeFromWhereYouWillNotLand()
         {
-            // Una pared entre los dos: desde el sitio al que salta se le ve; desde donde está, ni con el margen.
-            var sight = new Sight { Walls = new VisibilityMap(new[] { new Rect2(100, -400, 40, 400) }) };
-            Vector2 viewer = new(0, -140), rival = new(800, -140), ahead = new(0, 126);
-            Eyes still = new(viewer, 0), runs = new(viewer, 0, 0, ahead), dashes = new(viewer, 0, 0, ahead) { Dashes = true };
-            bool Knows(Eyes eyes, Sight s) => s.Knows(300, eyes, rival, 85);
-            AssertThat(Knows(still, sight) || Knows(runs, sight)).IsFalse();
-            AssertThat(Knows(dashes, sight)).IsEqual(sight.IsOpen(300, viewer + ahead, rival, 85));
-            // Y si desde allí lo tapa un humo, tampoco.
-            sight.Smokes.Add(new Smoke { Position = new Vector2(500, -60), PopTick = 100 });
-            AssertThat(Knows(dashes, sight)).IsFalse();
+            // En el humo, a 100 px de salir, con alguien fuera: del salto cuenta dónde acaba, no que siga igual de deprisa.
+            var sight = new Sight();
+            sight.Smokes.Add(new Smoke { PopTick = 100 });
+            var dash = new Dash();
+            Vector2 at = new(-Smoke.Radius + 20, 0), rival = new(600, 0);
+            for (int t = 300; t < 340; t++)
+            {
+                at += dash.Velocity(Ask(t), true, Vector2.Zero) / 60;
+                var ahead = dash.IsActive(t) ? dash.Ahead(t, LookAhead.MaxTicks, at, sight.Walls) : Vector2I.Zero;
+                AssertThat(at.X + ahead.X < Smoke.Radius).IsTrue();
+                AssertThat(sight.Knows(t, new Eyes(at, 0, 0, ahead), rival, 85)).IsFalse();
+            }
         }
     }
 }

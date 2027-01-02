@@ -217,7 +217,7 @@ namespace ZombieBox.Netcode
             return watchers;
         }
 
-        private Eyes EyesOf(int peer, Player p) => new(p.Position, p.Rotation, SightRange(p), p.PeerId == peer && _ahead.TryGetValue(peer, out Vector2I ahead) ? ahead : default, IsBlind(p)) { Dashes = p.PeerId == peer && Dashes(p) };
+        private Eyes EyesOf(int peer, Player p) => new(p.Position, p.Rotation, SightRange(p), p.PeerId == peer && _ahead.TryGetValue(peer, out Vector2I ahead) ? ahead : default, IsBlind(p));
 
         /// <summary>Si alguno de esos ojos sabe lo que hay ahí o está a punto (ver Sight.Knows).</summary>
         private bool Knows(int peer, List<Player> watchers, Vector2 target, float body, float margin = VisibilityMap.PeekMargin)
@@ -688,7 +688,7 @@ namespace ZombieBox.Netcode
                 WriteCameraEyes(w, watchers);
                 _link.Send(peer, stream.ToArray(), reliable: false);
                 if (Tick % EnemySendInterval != 0) continue;
-                int side = viewer is { Team: > 0 } && Gadgets.Smokes.Count == 0 && !IsBlind(viewer) && !Dashes(viewer) ? viewer.Team : -peer;
+                int side = viewer is { Team: > 0 } && Gadgets.Smokes.Count == 0 && !IsBlind(viewer) ? viewer.Team : -peer;
                 if (!packets.TryGetValue(side, out List<byte[]> enemies)) packets[side] = enemies = WriteEnemies(peer, watchers);
                 foreach (byte[] packet in enemies) _link.Send(peer, packet, reliable: false);
             }
@@ -829,7 +829,7 @@ namespace ZombieBox.Netcode
                 bool blind = ReceiveBlindness(r, id, tick, state);
                 if (id == ViewedId || (state & MateFlag) != 0)
                 {
-                    eyes.Add(new Eyes(position, rotation, SightRange(FindPlayer(id)), id == ViewedId ? ahead : default, blind) { Dashes = id == ViewedId && id == Multiplayer.GetUniqueId() && FindPlayer(id) is { } p && p.Dash.IsActive(tick) });
+                    eyes.Add(new Eyes(position, rotation, SightRange(FindPlayer(id)), id == ViewedId ? ahead : default, blind));
                     watchers.Add((id, default));
                 }
                 if (id == ViewedId) viewer = eyes[^1];

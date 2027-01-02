@@ -44,8 +44,11 @@ namespace ZombieBox.Netcode
         /// <summary>El hueco del aparato que lanza, 1 o 2, o 0.</summary>
         public readonly int Slot => Use is Use.FirstGadget or Use.SecondGadget ? (int)Use : 0;
 
-        /// <summary>El retraso con el que se ve cabe en siete bits: más de dos segundos no sirve para nada.</summary>
-        private const int LongestDelay = 127, DashFlag = 128;
+        /// <summary>
+        /// El byte de las órdenes está lleno (disparar, recargar, usar y arma). Las que faltan van en lo que le sobra al del
+        /// retraso, que nunca se usa más allá de 45 ticks (MaxTouchRewindTicks). Para otra orden, el bit 64 y LongestDelay = 63.
+        /// </summary>
+        private const int DashFlag = 128, LongestDelay = 127;
         private const float DistanceStep = 2;
         private static byte PackDistance(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp(v / DistanceStep, 0, 255));
 
