@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 /// <summary>Una granada de humo, desde que se lanza hasta que se deshace la nube.</summary>
@@ -56,6 +57,29 @@ public class Smoke
     public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));
     /// <summary>De 0 a 1, cuánto lleva de vuelo.</summary>
     public float ProgressAt(float tick) => Mathf.Clamp((tick - StartTick) / Mathf.Max(1, PopTick - StartTick), 0, 1);
+
+    /// <summary>
+    /// Lo que se le cuenta a alguien, y desde dónde la ve él. Si ya se está deshaciendo, va en el mismo mensaje: en
+    /// otro, podría llegar antes un snapshot y su humo taparía a alguien a quien el servidor ya ve.
+    /// </summary>
+    public void Write(BinaryWriter w, int to, Vector2 from, int start)
+    {
+        w.Write((ushort)Id);
+        w.Write((short)Position.X);
+        w.Write((short)Position.Y);
+        w.Write(PopTick);
+        w.Write(ClearedTick);
+        w.Write((short)from.X);
+        w.Write((short)from.Y);
+        w.Write(start);
+        w.Write(Owner == to);
+    }
+
+    public static Smoke Read(BinaryReader r, int me) => new()
+    {
+        Id = r.ReadUInt16(), Position = new Vector2(r.ReadInt16(), r.ReadInt16()), PopTick = r.ReadInt32(), ClearedTick = r.ReadInt32(),
+        From = new Vector2(r.ReadInt16(), r.ReadInt16()), StartTick = r.ReadInt32(), Owner = r.ReadBoolean() ? me : 0,
+    };
 
     /// <summary>Si la línea entre dos sitios toca la nube.</summary>
     public bool Touches(float tick, Vector2 a, Vector2 b)

@@ -461,9 +461,13 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
-        if (Session.Players.Any(p => p.Weapons.Weapons[p.Weapons.Carried.First].Silent)) Check("hay disparos de silenciada que no se han contado a quien no los veía", Session.Netcode.Stats.SilentUntold > 0);
         PrintFlashes();
-        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 0); // cuántos la llevan es al azar
+        // En la partida corta lo que llevan los bots es al azar: esto se exige en tools/teams8.sh, donde siempre hay de las dos cosas.
+        if (LaunchOptions.Gadgets > 0)
+        {
+            Check("hay disparos de silenciada que no se han contado a quien no los veía", Session.Netcode.Stats.SilentUntold > 0);
+            Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 0);
+        }
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
 
@@ -510,6 +514,9 @@ public partial class IntegrationProbe : Node
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         CheckLoadouts();
+        // Si volviera a hacerlo, un tirón dejaría al servidor sin comandos durante segundos (ver NetworkSystem.KeepEveryPacket).
+        Check("la conexión no tira paquetes por su cuenta", ((ENetMultiplayerPeer)Multiplayer.MultiplayerPeer).GetPeer(1) is { } server
+            && server.GetStatistic(ENetPacketPeer.PeerStatistic.PacketThrottleDeceleration) == 0 && server.GetStatistic(ENetPacketPeer.PeerStatistic.PacketThrottle) == ENetPacketPeer.PacketThrottleScale);
         GD.Print($"SILENCIADAS vistas={Session.Netcode.Silence.Seen} de paso={Session.Netcode.Silence.Passing}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
@@ -714,8 +721,8 @@ public partial class IntegrationProbe : Node
             return false;
         });
         Check("nadie ha disparado, lanzado humo ni recibido daño antes", quiet);
-        // Los aparatos son al azar: con pocos jugadores puede llevarla uno solo o nadie.
-        int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera));
+        // Lo que lleva cada bot es al azar, y puede no llevarlo nadie: solo se exige lo que llevan al menos dos.
+        int carrying = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Camera)), flashes = Session.Players.Count(p => p.IsAlive && p.Gadgets.Has(Gadget.Flash));
         await UntilEveryoneSees();
         // Una ronda no puede durar más que la caja en cerrarse y lo que se tarda en morir fuera.
         double limit = round.RoundSeconds + 15;
@@ -736,7 +743,7 @@ public partial class IntegrationProbe : Node
         Check("las cámaras sí se ponen en la preparación", LaunchOptions.Card != null || carrying < 2 || _early > 0);
         Check("se ha lanzado humo", LaunchOptions.Card != null || Session.Gadgets.Thrown > 0);
         PrintFlashes();
-        Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || Session.Gadgets.Flashes.Thrown > 0);
+        Check("se ha lanzado alguna cegadora", LaunchOptions.Card != null || flashes < 2 || Session.Gadgets.Flashes.Thrown > 0);
         GD.Print($"RESULT server rondas={played} {Session.Netcode.Stats}");
         Check("alguien llega al límite", Session.Ranking.First().Wins == Session.Mode.ScoreLimit);
         await Until("se van todos", () => State == GameState.WaitingToStart);
@@ -801,9 +808,9 @@ public partial class IntegrationProbe : Node
             return State == GameState.GameOver;
         }, 240);
         await Seconds(1);
-        // Quien llega tarde puede jugar solo la última ronda, y que acabe antes de que se cierre.
+        // Quien llega tarde puede jugar solo la última ronda, y que acabe antes de que se cierre o de que alguien lance humo.
         Check("he visto cerrarse la caja", late || closed);
-        Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
+        Check("he visto humo", late || smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
         CheckLoadouts();
         CheckGadgetsAreSecret();
@@ -1328,12 +1335,17 @@ public partial class IntegrationProbe : Node
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
         Func<string> early = WatchRecharge();
-        await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
+        bool taken = false; // en un minuto no siempre da tiempo a llevar una bandera hasta la base
+        await Until("acaba", () =>
+        {
+            taken |= Session.GameState.FlagHolders != Vector2I.Zero;
+            return State == GameState.GameOver;
+        }, MatchTimeout);
         Check($"nadie recupera un aparato antes de tiempo {early()}".Trim(), early() == "");
         GD.Print($"RESULT aparatos {Session.Log.Pace(Session.Netcode.Tick)}");
         int total = Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2);
         GD.Print($"RESULT {Session.Setup} {Session.GameState.TeamScores} con {Session.Players.Sum(p => p.Kills)} bajas: {Session.Netcode.Stats}");
-        Check("alguien ha puntuado", total > 0);
+        Check("alguien ha puntuado o se ha llevado una bandera", total > 0 || taken);
         if (Session.Setup.Mode != GameMode.Domination) Check("el equipo suma lo de los suyos", Session.Players.Sum(p => p.Wins) == total);
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
@@ -1393,7 +1405,8 @@ public partial class IntegrationProbe : Node
         await Until("juego con mi nombre", () => Me.DisplayName == Online.UserName);
         await Seconds(1);
         Check("solo llevo lo que me he ganado", Profile.Has(Trail.Get(Me.Trail).Unlock) && (Me.Badge == 0 || Profile.Has(Achievement.All[Me.Badge - 1].Id)));
-        Check("hay bots", Session.Players.Count() == 6);
+        // Si el otro acaba de salir, su bot tarda un momento en entrar.
+        await Until("hay bots", () => Session.Players.Count() == 6);
         if (team != 0) Check("voy en el equipo que he elegido", Me.Team == team);
     }
 
@@ -1567,9 +1580,13 @@ public partial class IntegrationProbe : Node
         var hand = new MarkingHand(Session);
         int asked = 0, enemies = 0;
         Session.Netcode.MarkShown += m => { if (m.Author == Me.PeerId) { asked++; if (m.Kind == MarkKind.Enemy) enemies++; } };
-        // Al reaparecer sigue siendo el mismo personaje.
-        Me.Input.Controls = hand;
-        await Until("sin conexión, marco a los rivales que veo", () => asked >= 5, 120);
+        await Until("sin conexión, marco a los rivales que veo", () =>
+        {
+            // La partida puede acabar antes de cinco marcas: se sigue en la revancha.
+            if (State == GameState.GameOver) Session.RequestRestart();
+            else if (Me != null && Me.Input.Controls != hand) Me.Input.Controls = hand;
+            return asked >= 5;
+        }, 120);
         GD.Print($"RESULT sin conexión, {enemies} de {asked} marcas sobre un rival dicen «Enemigo»");
         Check("todas dicen «Enemigo»", enemies == asked);
     }
@@ -1586,6 +1603,7 @@ public partial class IntegrationProbe : Node
         {
             ControlState state = _legs.Read(player);
             int tick = _session.Netcode.Tick;
+            if (_next > tick + MarkLimit.Ticks) _next = 0; // revancha: el reloj ha vuelto a empezar
             if (tick < _next || _session.Players.FirstOrDefault(p => p.IsAlive && p.Visible && p.Team != player.Team && p.Visuals.Clarity > 0.9f
                 && _session.Netcode.Sight.Clarity(tick - 1, new Eyes(player.Position, player.Rotation), p.Position, 0) > 0.9f) is not { } rival) return state;
             _next = tick + MarkLimit.Ticks / MarkLimit.Most + 1;

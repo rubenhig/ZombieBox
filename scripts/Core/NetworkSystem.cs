@@ -116,8 +116,16 @@ public partial class NetworkSystem : Node
 
     private void OnAuthenticating(long id)
     {
+        KeepEveryPacket((int)id);
         if (!IsDedicatedServer) Scene.SendAuth((int)id, (_ticket == "" ? GameVersion.Current : $"{GameVersion.Current}\n{_ticket}").ToUtf8Buffer());
     }
+
+    /// <summary>
+    /// ENet, si nota que los mensajes tardan de repente, tira a propósito hasta 31 de cada 32 de los que van sin
+    /// acuse: los comandos y los snapshots. Un tirón al cargar el mapa lo dejaba así varios segundos.
+    /// </summary>
+    private void KeepEveryPacket(int id) =>
+        (Multiplayer.MultiplayerPeer as ENetMultiplayerPeer)?.GetPeer(id)?.ThrottleConfigure(interval: 5000, acceleration: (int)ENetPacketPeer.PacketThrottleScale, deceleration: 0);
 
     private void OnAuthMessage(int id, byte[] data)
     {

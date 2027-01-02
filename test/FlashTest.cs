@@ -1,6 +1,7 @@
 using GdUnit4;
 using Godot;
 using System;
+using System.IO;
 using System.Linq;
 using static GdUnit4.Assertions;
 
@@ -96,6 +97,29 @@ namespace ZombieBox.Test
             AssertThat(smoke.IsOver(Pop + Smoke.VanishTicks) && !other.IsOver(Pop + Smoke.VanishTicks)).IsTrue();
             // Y haberlo apuntado no cambia la cuenta: sigue sin cegar.
             AssertThat(flash.Blinds(sight, Looking(_ => 0))).IsFalse();
+        }
+
+        /// <summary>Quien descubre un humo que ya se deshace lo tiene, desde el primer mensaje, igual que el servidor.</summary>
+        [TestCase]
+        public void WhoFindsAVanishingSmokeKnowsItIsVanishing()
+        {
+            var server = new Smoke { Id = 7, Owner = 3, Position = new Vector2(200, 0), PopTick = Pop - 60, ClearedTick = Pop };
+            using var stream = new MemoryStream();
+            server.Write(new BinaryWriter(stream), to: 5, server.Position, server.PopTick);
+            stream.Position = 0;
+            Smoke client = Smoke.Read(new BinaryReader(stream), me: 5);
+            AssertThat(stream.Position).IsEqual(stream.Length);
+            AssertThat(client.Owner).IsEqual(0);
+            for (int tick = Pop - 60; tick <= Pop + Smoke.VanishTicks; tick++) AssertThat(client.RadiusAt(tick)).IsEqual(server.RadiusAt(tick));
+
+            // Pasa por el borde de la nube: entera lo taparía, y el servidor ya lo enseña.
+            (Sight here, Sight there) = (Open(), Open());
+            here.Smokes.Add(client);
+            there.Smokes.Add(server);
+            var eyes = new Eyes(new Vector2(0, 100), 0);
+            bool Shown(Sight sight, int tick) => sight.Knows(tick, eyes, new Vector2(400, 100), 85);
+            AssertThat(Shown(there, Pop - 1) || Shown(here, Pop - 1)).IsFalse();
+            AssertThat(Shown(there, Pop + 30) && Shown(here, Pop + 30)).IsTrue();
         }
 
         [TestCase]
