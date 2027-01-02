@@ -71,6 +71,10 @@ public partial class EffectsSystem : Node2D
         if (Viewed() is { } me) _shake = Mathf.Max(_shake, 10 * Mathf.Clamp(1.4f - me.Position.DistanceTo(position) / 700, 0, 1));
     }
 
+    /// <summary>Un golpe de cámara hacia un lado, en píxeles. Vuelve solo en menos de dos décimas.</summary>
+    public void Jolt(Vector2 push) => _jolt = push;
+    private Vector2 _jolt;
+
     /// <summary>De dónde viene el disparo que acaba de recibir el jugador local.</summary>
     public void Wounded(float angle) => _effects.Add(new Effect(Kind.Wound, default, angle, _now, 1.2f, 0));
 
@@ -104,8 +108,9 @@ public partial class EffectsSystem : Node2D
         _effects.RemoveAll(e => _now - e.Born > e.Life);
         _corpses.RemoveAll(c => _now - c.Born > CorpseSeconds);
         _shake = Mathf.MoveToward(_shake, 0, (float)delta * 35);
+        _jolt *= Mathf.Exp(-15 * (float)delta);
         if (Viewed()?.GetNodeOrNull<Camera2D>("Camera") is { } camera)
-            camera.Offset = new Vector2(GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 2 * (PlayerSettings.Shake ? _shake : 0);
+            camera.Offset = PlayerSettings.Shake ? new Vector2(GD.Randf() - 0.5f, GD.Randf() - 0.5f) * 2 * _shake + _jolt : Vector2.Zero;
         if (View3D.Current != null) return; // en 3D no se ve
         QueueRedraw();
         _ground.QueueRedraw();

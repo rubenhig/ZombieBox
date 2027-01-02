@@ -84,6 +84,7 @@ public partial class IntegrationProbe : Node
                 case "guns3d": await new GunFilm(this).Run(); break;
                 case "aim3d": await new AimFilm(this).Run(); break;
                 case "wild3d": await new WildFilm(this).Run(); break;
+                case "moments": await new MomentFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -376,7 +377,8 @@ public partial class IntegrationProbe : Node
         await Until("alguien cae", () => Session.Players.Any(p => p.Downed), 120);
         await Shot("zombies-caido");
         await Until("acaba", () => State == GameState.GameOver, 180);
-        await Seconds(0.5);
+        await Until("salen los resultados", () => GameHud.ResultsShown, 15);
+        await Seconds(1.2);
         await Shot("zombies-final");
     }
 
@@ -436,7 +438,7 @@ public partial class IntegrationProbe : Node
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         GD.Print("SONIDOS " + string.Join(" ", Session.Sound.Played.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")));
-        Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start", "match_end" }.All(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(SoundSystem.IsShot));
+        Check("suenan disparos, pasos e impactos", new[] { "step", "wall_hit", "match_start" }.All(Session.Sound.Played.ContainsKey) && new[] { "win", "lose", "match_end" }.Any(Session.Sound.Played.ContainsKey) && Session.Sound.Played.Keys.Any(SoundSystem.IsShot));
         if (asksRematch)
         {
             await Seconds(1);
@@ -563,7 +565,8 @@ public partial class IntegrationProbe : Node
             && Me.GetViewport().GetVisibleRect().Grow(-60).HasPoint(p.GetGlobalTransformWithCanvas().Origin)), 60);
         await Shot("equipos-vista-compartida");
         await Until("acaba la partida", () => State == GameState.GameOver, MatchTimeout);
-        await Seconds(0.5);
+        await Until("salen los resultados", () => GameHud.ResultsShown, 15);
+        await Seconds(1.2);
         await Shot("equipos-resultados");
     }
 
@@ -912,7 +915,8 @@ public partial class IntegrationProbe : Node
             await Seconds(2);
             await Shot($"sorteo-{i}-{Session.Setup.Mode}-{Session.Setup.Map}");
             await Until("acaba", () => State == GameState.GameOver, 90);
-            await Seconds(0.5);
+            await Until("salen los resultados", () => GameHud.ResultsShown, 15);
+            await Seconds(1.2);
             await Shot($"sorteo-{i}-resultados");
         }
     }
@@ -990,6 +994,8 @@ public partial class IntegrationProbe : Node
         if (State == GameState.Playing) await Shot("muerte");
         else GD.Print("PROBE screens: SIN IMAGEN de muerte");
         await Until("acaba", () => State == GameState.GameOver, 90);
+        await Until("salen los resultados", () => GameHud.ResultsShown, 15);
+        await Seconds(1.2);
         await Shot("resultados");
         await Seconds(1);
         recorder.GetRecording().SaveToWav(System.IO.Path.Combine(LaunchOptions.PlaytestDir, "audio.wav"));
@@ -1022,7 +1028,8 @@ public partial class IntegrationProbe : Node
         await Until("acaba una ronda", () => Session.GameState.RoundOver || State != GameState.Playing, 120);
         await Shot("ronda-fin");
         await Until("acaba la partida", () => State == GameState.GameOver, 240);
-        await Seconds(0.5);
+        await Until("salen los resultados", () => GameHud.ResultsShown, 15);
+        await Seconds(1.2);
         await Shot("ronda-resultados");
     }
 
@@ -1338,7 +1345,8 @@ public partial class IntegrationProbe : Node
             await Shot("medalla");
         }
         await Until("acaba la partida", () => State == GameState.GameOver && Session.MedalTable.Count > 0, MatchTimeout);
-        await Seconds(1);
+        await Until("salen los resultados", () => GameHud.ResultsShown, 15);
+        await Seconds(1.2);
         await ShotIfVisible("medallas-fin");
         int mine = Session.MedalTable.TryGetValue(Me.PeerId, out int[] counts) ? counts.Sum() : 0, sounds = Session.Sound.Played.TryGetValue("medal", out int played) ? played : 0;
         GD.Print($"RESULT {mine} medallas mías, {popup.Count} enseñadas, {sounds} sonidos");
@@ -1517,6 +1525,8 @@ public partial class IntegrationProbe : Node
         }
         throw new Exception("no me han echado");
     }
+
+    private HUD GameHud => Session.GetNode<HUD>("UI/HUD");
 
     private async Task ShotIfVisible(string name)
     {

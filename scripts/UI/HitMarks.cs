@@ -2,7 +2,7 @@ using Godot;
 
 /// <summary>
 /// Junto a la mirilla, que se ha dado a alguien. Cada cosa tiene su forma, para distinguirla sin el color: una bala,
-/// un aspa blanca; eliminarlo, un aspa roja más grande; una explosión, un estallido de rayos alrededor; y
+/// un aspa blanca; eliminarlo, un aspa roja que se cierra de golpe, mucho mayor si es otro jugador; una explosión, un estallido de rayos alrededor; y
 /// cegar, un ojo tachado con a cuántos, sin decir quién ni dónde. Pueden salir varias a la vez sin taparse.
 /// </summary>
 public partial class HitMarks : Control
@@ -13,12 +13,24 @@ public partial class HitMarks : Control
     private static readonly Color Edge = new(0, 0, 0, 0.75f), Blinded = new("bfe3ff"), Blasted = new("ff9f43");
 
     private readonly float[] _age = { 9, 9, 9, 9 };
-    private int _blinded;
+    private int _blinded, _finish;
+
+    /// <summary>Dónde va el ojo si no hay mirilla, porque se ha caído; null si va junto a ella.</summary>
+    public System.Func<Vector2?> Aside { get; set; } = () => null;
 
     public void Show(HitKind kind, int count)
     {
         _age[(int)kind] = 0;
         if (kind == HitKind.Blind) _blinded = count;
+        if (kind == HitKind.Kill) _finish = 0;
+    }
+
+    /// <summary>Ha eliminado a otro jugador.</summary>
+    /// <param name="burst">Cuántas lleva en esta jugada: cada una se marca algo más, hasta la quinta.</param>
+    public void Finish(int burst)
+    {
+        _age[(int)HitKind.Kill] = 0;
+        _finish = Mathf.Clamp(burst, 1, 5);
     }
 
     /// <summary>Si se está viendo. Para las pruebas.</summary>
@@ -47,10 +59,23 @@ public partial class HitMarks : Control
         {
             // Esta se va cerrando y apagando todo el rato.
             float left = 1 - _age[(int)HitKind.Kill] / Lasts[(int)HitKind.Kill];
-            Cross(center, 11 + 5 * left * left, 17, 3.5f, Ui.Danger, left);
+            if (_finish == 0) Cross(center, 10 + 4 * left * left, 13, 3, Ui.Danger, left);
+            else
+            {
+                // Entra abierta, da el golpe y se queda un momento entera antes de irse.
+                float age = _age[(int)HitKind.Kill], shut = Mathf.Pow(1 - Mathf.Clamp(age / 0.09f, 0, 1), 2), alpha_ = Mathf.Clamp(left * 2.2f, 0, 1);
+                Cross(center, 13 + 26 * shut, 20 + _finish * 2, 6.5f, Ui.Danger, alpha_);
+                // Una raya más por cada baja seguida, en cruz con las otras.
+                float out_ = 40 + 26 * Mathf.Sqrt(Mathf.Clamp(age / 0.25f, 0, 1));
+                for (int i = 0; i < 4 && _finish > 1; i++)
+                {
+                    Vector2 way = Vector2.FromAngle(i * Mathf.Pi / 2);
+                    Stroke(center + way * out_, center + way * (out_ + 5 + 3 * _finish), 4, Ui.Accent, alpha_);
+                }
+            }
         }
         else if (Shown(HitKind.Bullet, out alpha, out open)) Cross(center, 8 + 5 * open, 12, 3.5f, Colors.White, alpha);
-        if (Shown(HitKind.Blind, out alpha, out open)) Eye(center + new Vector2(0, center.Y > 190 ? -104 : 104), alpha, 1 + 0.35f * open);
+        if (Shown(HitKind.Blind, out alpha, out open)) Eye(Aside() ?? center + new Vector2(0, center.Y > 190 ? -104 : 104), alpha, 1 + 0.35f * open);
     }
 
     /// <param name="open">De 1 a 0: entra abierta y se cierra enseguida.</param>

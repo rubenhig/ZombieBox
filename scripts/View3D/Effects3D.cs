@@ -201,6 +201,17 @@ public partial class Effects3D : Node3D
     /// <summary>Lo que brilla se suma a lo que hay debajo: a media luz se vería más que en 2D.</summary>
     private static float Shine(float clarity) => clarity * clarity;
 
+    /// <summary>Lo que salta de quien cae, hacia donde sale empujado: cuanto más fuerte, más y más lejos.</summary>
+    public void Gush(Vector2 at, Vector2 push)
+    {
+        Source from = Happens(at);
+        var place = new Vector3(at.X, Space3D.GunHeight, at.Y);
+        float angle = push.Angle(), strong = Mathf.Clamp(push.Length() / 60, 0.5f, 2);
+        for (int i = 0; i < 9 + 7 * strong; i++)
+            Fly(Shape.Chunk, place, (Space3D.Direction(angle + Chance(-0.55f, 0.55f)) + Vector3.Up * Chance(0.1f, 0.9f)) * Chance(90, 190 + 110 * strong), Chance(3, 7.5f), Chance(0.4f, 0.8f), 620, Blood.Lightened(Chance(0, 0.18f)), from);
+        for (int i = 0; i < 4; i++) Fly(Shape.Puff, place, Space3D.Direction(angle + Chance(-0.5f, 0.5f)) * Chance(30, 110), Chance(12, 22), Chance(0.2f, 0.4f), -10, new Color(Blood.Darkened(0.1f), 0.4f), from);
+    }
+
     /// <summary>El charco bajo quien cae.</summary>
     public void Pool(Vector2 at, float angle)
     {

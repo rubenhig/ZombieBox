@@ -81,7 +81,6 @@ public class DominationMode : ObjectiveMode
         if (inside.Count == 0 || inside[0].Team == owner || _progress[zone] != goal) return;
         SetOwner(zone, inside[0].Team);
         foreach (Player p in inside) p.Wins++;
-        Session.Tell(null, $"{inside[0].DisplayName} ha tomado la zona {Names[zone]}");
     }
 
     public override bool GuardsAlone(Player guard, Player rival) => guard.IsAlive && Enumerable.Range(0, Zones).Any(z => Owner(z) == guard.Team
@@ -110,13 +109,6 @@ public class DominationMode : ObjectiveMode
     {
         foreach (Vector2 spot in Spots) if (at.DistanceTo(spot) < Radius + Smoke.Radius) return (spot, Radius);
         return null;
-    }
-
-    public override Notice Notice(int tick, Player me)
-    {
-        if (me.Team == 0) return default;
-        int ours = Enumerable.Range(0, Zones).Count(z => Owner(z) == me.Team), theirs = Enumerable.Range(0, Zones).Count(z => Owner(z) == 3 - me.Team);
-        return new Notice(string.Join("   ", Enumerable.Range(0, Zones).Select(z => $"{Names[z]}: {(Owner(z) == 0 ? "libre" : Owner(z) == me.Team ? "vuestra" : "rival")}")), theirs > ours);
     }
 
     public override void Draw(ObjectiveView view)

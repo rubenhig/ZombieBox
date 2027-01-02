@@ -65,6 +65,28 @@ def notes(*frequencies, each=0.12, length=0.35):
         (i * each, 0.6, (tone(length, f) + 0.3 * tone(length, 2 * f)) * decay(length, 9)) for i, f in enumerate(frequencies)])
 
 
+def bell(seconds, f, speed):
+    """Una campana pequeña: redonda, con el golpe algo más brillante que la cola."""
+    return (tone(seconds, f) + 0.4 * tone(seconds, 2 * f) * decay(seconds, 6) + 0.18 * tone(seconds, 3.01 * f) * decay(seconds, 18)) * decay(seconds, speed) * np.minimum(1, t(seconds) / 0.002)
+
+
+def chime(*parts, seconds):
+    """Campanas en (retardo, frecuencia)."""
+    return mix(seconds, *[(at, 0.6, bell(seconds - at, f, 7)) for at, f in parts])
+
+
+def horn(seconds, f):
+    """Un metal: muchos armónicos que se van apagando de agudo a grave, y dos voces casi iguales."""
+    x = t(seconds)
+    voice = sum(np.sin(2 * np.pi * f * n * x * tuned) / n * np.exp(-x * (0.8 + 1.3 * n)) for n in range(1, 8) if f * n < 6000 for tuned in (0.9985, 1.0015))
+    return voice * np.minimum(1, x / 0.012) * np.minimum(1, (seconds - x) / 0.06)
+
+
+def fanfare(*parts, seconds):
+    """Metales en (retardo, frecuencia, duración)."""
+    return mix(seconds, *[(at, 0.5, horn(length, f)) for at, f, length in parts])
+
+
 def music_box(steps, seconds):
     """Melodía de caja de música: cada nota, en semitonos sobre do5, o None si es silencio. Corre cada vez más, para avisar."""
     each = np.linspace(1.35, 0.65, len(steps))
@@ -89,7 +111,30 @@ SOUNDS = {
     "hit_blind": (0.8, lambda: mix(0.85, *[(i * 0.085, 1 - 0.15 * i, (tone(0.55, f) + 0.45 * tone(0.55, 2.76 * f) * decay(0.55, 8)) * (0.7 + 0.3 * np.sin(2 * np.pi * 13 * t(0.55))) * decay(0.55, 7)) for i, f in enumerate((2637, 1976, 1319))])),
     "hurt": (0.8, lambda: mix(0.3, (0, 1, tone(0.25, 130, 55) * decay(0.25, 14)), (0, 0.5, noise(0.2, 100, 700) * decay(0.2, 22)))),
     "death": (0.8, lambda: mix(0.8, (0, 0.9, tone(0.6, 220, 50) * decay(0.6, 6)), (0, 0.4, noise(0.5, 60, 600) * decay(0.5, 10)))),
-    "kill": (0.55, lambda: notes(660, 990, each=0.08, length=0.25)),
+    # La baja de otro jugador, en tres capas que suenan a la vez: el golpe (un chasquido seco y un remate grave), una
+    # nota que el juego sube con cada baja seguida y, si cierra la ronda o la partida, un golpe más hondo.
+    "kill": (0.66, lambda: mix(0.42, (0, 1, noise(0.05, 1200, 8000) * decay(0.05, 70)), (0, 0.9, tone(0.09, 760, 260) * decay(0.09, 36)), (0.03, 0.95, np.tanh(3 * tone(0.36, 190, 62) * decay(0.36, 9)) * decay(0.36, 7)), (0.03, 0.35, noise(0.2, 90, 600) * decay(0.2, 20)))),
+    "kill_note": (0.5, lambda: mix(0.6, (0.015, 1, bell(0.58, 659.26, 8)))),
+    "kill_close": (0.8, lambda: mix(1.1, (0.05, 1, np.tanh(2.6 * tone(1.0, 170, 46) * decay(1.0, 3.5)) * decay(1.0, 2.5)), (0.05, 0.55, noise(0.7, 120, 900) * decay(0.7, 7)), (0, 0.6, noise(0.06, 900, 6000) * decay(0.06, 60)))),
+    # La de un zombi: un toque apagado, para oír decenas.
+    "kill_light": (0.42, lambda: mix(0.14, (0, 1, tone(0.12, 330, 120) * decay(0.12, 34)), (0, 0.5, noise(0.06, 500, 3200) * decay(0.06, 70)))),
+    "big_fall": (0.75, lambda: np.tanh(1.5 * mix(0.9, (0, 1.2, tone(0.75, 150, 46) * decay(0.75, 6)), (0, 1, noise(0.5, 90, 700) * decay(0.5, 10)), (0.16, 0.5, noise(0.3, 60, 700) * decay(0.3, 16))))),
+    # Lo que cambia en la partida. Lo bueno sube y acaba arriba; lo malo baja o se repite.
+    "flag_taken": (0.55, lambda: chime((0, 493.88), (0.09, 659.26), (0.18, 987.77), seconds=0.75)),
+    "flag_scored": (0.7, lambda: fanfare((0, 329.63, 0.16), (0.14, 415.3, 0.16), (0.28, 493.88, 0.16), (0.42, 659.26, 0.9), (0.42, 493.88, 0.9), seconds=1.5)),
+    "flag_lost": (0.65, lambda: fanfare((0, 392, 0.2), (0.2, 311.13, 0.2), (0.4, 233.08, 0.9), (0.4, 155.56, 0.9), seconds=1.45)),
+    "flag_alarm": (0.55, lambda: fanfare((0, 466.16, 0.13), (0.17, 349.23, 0.13), (0.34, 466.16, 0.13), (0.51, 349.23, 0.3), seconds=0.95)),
+    "zone_taken": (0.5, lambda: chime((0, 659.26), (0.08, 830.61), seconds=0.55)),
+    "zone_lost": (0.45, lambda: chime((0, 466.16), (0.1, 369.99), seconds=0.55)),
+    "tag": (0.5, lambda: mix(0.45, (0, 0.5, click(6500)), (0.02, 0.8, bell(0.4, 1318.5, 11)), (0.07, 0.6, bell(0.35, 1975.5, 13)))),
+    "round_won": (0.7, lambda: fanfare((0, 493.88, 0.14), (0.12, 659.26, 0.14), (0.24, 830.61, 0.8), (0.24, 493.88, 0.8), seconds=1.25)),
+    "round_lost": (0.55, lambda: fanfare((0, 392, 0.22), (0.2, 311.13, 0.8), seconds=1.15)),
+    "win": (0.82, lambda: mix(3.0, (0, 1, fanfare((0, 329.63, 0.16), (0.15, 329.63, 0.1), (0.26, 415.3, 0.18), (0.42, 493.88, 0.3), (0.66, 659.26, 2.0), (0.66, 493.88, 2.0), (0.66, 415.3, 2.0), (0.66, 164.81, 2.0), seconds=3.0)), (0.66, 0.8, tone(0.9, 82.4, 41.2) * decay(0.9, 4)), *[(0.75 + i * 0.07, 0.22, bell(0.9, f, 5)) for i, f in enumerate((1318.5, 1661.2, 1975.5, 2637))])),
+    "lose": (0.7, lambda: fanfare((0, 392, 0.3), (0.28, 369.99, 0.3), (0.56, 311.13, 0.35), (0.9, 246.94, 1.5), (0.9, 196, 1.5), (0.9, 123.47, 1.5), seconds=2.6)),
+    "wave_done": (0.68, lambda: mix(1.9, (0, 0.9, tone(0.7, 98, 41) * decay(0.7, 5)), (0.05, 1, fanfare((0, 293.66, 0.18), (0.16, 369.99, 0.18), (0.32, 440, 1.2), (0.32, 587.33, 1.2), seconds=1.8)))),
+    # El arma: el cerrojo que se queda atrás sin balas, y el que vuelve al acabar de recargar.
+    "dry": (0.45, lambda: mix(0.13, (0, 1, noise(0.03, 1800, 7500) * decay(0.03, 150)), (0.004, 0.7, tone(0.08, 1250, 900) * decay(0.08, 55)))),
+    "reload_done": (0.6, lambda: mix(0.26, (0, 0.6, click(4600)), (0.055, 1, noise(0.05, 900, 6500) * decay(0.05, 85)), (0.055, 0.7, tone(0.14, 520, 300) * decay(0.14, 32)), (0.06, 0.3, tone(0.12, 2100, 1900) * decay(0.12, 40)))),
     "respawn": (0.5, lambda: notes(330, 440, 550, each=0.07, length=0.25)),
     "match_start": (0.6, lambda: notes(440, 440, 660, each=0.16)),
     "match_end": (0.6, lambda: notes(660, 550, 440, 330, each=0.17, length=0.6)),

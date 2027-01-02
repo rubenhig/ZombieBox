@@ -12,6 +12,8 @@ public partial class PlayerInput : Node
     public float Distance { get; private set; }
     /// <summary>Apunta con el arma: va más despacio, dispersa menos y ve más lejos.</summary>
     public bool Aiming { get; private set; }
+    /// <summary>Si tiene apretado el gatillo, haya balas o no.</summary>
+    public bool Firing { get; private set; }
 
     /// <summary>Ha querido lanzarlo cuando las reglas aún no dejan.</summary>
     public event System.Action TooSoon;
@@ -33,7 +35,7 @@ public partial class PlayerInput : Node
     /// <summary>Ha caído o la partida no está en marcha: deja de apuntar.</summary>
     public void Release()
     {
-        (Holding, Aiming) = (0, false);
+        (Holding, Aiming, Firing) = (0, false, false);
         Controls.Cancel();
     }
 
@@ -41,7 +43,7 @@ public partial class PlayerInput : Node
     {
         SeenTick = viewTick;
         ControlState state = Controls.Read(_player);
-        (Holding, Distance) = (state.Holding, state.Distance);
+        (Holding, Distance, Firing) = (state.Holding, state.Distance, state.Fire);
         Aiming = state.Aiming && Holding == 0 && _player.Standing;
         if (state.Aim != Vector2.Zero) _lastAim = state.Aim.Angle();
         if (state.Mark is { } mark) Marked?.Invoke(mark.Kind, mark.Place, mark.SeenTick);

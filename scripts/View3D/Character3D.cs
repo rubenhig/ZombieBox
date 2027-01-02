@@ -213,6 +213,9 @@ public partial class Character3D : Node3D
         Fire("shoot");
     }
 
+    /// <summary>El arma da un tirón más al rematar a alguien.</summary>
+    public void Flourish() => _kick = 2.4f;
+
     /// <summary>Empieza o deja de recargar. Dura lo que tarda el arma.</summary>
     public void Reload(bool on)
     {

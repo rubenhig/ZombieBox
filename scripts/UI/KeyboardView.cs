@@ -131,7 +131,7 @@ public partial class KeyboardView : Control
             Rect2[] parts = new[] { cap.Area }.Concat(cap.More is { } more ? new[] { more } : Array.Empty<Rect2>()).ToArray();
             // Primero los cantos de todas las piezas y luego las caras, para que no se vea la junta.
             foreach (Rect2 part in parts) DrawStyleBox(Look.Flat(side, 7, 0), part);
-            foreach (Rect2 part in parts) DrawStyleBox(Look.Flat(top, 7, 0), action == null ? part.Grow(-2) : part.GrowSide(Side.Bottom, -Depth));
+            foreach (Rect2 part in parts) DrawStyleBox(Look.Flat(top, 7, 0), action == null ? part.Grow(-2) : part.GrowSide(Godot.Side.Bottom, -Depth));
             // A la elegida, además del color, un marco.
             if (chosen) DrawStyleBox(Look.Frame(Look.Seal, 4), cap.Area.Grow(2));
 

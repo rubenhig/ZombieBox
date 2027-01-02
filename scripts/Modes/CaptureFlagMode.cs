@@ -83,7 +83,6 @@ public class CaptureFlagMode : ObjectiveMode
                 holder.Wins++;
                 Score(holder.Team);
                 Put(team, Base(team));
-                Session.Tell(null, $"¡{holder.DisplayName} ha capturado la bandera!");
             }
             else if (IsSeenAt(++_carried[team - 1])) See(team, CellOf(holder.Position));
             return;
@@ -93,13 +92,11 @@ public class CaptureFlagMode : ObjectiveMode
         {
             Put(team, Base(team)); // que no quede escrito dónde se cogió
             Take(team, (int)near.PeerId);
-            Session.Tell(null, $"{near.DisplayName} tiene la bandera");
         }
         else if (!Home(team) && (near != null || ++_dropped[team - 1] > ReturnTicks))
         {
             Put(team, Base(team));
             if (near != null) Session.Medals.Give(near, Medal.Flag);
-            Session.Tell(null, near != null ? $"{near.DisplayName} ha recuperado su bandera" : "Una bandera vuelve a su base");
         }
     }
 

@@ -145,6 +145,7 @@ tools/integration.sh
 | scripts/View3D/Silhouette.cs | With the mouse over someone in sight, the point aimed at is them, at any height. Not aim assist: nothing changes outside the drawing |
 | scripts/Core/Sight.cs | The only answer to "what can A know about B": walls, gaze, range, smoke and blindness. Used for network filtering, noises, bullets, bots, drawing and the clients' leak check |
 | scripts/Core/VisibilityMap.cs | Line of sight through walls |
+| scripts/Moments/ | What the player feels when something happens: kills, streaks, objectives, rounds, the end. Only from what the server already confirmed to this client. Films: `tools/moments.sh` |
 | scripts/UI/ | Menu, lobby and HUD, built in code. Shared style in `Ui.cs`. Flow in docs/ui-flow.md |
 | scripts/Systems/EffectsSystem.cs | Muzzle flashes, impacts, corpses, names. Never reveals hidden players |
 | scripts/Systems/SoundSystem.cs, tools/make_sounds.py | Positional audio and the script that generates it |
