@@ -757,9 +757,9 @@ public partial class IntegrationProbe : Node
             return State == GameState.GameOver;
         }, 240);
         await Seconds(1);
-        // Quien llega tarde puede jugar solo la última ronda, y que acabe antes de que se cierre.
+        // Quien llega tarde puede jugar solo la última ronda, y que acabe antes de que se cierre o de que alguien lance humo.
         Check("he visto cerrarse la caja", late || closed);
-        Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
+        Check("he visto humo", late || smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
         CheckLoadouts();
         CheckGadgetsAreSecret();

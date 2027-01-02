@@ -1,6 +1,8 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using ZombieBox.Netcode;
 
 /// <summary>Columna del marcador.</summary>
 public record ScoreColumn(string Title, Func<Player, int> Value);
@@ -134,13 +136,16 @@ public abstract class GameMode
             // Nadie aparece a ciegas dentro de un humo, si hay otro sitio.
             .OrderBy(s => Session.Gadgets.Smokes.Any(c => c.Position.DistanceTo(s) < Smoke.Radius))
             .ThenByDescending(s => rivals.Count == 0 ? 0 : rivals.Min(r => r.DistanceSquaredTo(s)))
-            .ThenBy(_ => GD.Randi()).Select(s => Beside(s, taken)).First();
+            .ThenBy(_ => GD.Randi()).Select(s => Beside(s, taken, Session.Level.Visibility)).First();
     }
 
-    /// <summary>Si hay más jugadores que puntos, al lado y no encima de quien ya está.</summary>
-    private static Vector2 Beside(Vector2 spawn, System.Collections.Generic.List<Vector2> taken) =>
-        Enumerable.Range(0, 9).Select(i => i == 0 ? spawn : spawn + Vector2.FromAngle(i * Mathf.Tau / 8) * 64)
-            .First(s => taken.All(t => t.DistanceTo(s) > 60));
+    /// <summary>Si ya hay alguien en ese punto, al lado: ni encima de él, ni dentro de una pared, ni al otro lado de ella.</summary>
+    public static Vector2 Beside(Vector2 spawn, IReadOnlyCollection<Vector2> taken, VisibilityMap map) => (
+        from ring in Enumerable.Range(0, 4)
+        from i in Enumerable.Range(0, ring == 0 ? 1 : 8)
+        select spawn + Vector2.FromAngle(i * Mathf.Tau / 8) * 64 * ring)
+            .Where(s => taken.All(t => t.DistanceTo(s) > 60) && !map.IsInsideWall(s, ProjectileSystem.PlayerRadius) && map.LineOfSight(spawn, s))
+            .DefaultIfEmpty(spawn).First();
 
     public static string TitleOf(string id) => id switch { Zombies => "Zombies", LastStanding => "Último en pie", Teams => "Duelo por equipos", CaptureFlag => "Capturar la bandera", Domination => "Dominio", KillConfirmed => "Baja confirmada", _ => "Deathmatch" };
 
