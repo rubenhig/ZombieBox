@@ -16,37 +16,32 @@ public partial class LoginPage : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        VBoxContainer page = Ui.Screen(this, 36);
-        page.AddChild(new UpdateNotice());
-        Ui.Spring(page);
-        page.AddChild(new Logo(13));
-        VBoxContainer column = Ui.Card(page, "", 680);
-        ((Control)column.GetParent()).SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        ((Control)column.GetParent()).SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        column.AddThemeConstantOverride("separation", 18);
+        Ui.Page(this);
+        HomePage.MainMonitor(this, 48, 36, 1150, 860).Subject.Text = "SIN IDENTIFICAR\nEL OTRO, TAMPOCO";
+        Ui.Put(this, Ui.BigKey(null, "Jugar sin conexión", "Zombies y partidas con bots, sin cuenta", () => Offline()).Key, 48, 926, 560, 110);
+        Ui.Put(this, Ui.Button(null, "Salir", () => GetTree().Quit()), 998, 945, 200, 72);
 
-        HBoxContainer tabs = Ui.Row(column);
-        _enter = Ui.Tile(tabs, new Vector2(0, 58), true, () => Show(false));
-        _create = Ui.Tile(tabs, new Vector2(0, 58), false, () => Show(true));
-        (_enter.Text, _create.Text) = ("ENTRAR", "CREAR CUENTA");
+        VBoxContainer form = Ui.Folder(this, "Ficha de ingreso", 1238, 30, 634, 1014, 16);
+        HBoxContainer tabs = Ui.Row(form);
+        _enter = Ui.Tile(tabs, new Vector2(0, 62), true, () => Show(false));
+        _create = Ui.Tile(tabs, new Vector2(0, 62), false, () => Show(true));
+        (_enter.Text, _create.Text) = ("Entrar", "Crear cuenta");
         _enter.SizeFlagsHorizontal = _create.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        _hint = Ui.Label(column, "", 20, Ui.Muted);
-        _name = Ui.Field(column, "Nombre de jugador", PlayerSettings.Name.Replace(" ", ""), "de 3 a 16 letras o números", 16);
-        _email = Ui.Field(column, "Correo", "", "tu@correo.com", 254);
-        _password = Ui.Field(column, "Contraseña", "", "8 caracteres o más", 128);
+        _hint = Ui.Write(form, "", 25);
+        _name = Ui.Field(form, "Nombre de jugador", PlayerSettings.Name.Replace(" ", ""), "de 3 a 16 letras o números", 16);
+        _email = Ui.Field(form, "Correo", "", "tu@correo.com", 254);
+        _password = Ui.Field(form, "Contraseña", "", "8 caracteres o más", 128);
         _password.Secret = true;
         foreach (LineEdit f in new[] { _name, _email, _password }) f.TextSubmitted += _ => Go();
-        _go = Ui.Button(column, "", Go, primary: true);
-        _go.CustomMinimumSize = new Vector2(0, 68);
-        Ui.Label(column, "o", 20, Ui.Muted, HorizontalAlignment.Center);
-        _google = Ui.Button(column, "Entrar con Google", Google);
-        _google.CustomMinimumSize = new Vector2(0, 62);
-        Ui.Spring(page);
-        HBoxContainer bottom = Ui.Row(page, 16);
-        Ui.Small(bottom, "Jugar sin conexión", () => Offline());
-        Ui.Small(bottom, "Salir", () => GetTree().Quit());
-        Ui.Spring(bottom);
+        Ui.Spring(form);
+        form.AddChild(new Stamp("Voluntario", 30, -4) { SizeFlagsHorizontal = SizeFlags.ShrinkEnd });
+        Ui.Spring(form);
+        _go = Ui.Button(form, "", Go, primary: true);
+        _go.CustomMinimumSize = new Vector2(0, 90);
+        _google = Ui.Button(form, "Entrar con Google", Google);
+        _google.CustomMinimumSize = new Vector2(0, 68);
+        AddChild(new UpdateNotice());
         Show(creating: false);
     }
 
@@ -55,7 +50,7 @@ public partial class LoginPage : Control
         _creating = creating;
         ((Control)_name.GetParent()).Visible = creating;
         _hint.Text = creating ? "Con tu cuenta tendrás amigos, estadísticas y logros." : "Qué bien verte otra vez.";
-        _go.Text = creating ? "CREAR CUENTA" : "ENTRAR";
+        _go.Text = creating ? "Crear cuenta" : "Entrar";
         Ui.Choose(_enter, !creating);
         Ui.Choose(_create, creating);
     }
@@ -63,7 +58,7 @@ public partial class LoginPage : Control
     /// <summary>Con el navegador abierto se puede volver a pulsar, por si se ha cerrado sin querer.</summary>
     private async void Google()
     {
-        _google.Text = "Sigue en el navegador…  (pulsa para abrirlo otra vez)";
+        _google.Text = "Sigue en el navegador… (pulsa para abrirlo otra vez)";
         Say("");
         int mine = ++_asked;
         try { await Online.LoginWithGoogle(); }

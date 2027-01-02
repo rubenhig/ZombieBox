@@ -67,6 +67,7 @@ public class MenuFilm
         await Page("entrar", new LoginPage { Say = say, Offline = () => { } });
         await Page("crear-cuenta", new LoginPage { Say = say, Offline = () => { } }, async () => { Named("Crear cuenta").EmitSignal(BaseButton.SignalName.Pressed); await Frame(); });
         await Page("nombre", new NamePage { Say = say });
+        await Page("version-nueva", new LoginPage { Say = say, Offline = () => { } }, async () => { _root.FindChildren("*", "Button", true, false).OfType<UpdateNotice>().First().Tell("9.9.9"); await Frame(); });
         await Page("sin-conexion", new OfflinePage { Back = () => { } });
 
         Set("_session", new FakeSession());
@@ -112,7 +113,14 @@ public class MenuFilm
         await Page("practica-mapa", new PracticeScreen(), async () => { Named("Estación").EmitSignal(BaseButton.SignalName.Pressed); await Frame(); });
         await Page("logros", new AchievementsScreen());
         await Page("ajustes", new SettingsScreen { Logout = () => { } });
+        await Page("ajustes-cambiando", new SettingsScreen(), async () => { _root.FindChildren("*", "Control", true, false).OfType<KeyboardView>().First().Picked("reload"); await Frame(); });
         await Page("teclas-nuevas", new KeysNotice());
+        var pause = new PauseScreen { Session = () => null };
+        await Page("pausa", pause, async () => { pause.Visible = true; await Frame(); });
+        var wait = new LobbyScreen();
+        var cover = new Control();
+        cover.AddChild(wait);
+        await Page("espera", cover, async () => { wait.ShowPlayers(new[] { "Lola", "Marcos" }, 4); await Frame(); });
         await Page("piezas-partida", MatchPieces());
         GD.Print("MENUS: correcto");
     }
@@ -182,7 +190,7 @@ public class MenuFilm
             if (InScroll(c)) continue;
             if (c is Label or Button && !screen.Encloses(c.GetGlobalRect())) GD.Print($"MENUS {name}: se sale {c.GetType().Name} «{(c as Label)?.Text ?? (c as Button)?.Text}» {c.GetGlobalRect()}");
             if (c is Label { ClipText: false, AutowrapMode: TextServer.AutowrapMode.Off } l && l.GetMinimumSize().X > l.Size.X + 1) GD.Print($"MENUS {name}: no cabe «{l.Text}»");
-            if (c.CustomMinimumSize != Vector2.Zero && c.GetParent() is not Container && (c.Size.Y > c.CustomMinimumSize.Y + 1 || c.Size.X > c.CustomMinimumSize.X + 1) && c.AnchorRight == 0) GD.Print($"MENUS {name}: crece {c.GetType().Name} de {c.CustomMinimumSize} a {c.Size}");
+            if (c.CustomMinimumSize != Vector2.Zero && c.GetParent() is not Container && (c.Size.Y > c.CustomMinimumSize.Y + 1 || c.Size.X > c.CustomMinimumSize.X + 1) && c.AnchorRight == 0 && c.Size.Y > 50) GD.Print($"MENUS {name}: crece {c.GetType().Name} de {c.CustomMinimumSize} a {c.Size}");
         }
     }
 

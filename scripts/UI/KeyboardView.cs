@@ -10,7 +10,8 @@ using System.Linq;
 public partial class KeyboardView : Control
 {
     private const float Unit = 76, Gap = 6;
-    private static readonly Color Active = new("3a3320"), ActiveHover = new("463d26"), Resting = Ui.Background.Lerp(Ui.Raised, 0.55f);
+    /// <summary>Lo que sobresale una tecla que hace algo. Las demás están hundidas.</summary>
+    private const float Depth = 6;
 
     /// <summary>Lo que se enseña.</summary>
     public KeyMap Map { get; set; } = KeyMap.Default;
@@ -124,26 +125,28 @@ public partial class KeyboardView : Control
         {
             GameKey action = ActionOn(cap);
             bool chosen = action != null && action.Action == Chosen, hover = action != null && cap == _hover;
-            Color fill = chosen ? Ui.Accent : action == null ? Resting : hover ? ActiveHover : Active;
-            Color line = action != null ? Ui.Accent : Ui.Line, text = chosen ? Ui.Background : action != null ? Ui.Text : new Color(Ui.Muted, 0.7f);
+            Color top = action == null ? new Color("8d795a") : chosen ? Look.Phosphor : hover ? Colors.White : new Color("f3e8d0");
+            Color side = action == null ? new Color("7a684c") : chosen ? new Color("8f5510") : new Color("6f5c40");
+            Color text = action == null ? new Color("3b2d1e") : Look.Ink;
             Rect2[] parts = new[] { cap.Area }.Concat(cap.More is { } more ? new[] { more } : Array.Empty<Rect2>()).ToArray();
-            // Primero los bordes de todas las piezas y luego los fondos, para que no se vea la junta.
-            foreach (Rect2 part in parts) DrawStyleBox(Ui.Box(line, 6, 0), part);
-            foreach (Rect2 part in parts) DrawStyleBox(Ui.Box(fill, 5, 0), part.Grow(-2));
+            // Primero los cantos de todas las piezas y luego las caras, para que no se vea la junta.
+            foreach (Rect2 part in parts) DrawStyleBox(Look.Flat(side, 7, 0), part);
+            foreach (Rect2 part in parts) DrawStyleBox(Look.Flat(top, 7, 0), action == null ? part.Grow(-2) : part.GrowSide(Side.Bottom, -Depth));
+            // A la elegida, además del color, un marco.
+            if (chosen) DrawStyleBox(Look.Frame(Look.Seal, 4), cap.Area.Grow(2));
 
             bool letter = Keyboard.Find(cap.Key) != null;
             string label = cap.Key == Key.Meta ? "" : Keyboard.Label(cap.Key);
-            Write(cap.Area, label, letter ? 24 : 16, action == null ? 0.5f : 0.36f, text);
+            Write(cap.Area, label, letter ? 30 : 20, action == null ? 0.5f : 0.33f, text);
             if (action == null) continue;
-            Color what = chosen ? Ui.Background : Ui.Accent;
-            if (action.Short != "") Write(cap.Area, action.Short, 14, 0.76f, what);
-            else Arrow(cap.Area.Position + cap.Area.Size * new Vector2(0.5f, 0.74f), action.Action, what);
+            if (action.Short != "") Write(cap.Area, action.Short, 18, 0.7f, text);
+            else Arrow(cap.Area.Position + cap.Area.Size * new Vector2(0.5f, 0.7f), action.Action, text);
         }
     }
 
     private void Write(Rect2 area, string text, int size, float height, Color color)
     {
-        Font font = size >= 24 ? Ui.Heavy : ThemeDB.FallbackFont;
+        Font font = size >= 30 ? Look.Bold : Look.Body;
         float baseline = area.Position.Y + area.Size.Y * height + (font.GetAscent(size) - font.GetDescent(size)) / 2;
         DrawString(font, new Vector2(area.Position.X, baseline), text, HorizontalAlignment.Center, area.Size.X, size, color);
     }

@@ -200,6 +200,15 @@ public static class Look
         return box;
     }
 
+    /// <summary>Solo un marco, sin fondo.</summary>
+    public static StyleBoxFlat Frame(Color color, int width, int radius = 9)
+    {
+        StyleBoxFlat box = Flat(Colors.Transparent, radius, 0);
+        box.SetBorderWidthAll(width);
+        box.BorderColor = color;
+        return box;
+    }
+
     private static StyleBoxFlat Frame(string state, Color edge, bool on)
     {
         StyleBoxFlat box = Flat(new Color(Colors.White, state is "hover" ? 0.34f : on ? 0.22f : 0.1f), 2, 10);

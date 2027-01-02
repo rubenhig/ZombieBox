@@ -63,7 +63,7 @@ public partial class HomePage : Control
     public override void _ExitTree() => Online.Changed -= Refresh;
 
     /// <summary>El monitor grande con tu personaje. Lo llevan también las pantallas de entrar y sin conexión.</summary>
-    public static (Studio, Label) MainMonitor(Node page, float x, float y, float width, float height)
+    public static (Studio Studio, Label Subject) MainMonitor(Node page, float x, float y, float width, float height)
     {
         Crt screen = Ui.Put(page, new Crt("Monitor principal", padding: 44), x, y, width, height);
         Studio studio = screen.Show(new Studio(Studio.Place.Waiting), dusk: 0.82f);

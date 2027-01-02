@@ -78,23 +78,6 @@ public static class Ui
         return Put(page, Column(null, 16), 48, 124, 1824, 920);
     }
 
-    // PROVISIONAL: hasta que pasen todas las pantallas al estilo nuevo.
-    public static readonly Color Surface_ = Look.Well, Raised = Look.Table, Lit = new("6b523a");
-    public static VBoxContainer Screen(Control page, int separation = 28)
-    {
-        Page(page);
-        return Put(page, Column(null, separation), 72, 52, 1776, 976);
-    }
-    public static VBoxContainer Card(Node parent, string title, float width = 0)
-    {
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(width, 0), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        if (width == 0) panel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        parent.AddChild(panel);
-        VBoxContainer column = Panel(panel, Look.Hollow(), Surface.Desk);
-        if (title != "") Write(column, title, 22, Tone.Quiet);
-        return column;
-    }
-
     /// <summary>Un papel en medio de la pantalla, sobre la partida o lo que haya. Devuelve la columna donde poner cosas.</summary>
     public static VBoxContainer Dialog(Control root, Color backdrop, float width, Surface surface = Surface.Paper)
     {
@@ -190,7 +173,7 @@ public static class Ui
         var grid = new GridContainer { Columns = columns, MouseFilter = Control.MouseFilterEnum.Ignore };
         grid.AddThemeConstantOverride("h_separation", across);
         grid.AddThemeConstantOverride("v_separation", down);
-        parent.AddChild(grid);
+        parent?.AddChild(grid);
         return grid;
     }
 
@@ -206,7 +189,7 @@ public static class Ui
         Panel(Put(page, new PanelContainer(), x, y, width, height), Look.PaperSheet(), Surface.Paper, separation);
 
     /// <summary>Una hoja de instrucciones, con su título en una franja de tinta. Devuelve la columna donde escribir.</summary>
-    public static VBoxContainer Manual(Control sheet, string title, int separation = 14)
+    public static VBoxContainer Manual(Control sheet, string title, int separation = 14, int margin = 22)
     {
         VBoxContainer all = Panel(sheet as PanelContainer, Look.ManualSheet(), Surface.Manual, 0);
         StyleBoxFlat box = Look.ManualSheet();
@@ -218,9 +201,9 @@ public static class Ui
         band.AddThemeStyleboxOverride("panel", ink);
         all.AddChild(band);
         Write(band, title, 27, Tone.Title).AddThemeColorOverride("font_color", Look.Sheet);
-        var margin = Margin(all, 22);
-        margin.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        return Column(margin, separation);
+        MarginContainer inside = Margin(all, margin);
+        inside.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        return Column(inside, separation);
     }
 
     public static MarginContainer Margin(Node parent, int across, int? down = null)
