@@ -417,9 +417,13 @@ public partial class IntegrationProbe : Node
         GD.Print($"RESULT server {Session.Netcode.Stats}");
         Check("el equipo suma las bajas de los suyos", new[] { 1, 2 }.All(t => Session.Mode.TeamScore(t) == Session.Players.Where(p => p.Team == t).Sum(p => p.Kills)));
         Check("alguien ha puntuado", Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2) > 0);
-        if (Session.Players.Any(p => p.Weapons.Weapons[p.Weapons.Carried.First].Silent)) Check("hay disparos de silenciada que no se han contado a quien no los veía", Session.Netcode.Stats.SilentUntold > 0);
         PrintFlashes();
-        if (LaunchOptions.Gadgets > 0) Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 0); // cuántos la llevan es al azar
+        // En la partida corta lo que llevan los bots es al azar: esto se exige en tools/teams8.sh, donde siempre hay de las dos cosas.
+        if (LaunchOptions.Gadgets > 0)
+        {
+            Check("hay disparos de silenciada que no se han contado a quien no los veía", Session.Netcode.Stats.SilentUntold > 0);
+            Check("las cegadoras ciegan", Session.Gadgets.Flashes.BlindedCount > 0);
+        }
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
 
@@ -757,9 +761,9 @@ public partial class IntegrationProbe : Node
             return State == GameState.GameOver;
         }, 240);
         await Seconds(1);
-        // Quien llega tarde puede jugar solo la última ronda, y que acabe antes de que se cierre.
+        // Quien llega tarde puede jugar solo la última ronda, y que acabe antes de que se cierre o de que alguien lance humo.
         Check("he visto cerrarse la caja", late || closed);
-        Check("he visto humo", smoke || Session.Mode.Card.GadgetUses == 0);
+        Check("he visto humo", late || smoke || Session.Mode.Card.GadgetUses == 0);
         // Cada uno es para sí mismo: lo que les queda a los demás no se sabe.
         CheckLoadouts();
         CheckGadgetsAreSecret();

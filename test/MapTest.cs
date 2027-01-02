@@ -2,6 +2,7 @@ using GdUnit4;
 using Godot;
 using System.Collections.Generic;
 using System.Linq;
+using ZombieBox.Netcode;
 using static GdUnit4.Assertions;
 
 namespace ZombieBox.Test
@@ -60,6 +61,41 @@ namespace ZombieBox.Test
                 AssertThat(spawns.Length >= map.MaxPlayers).OverrideFailureMessage($"{map.Title}: faltan apariciones").IsTrue();
                 float closest = spawns.SelectMany((a, i) => spawns.Skip(i + 1).Select(b => a.DistanceTo(b))).Min();
                 AssertThat(closest > 380).OverrideFailureMessage($"{map.Title}: dos apariciones a {closest} px").IsTrue();
+            }
+        }
+
+        /// <summary>Por equipos, nadie ve a un rival al aparecer. Los pequeños no: ahí todo está a la vista.</summary>
+        [TestCase]
+        public void NoTeamSeesTheOtherWhenTheMatchStarts()
+        {
+            foreach (MapInfo map in MapInfo.Versus.Where(m => m.MaxPlayers == 8))
+            {
+                var level = GD.Load<PackedScene>(map.Path).Instantiate<TextLevel>();
+                Vector2[] bases = ObjectiveMode.Bases(level.PlayerSpawns);
+                var sides = level.PlayerSpawns.ToLookup(s => s.DistanceTo(bases[0]) < s.DistanceTo(bases[1]));
+                string seen = string.Join(", ", from a in sides[true] from b in sides[false] where level.Visibility.CanSee(a, b, VisibilityMap.PeekMargin, 30) || level.Visibility.CanSee(b, a, VisibilityMap.PeekMargin, 30) select $"{a / TextLevel.Cell} y {b / TextLevel.Cell}");
+                int spawns = sides[true].Count();
+                level.Free();
+                AssertThat(seen).OverrideFailureMessage($"{map.Title}: se ven al aparecer {seen}").IsEqual("");
+                AssertThat(spawns).IsEqual(4);
+            }
+        }
+
+        /// <summary>Un equipo entero puede salir del mismo punto: nadie encima de otro ni dentro de una pared.</summary>
+        [TestCase]
+        public void AWholeTeamFitsAroundEverySpawn()
+        {
+            foreach (MapInfo map in MapInfo.Versus.Concat(MapInfo.Coop))
+            {
+                var level = GD.Load<PackedScene>(map.Path).Instantiate<TextLevel>();
+                foreach (Vector2 spawn in level.PlayerSpawns)
+                {
+                    var team = new List<Vector2>();
+                    for (int i = 0; i < 4; i++) team.Add(GameMode.Beside(spawn, team, level.Visibility));
+                    bool apart = team.All(a => team.Count(b => a.DistanceTo(b) < 60) == 1), free = !team.Any(p => level.Visibility.IsInsideWall(p, ProjectileSystem.PlayerRadius));
+                    AssertThat(apart && free).OverrideFailureMessage($"{map.Title}: en {spawn / TextLevel.Cell} salen en {string.Join(" ", team.Select(p => p / TextLevel.Cell))}").IsTrue();
+                }
+                level.Free();
             }
         }
 
