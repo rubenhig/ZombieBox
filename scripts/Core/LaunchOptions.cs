@@ -90,6 +90,13 @@ public static class LaunchOptions
     public static double SimLoss { get; } = Number("--sim-loss");
     /// <summary>Límite de rebobinado en ticks, para comparar valores.</summary>
     public static int? MaxRewind => Whole("--max-rewind");
+    /// <summary>Servidor, para comparar: rebobina con el retraso que declare cada cliente, sin acotarlo (ver ViewDelay).</summary>
+    public static bool TrustDelay => Has("--trust-delay");
+    /// <summary>
+    /// Cliente tramposo, para probar que mentir con el retraso no sirve: max declara siempre el máximo, random uno
+    /// distinto en cada disparo y best, en cada disparo, el que hace que su bala dé (ver NetcodeSystem.Cheat).
+    /// </summary>
+    public static string CheatDelay => Value("--cheat-delay");
     public static double Seconds => Number("--seconds");
     /// <summary>Prueba de integración que debe ejecutar este proceso (ver tools/integration.sh).</summary>
     public static string Probe => Value("--probe");

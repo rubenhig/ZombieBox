@@ -66,6 +66,9 @@ tools/marks.sh [folder]
 # How many gadgets bots throw and how much smoke there is in each mode: players, matches, modes (~1 min)
 tools/gadgets-measure.sh 8 2
 
+# Clients that lie about how late they see rivals, next to a clean one, with the server trusting them and bounding them (~80 s)
+tools/delay-cheat.sh
+
 # Same as the bench, with two bots shoving each other (add --bot-push through EXTRA)
 EXTRA="--bot-push" tools/netcode-bench.sh
 

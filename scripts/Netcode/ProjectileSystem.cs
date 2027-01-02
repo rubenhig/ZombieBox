@@ -364,6 +364,9 @@ namespace ZombieBox.Netcode
             return (old.Count, old.Count(s => s.Seen), old.Count(s => s.Seen && s.Confirmed), old.Count(s => !s.Seen && s.Confirmed));
         }
 
+        /// <summary>Cliente: de los disparos propios hechos en esos ticks, cuántos ha confirmado el servidor.</summary>
+        public int ConfirmedAmong(IEnumerable<int> shotTicks) => shotTicks.Count(t => _ownShots.TryGetValue((t, 0), out var shot) && shot.Confirmed);
+
         // ------------------------------------------------------------ Común
 
         private delegate int StepsOf(ref Bullet bullet);
