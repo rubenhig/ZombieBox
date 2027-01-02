@@ -52,7 +52,7 @@ public partial class LoadoutScreen : Control
         GridContainer grid = Grid(guns);
         _weapons = Catalog.Select((weapon, i) => weapon.Selectable ? Choice(grid, weapon, () => Pick(i)) : null).ToArray();
         Choice(grid, Catalog[Loadout.Pistol], () => { }, always: true);
-        VBoxContainer gadgets = Ui.Card(right, "Dos aparatos  ·  mantén su tecla para apuntar y suelta para lanzar");
+        VBoxContainer gadgets = Ui.Card(right, "Dos aparatos  ·  un toque a su tecla los lanza al cursor; mantenla para ver antes dónde caen");
         HBoxContainer row = Ui.Row(gadgets, 14);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         _gadgets = GadgetInfo.All.Select(gadget => GadgetTile(row, gadget, () => Pick(gadget))).ToArray();

@@ -126,6 +126,18 @@ public class VisibilityMap
         }
     }
 
+    /// <summary>Entre qué dos fracciones de esa línea hay paredes: dónde empieza la primera y dónde acaba la última. Null si no hay ninguna.</summary>
+    public (float First, float Last)? WallsBetween(Vector2 from, Vector2 to)
+    {
+        (float first, float last) = (1, 0);
+        foreach (Rect2 r in _walls)
+        {
+            float enter = 0, exit = 1;
+            if (Clip(from.X, to.X - from.X, r.Position.X, r.End.X, ref enter, ref exit) && Clip(from.Y, to.Y - from.Y, r.Position.Y, r.End.Y, ref enter, ref exit)) (first, last) = (Math.Min(first, enter), Math.Max(last, exit));
+        }
+        return last > 0 ? (first, last) : null;
+    }
+
     public bool LineOfSight(Vector2 from, Vector2 to)
     {
         foreach (Rect2 r in _walls) if (Hit(r, from, to - from) < 1) return false; // con una basta

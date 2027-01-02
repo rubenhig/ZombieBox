@@ -21,7 +21,7 @@ public partial class KeysNotice : Control
             (keys.Uppercase, keys.CustomMinimumSize) = (false, new Vector2(200, 0)); // «Q Y F» parecerían tres
             Ui.Label(table, what, 22);
         }
-        Line($"{KeyMap.Label("gadget_1")} y {KeyMap.Label("gadget_2")}", "Tus aparatos: mantén para apuntar y suelta para lanzar");
+        Line($"{KeyMap.Label("gadget_1")} y {KeyMap.Label("gadget_2")}", "Tus aparatos: un toque los lanza al cursor; mantén para ver antes dónde caen");
         Line($"{KeyMap.Label("weapon_1")}, {KeyMap.Label("weapon_2")} o la rueda", "Tus armas");
         Line(KeyMap.ShootClick, "Disparar. Ya no se dispara con el teclado");
         Line(KeyMap.CancelClick, "Dejar de apuntar sin gastar nada");

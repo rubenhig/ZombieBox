@@ -24,7 +24,7 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 | E | Zombies: comprar, abrir puertas y reanimar (mantener) |
 | 1, 2 o la rueda | Pasar de tu arma principal a la pistola y al revés |
 | Shift | Caminar sin hacer ruido |
-| Q y F | Aparatos: mantén para apuntar y suelta para lanzar. Clic derecho cancela |
+| Q y F | Aparatos: un toque lanza al cursor, también por encima de las paredes. Si la mantienes, ves antes dónde cae y sale al soltarla; clic derecho cancela |
 | T | Con equipo: un toque marca lo que hay bajo el cursor; mantener abre una rueda con Peligro, Voy, Ayuda y Atacad |
 | Tab | Marcador |
 | Esc | Ajustes y salir |

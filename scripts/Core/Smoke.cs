@@ -24,6 +24,8 @@ public class Smoke
     public const int Never = int.MaxValue;
     /// <summary>El tick en que una cegadora empieza a deshacerla antes de tiempo.</summary>
     public int ClearedTick = Never;
+    /// <summary>Cliente: la ha lanzado un compañero. De un rival no se dice nada.</summary>
+    public bool IsMates;
     /// <summary>Servidor: quién sabe que existe.</summary>
     public readonly HashSet<int> KnownBy = new();
     /// <summary>Servidor: le ha tapado la vista a alguien.</summary>
@@ -62,7 +64,8 @@ public class Smoke
     /// Lo que se le cuenta a alguien, y desde dónde la ve él. Si ya se está deshaciendo, va en el mismo mensaje: en
     /// otro, podría llegar antes un snapshot y su humo taparía a alguien a quien el servidor ya ve.
     /// </summary>
-    public void Write(BinaryWriter w, int to, Vector2 from, int start)
+    /// <param name="mates">Es de un compañero del que sabe todo.</param>
+    public void Write(BinaryWriter w, int to, Vector2 from, int start, bool mates = false)
     {
         w.Write((ushort)Id);
         w.Write((short)Position.X);
@@ -72,14 +75,20 @@ public class Smoke
         w.Write((short)from.X);
         w.Write((short)from.Y);
         w.Write(start);
-        w.Write(Owner == to);
+        w.Write((byte)(Owner == to ? 2 : mates ? 1 : 0));
     }
 
-    public static Smoke Read(BinaryReader r, int me) => new()
+    public static Smoke Read(BinaryReader r, int me)
     {
-        Id = r.ReadUInt16(), Position = new Vector2(r.ReadInt16(), r.ReadInt16()), PopTick = r.ReadInt32(), ClearedTick = r.ReadInt32(),
-        From = new Vector2(r.ReadInt16(), r.ReadInt16()), StartTick = r.ReadInt32(), Owner = r.ReadBoolean() ? me : 0,
-    };
+        var smoke = new Smoke
+        {
+            Id = r.ReadUInt16(), Position = new Vector2(r.ReadInt16(), r.ReadInt16()), PopTick = r.ReadInt32(), ClearedTick = r.ReadInt32(),
+            From = new Vector2(r.ReadInt16(), r.ReadInt16()), StartTick = r.ReadInt32(),
+        };
+        byte side = r.ReadByte();
+        (smoke.Owner, smoke.IsMates) = (side == 2 ? me : 0, side == 1);
+        return smoke;
+    }
 
     /// <summary>Si la línea entre dos sitios toca la nube.</summary>
     public bool Touches(float tick, Vector2 a, Vector2 b)

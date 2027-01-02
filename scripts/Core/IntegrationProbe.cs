@@ -76,6 +76,8 @@ public partial class IntegrationProbe : Node
                 case "film": await new Film(this).Run(); break;
                 case "replay": await new ReplayShots(this).Run(); break;
                 case "gadgets3d": await new GadgetFilm(this).Run(); break;
+                case "throws3d": await new ThrowFilm(this).Throws(); break;
+                case "hits3d": await new ThrowFilm(this).Hits(); break;
                 case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "guns3d": await new GunFilm(this).Run(); break;
                 case "wild3d": await new WildFilm(this).Run(); break;
@@ -524,7 +526,7 @@ public partial class IntegrationProbe : Node
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
         // Cegado, Leaks cuenta también a quien llegue de más allá de lo cercano, sea rival o compañero.
-        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}, lanzamientos y disparos {Session.Netcode.Stats.BlindNews}");
+        GD.Print($"PROBE {LaunchOptions.Probe}: estados recibidos cegado {Session.Netcode.Stats.BlindSnapshots}, lanzamientos y disparos {Session.Netcode.Stats.BlindNews}, vuelos de rivales comprobados {Session.Netcode.FlightsJudged}");
         CheckGadgetsAreSecret();
     }
 
@@ -1199,9 +1201,9 @@ public partial class IntegrationProbe : Node
         await Tap(Key.Space);
         Check("el espacio no dispara", Me.Weapons.Ammo == ammo);
         await Tap(Key.Up);
-        await Seconds(0.3);
-        Check("un toque no gasta nada", Left() == had && Me.Input.Holding == 0);
-        Check("pero dice cómo se usa", Session.GetNode("UI").FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.IsVisibleInTree() && l.Text.StartsWith("Mantén")));
+        await Until("un toque lo lanza", () => Left() == had - 1);
+        Check("y deja de apuntar", Me.Input.Holding == 0);
+        had--;
         Press(Key.Up, true);
         await Seconds(0.3);
         Check("mantener apunta", Me.Input.Holding == 1);
@@ -1231,7 +1233,7 @@ public partial class IntegrationProbe : Node
         await Hold(MouseButton.Left);
         Press(Key.H, false);
 
-        // Con un hueco vacío o un toque, la ráfaga no se corta.
+        // Ni con un hueco vacío ni al lanzar con un toque se corta la ráfaga.
         if (!Me.Weapons.Current.Automatic) await Tap(PlayerSettings.Keys["weapon_2"]);
         if (!Me.Weapons.Current.Automatic) await Tap(PlayerSettings.Keys["weapon_1"]);
         Check("llevo una automática", Me.Weapons.Current.Automatic);
