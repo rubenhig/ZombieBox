@@ -108,6 +108,7 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
 | Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Todos |
 | E | Comprar, abrir puertas y reanimar | Zombies |
+| T | Marcar: un toque señala lo que hay bajo el cursor y mantener abre la rueda de mensajes | Con compañeros |
 
 Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
 
@@ -491,6 +492,17 @@ La meta-progresión existe para dar razones de volver, no para dar ventaja.
 **Personalización cosmética**: skins de personaje, colores, efectos visuales de disparo, emotes. Se desbloquean por jugar, por logros, por llegar a oleadas altas. No afectan al gameplay. De momento: ocho rastros de bala que dan algunos logros, y el nombre de cada logro como título en el marcador. Los personajes son libres para todos.
 
 El servidor decide quién consigue un logro y lo guarda en su cuenta. Jugando sin conexión o por conexión directa se guardan aparte, en el ordenador, y no cuentan para la cuenta.
+
+**Medallas de buena jugada** ([#165](https://github.com/rubenhig/ZombieBox/issues/165)): avisos breves en el multijugador que premian pensar, no solo apuntar. No desbloquean nada y se ganan muchas veces. Cada una, con su condición y su frase, está en `scripts/Progress/Medal.cs`; `MedalJudge.cs` hace las cuentas en el servidor. Reglas:
+
+- Una medalla solo puede decir algo de quien la gana, de quien ya ha caído o de lo que sale en el aviso de bajas. Nunca que alguien estaba mirando, escondido o dónde cayó un compañero. Por eso «Vigía», la de quien puso la cámara, llega solo cuando el rival ya ha caído.
+- Con una bala cuenta lo que tenía delante quien disparó: lo que se haya movido mientras volaba, no.
+- Quien se va deja de contar: no se salva ni se venga a quien ya no está.
+- El aviso sale entre el reloj y el personaje, o debajo de él si está pegado arriba. De cada baja se enseñan dos como mucho, las que más dicen, y se descarta la que lleve 3 s esperando. En los resultados salen todas.
+- Durante la partida solo la ve, y la oye, quien la gana. Las de todos salen al final. A quien ha caído, o a quien pasaba por allí, no le llega nada: tampoco de una silenciada.
+- `tools/medals.sh` juega con bots y cuenta cuántas salen de cada una, para encontrar las que sobran y las que no salen nunca.
+
+Aún no se guardan en la cuenta. Haría falta que `server_result` aceptara en cada jugador `medals: { "surprise": 2, … }`, por `Id`, nunca por posición, y que el backend las sumara a un contador por cuenta que solo escriba el servidor y que se lea con el perfil. `GameHost.Count` es donde se añadirían: se suman, porque alguien puede irse y volver, así que hay que contar también al que se va.
 
 **Estadísticas sociales**: kills totales, oleada récord, tiempo jugado. Pero sobre todo: estadísticas compartidas con amigos. "Jaime te ha revivido 47 veces. Tú a él, 3." "Tu equipo con Pablo tiene una media de oleada 22." Los números cuentan la historia de tu grupo.
 

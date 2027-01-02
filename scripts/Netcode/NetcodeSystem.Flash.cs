@@ -157,7 +157,8 @@ namespace ZombieBox.Netcode
             }
         }
 
-        private bool BlindAt(int tick, out Vector2 position)
+        /// <summary>Cliente: si en ese tick el servidor me tenía por cegado, y dónde estaba.</summary>
+        public bool BlindAt(int tick, out Vector2 position)
         {
             position = default;
             if (!_eyesAt.TryGet((uint)tick, out List<Eyes> eyes) || eyes.Count == 0 || !eyes.All(e => e.Blind)) return false;

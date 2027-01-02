@@ -28,6 +28,7 @@ public partial class SessionSystem : Node
     public EnemySystem Enemies { get; private set; }
     public BarrelSystem Barrels { get; private set; }
     public GadgetSystem Gadgets { get; private set; }
+    public MarkSystem Marks { get; private set; }
     public ReplayView Replay { get; private set; }
 
     public SoundSystem Sound { get; private set; }
@@ -110,6 +111,12 @@ public partial class SessionSystem : Node
         Gadgets.Flashes.Blinded += () => Sound.Play("flash_blind");
         GetNode("World").AddChild(Barrels); // después del humo: se dibujan encima
         Netcode.Gadgets = Gadgets;
+        Marks = new MarkSystem { Name = "Marks", ViewTick = () => Netcode.ViewTick, FindPlayer = id => FindPlayer(id), LocalPlayer = () => LocalPlayer, Sound = name => Sound.Play(name) };
+        AddChild(Marks);
+        UnderHud(new MarkOverlay { Name = "MarkOverlay", Marks = Marks, ToScreen = at => Cameras.ToScreen(at), Taken = () => _hud.Written });
+        Netcode.MarkShown += Marks.Add;
+        Netcode.MarkSpots = player => Mode.MarkSpots(player);
+        Netcode.MapBounds = () => Level?.Bounds;
         _fog.Smokes = () => Gadgets.Clouds.Select(c => new Vector3(c.Position.X, c.Position.Y, c.Radius));
         Gadgets.Launched += smoke => Sound.PlayAt("smoke_throw", smoke.From);
         Gadgets.Popped += smoke => Sound.PlayAt("smoke_pop", smoke.Position);
@@ -178,6 +185,12 @@ public partial class SessionSystem : Node
         _projectiles.Hit += OnBulletHit;
         if (NetworkUtils.IsServer()) _projectiles.Burst += (at, weapon, shooter) => Explode(at, FindPlayer(shooter), weapon);
         Feats = new Feats { Earned = Award };
+        Medals = new MedalJudge
+        {
+            Tick = () => Netcode.Tick, Sight = Netcode.Sight, SightRange = p => Mode.SightOf(p), Track = Netcode.TrackOf,
+            GuardsAlone = (guard, rival) => Mode.GuardsAlone(guard, rival), Won = TellMedals,
+            LookoutFor = (killer, victim) => FindPlayer(Netcode.SpyFor(killer, victim)),
+        };
         _projectiles.TrailOf = shooter => Trail.Get(FindPlayer(shooter)?.Trail ?? 0);
         Netcode.Interacted += player => Mode.Interact(player);
         _gameState.DoorsChanged += () => Level?.SetDoors(_gameState.Doors);
@@ -254,6 +267,7 @@ public partial class SessionSystem : Node
         Enemies.Configure(Level);
         Netcode.MatesBlock = _projectiles.MatesBlock = Mode.MatesBlock;
         Netcode.Loaded = true;
+        Marks.Clear();
         Gadgets.Clear();
         Netcode.ClearCameras();
         if (NetworkUtils.IsServer()) _gameState.ScoreLimit = Mode.ScoreLimit;
@@ -389,6 +403,7 @@ public partial class SessionSystem : Node
         if (_playersContainer.GetNodeOrNull<Player>(id.ToString()) is { } gone)
         {
             Log.Left(gone);
+            Medals.Left(gone);
             _pockets.Leave(TicketOf(id)?.User, gone.Gadgets);
             GameHost.Current?.Count(TicketOf(id), gone, won: false);
             gone.QueueFree();
@@ -451,6 +466,7 @@ public partial class SessionSystem : Node
             _projectiles.ForgetPlayer((int)id);
             if (FindPlayer(id) is not { } leaving) continue;
             Log.Left(leaving);
+            Medals.Left(leaving);
             // El nombre queda libre ya, por si vuelve en este mismo tick.
             _playersContainer.RemoveChild(leaving);
             leaving.QueueFree();
@@ -501,6 +517,7 @@ public partial class SessionSystem : Node
         Log.Start(Netcode.Tick);
         Feats.MatchStarted();
         _pockets.Clear();
+        Medals.MatchStarted();
         Mode.Prepare();
         // Todos fuera antes de colocarlos, para que el reparto de apariciones empiece de cero.
         foreach (Player player in Players) player.Health = 0;
@@ -556,6 +573,7 @@ public partial class SessionSystem : Node
         if (LaunchOptions.MatchLog) MatchLog.Write($"{GameMode.TitleOf(Setup.Mode)} en {MapInfo.Get(Setup.Map).Title}\n" + Log.Report(Netcode.Tick, Ranking, Tuning.Snapshot()));
         Mode.End();
         Netcode.FinishBlindHits();
+        TellAllMedals();
         if (UsesRaffle) _countdown = LaunchOptions.ResultsSeconds * Engine.PhysicsTicksPerSecond;
         _gameState.SetState(global::GameState.GameOver);
     }
@@ -656,6 +674,43 @@ public partial class SessionSystem : Node
         Sound.Play("achievement");
     }
 
+    // --- Medallas ---
+
+    /// <summary>Servidor: las buenas jugadas de esta partida.</summary>
+    public MedalJudge Medals { get; private set; }
+    /// <summary>Al acabar, cuántas ha ganado cada uno de cada una (ver Medal.All). Hasta entonces, vacío.</summary>
+    public Dictionary<int, int[]> MedalTable { get; } = new();
+
+    /// <summary>Solo a quien las gana: lo que premian no le incumbe a nadie más hasta que acabe la partida.</summary>
+    private void TellMedals(Player player, int[] medals)
+    {
+        if (_connectedPeerIds.Contains(player.PeerId)) RpcId(player.PeerId, nameof(ClientMedals), medals);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+    private void ClientMedals(int[] medals) => _hud.Medals.Show(medals);
+
+    private void TellAllMedals()
+    {
+        if (Mode is ZombiesMode) return;
+        // Jugador, medalla y cuántas, seguido.
+        int[] table = Players.SelectMany(p => Medals.Of(p).SelectMany((count, i) => count > 0 ? new[] { p.PeerId, i, count } : System.Array.Empty<int>())).ToArray();
+        GD.Print("SessionSystem: Medals. " + string.Join(", ", Medal.All.Select((m, i) => $"{m.Id}: {Players.Sum(p => Medals.Of(p)[i])}")));
+        foreach (long id in _names.Keys) RpcId(id, nameof(ClientMedalTable), table);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+    private void ClientMedalTable(int[] table)
+    {
+        MedalTable.Clear();
+        for (int i = 0; i + 2 < table.Length; i += 3)
+        {
+            if (table[i + 1] < 0 || table[i + 1] >= Medal.All.Length) continue;
+            if (!MedalTable.TryGetValue(table[i], out int[] counts)) MedalTable[table[i]] = counts = new int[Medal.All.Length];
+            counts[table[i + 1]] = table[i + 2];
+        }
+    }
+
     /// <summary>Servidor: alguien ha reanimado a otro. Los dos llevan la cuenta.</summary>
     public void Rescued(Player helper, Player fallen)
     {
@@ -711,7 +766,7 @@ public partial class SessionSystem : Node
         Node2D target = hit.Target;
         var attacker = _playersContainer.GetNodeOrNull<Player>(hit.Shooter.ToString());
         if (target is Player { IsAlive: true, Invulnerable: false } victim && attacker != null) Log.Hit(attacker, victim, hit.Weapon, Netcode.Tick);
-        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(Mode.DamageOf(hit.Weapon, attacker, target), attacker, hit.Position, hit.Weapon, CauseOf(hit, attacker)));
+        if (!LaunchOptions.Sandbox) ((IDamageable)target).TakeDamage(new DamageInfo(Mode.DamageOf(hit.Weapon, attacker, target), attacker, hit.Position, hit.Weapon, CauseOf(hit, attacker), new ShotInfo(hit.Origin, hit.SeenAt, hit.ShotTick, hit.Rewind)));
     }
 
     /// <summary>Por qué no se esperaba una bala quien la recibe.</summary>
@@ -772,7 +827,9 @@ public partial class SessionSystem : Node
         if (state == global::GameState.Playing)
         {
             _effects.Clear();
+            Marks.Clear();
             EarnedNow.Clear();
+            MedalTable.Clear();
         }
         if (state == global::GameState.GameOver && !LaunchOptions.Practice && LocalPlayer is { } me)
             Profile.Finished(me, Mode is ZombiesMode, HasWon(me), _gameState.Wave);
@@ -787,6 +844,7 @@ public partial class SessionSystem : Node
     {
         Replay.Stop();
         _effects.Clear();
+        Marks.Clear();
         if (_gameState.CurrentState == global::GameState.Playing) Sound.Play("match_start");
         if (!NetworkUtils.IsServer()) Netcode.ResetForMatch();
     }
@@ -804,6 +862,7 @@ public partial class SessionSystem : Node
     {
         if (node is not Player player) return;
 
+        if (NetworkUtils.IsServer()) player.Hurt += (victim, damage) => Medals.Hurt(victim, damage);
         if (NetworkUtils.IsServer()) player.Fell += fallen => Mode.PlayerFell(fallen);
         if (NetworkUtils.IsServer())
             player.Died += (victim, damage) =>
@@ -811,6 +870,7 @@ public partial class SessionSystem : Node
                 Log.Death(victim, damage.Attacker, damage.Weapon, Netcode.Tick);
                 Mode.PlayerDied(victim, damage);
                 Feats.Killed(victim, damage);
+                if (Mode is not ZombiesMode) Medals.Killed(victim, damage);
                 if (Mode.OneLife) Netcode.SendReplay(victim, damage);
                 // La causa, solo a quien cae: a los demás les diría cómo está puesto quien lo mató.
                 foreach (long id in _names.Keys)
@@ -821,6 +881,7 @@ public partial class SessionSystem : Node
         player.Controller.CanUse = (gadget, tick) => Mode?.CanUse(gadget, tick) ?? true;
         player.Input.Tapped += slot => _hud.ShowMessage($"Mantén {KeyMap.Hint($"gadget_{slot}")} para apuntar y suelta para lanzar");
         player.Input.TooSoon += () => _hud.ShowMessage("En la preparación todavía no se puede lanzar");
+        player.Input.Marked += (kind, place, seenTick) => { if (MarkRules.CanMark(player)) Netcode.AskMark(kind, Level?.Bounds is { } map ? place.Clamp(map.Position, map.End - Vector2.One) : place, seenTick); };
         _effects.Watch(player);
         player.Visuals.Stepped += () => { if (!Footsteps.AreQuiet(player.Velocity.Length())) Sound.PlayAt("step", player.Position); };
         int last = player.Health;

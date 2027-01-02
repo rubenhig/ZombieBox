@@ -251,7 +251,7 @@ Los números de Zombies se fijan en [#7](https://github.com/rubenhig/ZombieBox/i
 **Decisión** ([#146](https://github.com/rubenhig/ZombieBox/issues/146)): se juega con WASD, y cada uno puede mover todas las teclas en bloque, usar la disposición de zurdos o cambiarlas una a una.
 
 - **Teclas físicas**: cuenta el sitio, no la letra. Lo que se enseña es lo que pone en el teclado de cada uno, así que en uno español sale la Ñ.
-- **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano.
+- **Bloque**: las de las filas de números y letras. Cada una se mueve las mismas columnas en su fila y ninguna se sale. Arriba y abajo no: las filas no están alineadas y se perdería la forma de la mano. La de marcar no pone límite: si no cabe, va a la tecla libre más cercana de su fila y las demás no se mueven.
 - **Zurdos**: en espejo, no desplazadas. Al desplazarlas, recargar y caminar le tocan al meñique.
 - **Caminar y el marcador** están en la orilla. Con la mano a la derecha pasan de Shift a la tecla siguiente a la L, y de Tab a Borrar. Shift derecho no sirve: mantenerlo ocho segundos abre un aviso de Windows.
 - **Esc y las F** no se mueven ni se pueden cambiar. Espacio queda libre: solo se dispara con el ratón.
@@ -333,3 +333,22 @@ Un punto de vigilancia ([#144](https://github.com/rubenhig/ZombieBox/issues/144)
 - **Pita a los rivales a menos de 220 px**, en un sitio aproximado si no la ven. Se rompe de un disparo, que la atraviesa: así la bala va igual en todas las pantallas.
 - **«Te vio su cámara»** sale si en los últimos 2,5 s la cámara enseñó a la víctima a quien la mató sin que él la viera.
 - **Aviso**: `CameraSystem.Sightings` da a quién ven mis cámaras y si ya está en pantalla. De ahí salen el sonido, la flecha del borde y, en 3D, la ventana pequeña.
+
+---
+
+## D8. Marcas para el equipo
+
+**Decisión** ([#158](https://github.com/rubenhig/ZombieBox/issues/158)): con T se señala a los compañeros lo que hay bajo el cursor. Mantenerla 0,2 s abre una rueda con Peligro, Voy, Ayuda y Atacad. La marca dura 5 s, dice quién la ha puesto y, si no cabe en la pantalla, sale una flecha en el borde.
+
+- **El cliente dice dónde, no qué.** Lo decide el servidor: un rival que ese jugador tuviera en pantalla, también por los ojos de un compañero o por una cámara del equipo; un compañero caído; algo del modo (bandera, zona, placa, compra); un humo o una cámara suyos; o el suelo.
+- **Marcar donde se esconde alguien dice «aquí»**, igual que si no hubiera nadie. Solo cuentan los rivales ya enviados a ese jugador y que veía en ese momento, sin el margen con el que se avisa antes de que alguien asome.
+- **Cegado**, solo cuentan los rivales que tenga a menos de 170 px: ni los que ven los suyos ni los de las cámaras. Lo demás sale «aquí». Sí recibe las marcas de sus compañeros, que son un aviso como la voz y dicen dónde está lo marcado, no dónde están ellos.
+- **«Enemigo» no sigue a nadie**: se queda donde se le vio. Cuenta lo que había en pantalla al pulsar, no al soltar; el servidor retrocede como mucho 33 ticks (0,55 s): lo de una bala y lo que puede durar un toque. Por los ojos de un compañero, cuenta lo que él miraba entonces, que es lo que salía en la pantalla. Vale también a quien se viera 3 ticks antes (0,05 s): quien corre pegado a una esquina se esconde un instante suelto.
+- **Una bandera que alguien lleva no se puede señalar**: no todos saben dónde está.
+- **Tres cada cinco segundos** por jugador, dentro del mapa. Las demás se descartan sin avisar. De cada uno se ve solo la última.
+- **La alarma suena como mucho cada 2 s**; las urgentes de en medio suenan como una marca cualquiera.
+- **Silenciar a alguien**: en la pausa hay un botón por compañero. Deja de ver y oír sus marcas quien lo pulsa, hasta que sale de la partida, y el otro no se entera.
+- **Los muertos no marcan, en ningún modo.** En Último en pie miran por los ojos de quien los mató, así que contarían lo que los suyos no saben. Hoy allí no hay equipos y la tecla no hace nada; si los hubiera, un muerto recibiría las marcas de los suyos, pero no podría poner ninguna. Un caído en Zombies sigue vivo y sí puede.
+- **Los bots** a menos de 900 px van a mirar, salvo que tengan a alguien delante o lleven una bandera. Ante «Peligro» miran sin acercarse, y «Voy» no les pide nada. No giran lo que ya han decidido disparar o lanzar, y lo olvidan cuando caduca la marca o empieza otra partida.
+
+**Comprobado**: en `tools/teams8.sh` los 8 clientes marcan sin parar, también muertos y pidiendo tipos que no pueden elegir. Falla si a alguien le llega una marca de un rival, o si a un cegado que tantea donde vio a los rivales por última vez se le confirma alguno lejano.

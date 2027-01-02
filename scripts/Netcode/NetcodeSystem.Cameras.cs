@@ -17,7 +17,7 @@ namespace ZombieBox.Netcode
         public Func<Player, bool> KeepsCamera { get; set; } = _ => true;
         /// <summary>Lo que se recuerda que una cámara ayudó a alguien a encontrar a otro.</summary>
         private const int SpiedTicks = 150;
-        private readonly Dictionary<(int Watcher, int Target), int> _spied = new();
+        private readonly Dictionary<(int Watcher, int Target), (int Tick, int Owner)> _spied = new();
 
         /// <summary>Las cámaras encendidas por las que ve esta conexión: las de a quien sigue y las de sus compañeros. Cegado, ninguna.</summary>
         private IEnumerable<SpyCamera> CamerasOf(List<Player> watchers) =>
@@ -30,7 +30,9 @@ namespace ZombieBox.Netcode
         }
 
         /// <summary>Servidor: si hace nada una cámara le enseñó a alguien a quien él no veía.</summary>
-        public bool WasSpied(Player watcher, Player target) => _spied.TryGetValue((watcher.PeerId, target.PeerId), out int tick) && Tick - tick <= SpiedTicks;
+        public bool WasSpied(Player watcher, Player target) => SpyFor(watcher, target) != 0;
+        /// <summary>Servidor: de quién era esa cámara, o 0.</summary>
+        public int SpyFor(Player watcher, Player target) => _spied.TryGetValue((watcher.PeerId, target.PeerId), out var spied) && Tick - spied.Tick <= SpiedTicks ? spied.Owner : 0;
 
         public void ClearCameras()
         {
@@ -63,8 +65,8 @@ namespace ZombieBox.Netcode
             List<Player> alive = _players.GetChildren().OfType<Player>().Where(p => p.IsAlive && !p.IsQueuedForDeletion()).ToList();
             foreach (Player watcher in alive)
                 foreach (Player target in alive)
-                    if (watcher != target && !watcher.IsMate(target) && Cameras.Sees(watcher, Tick, target.Position, ProjectileSystem.PlayerRadius)
-                        && Sight.Clarity(Tick, EyesOf(watcher.PeerId, watcher), target.Position, ProjectileSystem.PlayerRadius) == 0) _spied[(watcher.PeerId, target.PeerId)] = Tick;
+                    if (watcher != target && !watcher.IsMate(target) && Cameras.SeenBy(watcher, Tick, target.Position, ProjectileSystem.PlayerRadius) is { } camera
+                        && Sight.Clarity(Tick, EyesOf(watcher.PeerId, watcher), target.Position, ProjectileSystem.PlayerRadius) == 0) _spied[(watcher.PeerId, target.PeerId)] = (Tick, camera.Owner);
         }
 
         private void TellCameras(int peer, List<Player> watchers)

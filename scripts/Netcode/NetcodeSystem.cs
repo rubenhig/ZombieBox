@@ -23,7 +23,7 @@ namespace ZombieBox.Netcode
         private const float EnemyPositionScale = 4f; // cuartos de píxel en 16 bits
         /// <summary>Margen con el que se empieza a enviar comandos, y desvío que se corrige de golpe.</summary>
 
-        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12, Camera = 13, Loadout = 14, Flash = 20, SmokeCleared = 21 }
+        private enum Message : byte { Commands = 1, Players = 2, Enemies = 3, Shot = 4, Hit = 5, Noise = 6, Smoke = 7, Barrel = 8, Gadgets = 9, Explosion = 10, Replay = 11, BlindHit = 12, Camera = 13, Loadout = 14, Flash = 20, SmokeCleared = 21, Mark = 22 }
         /// <summary>Lo que se oye sin verse se sitúa en el centro de una casilla de este tamaño.</summary>
         private const float ShotNoiseCell = 256, StepNoiseCell = 96;
         // Los números bajos son armas.
@@ -167,6 +167,7 @@ namespace ZombieBox.Netcode
             _lookAhead.Remove((int)id);
             _link.Forget((int)id);
             _sent.Remove((int)id);
+            _markLimits.Remove((int)id);
             foreach (var key in _toldGadgets.Keys.Where(k => k.Peer == id || k.Player == id).ToList()) _toldGadgets.Remove(key);
             foreach (var key in _toldLoadouts.Keys.Where(k => k.Peer == id || k.Player == id).ToList()) _toldLoadouts.Remove(key);
         }
@@ -318,6 +319,9 @@ namespace ZombieBox.Netcode
                 _recorder.RecordShot(Tick, player.PeerId, player.Position, angle, player.Weapons.Index, viewDelay);
             }
         }
+
+        /// <summary>Servidor: dónde estaba alguien en los últimos segundos, o null si no estaba vivo.</summary>
+        public (Vector2 Position, float Rotation)? TrackOf(Player player, int tick) => _recorder.At(tick, player.PeerId);
 
         /// <summary>
         /// Servidor: enseña a quien ha caído cómo ha sido. Solo si ya no vuelve en esta ronda: a quien
@@ -610,6 +614,7 @@ namespace ZombieBox.Netcode
         {
             // El remitente lo pone la conexión, no el mensaje: nadie puede actuar por otro.
             using var reader = new BinaryReader(new MemoryStream(data));
+            if (data.Length > 0 && data[0] == (byte)Message.Mark) { ReceiveMarkRequest(from, data); return; }
             if (data.Length == 0 || (Message)reader.ReadByte() != Message.Commands) return;
             if (!PlayerCommand.TryReadAll(reader, _readBuffer)) return;
 
@@ -733,6 +738,7 @@ namespace ZombieBox.Netcode
                     case Message.Camera: ReceiveCamera(reader); break;
                     case Message.Barrel: Barrels.Set(reader.ReadByte(), reader.ReadByte(), reader.ReadInt32()); break;
                     case Message.Gadgets: _gadgets[reader.ReadInt32()] = GadgetSlots.Unpack(reader.ReadUInt16()) with { FirstBack = reader.ReadInt32(), SecondBack = reader.ReadInt32() }; break;
+                    case Message.Mark: ReceiveMark(reader, me); break;
                     case Message.Loadout: _loadouts[reader.ReadInt32()] = Loadout.Unpack(reader.ReadByte()); break;
                     case Message.Replay: ReplayReceived?.Invoke(Replay.Read(reader)); break;
                     case Message.Explosion:

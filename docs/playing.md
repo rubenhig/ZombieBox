@@ -25,6 +25,7 @@ Descarga la versión para tu sistema en **https://zombiebox.rubenhig.com/**.
 | 1, 2 o la rueda | Pasar de tu arma principal a la pistola y al revés |
 | Shift | Caminar sin hacer ruido |
 | Q y F | Aparatos: mantén para apuntar y suelta para lanzar. Clic derecho cancela |
+| T | Con equipo: un toque marca lo que hay bajo el cursor; mantener abre una rueda con Peligro, Voy, Ayuda y Atacad |
 | Tab | Marcador |
 | Esc | Ajustes y salir |
 

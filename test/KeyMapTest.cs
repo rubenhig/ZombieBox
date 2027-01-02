@@ -45,7 +45,7 @@ namespace ZombieBox.Test
             {
                 Keyboard.IsEuropean = european;
                 AssertThat(Same(KeyMap.Default.Moved(-1), KeyMap.Default)).IsTrue();
-                // Manda la F, que es la más a la derecha de su fila.
+                // Manda la F. La de marcar no pone límite.
                 AssertThat(KeyMap.Default.Moved(99).Offset).IsEqual(european ? 8 : 7);
                 AssertThat(KeyMap.LeftHanded.Moved(99).Offset).IsEqual(european ? 3 : 2);
                 AssertThat(KeyMap.LeftHanded.Moved(-99).Offset).IsEqual(-5);
@@ -53,11 +53,29 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void OnlyTheMarkKeyGivesWayAtTheEdge()
+        {
+            Keyboard.IsEuropean = true;
+            // Como lo guardó quien tenía el bloque en el extremo antes de que se pudiera marcar.
+            var old = new ConfigFile();
+            old.SetValue("keys", "mirrored", false);
+            old.SetValue("keys", "offset", 8);
+            KeyMap map = KeyMap.Load(old);
+            AssertThat(Keys(map, "move_up", "move_left", "move_down", "move_right", "gadget_1", "interact", "reload", "gadget_2")).IsEqual("P L Semicolon Apostrophe O Bracketleft Bracketright Backslash");
+            AssertThat(Keys(map, "mark")).IsEqual("I");
+            // Al apartarse del borde vuelve a su sitio, de una vez o paso a paso.
+            AssertThat(Same(map.Moved(-8), KeyMap.Default)).IsTrue();
+            AssertThat(Same(map.Moved(-1).Moved(-4), KeyMap.Default.Moved(3))).IsTrue();
+            AssertThat(Keys(KeyMap.LeftHanded.Moved(-5), "reload", "mark")).IsEqual("Q T");
+            AssertThat(Same(KeyMap.LeftHanded.Moved(-5).Moved(5), KeyMap.LeftHanded)).IsTrue();
+        }
+
+        [TestCase]
         public void LeftHandedIsAMirror()
         {
             KeyMap map = KeyMap.LeftHanded;
             AssertThat(Moving(map)).IsEqual("I J K L");
-            AssertThat(Keys(map, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2")).IsEqual("O U Y H Key9 Key8");
+            AssertThat(Keys(map, "gadget_1", "interact", "reload", "gadget_2", "weapon_1", "weapon_2", "mark")).IsEqual("O U Y H Key9 Key8 T");
             AssertThat(Keys(map, "walk", "scoreboard")).IsEqual("Semicolon Backspace");
             AssertThat(map.ActionOf(Key.G)).IsNull();
             AssertThat(map.ActionOf(Key.Space) ?? KeyMap.Default.ActionOf(Key.Space)).IsNull(); // ya no dispara: queda libre
