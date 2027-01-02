@@ -18,7 +18,7 @@ Qué se ha decidido, por qué y qué haría cambiarlo. Si otro documento contrad
 | Servidor | Valida vida, cadencia y arma. Simula la bala real y decide los impactos |
 | Resto de clientes | Reciben el disparo (origen, dirección, tick) y simulan la bala en local, sin recibir su posición cada tick |
 
-**Compensación**: el disparo indica el tick en que se hizo y el tick de los rivales que se veía en pantalla. La diferencia es el retraso de visión del tirador. El servidor comprueba la bala contra las posiciones de los rivales con ese retraso, constante durante todo el vuelo y limitado a **21 ticks (350 ms)**. Las paredes no se rebobinan, porque no se mueven.
+**Compensación**: el disparo indica el tick en que se hizo y el tick de los rivales que se veía en pantalla. La diferencia es el retraso de visión del tirador. El servidor comprueba la bala contra las posiciones de los rivales con ese retraso, constante durante todo el vuelo, limitado a **21 ticks (350 ms)** y a lo que él mismo mide de esa conexión (más abajo). Las paredes no se rebobinan, porque no se mueven.
 
 **El cliente dice en qué tick dispara y con qué arma; el servidor solo comprueba la cadencia.** Si cada lado dedujera el disparo del gatillo, perder un paquete los desfasaría mientras se mantuviera pulsado: al medirlo en el juego, los impactos confirmados bajaron hasta el 34 %.
 
@@ -47,6 +47,25 @@ El retraso de visión en esa prueba era de unos 15 ticks con 100 ms y 18 con 150
 | 0 ms | 9,7 ticks (162 ms) | 7,1 ticks (118 ms) |
 | 100 ms | 16,1 ticks (268 ms) | 13,3 ticks (222 ms) |
 | 100 ms, jitter de 15 ms y 5 % de pérdida | 16,1 ticks (268 ms) | 14,1 ticks (235 ms) |
+
+**El retraso lo declara el cliente, pero el servidor solo se cree lo que cuadra con lo que mide** ([#204](https://github.com/rubenhig/ZombieBox/issues/204)): antes bastaba recortarlo a 21, y un programa modificado elegía en cada disparo contra cuál de las últimas 21 posiciones del rival se comprobaba su bala. Ahora `ViewDelay` convierte el retraso declarado en el creíble, una vez por orden, y de ahí lo leen balas, choques, lanzamientos y el adelanto de visión:
+
+- **Suelo y techo**: `viaje de ENet + ticks de sobra con que llegan sus órdenes`, más 1 y más 12. El viaje es el más corto (suelo) y el más largo (techo) de los últimos 8 s, porque al arrancar ENet mide de más y tarda unos 6 s en bajar. La sobra es la peor de las últimas 60 órdenes, contada desde la última vez que la orden cambió: mandarla pronto y corregirla al final no sirve.
+- **Sin cambiar de golpe**: 1 tick cada 15, con 2 guardados. Un salto mayor vale cuando lo declarado lleva 20 ticks quieto: casi lo que se rebobina, así que no se puede elegir sabiendo ya dónde estaba el rival.
+
+Las cifras salen de medir clientes limpios (`tools/netcode-bench.sh`, 0, 50, 100 y 150 ms, con jitter de 5 ms y 2 % de pérdida y con 15 ms y 5 %; 24 clientes, 2-01-2027): pasados los 8 primeros segundos declaran entre 3 y 12 ticks sobre ese suelo, siempre a 4 o más del techo, y cambian 1 tick cada 230 de media, como mucho 2 a la vez. En esas partidas el servidor no cambió el retraso de ningún disparo, y confirmó 800 de 800 impactos vistos y 701 de 702 (antes, 829 de 831 y 794 de 794).
+
+Con clientes que mienten (`tools/delay-cheat.sh`: ametralladora, con 0, 50 y 100 ms, tres pasadas de un minuto):
+
+| Cliente | Antes | Ahora |
+|---|---|---|
+| Declara siempre el máximo | Se rebobina 21 ticks (uno limpio: 8, 10 y 14) | 15, 18 y 20 |
+| Uno al azar en cada disparo | De un disparo al siguiente cambia 7,4 ticks de media | 1,3 |
+| El que hace que su bala dé seguro | Le valen 187 mentiras de 187 | 155 de 178 (se supone que las de 1 o 2 ticks, que aún caben) |
+
+En impactos por cada 100 disparos ninguno saca ventaja medible sobre el limpio, ni antes ni ahora (baila ±5 entre partidas): mentir sin más descoloca la propia pantalla, y quien declara el máximo acertaba de 8 a 13 menos y ahora de 4 a 12. Lo que queda: quien además apunte con un programa puede sostener 6 o 7 ticks más que uno limpio, y moverse 2 ticks de golpe. Bajar el techo de 12 a 10 lo dejaría en 4 o 5; no se ha hecho porque un cliente real a 60 Hz lleva cerca de 1 tick más que los de la prueba, y eso está sin medir.
+
+Para que quepa un techo, el cliente recorta ahora seguido lo que le sobra tras un tirón (1 tick cada 31, antes cada 210): al arrancar con tirón había clientes que jugaban 40 s con 10 ticks de más.
 
 **Las balas que vienen hacia ti se dibujan en tu instante** ([#134](https://github.com/rubenhig/ZombieBox/issues/134)): tu personaje va adelantado por la predicción y el disparo ajeno llega con retraso. Dibujado tal como llega, cruza por donde para el servidor aún no estabas. Ahora la bala sale a cuatro veces su velocidad hasta alcanzar tu tick más el rebobinado de quien dispara. Tu juego hace la misma cuenta que el servidor para saber si te da; el daño lo sigue diciendo él. Por cada 100 impactos recibidos, medido con `tools/netcode-bench.sh` (50 s, mapa abierto):
 

@@ -103,6 +103,8 @@ namespace ZombieBox.Netcode
         /// <summary>Lo que cada uno lleva ya andado en su pantalla respecto a este tick (ver Eyes.Ahead). En píxeles enteros, que es como se le envía.</summary>
         private readonly Dictionary<int, Vector2I> _ahead = new();
         private readonly Dictionary<int, LookAhead> _lookAhead = new();
+        private readonly Dictionary<int, ViewDelay> _viewDelays = new();
+        private readonly bool _trustsDelay = LaunchOptions.TrustDelay;
         /// <summary>A quién se envió en cada tick reciente: nadie choca con quien no sabe que está ahí.</summary>
         private readonly Dictionary<int, CircularBuffer<HashSet<int>>> _sent = new();
         /// <summary>Los aparatos que sabe cada conexión de cada jugador: los suyos y los de su equipo.</summary>
@@ -168,6 +170,7 @@ namespace ZombieBox.Netcode
             _walked.Remove((int)id);
             _ahead.Remove((int)id);
             _lookAhead.Remove((int)id);
+            _viewDelays.Remove((int)id);
             _link.Forget((int)id);
             _sent.Remove((int)id);
             _markLimits.Remove((int)id);
@@ -179,6 +182,7 @@ namespace ZombieBox.Netcode
         {
             Stats = new NetStats();
             _projectiles.ResetStats();
+            _cheatTicks.Clear();
             (_bytesInStart, _bytesOutStart) = (_link.BytesReceived, _link.BytesSent);
         }
 
@@ -258,6 +262,9 @@ namespace ZombieBox.Netcode
                         int missing = queue.Missing;
                         command = queue.Take(Tick);
                         Stats.Missing += queue.Missing - missing;
+                        int claimed = Tick - command.ViewTick;
+                        command.ViewTick = Tick - Believed(id, claimed, queue.Missing == missing ? queue.Spare : null);
+                        if (command.Fire && Math.Min(claimed, ProjectileSystem.MaxRewindTicks) != Math.Min(Tick - command.ViewTick, ProjectileSystem.MaxRewindTicks)) Stats.BoundedShots++;
                     }
                     else continue;
                     player.Weapons.Track(command);
@@ -286,6 +293,17 @@ namespace ZombieBox.Netcode
             }
 
             if (_queues.Count > 0) SendSnapshots();
+        }
+
+        /// <summary>
+        /// El retraso con el que de verdad puede estar viendo, a partir del que declara la orden de este tick (ver
+        /// ViewDelay). Balas, choques, lanzamientos y el adelanto de visión rebobinan con este, nunca con el declarado.
+        /// </summary>
+        private int Believed(int id, int claimed, int? spare)
+        {
+            if (_trustsDelay) return claimed;
+            if (!_viewDelays.TryGetValue(id, out ViewDelay delay)) _viewDelays[id] = delay = new ViewDelay();
+            return delay.Update(claimed, spare, _link.RoundTripMs(id), Engine.PhysicsTicksPerSecond);
         }
 
         private void LookAheadOf(Player player, PlayerCommand command)
@@ -796,6 +814,7 @@ namespace ZombieBox.Netcode
             for (int steps = ClockSteps(); steps > 0; steps--) Step(me);
             if (Playing) _projectiles.ClientStep(Multiplayer.GetUniqueId(), Tick, _predictor.PositionAt);
             (Stats.Shots, Stats.SeenHits, Stats.ConfirmedHits, Stats.UnseenHits) = _projectiles.HitStats(Tick);
+            if (_cheat != null) (Stats.CheatShots, Stats.CheatHits) = (_cheatTicks.Count, _projectiles.ConfirmedAmong(_cheatTicks));
             (Stats.IncomingHits, Stats.IncomingCrossed, Stats.IncomingUntouched) = _projectiles.IncomingStats(Tick);
         }
 
@@ -1069,7 +1088,9 @@ namespace ZombieBox.Netcode
                 if (acts) command = me.Input.Read(Tick, _renderTick);
                 else me.Input.Release();
                 me.Weapons.Track(command);
-                if (acts && me.Controller.Simulate(command))
+                bool fired = acts && me.Controller.Simulate(command);
+                if (_cheat != null) command.ViewTick = CheatedViewTick(me, command, fired);
+                if (fired)
                     for (int i = 0; i < me.Weapons.Current.Pellets; i++)
                         _projectiles.Fire(me.PeerId, Tick, me.Position, me.Weapons.SpreadAngle(command, me.PeerId, i), me.Weapons.Current, rewind: 0, own: true, pellet: i);
                 if (command.Slot > 0)

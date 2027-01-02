@@ -55,6 +55,13 @@ namespace ZombieBox.Test
             AssertThat(missing).IsEqual(0);
         }
 
+        [TestCase]
+        public void CushionShrinksQuicklyWhenThereIsPlentyToSpare()
+        {
+            // Tras un tirón sobran muchos ticks: se recortan seguidos, no uno cada tres segundos y medio.
+            AssertThat(RunCushion(start: 13, hiccup: 0, every: 0, ticks: 600)).IsEqual((1, 0));
+        }
+
         // --- Mensajes ---
 
         private static List<PlayerCommand> RoundTrip(byte[] data, out bool ok)

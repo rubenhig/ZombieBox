@@ -41,6 +41,11 @@ namespace ZombieBox.Netcode
             return c;
         }
 
+        /// <summary>Si es la misma orden, campo a campo.</summary>
+        public readonly bool Matches(in PlayerCommand other) =>
+            Tick == other.Tick && Move == other.Move && Aim == other.Aim && Fire == other.Fire && Aiming == other.Aiming && Reload == other.Reload
+            && Use == other.Use && Distance == other.Distance && Weapon == other.Weapon && ViewTick == other.ViewTick;
+
         /// <summary>El hueco del aparato que lanza, 1 o 2, o 0.</summary>
         public readonly int Slot => Use is Use.FirstGadget or Use.SecondGadget ? (int)Use : 0;
 

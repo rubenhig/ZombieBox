@@ -27,6 +27,10 @@ namespace ZombieBox.Netcode
         /// <summary>Servidor: comandos que no llegaron a tiempo.</summary>
         public int Missing;
         public int RewindSum, RewindMax, ServerShots;
+        /// <summary>Servidor: disparos rebobinados con otro retraso que el declarado, por no ser creíble (ver ViewDelay).</summary>
+        public int BoundedShots;
+        /// <summary>Cliente de prueba (--cheat-delay best): disparos en los que ha mentido para dar seguro, y cuántos le ha dado el servidor.</summary>
+        public int CheatShots, CheatHits;
         /// <summary>Rivales vivos que no llegaron por estar ocultos, y los que llegaron sin deber.</summary>
         public int HiddenRivals, Leaks;
         /// <summary>Servidor: disparos de silenciadas que no se han contado a alguien porque no los veía.</summary>
@@ -55,6 +59,6 @@ namespace ZombieBox.Netcode
         }
 
         public override string ToString() => FormattableString.Invariant(
-            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px minGap={MinGap:F0}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} shots={Shots} seenHits={SeenHits} confirmed={ConfirmedHits} ({100.0 * ConfirmedHits / Math.Max(1, SeenHits):F1}%) unseenHits={UnseenHits} hidden={HiddenRivals} leaks={Leaks} silentUntold={SilentUntold} blind={BlindSnapshots} viewDelayAvg={RewindSum / (double)Math.Max(1, ServerShots):F1}t viewDelayMax={RewindMax}t missing={Missing} hits={Hits} hitGapAvg={HitGapSum / Math.Max(1, Hits):F0}px hitGapMax={HitGapMax:F0}px covered={CoveredHits} tickAvg={TickMsSum / Math.Max(1, Ticks):F2}ms tickMax={TickMsMax:F1}ms in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps inHits={IncomingHits} inCrossed={IncomingCrossed} inUntouched={IncomingUntouched}");
+            $"snaps={Snapshots} corrections={Corrections} ({CorrectionPercent:F2}%) errAvg={ErrorAverage:F1}px errMax={ErrorMax:F1}px starved={StarvedPercent:F2}% remoteStepMax={RemoteStepMax:F1}px minGap={MinGap:F0}px lead={Lead}t margin={Margin}t adjusts={ClockAdjusts} jumps={ClockJumps} shots={Shots} seenHits={SeenHits} confirmed={ConfirmedHits} ({100.0 * ConfirmedHits / Math.Max(1, SeenHits):F1}%) unseenHits={UnseenHits} hidden={HiddenRivals} leaks={Leaks} silentUntold={SilentUntold} blind={BlindSnapshots} viewDelayAvg={RewindSum / (double)Math.Max(1, ServerShots):F1}t viewDelayMax={RewindMax}t missing={Missing} hits={Hits} hitGapAvg={HitGapSum / Math.Max(1, Hits):F0}px hitGapMax={HitGapMax:F0}px covered={CoveredHits} tickAvg={TickMsSum / Math.Max(1, Ticks):F2}ms tickMax={TickMsMax:F1}ms in={KbpsIn:F0}kbps out={KbpsOut:F0}kbps inHits={IncomingHits} inCrossed={IncomingCrossed} inUntouched={IncomingUntouched} boundedShots={BoundedShots} cheatShots={CheatShots} cheatHits={CheatHits}");
     }
 }
