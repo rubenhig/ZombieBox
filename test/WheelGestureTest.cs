@@ -86,20 +86,6 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
-        public void ATapIsNeitherLostNorRepeatedWhenTheClockAdjusts()
-        {
-            var requests = new Requests();
-            requests.Ask("weapon_2", 1);
-            // El tick siguiente no se lee; el otro, dos veces.
-            AssertThat(requests.Take("weapon_2", 1.033)).IsTrue();
-            AssertThat(requests.Take("weapon_2", 1.033)).IsFalse();
-            AssertThat(requests.Take("weapon_1", 1.033)).IsFalse();
-            // Caído o en pausa nadie lo recoge: al volver ya no cuenta.
-            requests.Ask("reload", 2);
-            AssertThat(requests.Take("reload", 2.5)).IsFalse();
-        }
-
-        [TestCase]
         public void ZoomingNeverSwitches()
         {
             var wheel = new WheelGesture();

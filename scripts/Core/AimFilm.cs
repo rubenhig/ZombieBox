@@ -34,6 +34,7 @@ public class AimFilm
         RenderingServer.ViewportSetSize(_host.GetViewport().GetViewportRid(), 1920, 1080);
         RenderingServer.ViewportSetGlobalCanvasTransform(_host.GetViewport().GetViewportRid(), Transform2D.Identity);
         Offscreen.Idle = true;
+        GameSettings.Current.RespawnSeconds = 100000; // que nadie vuelva por su cuenta a mitad de una medida
         Engine.MaxFps = 1000; // con --fixed-fps, lo más deprisa que se pueda
         (PlayerSettings.Keys, PlayerSettings.SwapMouse, PlayerSettings.AimToggles) = (KeyMap.Default, false, false);
         PlayerSettings.Keys.Apply();
@@ -84,13 +85,14 @@ public class AimFilm
                 if (walking) Press(Key.D, true);
                 await Seconds(0.5);
                 still = Mathf.Max(still, Off());
-                float most = 0;
+                float most = 0, turned = Me.Rotation;
                 Vector2 before = View.Frame.Position - Session.Fog.Eyes;
                 foreach (bool aiming in new[] { true, false })
                 {
                     Button(MouseButton.Right, aiming);
                     for (int i = 0; i < 45; i++) { await Frame(); most = Mathf.Max(most, Off()); }
-                    if (aiming) GD.Print($"AIM cursor en {cursor}{(walking ? ", andando" : "")}: la cámara se adelanta {View.Frame.Position - Session.Fog.Eyes - before}, la guía se separa {most:0.0} px como mucho; velocidad {Me.Velocity.Length():0}, dispersión {Me.Weapons.Spread:0.0}");
+                    turned = Mathf.Abs(Mathf.RadToDeg(Mathf.AngleDifference(turned, Me.Rotation)));
+                    if (aiming) GD.Print($"AIM cursor en {cursor}{(walking ? ", andando" : "")}: la cámara se adelanta {View.Frame.Position - Session.Fog.Eyes - before}, la guía se separa {most:0.0} px como mucho y el tiro se desvía {turned:0.0} grados; velocidad {Me.Velocity.Length():0}, dispersión {Me.Weapons.Spread:0.0}");
                 }
                 if (walking) Press(Key.D, false);
                 worst = Mathf.Max(worst, most);
@@ -140,7 +142,7 @@ public class AimFilm
                         Button(MouseButton.Left, false);
                         if (Me.Weapons.Ammo == Me.Weapons.Current.MagazineSize) GD.Print($"AIM no ha disparado hacia {way}");
                         if (rival.Health < had) hits[now]++;
-                        else if (now == 1) GD.Print($"AIM FALLA a la {name}, a {distance}, dirección {way}");
+                        else if (now == 1) GD.Print($"AIM FALLA con el ratón en {name}, a {distance}, dirección {way}: la bala pasa a {Mathf.Abs((rival.Position - Me.Position).Cross(Vector2.FromAngle(Me.Rotation))):0.0} px de él, desde {Me.Position}");
                     }
                 }
                 GD.Print($"AIM rifle a {distance}, ratón en {name}: aciertan {hits[0]} de {shots} antes y {hits[1]} de {shots} ahora");

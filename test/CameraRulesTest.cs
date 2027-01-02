@@ -85,13 +85,21 @@ namespace ZombieBox.Test
                 foreach (float reach in new[] { 120f, 220, 320 })
                     foreach (float zoom in new[] { 1f, 1.6f })
                     {
-                        Vector2 way = Vector2.FromAngle(i * Mathf.Tau / 64), aimed = way * reach / zoom, most = CameraRules.MaxLead(zoom).Max(Vector2.One * reach / zoom);
-                        AssertThat(Near(CameraRules.Add(Vector2.Zero, aimed, reach, zoom), aimed, 0.01f)).IsTrue(); // fija: lo del arma, entero
-                        foreach (Vector2 lead in new[] { Follow(way * 1200, zoom), CameraRules.MaxLead(zoom), CameraRules.MaxLead(zoom) * new Vector2(-1, 0) })
+                        Vector2 way = Vector2.FromAngle(i * Mathf.Tau / 64), most = CameraRules.Most(reach, zoom);
+                        foreach (float far in new[] { 250f, 500, 900 })
                         {
-                            Vector2 sum = CameraRules.Add(lead, aimed, reach, zoom), added = sum - lead;
-                            AssertThat(Mathf.Abs(sum.X) < most.X + 0.01f && Mathf.Abs(sum.Y) < most.Y + 0.01f).IsTrue();
-                            AssertThat(added.Length() < 0.1f || Mathf.Abs(added.AngleTo(way)) < 0.01f).IsTrue(); // no se tuerce
+                            Vector2 Aimed(Vector2 lead) => CameraRules.Aimed(way * far / zoom, lead, reach, zoom);
+                            Vector2 still = Aimed(Vector2.Zero), follow = Follow(way * far, zoom), added = Aimed(follow);
+                            AssertThat(Near(still, way * Mathf.Min(1, far / 540) * reach / zoom, 0.01f)).IsTrue(); // fija: lo del arma, entero
+                            // La que sigue al ratón llega al menos igual de lejos y da un salto menor.
+                            AssertThat(Mathf.Abs((follow + added).Length() - Mathf.Max(still.Length(), follow.Length())) < 0.1f).IsTrue();
+                            AssertThat(added.Length()).IsLessEqual(still.Length() + 0.01f);
+                            foreach (Vector2 lead in new[] { follow, CameraRules.MaxLead(zoom), CameraRules.MaxLead(zoom) * new Vector2(-1, 0) })
+                            {
+                                Vector2 more = Aimed(lead), sum = lead + more;
+                                AssertThat(Mathf.Abs(sum.X) < most.X + 0.01f && Mathf.Abs(sum.Y) < most.Y + 0.01f).IsTrue();
+                                AssertThat(more.Length() < 0.1f || Mathf.Abs(more.AngleTo(way)) < 0.01f).IsTrue(); // no se tuerce
+                            }
                         }
                     }
         }

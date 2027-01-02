@@ -55,25 +55,24 @@ public static class CameraRules
     private static float Until(float way, float from, float size) => way == 0 ? float.MaxValue : (way > 0 ? size - from : from) / Mathf.Abs(way);
 
     /// <summary>
-    /// Cuánto se adelanta al apuntar con el arma: con el cursor al lado del personaje, nada; a media pantalla de alto,
-    /// del todo. Va en la dirección en que se apunta, así que no desvía el tiro.
+    /// Lo que apuntar con el arma añade a lo que ya se adelantaba la cámara. Con el cursor al lado del personaje, nada;
+    /// a media pantalla de alto, lo que falte hasta el alcance del arma: con cualquier cámara se ve igual de lejos, y la
+    /// que ya iba adelantada se mueve menos al empezar. Va en la dirección del tiro, así que no lo desvía.
     /// </summary>
-    /// <param name="cursor">Del personaje al cursor, en el mapa y sin contar lo que ya se ha adelantado: no se persigue a sí misma.</param>
+    /// <param name="cursor">Del personaje al cursor, en el mapa y sin contar lo adelantado: no se persigue a sí misma.</param>
+    /// <param name="lead">Lo que ya se adelanta.</param>
     /// <param name="reach">Cuánto, como mucho: depende del arma (WeaponData.AimReach).</param>
-    public static Vector2 Aimed(Vector2 cursor, float reach, float zoom) => (cursor * zoom / (ViewFrame.Size.Y / 2)).LimitLength(1) * reach / zoom;
-
-    /// <summary>
-    /// Suma apuntar a lo que ya se adelantaba la cámara. Entre los dos no pasan del alcance común o, si es mayor, del
-    /// arma: apuntando se ve igual de lejos con cualquier cámara. Al llegar se acorta, sin torcerse.
-    /// </summary>
-    public static Vector2 Add(Vector2 lead, Vector2 aimed, float reach, float zoom)
+    public static Vector2 Aimed(Vector2 cursor, Vector2 lead, float reach, float zoom)
     {
-        Vector2 most = MaxLead(zoom).Max(Vector2.One * reach / zoom);
-        float share = 1;
-        for (int axis = 0; axis < 2; axis++)
-            if (aimed[axis] != 0) share = Mathf.Min(share, Mathf.Max(0, (most[axis] * Mathf.Sign(aimed[axis]) - lead[axis]) / aimed[axis]));
-        return lead + aimed * share;
+        Vector2 way = cursor.Normalized(), most = Most(reach, zoom);
+        float full = Mathf.Min(1, cursor.Length() * zoom / (ViewFrame.Size.Y / 2)) * reach / zoom, add = Mathf.Clamp(full - lead.Dot(way), 0, full);
+        for (int axis = 0; axis < 2; axis++) // al llegar al tope se acorta, sin torcerse
+            if (way[axis] != 0) add = Mathf.Min(add, Mathf.Max(0, (most[axis] * Mathf.Sign(way[axis]) - lead[axis]) / way[axis]));
+        return way * add;
     }
+
+    /// <summary>El tope apuntando: el de siempre o, si es mayor, el alcance del arma.</summary>
+    public static Vector2 Most(float reach, float zoom) => MaxLead(zoom).Max(Vector2.One * reach / zoom);
 
     /// <summary>A esta distancia del borde de la pantalla, el ratón empuja la cámara.</summary>
     public const float EdgeSize = 6;

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/godot-path.sh
-out="${1:-$(mktemp -d)}"; port="${PORT:-7797}"
+out="${1:-$(mktemp -d)}"; port="${PORT:-7829}"
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 [ -n "${NO_BUILD:-}" ] || dotnet build --nologo -v quiet
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT

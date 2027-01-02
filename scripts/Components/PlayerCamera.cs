@@ -11,9 +11,9 @@ public partial class PlayerCamera : Node
     private readonly WheelGesture _wheel = new();
     // Propio, y no el del sistema: si un frame tarda, los avisos llegan juntos y no debe parecer que ha habido un silencio.
     private double _clock;
-    private readonly Requests _requests = new();
-    private const string NextWeapon = "next_weapon";
-    private static readonly string[] Taps = { "weapon_1", "weapon_2", "reload" };
+    /// <summary>Segundos que espera el cambio de arma a que alguien lo recoja. Caído o en pausa, no se hace después.</summary>
+    private const double Patience = 0.15;
+    private double _switchAt = double.MinValue;
 
     /// <summary>Cuánto se acerca en este frame. 1 es lo normal, y lo más lejos.</summary>
     public float Zoom { get; private set; } = PlayerSettings.Zoom;
@@ -45,7 +45,7 @@ public partial class PlayerCamera : Node
 
     public override void _Process(double delta)
     {
-        _clock += Mathf.Min(delta, 0.05);
+        _clock += Mathf.Min(delta, 0.1);
         Zoom = CameraRules.Ease(Zoom, PlayerSettings.Zoom, (float)delta);
         if (_saveIn > 0 && (_saveIn -= delta) <= 0) PlayerSettings.Save();
         Move((float)delta);
@@ -77,13 +77,13 @@ public partial class PlayerCamera : Node
         if (_centering) (Placed, _push) = (Placed.Length() < 0.5f ? Vector2.Zero : Placed * Mathf.Exp(-delta / CenterSeconds), Vector2.Zero);
         else if (_push != Vector2.Zero) Placed = CameraRules.Push(Placed, _push * PlayerSettings.CameraSpeed * delta / Zoom, Zoom, lead => CenterOf(eyes + lead) - eyes);
 
+        Lead = CameraRules.Limit(_followed + Placed, Zoom);
         float reach = me.Weapons.Current.AimReach;
         if (!me.Input.Aiming) _aimWanted = Vector2.Zero;
         else if (keyboard == null) _aimWanted = Vector2.FromAngle(me.Rotation) * reach / Zoom;
-        else if (free) _aimWanted = CameraRules.Aimed(View3D.Current?.FromHome ?? (mouse - HomeOnScreen(eyes, screen)) / (GameSettings.Current.CameraZoom * Zoom), reach, Zoom);
+        else if (free) _aimWanted = CameraRules.Aimed(View3D.Current?.FromHome ?? (mouse - HomeOnScreen(eyes, screen)) / (GameSettings.Current.CameraZoom * Zoom), Lead, reach, Zoom);
         _aimed = CameraRules.Approach(_aimed, _aimWanted, ref _aimSpeed, AimSeconds, delta);
-
-        Lead = CameraRules.Add(CameraRules.Limit(_followed + Placed, Zoom), _aimed, reach, Zoom);
+        if (_aimed != Vector2.Zero) Lead = (Lead + _aimed).Clamp(-CameraRules.Most(reach, Zoom), CameraRules.Most(reach, Zoom));
         // En 2D la mueve aquí, encima de las sacudidas; en 3D la lee View3D.
         if (View3D.Current == null && me.GetNodeOrNull<Camera2D>("Camera") is { } camera) camera.Offset += CenterOf(eyes + Lead) - CenterOf(eyes);
     }
@@ -132,14 +132,16 @@ public partial class PlayerCamera : Node
     }
 
     /// <summary>Si se ha pedido la otra arma con la rueda. Se dice una vez.</summary>
-    public bool TakeSwitch() => Take(NextWeapon);
-    /// <summary>Si se ha tocado la tecla de esa acción. Se dice una vez, sin perder ninguna (ver Requests).</summary>
-    public bool Take(string action) => _requests.Take(action, _clock);
+    public bool TakeSwitch()
+    {
+        bool asked = _clock - _switchAt <= Patience;
+        _switchAt = double.MinValue;
+        return asked;
+    }
 
     public override void _Input(InputEvent @event)
     {
         if (@event is InputEventGesture gesture && IsTwin(gesture)) return;
-        foreach (string tap in Taps) if (@event.IsActionPressed(tap)) _requests.Ask(tap, _clock);
         // Con el ratón sobre un panel, la rueda es para el panel.
         bool overPanel = GetViewport().GuiGetHoveredControl() != null;
         if (@event is InputEventMagnifyGesture pinch && !overPanel)
@@ -149,7 +151,7 @@ public partial class PlayerCamera : Node
         }
         if (Turned(@event) is not ({ } amount, var finger) || amount == 0) return;
         WheelGesture.Use use = overPanel ? WheelGesture.Use.Nothing : ZoomKey((InputEventWithModifiers)@event) ? WheelGesture.Use.Zoom : WheelGesture.Use.Weapon;
-        if (_wheel.Read(_clock, amount, use, finger)) _requests.Ask(NextWeapon, _clock);
+        if (_wheel.Read(_clock, amount, use, finger)) _switchAt = _clock;
         if (_wheel.Now == WheelGesture.Use.Zoom) SetZoom(CameraRules.Zoomed(PlayerSettings.Zoom, amount));
     }
 

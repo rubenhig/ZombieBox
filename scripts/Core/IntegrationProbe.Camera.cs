@@ -114,7 +114,7 @@ public partial class IntegrationProbe
             await ShotIfVisible($"camara-sigue-{name}");
         }
         await GoToTheMiddle();
-        await Seconds(0.8);
+        await Seconds(1.6);
         await CheckSteady("SIGUE: adelantada");
         Point(new Vector2(960, 3));
         for (int i = 0; i < 8; i++) Turn(1, ctrl: true);
@@ -184,12 +184,12 @@ public partial class IntegrationProbe
         await Tap(PlayerSettings.Keys["weapon_1"]);
         await Seconds(0.6);
         float reach = Me.Weapons.Current.AimReach;
-        Vector2 most = CameraRules.MaxLead(1).Max(Vector2.One * reach);
+        Vector2 most = CameraRules.Most(reach, 1);
         foreach (CameraMode mode in Enum.GetValues<CameraMode>())
         {
             PlayerSettings.CameraMode = mode;
             await GoToTheMiddle();
-            foreach (var (name, at) in new[] { ("arriba a la derecha", new Vector2(1500, 200)), ("abajo", new Vector2(900, 900)) })
+            foreach (var (name, at) in new[] { ("arriba a la derecha", new Vector2(1500, 200)), ("abajo", new Vector2(900, 900)), ("media distancia", new Vector2(1400, 500)) })
             {
                 if (mode == CameraMode.Manual) { Point(new Vector2(1919, 540)); await Seconds(0.3); }
                 Point(at);
@@ -203,7 +203,7 @@ public partial class IntegrationProbe
                 await Seconds(1);
                 GetTree().ProcessFrame -= Note;
                 string when = $"APUNTAR con {mode}, {name}";
-                GD.Print($"PROBE {LaunchOptions.Probe}: {when}: de {before.Round()} a {Cam.Lead.Round()}, el tiro se tuerce {Mathf.RadToDeg(bent):0.00} grados");
+                GD.Print($"PROBE {LaunchOptions.Probe}: {when}: de {before.Round()} a {Cam.Lead.Round()}, el tiro se tuerce {Mathf.RadToDeg(bent):0.00} grados; el ratón se va {(Cam.Lead - before).Length():0} px más allá de donde estaba");
                 Check($"{when}: se adelanta más y no pasa del tope", Me.Input.Aiming && Cam.Lead.DistanceTo(before) > 30 && Mathf.Abs(Cam.Lead.X) <= most.X + 0.1f && Mathf.Abs(Cam.Lead.Y) <= most.Y + 0.1f);
                 Check($"{when}: no tuerce el tiro", bent < 0.01f);
                 CheckInSight(when);

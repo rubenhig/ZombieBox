@@ -65,6 +65,14 @@ namespace ZombieBox.Test
             await Ticks(1);
             int throws = (hand.Read(player).Throw ? 1 : 0) + (hand.Read(player).Throw ? 1 : 0);
 
+            // Con las demás teclas, igual.
+            await Ticks(3);
+            hand.Read(player);
+            Input.ActionPress("weapon_2");
+            await Ticks(3);
+            (int weapon, int repeated) = (hand.Read(player).Weapon, hand.Read(player).Weapon);
+            Input.ActionRelease("weapon_2");
+
             // Pulsada mientras no se jugaba: no cuenta al volver.
             await Ticks(3);
             hand.Read(player);
@@ -76,6 +84,7 @@ namespace ZombieBox.Test
             AssertThat(late).IsEqual(1);
             AssertThat(thrown && !again).IsTrue();
             AssertThat(throws).IsEqual(1);
+            AssertThat((weapon, repeated)).IsEqual((2, 0));
             AssertThat(held).IsEqual(0);
         }
     }

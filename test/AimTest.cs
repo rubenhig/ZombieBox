@@ -261,8 +261,8 @@ namespace ZombieBox.Test
         [TestCase]
         public void TheCameraGoesTowardsTheCursorWithoutOvershooting()
         {
-            AssertThat(CameraRules.Aimed(Vector2.Zero, 220, 1)).IsEqual(Vector2.Zero);
-            AssertThat(Near(CameraRules.Aimed(new Vector2(900, 0), 220, 1).X, 220)).IsTrue();
+            AssertThat(CameraRules.Aimed(Vector2.Zero, Vector2.Zero, 220, 1)).IsEqual(Vector2.Zero);
+            AssertThat(Near(CameraRules.Aimed(new Vector2(900, 0), Vector2.Zero, 220, 1).X, 220)).IsTrue();
             foreach (float fps in new[] { 30f, 60f, 144f })
             {
                 Vector2 at = default, speed = default, to = new(220, 0);
