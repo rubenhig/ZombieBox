@@ -95,8 +95,9 @@ public static class LaunchOptions
     /// <summary>
     /// Cliente tramposo, para probar que mentir con el retraso no sirve: max declara siempre el máximo, random uno
     /// distinto en cada disparo y best, en cada disparo, el que hace que su bala dé (ver NetcodeSystem.Cheat).
+    /// Solo existe al ejecutar desde el editor: las versiones que se reparten no lo llevan.
     /// </summary>
-    public static string CheatDelay => Value("--cheat-delay");
+    public static string CheatDelay => Godot.OS.IsDebugBuild() ? Value("--cheat-delay") : null;
     public static double Seconds => Number("--seconds");
     /// <summary>Prueba de integración que debe ejecutar este proceso (ver tools/integration.sh).</summary>
     public static string Probe => Value("--probe");
