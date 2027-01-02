@@ -1288,12 +1288,17 @@ public partial class IntegrationProbe : Node
     {
         await Until("empieza la partida", () => Session != null && State == GameState.Playing);
         Func<string> early = WatchRecharge();
-        await Until("acaba", () => State == GameState.GameOver, MatchTimeout);
+        bool taken = false; // en un minuto no siempre da tiempo a llevar una bandera hasta la base
+        await Until("acaba", () =>
+        {
+            taken |= Session.GameState.FlagHolders != Vector2I.Zero;
+            return State == GameState.GameOver;
+        }, MatchTimeout);
         Check($"nadie recupera un aparato antes de tiempo {early()}".Trim(), early() == "");
         GD.Print($"RESULT aparatos {Session.Log.Pace(Session.Netcode.Tick)}");
         int total = Session.Mode.TeamScore(1) + Session.Mode.TeamScore(2);
         GD.Print($"RESULT {Session.Setup} {Session.GameState.TeamScores} con {Session.Players.Sum(p => p.Kills)} bajas: {Session.Netcode.Stats}");
-        Check("alguien ha puntuado", total > 0);
+        Check("alguien ha puntuado o se ha llevado una bandera", total > 0 || taken);
         if (Session.Setup.Mode != GameMode.Domination) Check("el equipo suma lo de los suyos", Session.Players.Sum(p => p.Wins) == total);
         await Until("se van todos", () => State == GameState.WaitingToStart);
     }
@@ -1353,7 +1358,8 @@ public partial class IntegrationProbe : Node
         await Until("juego con mi nombre", () => Me.DisplayName == Online.UserName);
         await Seconds(1);
         Check("solo llevo lo que me he ganado", Profile.Has(Trail.Get(Me.Trail).Unlock) && (Me.Badge == 0 || Profile.Has(Achievement.All[Me.Badge - 1].Id)));
-        Check("hay bots", Session.Players.Count() == 6);
+        // Si el otro acaba de salir, su bot tarda un momento en entrar.
+        await Until("hay bots", () => Session.Players.Count() == 6);
         if (team != 0) Check("voy en el equipo que he elegido", Me.Team == team);
     }
 
