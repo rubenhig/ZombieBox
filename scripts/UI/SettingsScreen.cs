@@ -44,6 +44,7 @@ public partial class SettingsScreen : Control
             PlayerSettings.Shake = !PlayerSettings.Shake;
             PlayerSettings.Save();
             TellShake();
+        CameraOptions.Add(left);
         };
         TellShake();
         Ui.Spring(left);

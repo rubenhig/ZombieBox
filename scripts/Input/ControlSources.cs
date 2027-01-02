@@ -64,9 +64,9 @@ public class KeyboardMouseControls : IControlSource
             Aim = toCursor.LengthSquared() > 1f ? toCursor.Normalized() : Vector2.Zero,
             Distance = toCursor.Length(),
             Interact = Input.IsActionPressed("interact"),
-            Reload = Input.IsActionJustPressed("reload"),
+            Reload = Tapped("reload"),
             SwitchWeapon = PlayerCamera.Current?.TakeSwitch() == true,
-            Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
+            Weapon = Tapped("weapon_1") ? 1 : Tapped("weapon_2") ? 2 : 0,
         };
         ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
         state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
@@ -74,6 +74,8 @@ public class KeyboardMouseControls : IControlSource
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;
     }
+
+    private static bool Tapped(string action) => PlayerCamera.Current?.Take(action) == true;
 
     /// <param name="ground">Al suelo, y no a la altura a la que vuelan las balas.</param>
     public static Vector2 ToCursor(Player player, bool ground) =>

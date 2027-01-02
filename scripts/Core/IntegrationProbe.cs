@@ -57,6 +57,7 @@ public partial class IntegrationProbe : Node
                 case "screens": await Screens(); break;
                 case "medals": await Medals(); break;
                 case "keys": await Keys(); break;
+                case "camera": await CameraModes(); break;
                 case "obj-server": await ObjectiveServer(); break;
                 case "obj-client": await ObjectiveClient(); break;
                 case "online-lead": await OnlineLead(); break;

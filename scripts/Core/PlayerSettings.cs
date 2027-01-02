@@ -13,6 +13,8 @@ public static class PlayerSettings
     public static bool Fullscreen { get; set; } = true;
     /// <summary>Si la cámara tiembla un poco al disparar, al recibir daño y con las explosiones.</summary>
     public static bool Shake { get; set; } = true;
+    /// <summary>Cuánto acerca la cámara quien juega, de 1 a CameraRules.MaxZoom.</summary>
+    public static float Zoom { get; set; } = 1;
     /// <summary>De la vista 3D, de 0, la mejor, a 3. Con -1 se ajusta sola (ver Quality).</summary>
     public static int Quality { get; set; } = -1;
 
@@ -66,6 +68,7 @@ public static class PlayerSettings
         Fullscreen = file.GetValue("video", "fullscreen", Fullscreen).AsBool();
         Shake = file.GetValue("video", "shake", Shake).AsBool();
         Quality = Mathf.Clamp(file.GetValue("video", "quality", Quality).AsInt32(), -1, global::Quality.All.Length - 1);
+        Zoom = Mathf.Clamp(file.GetValue("camera", "zoom", Zoom).AsSingle(), 1, CameraRules.MaxZoom);
         Keys = KeyMap.Load(file);
         WalkToggles = file.GetValue("controls", "walk_toggles", WalkToggles).AsBool();
         SwapMouse = file.GetValue("controls", "swap_mouse", SwapMouse).AsBool();
@@ -85,6 +88,7 @@ public static class PlayerSettings
         file.SetValue("video", "fullscreen", Fullscreen);
         file.SetValue("video", "quality", Quality);
         file.SetValue("video", "shake", Shake);
+        file.SetValue("camera", "zoom", Zoom);
         Keys.Save(file);
         file.SetValue("controls", "walk_toggles", WalkToggles);
         file.SetValue("controls", "swap_mouse", SwapMouse);
