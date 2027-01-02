@@ -10,6 +10,8 @@ using System.Linq;
 public class FloorMarks
 {
     private const float Cell = TextLevel.Cell, Lift = 0.35f;
+    /// <summary>Una pared tapa el suelo que tiene detrás: hueco que se deja debajo de un nombre.</summary>
+    private const float Hidden = 30;
     private enum Ink { Whole, Worn, Stain }
 
     private readonly SurfaceTool _tool = new();
@@ -59,6 +61,40 @@ public class FloorMarks
             Point(at + new Vector2(points[i].X, -points[i].Y).Rotated(angle), Vector2.Zero, color, Ink.Worn);
     }
 
+    /// <summary>El nombre de un sitio, lo más grande que quepa entero sin pisar paredes y cerca de su centro.</summary>
+    private void Name(string text, Rect2 area, Color color)
+    {
+        foreach (float size in new[] { 84f, 74f, 62f, 50f, 40f })
+        {
+            var room = new Vector2(ThemeDB.FallbackFont.GetStringSize(text, fontSize: 64).X * size / 64 + 24, size * 0.72f + 8);
+            Vector2? best = null;
+            float least = float.MaxValue;
+            for (float y = area.Position.Y + room.Y / 2; y <= area.End.Y - room.Y / 2; y += Cell / 4)
+                for (float x = area.Position.X + room.X / 2; x <= area.End.X - room.X / 2; x += Cell / 4)
+                {
+                    var at = new Vector2(x, y);
+                    float far = at.DistanceTo(area.GetCenter());
+                    if (far >= least || !Free(new Rect2(at - room / 2, room + Vector2.Down * Hidden / 2))) continue;
+                    // Mejor donde la pared de abajo no lo tape nada, aunque quede algo más lejos del centro.
+                    for (float i = x - room.X / 2; i < x + room.X / 2; i += Cell / 2)
+                        if (_solid(Mathf.FloorToInt(i / Cell), Mathf.FloorToInt((y + room.Y / 2 + Hidden) / Cell))) far += Cell / 4;
+                    if (far < least) (least, best) = (far, at);
+                }
+            if (best is not { } spot) continue;
+            Write(spot, text, size, 0, color);
+            return;
+        }
+    }
+
+    private bool Free(Rect2 r)
+    {
+        if (_theme.Lines.Any(l => r.Intersects(new Rect2(l.Cells.Position * Cell, l.Cells.Size * Cell)))) return false;
+        for (int y = Mathf.FloorToInt(r.Position.Y / Cell); y <= Mathf.FloorToInt(r.End.Y / Cell); y++)
+            for (int x = Mathf.FloorToInt(r.Position.X / Cell); x <= Mathf.FloorToInt(r.End.X / Cell); x++)
+                if (_solid(x, y)) return false;
+        return true;
+    }
+
     /// <summary>Casillas con sitio alrededor.</summary>
     private bool Clear(Vector2I c, int room)
     {
@@ -67,7 +103,8 @@ public class FloorMarks
     }
 
     /// <param name="lanes">Los bloques que llevan una franja pintada alrededor.</param>
-    public ArrayMesh Build(IEnumerable<Rect2> lanes, IReadOnlyList<Vector2> keepClear)
+    /// <param name="places">Los sitios con nombre. Si hay, se pinta cada nombre en su sitio en vez de números.</param>
+    public ArrayMesh Build(IEnumerable<Rect2> lanes, IReadOnlyList<Vector2> keepClear, IReadOnlyList<(string Name, Rect2 Area)> places)
     {
         Color paint = new(_theme.Ink, 0.5f);
         var open = new List<Vector2I>();
@@ -90,10 +127,19 @@ public class FloorMarks
                 }
             }
 
+        foreach (var (cells, color) in _theme.Lines) Patch(cells.GetCenter() * Cell, cells.Size * Cell, 0, new Color(color, 0.62f), Ink.Worn);
+        foreach (var (name, area) in places)
+        {
+            // Sobre un suelo claro, en oscuro.
+            Floor3D floor = _theme.Floors[_theme.Zones.LastOrDefault(z => z.Cells.HasPoint((Vector2I)area.GetCenter() / (int)Cell)).Floor];
+            bool pale = floor.A.Luminance + floor.B.Luminance > 0.95f;
+            Name(name[(name.IndexOf(' ') + 1)..].ToUpper(), area, pale ? new Color(_theme.Grime, 0.7f) : new Color(_theme.Ink, 0.62f));
+        }
+
         // Números y flechas, repartidos y donde caben enteros.
         var used = new List<Vector2>(keepClear);
         int number = 0;
-        foreach (Vector2I c in open.Where(c => Clear(c, 1)))
+        foreach (Vector2I c in open.Where(c => places.Count == 0 && Clear(c, 1)))
         {
             Vector2 at = ((Vector2)c + Vector2.One / 2) * Cell;
             if (used.Any(u => u.DistanceTo(at) < 6.2f * Cell)) continue;
