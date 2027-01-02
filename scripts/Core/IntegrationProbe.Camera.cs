@@ -18,6 +18,7 @@ public partial class IntegrationProbe
         await Until("aparece mi personaje", () => Me != null && State == GameState.Playing && Me.IsAlive, 60);
         Point(Middle + new Vector2(200, 0));
         await Seconds(0.5);
+        await Options();
         await Wheel();
         await Zoom();
         await FollowMode();
@@ -26,6 +27,31 @@ public partial class IntegrationProbe
         await FlatModes();
         await Films();
         (PlayerSettings.CameraMode, PlayerSettings.Zoom) = (CameraMode.Fixed, 1);
+    }
+
+    /// <summary>La cámara se elige en Ajustes, con el ratón, y cabe todo.</summary>
+    private async Task Options()
+    {
+        PlayerSettings.CameraMode = CameraMode.Fixed;
+        var screen = new SettingsScreen();
+        var layer = new CanvasLayer { Layer = 50 };
+        layer.AddChild(screen);
+        AddChild(layer);
+        await Seconds(0.3);
+        foreach (CameraMode mode in new[] { CameraMode.Follow, CameraMode.Manual, CameraMode.Fixed })
+        {
+            Button button = screen.FindChildren("*", "Button", true, false).Cast<Button>().Single(b => b.Text.StartsWith("Cámara:"));
+            Point(button.GetGlobalRect().GetCenter());
+            await Seconds(0.1);
+            await Hold(MouseButton.Left);
+            await Seconds(0.2);
+            Check($"AJUSTES: {button.Text}", PlayerSettings.CameraMode == mode);
+            Check("AJUSTES: cabe en la pantalla", screen.FindChildren("*", "HSlider", true, false).Cast<Control>().All(c => !c.IsVisibleInTree() || GetViewport().GetVisibleRect().Grow(-20).Encloses(c.GetGlobalRect())));
+            await ShotIfVisible($"camara-ajustes-{mode}");
+        }
+        layer.QueueFree();
+        Point(Middle + new Vector2(200, 0));
+        await Seconds(0.3);
     }
 
     /// <summary>Dónde se dibuja mi personaje.</summary>
@@ -183,7 +209,7 @@ public partial class IntegrationProbe
         PlayerSettings.AimToggles = false;
         await Tap(PlayerSettings.Keys["weapon_1"]);
         await Seconds(0.6);
-        float reach = Me.Weapons.Current.AimReach;
+        float reach = Me.Weapons.Current.AimReach = 320; // el del rifle: es solo vista, y el servidor no lo mira
         Vector2 most = CameraRules.Most(reach, 1);
         foreach (CameraMode mode in Enum.GetValues<CameraMode>())
         {
@@ -204,8 +230,12 @@ public partial class IntegrationProbe
                 GetTree().ProcessFrame -= Note;
                 string when = $"APUNTAR con {mode}, {name}";
                 GD.Print($"PROBE {LaunchOptions.Probe}: {when}: de {before.Round()} a {Cam.Lead.Round()}, el tiro se tuerce {Mathf.RadToDeg(bent):0.00} grados; el ratón se va {(Cam.Lead - before).Length():0} px más allá de donde estaba");
-                Check($"{when}: se adelanta más y no pasa del tope", Me.Input.Aiming && Cam.Lead.DistanceTo(before) > 30 && Mathf.Abs(Cam.Lead.X) <= most.X + 0.1f && Mathf.Abs(Cam.Lead.Y) <= most.Y + 0.1f);
-                Check($"{when}: no tuerce el tiro", bent < 0.01f);
+                // La manual puede estar ya más allá, o en su tope: entonces no hay nada que añadir.
+                Vector2 cursor = View3D.Current.FromHome;
+                Check($"{when}: llega a lo que da el arma y no pasa del tope", Me.Input.Aiming && (Cam.Lead.Dot(cursor.Normalized()) > Mathf.Min(1, cursor.Length() / 540) * reach - 3 || Mathf.Abs(Cam.Lead.X) > most.X - 1 || Mathf.Abs(Cam.Lead.Y) > most.Y - 1) && Mathf.Abs(Cam.Lead.X) <= most.X + 0.1f && Mathf.Abs(Cam.Lead.Y) <= most.Y + 0.1f);
+                // El borde del mapa para la cámara en un eje y no en el otro: ahí sí se tuerce algo.
+                bool edge = View3D.Current.CenterOf(Session.Fog.Eyes + Cam.Lead) != Session.Fog.Eyes + Cam.Lead;
+                Check($"{when}: {(edge ? "toca el borde del mapa" : "no tuerce el tiro")}", edge || bent < 0.01f);
                 CheckInSight(when);
                 CheckExact(when);
                 await ShotIfVisible($"camara-apuntar-{mode}-{name.Split(' ')[0]}");

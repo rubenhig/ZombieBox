@@ -44,9 +44,9 @@ public partial class SettingsScreen : Control
             PlayerSettings.Shake = !PlayerSettings.Shake;
             PlayerSettings.Save();
             TellShake();
-        CameraOptions.Add(left);
         };
         TellShake();
+        CameraOptions.Add(left);
         Ui.Spring(left);
         if (Logout != null) Ui.Button(left, "Cerrar sesión", Logout);
 

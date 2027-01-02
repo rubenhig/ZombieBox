@@ -15,7 +15,7 @@ Para ver las pantallas: `tools/screens.sh` y `tools/online.sh carpeta`. Si se vu
 | **Sin conexión** | Zombies en solitario, personalizar, logros y ajustes |
 | **Inicio** | Crear sala, unirse con código, salas abiertas, tu personaje y tus números, y los amigos |
 | **Sala** | Jugadores, equipos, ajustes que cambia quien la lleva, chat y amigos a los que invitar |
-| **Ajustes** | Volumen, pantalla completa, teclas y cerrar sesión. Se abre también desde la pausa |
+| **Ajustes** | Volumen, pantalla completa, cámara y zoom, teclas y cerrar sesión. Se abre también desde la pausa |
 | **Personalizar** | Personaje, arma principal y aparatos. La pistola va siempre. Se abre desde el inicio, la sala y la pausa, y se recuerda |
 | **Espera** | "Entrando en la partida…" y después cuántos faltan y quién está. Cancelar |
 | **Partida** | Vida, arma y balas, tiempo, puesto y bajas, las muertes de los últimos 5 s y, encima del personaje, las medallas que ganas, de una en una y dos por baja como mucho. La primera vez explican por qué |

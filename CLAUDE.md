@@ -92,6 +92,9 @@ tools/weapons-measure.sh
 # Always aiming against never aiming, per weapon and distance (~2 min)
 AIM=1 tools/weapons-measure.sh
 
+# Wheel and trackpad gestures, zoom and the three cameras (fixed, follows the mouse, manual), aiming with each, with simulated mouse: checks, pictures and videos (~2 min)
+tools/camera.sh [folder] [map]
+
 # Aiming in 3D with simulated mouse: guide against cursor while the camera leads, rifle hits with the mouse on head, chest and feet, pictures (~1 min)
 tools/aim3d.sh folder
 
