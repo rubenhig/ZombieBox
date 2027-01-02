@@ -63,7 +63,7 @@ public class BotControls : IControlSource
     /// <summary>Humo para escapar si está herido y lo ven, para acercarse en campo abierto a alguien que sabe por dónde anda o para tapar lo que pida el modo. No siempre: depende de la suerte.</summary>
     private void PlanGadget(Player player, SessionSystem session, ref ControlState state)
     {
-        if (PlanFlash(player, session, ref state)) return;
+        if (PlanFlash(player, session, ref state) || PlanDoll(player, session, ref state)) return;
         int slot = SlotOf(player, Gadget.Smoke);
         if (slot == 0 || session?.Mode?.CanUse(player.Gadgets[slot], session.Netcode.Tick) != true) return;
         Vector2 toRival = _lastSeen - player.Position;
@@ -78,6 +78,22 @@ public class BotControls : IControlSource
         if (throwTo.Length() > GadgetRules.MaxReach || IsCrowded(player, session, player.Position + throwTo)) return;
         if (escapes) _fleeUntil = _tick + 120;
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (throwTo, slot, throwTo.Length(), true, false);
+    }
+
+    /// <summary>Rodeado, el muñeco: cae detrás de los que lo rodean y él sale por el otro lado.</summary>
+    private bool PlanDoll(Player player, SessionSystem session, ref ControlState state)
+    {
+        int slot = SlotOf(player, Gadget.Doll);
+        if (slot == 0 || !player.Standing || session?.Mode is not ZombiesMode { IsHunt: false } mode || !mode.CanUse(Gadget.Doll, session.Netcode.Tick) || session.Dolls.All.Count > 0) return false;
+        List<Vector2> near = session.Enemies.All.Where(e => e.Visible && e.Position.DistanceTo(player.Position) < 280).Select(e => e.Position).ToList();
+        if (near.Count < (player.Health <= ZombiesMode.Heart ? 3 : 5)) return false;
+        Vector2 toThem = near.Aggregate((a, b) => a + b) / near.Count - player.Position;
+        // Entre una reacción y otra, que no todos los bots lo lancen en el mismo tick.
+        if (_rng.Next(20) != 0) return false;
+        _lastSeen = player.Position + toThem;
+        _fleeUntil = _tick + 120;
+        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toThem, slot, 340, true, false);
+        return true;
     }
 
     /// <summary>En qué hueco le queda uno de esos, o 0.</summary>
@@ -151,7 +167,8 @@ public class BotControls : IControlSource
         else if (session?.Mode is TeamDeathmatchMode teams && player.IsAlive && !AnswerCall(player, session.Netcode.Tick, session.GameState, ref state) && teams is ObjectiveMode) JoinEvent(player, teams, ref state);
         // Mejor el bidón que tenga al lado, si a él no le alcanza.
         if (state.Fire && session?.Barrels.All.FirstOrDefault(b => !b.Broken && b.Position.DistanceTo(_lastSeen) < 110) is { } barrel
-            && barrel.Position.DistanceTo(player.Position) > session.Barrels.SafeDistance) state.Aim = barrel.Position - player.Position;
+            && barrel.Position.DistanceTo(player.Position) > session.Barrels.SafeDistance
+            && (!session.Mode.ChainsBlasts || session.Players.All(p => !p.Standing || p.Position.DistanceTo(barrel.Position) > session.Barrels.SafeDistance))) state.Aim = barrel.Position - player.Position;
         // A través de un bidón pegado a él, no: le estallaría encima. Se aparta hasta tener tiro.
         if (state.Fire && session?.Barrels.WouldBackfire(player.Position, state.Aim) == true) (state.Fire, state.Move) = (false, state.Aim.Normalized().Orthogonal() * (_strafeUntil % 2 == 0 ? 1 : -1));
         // Con un ruido cerca se acerca sin hacerlo él.

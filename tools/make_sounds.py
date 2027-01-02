@@ -65,6 +65,15 @@ def notes(*frequencies, each=0.12, length=0.35):
         (i * each, 0.6, (tone(length, f) + 0.3 * tone(length, 2 * f)) * decay(length, 9)) for i, f in enumerate(frequencies)])
 
 
+def music_box(steps, seconds):
+    """Melodía de caja de música: cada nota, en semitonos sobre do5, o None si es silencio. Corre cada vez más, para avisar."""
+    each = np.linspace(1.35, 0.65, len(steps))
+    at = np.concatenate([[0], np.cumsum(each)[:-1]]) * (seconds - 0.35) / each.sum()
+    voice = lambda f: (tone(0.5, f) + 0.45 * tone(0.5, 3 * f) * decay(0.5, 9) + 0.2 * tone(0.5, 5.4 * f) * decay(0.5, 25)) * decay(0.5, 7)
+    bass = [(a, 0.35, voice(261.63 * 2 ** (b / 12))) for a, b in zip(at[::4], [0, 5, -4, 7, 1, 8, -1, 7])]
+    return mix(seconds, *[(a, 0.6, voice(523.25 * 2 ** (n / 12))) for a, n in zip(at, steps) if n is not None], *bass)
+
+
 SOUNDS = {
     "pistol": (0.95, lambda: shot(9000, 190, 0.55, 13)),
     "machine_gun": (0.8, lambda: shot(6500, 150, 0.4, 20)),
@@ -98,6 +107,8 @@ SOUNDS = {
     "silenced": (0.4, lambda: mix(0.2, (0, 1, noise(0.1, 500, 3200) * decay(0.1, 48)), (0, 0.5, tone(0.06, 320, 170) * decay(0.06, 50)), (0.045, 0.35, click(5200)))),
     # Más grave y seca que la metralleta, con un golpe metálico.
     "heavy": (0.95, lambda: np.tanh(2.4 * mix(0.4, (0, 1, noise(0.1, 200, 4200) * decay(0.1, 38)), (0, 1.3, tone(0.2, 105, 42) * decay(0.2, 17)), (0, 0.5, noise(0.4, 60, 800) * decay(0.4, 14)), (0.03, 0.25, tone(0.08, 1150, 900) * decay(0.08, 45))))),
+    # El lanzagranadas: un taponazo hueco y el tambor que gira.
+    "grenade_launcher": (0.9, lambda: np.tanh(1.8 * mix(0.45, (0, 1.2, tone(0.18, 190, 62) * decay(0.18, 17)), (0, 0.7, noise(0.14, 120, 1500) * decay(0.14, 30)), (0.02, 0.4, tone(0.16, 470, 300) * decay(0.16, 26)), (0.24, 0.25, click(3200)), (0.3, 0.3, click(2200))))),
     # La cegadora: rebota con un tintineo, estalla seca y a quien ciega le deja un pitido que se apaga.
     "flash_land": (0.6, lambda: mix(0.5, (0, 0.8, click(4200)), (0, 0.6, tone(0.12, 2600, 2300) * decay(0.12, 30)), (0.13, 0.5, click(3900)), (0.13, 0.35, tone(0.1, 2900, 2600) * decay(0.1, 35)), (0.3, 0.45, tone(0.16, 1900) * decay(0.16, 18)))),
     "flash_pop": (0.85, lambda: mix(0.9, (0, 1, noise(0.18, 600, 9000) * decay(0.18, 28)), (0, 0.9, tone(0.2, 210, 60) * decay(0.2, 18)), (0.03, 0.3, noise(0.8, 300, 2500) * decay(0.8, 7)))),
@@ -109,6 +120,8 @@ SOUNDS = {
     "mark": (0.45, lambda: notes(880, 1175, each=0.07, length=0.2)),
     "mark_alert": (0.6, lambda: notes(988, 988, 740, each=0.08, length=0.25)),
     "medal": (0.5, lambda: notes(1175, 1760, each=0.07, length=0.45)),
+    # Una cantinela propia, algo torcida: suena a juguete y a que algo va mal.
+    "doll": (0.7, lambda: music_box([0, 7, 3, None, 8, 7, 5, 2, 3, 10, 7, None, 11, 8, 7, 1, 0, 6, 3, 8, 12, 11, 8, 5, 7, 1, 2, 6, 11, 12], 5)),
 }
 
 os.makedirs(OUT, exist_ok=True)

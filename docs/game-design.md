@@ -160,11 +160,22 @@ Los hay de dos tamaños, y cada uno pide jugar de otra manera:
 | **Almacén** | 3-8 | Variado, el de referencia |
 | **Mercado** | 3-8 | Puestos sueltos: muchas esquinas y nunca se está del todo a cubierto |
 | **Oficinas** | 3-8 | Habitaciones con varias puertas y un pasillo central |
+| **Calle Mayor** | 4-8 | Para equipos. Una calle de mentira: coches en medio, tiendas a los lados y callejones por detrás |
+| **Estación** | 4-8 | Para equipos. Una estación de mentira: se cruza por dentro del tren o rodeando por las taquillas o la oficina |
 | **Patio** | 2-4 | Abierto en el centro |
 | **Pasillos** | 2-4 | Líneas largas y puertas |
 | **Cruce** | 2-4 | Cuatro esquinas cerradas; el camino corto pasa por el centro |
 
-Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. `test/MapTest.cs` lo comprueba en cada mapa.
+Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. En los de 8, nadie ve a un rival al empezar por equipos. Si varios salen del mismo punto, se colocan al lado, nunca dentro de una pared. `test/MapTest.cs` lo comprueba en cada mapa.
+
+**Calle Mayor y Estación** se han hecho para jugar por equipos con aparatos. Son iguales para los dos lados (girando el mapa media vuelta) y desde ningún punto se ve más de una cuarta parte. Cada sitio tiene un nombre para avisarse, guardado en el propio mapa (`Places`):
+
+- **Calle Mayor**: el equipo del *portal* contra el del *garaje*. Lo más corto es la calle, 10 s entre el *autobús*, la *plaza* y el *camión*: tramos largos, con coches para avanzar por pasos. Las tiendas cuestan 2 o 3 s más: *panadería*, *bar* y *farmacia* a un lado; *banco*, *peluquería* y *ferretería* al otro. Detrás quedan el *callejón* y la *obra*. El humo sirve para salir de la base y para cruzar la plaza; la cegadora, para entrar en una tienda.
+- **Estación**: el equipo del *vestíbulo* contra el de la *sala de espera*. Por dentro del *tren* se tarda 12 s, a corta distancia. Rodear por las *taquillas* y la *cafetería*, o por los *tornos*, la *oficina* y el *almacén*, cuesta 1 s más. Los dos *andenes* son los tramos largos, y las puertas del tren, los pasos que abre un humo. Quedan la *salida*, la *consigna* y los *aseos*.
+
+Planos: [Calle Mayor](maps/CalleMayor.png) y [Estación](maps/Estacion.png).
+
+`tools/map_report.py` mide cualquier mapa: cuánto se ve desde cada casilla, tramos largos y cortos, rutas entre bases, segundos hasta el primer contacto y equilibrio entre lados. Con `--draw carpeta` guarda un plano. Conviene pasarlo antes de dar por bueno un mapa. Después, `MAP=street tools/gadgets-measure.sh` juega partidas enteras con bots en todos los modos y dice cuánto duran, qué parte del mapa se pisa y dónde se atasca alguien.
 
 ### 5.3 Fuera de esta versión
 
@@ -200,7 +211,7 @@ Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo.
 
 ### 5.5 Aparatos
 
-Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrada, humo y cegadora). Están los tres en todos los modos entre jugadores; en Zombies, de momento, solo el humo. Cuándo vuelve uno gastado:
+Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrada, humo y cegadora). Están los tres en todos los modos entre jugadores. En Zombies todos llevan el humo y el muñeco, que es solo de ese modo ([6.4](#64-cómo-se-consiguen-las-armas)). Cuándo vuelve uno gastado:
 
 | Modo | Vuelve |
 |---|---|
@@ -292,11 +303,17 @@ Se llevan **dos armas** como mucho: una tercera sustituye a la que se tiene en l
 | Sala inicial | Escopeta | 600 |
 | Izquierda | Metralleta | 700 |
 | Derecha | Rifle | 900 |
-| Caja misteriosa | Metralleta, escopeta, rifle o **lanzacohetes**, que solo sale aquí | 600 |
+| Caja misteriosa | Metralleta, escopeta, rifle, **lanzacohetes** o **lanzagranadas**; los dos últimos solo salen aquí | 600 |
 
 La caja tiene tres sitios. A partir del tercer uso, la mitad de las veces se va a otro.
 
 **Lanzacohetes**: 170 de daño en 150 px, dos cohetes y 2,6 s de recarga. A quien dispara y a sus compañeros les quita hasta dos corazones.
+
+**Lanzagranadas**: 120 de daño en 140 px, cuatro granadas y 2,8 s de recarga. Rebotan en las paredes, van frenando y revientan al dar a un zombie o al segundo y medio. Hieren a los compañeros igual que los cohetes.
+
+**Explosiones en cadena**: hay 17 bidones por el Laboratorio y vuelven con cada oleada. Lo que revienta por otra explosión, bidón o zombie explosivo, espera un momento, así que se ve correr la cadena. Toda ella es de quien la empezó: suyas son las bajas y, desde tres explosiones, 25 puntos por cada una. También hiere a los compañeros, pero como mucho dos corazones por cadena, y a quien le da se le dice de quién era.
+
+**Muñeco**: el aparato propio de Zombies, junto al humo. **Uno por oleada** para cada uno, sin guardar los que no se usan. Se lanza como el humo. Su música atrae durante 5 segundos a los zombies que estén a menos de nueve casillas de camino, que no atacan mientras, y luego explota: 120 de daño en 160 px, también a compañeros. Si el evento tiene a todos detrás de alguien (imán, zona de sacrificio), no les hace efecto. Es gratis para que se pruebe desde la primera oleada y no compita con puertas, armas y ventajas; lo que se decide es cuándo gastarlo.
 
 Cualquier jugador puede comprar la misma arma de una wall buy — no es exclusiva. El conflicto social no viene de "te la quito" sino de "¿gasto mis puntos en esto o en otra cosa?".
 

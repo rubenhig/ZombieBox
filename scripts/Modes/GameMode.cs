@@ -76,6 +76,8 @@ public abstract class GameMode
     /// <summary>Lo especial que está pasando: nombre, una línea y si va en grande.</summary>
     public virtual (string Title, string Rule, bool Big) Banner(int tick, Player me) => (Card.Title, CanShoot(tick) ? "" : Card.Description, !CanShoot(tick));
     public virtual bool AllowsDamage => true;
+    /// <summary>Si las explosiones se encadenan (ver ChainReactions) y alcanzan a los compañeros.</summary>
+    public virtual bool ChainsBlasts => false;
     /// <summary>Si quien entra con la partida empezada juega ya o espera.</summary>
     public virtual bool JoinsAlive => true;
     /// <summary>Con los ojos de quién mira un muerto. Por defecto, sigue donde cayó.</summary>

@@ -5,7 +5,7 @@ using System.IO;
 
 namespace ZombieBox.Netcode
 {
-    /// <summary>Lo que se usa en un tick: el aparato de uno de los dos huecos o lo que se tiene delante.</summary>
+    /// <summary>Lo que se usa en un tick: el aparato de uno de los dos huecos o lo que se tiene delante. Viaja en dos bits: no caben más.</summary>
     public enum Use : byte { Nothing, FirstGadget, SecondGadget, Interact }
 
     /// <summary>Lo que un jugador quiere hacer en un tick. Es lo único que el cliente envía.</summary>
@@ -57,7 +57,7 @@ namespace ZombieBox.Netcode
                 w.Write(Pack(c.Move.X));
                 w.Write(Pack(c.Move.Y));
                 w.Write(c.Aim);
-                w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | (int)c.Use << 2 | c.Weapon << 5));
+                w.Write((byte)((c.Fire ? 1 : 0) | (c.Reload ? 2 : 0) | (int)c.Use << 2 | c.Weapon << 4));
                 w.Write((byte)Math.Clamp(c.Tick - c.ViewTick, 0, 255));
                 if (c.Slot > 0) w.Write(PackDistance(c.Distance));
             }
@@ -80,11 +80,11 @@ namespace ZombieBox.Netcode
                     byte flags = r.ReadByte();
                     c.Fire = (flags & 1) != 0;
                     c.Reload = (flags & 2) != 0;
-                    c.Use = (Use)(flags >> 2 & 7);
-                    c.Weapon = flags >> 5;
+                    c.Use = (Use)(flags >> 2 & 3);
+                    c.Weapon = flags >> 4;
                     c.ViewTick = c.Tick - r.ReadByte();
                     if (c.Slot > 0) c.Distance = r.ReadByte() * DistanceStep;
-                    if (!float.IsFinite(c.Aim) || c.Use > Use.Interact) return false;
+                    if (!float.IsFinite(c.Aim)) return false;
                     result.Add(c);
                 }
                 return true;

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Cuántos aparatos lanzan los bots y cuánto humo hay en cada modo (~1 min). Partidas enteras, sin red y a toda
+# Cuántos aparatos lanzan los bots, cuánto humo hay, cuánto mapa se pisa y si alguien se atasca, en cada modo
+# (~1 min; MAP=street cambia el mapa). Partidas enteras, sin red y a toda
 # velocidad. Falla si alguien recupera un aparato antes de tiempo. Los bots no son personas: sirve para comparar.
 # Uso: tools/gadgets-measure.sh [jugadores, 8] [partidas, 2] [modos…]
 set -euo pipefail

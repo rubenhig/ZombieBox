@@ -4,13 +4,18 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>En qué se convierte un bloque suelto de pared. Crates lo dibuja wall.gdshader; lo demás, Scenery.</summary>
-public enum Prop { Crates, Fruit, Awning, Container, Rack, Tarp, Desk, Hedge, Lockers, Tank, Bench, Barrier }
+public enum Prop { Crates, Fruit, Awning, Container, Rack, Tarp, Desk, Hedge, Lockers, Tank, Bench, Barrier,
+    // Calle Mayor (SceneryStreet.cs)
+    Bus, Truck, Bread, Bar, Medicine, Vault, Barber, Paints, Bricks, Dumpster, Fountain, Mailboxes, Tyres,
+    // Estación (SceneryStation.cs)
+    Train, Turnstile, Tickets, Coffee, Basins, Luggage, Seats, Papers,
+}
 
 /// <summary>
 /// El decorado de un mapa. Cada pieza ocupa exactamente lo que la pared que sustituye y su canto de arriba
 /// queda a la misma altura: lo que se ve es lo que para las balas. Lo que va encima es bajo y pequeño.
 /// </summary>
-public class Scenery
+public partial class Scenery
 {
     private const float High = Space3D.WallHeight, Cell = TextLevel.Cell;
     private readonly SceneryMesh _mesh;
@@ -42,6 +47,27 @@ public class Scenery
                 case Prop.Tank: Tank(r); break;
                 case Prop.Bench: Bench(r); break;
                 case Prop.Barrier: Barrier(r); break;
+                case Prop.Bus: Bus(r); break;
+                case Prop.Truck: Truck(r); break;
+                case Prop.Bread: Bread(r); break;
+                case Prop.Bar: Bar(r); break;
+                case Prop.Medicine: Medicine(r); break;
+                case Prop.Vault: Vault(r); break;
+                case Prop.Barber: Barber(r); break;
+                case Prop.Paints: Paints(r); break;
+                case Prop.Bricks: Bricks(r); break;
+                case Prop.Dumpster: Dumpster(r); break;
+                case Prop.Fountain: Fountain(r); break;
+                case Prop.Mailboxes: Mailboxes(r); break;
+                case Prop.Tyres: Tyres(r); break;
+                case Prop.Train: Train(r); break;
+                case Prop.Turnstile: Turnstile(r); break;
+                case Prop.Tickets: Tickets(r); break;
+                case Prop.Coffee: Coffee(r); break;
+                case Prop.Basins: Basins(r); break;
+                case Prop.Luggage: Luggage(r); break;
+                case Prop.Seats: Seats(r); break;
+                case Prop.Papers: Papers(r); break;
             }
     }
 
@@ -74,6 +100,23 @@ public class Scenery
     }
 
     private Color Shade(Color c, float by = 0.08f) => SceneryMesh.Tint(c, Roll(-by, by));
+
+    /// <summary>Recorre los cuatro costados a pasos iguales: dónde empieza cada tramo, hacia dónde sigue y hacia dónde mira.</summary>
+    private static void Faces(Rect2 r, float step, float inset, Action<Vector2, Vector2, Vector2> each)
+    {
+        for (float x = r.Position.X; x < r.End.X - 1; x += step) { each(new(x, r.End.Y - inset), Vector2.Right, Vector2.Down); each(new(x, r.Position.Y + inset), Vector2.Right, Vector2.Up); }
+        for (float y = r.Position.Y; y < r.End.Y - 1; y += step) { each(new(r.End.X - inset, y), Vector2.Down, Vector2.Right); each(new(r.Position.X + inset, y), Vector2.Down, Vector2.Left); }
+    }
+
+    /// <summary>Una chapa fina pegada a un costado: solo lo que se ve, la cara y el canto de arriba.</summary>
+    private void Plate(Vector2 at, Vector2 along, Vector2 way, float from, float to, float low, float high, Color color, Stuff stuff = Stuff.Paint)
+    {
+        if (way.Y < 0) return;
+        Vector2 a = at + along * from, b = at + along * to, o = way * 1.4f;
+        Vector3 V(Vector2 p, float h) => new(p.X, h, p.Y);
+        _mesh.Quad(V(way, 0), V(a + o, high), V(b + o, high), V(b + o, low), V(a + o, low), color, stuff);
+        _mesh.Quad(Vector3.Up, V(a, high), V(b, high), V(b + o, high), V(a + o, high), color, stuff, true);
+    }
 
     // --- Mercado ---
 
@@ -262,30 +305,30 @@ public class Scenery
 
     private void Lockers(Rect2 r)
     {
-        Color paint = Pick(new Color("5a6a80"), new Color("6a7466"), new Color("7c6250"));
+        Cabinets(r, Pick(new Color("5a6a80"), new Color("6a7466"), new Color("7c6250")), 32);
+        // Algo olvidado encima.
+        foreach (Rect2 c in Cells(r))
+            if (_dice.Next(3) == 0) _mesh.Turned(c.GetCenter() + new Vector2(Roll(-9, 9), Roll(-9, 9)), new Vector2(26, 18), Roll(0, 3), High - 1, High + 3, Shade(Card, 0.1f), Stuff.Card, false);
+    }
+
+    /// <summary>Un mueble de puertas iguales por los cuatro lados.</summary>
+    private void Cabinets(Rect2 r, Color paint, float door)
+    {
         _mesh.Box(r.Grow(-2), 0, High - 1, paint);
         _mesh.Frame(r, 4, High - 4, High, paint.Lightened(0.16f));
         _mesh.Frame(r, 3, 0, 4, Dark);
-        // Una puerta cada 32 px, con su rejilla y su cierre, por los cuatro lados.
-        void Door(Vector2 at, Vector2 along, Vector2 way)
+        float s = door / 32;
+        // Cada puerta, con su rejilla y su cierre, por los cuatro lados.
+        Faces(r, door, 2, (at, along, way) =>
         {
-            void Piece(float from, float to, float low, float high, Color c)
-            {
-                Vector2 a = at + along * from, b = at + along * to + way * 1.4f;
-                _mesh.Box(new Rect2(a, Vector2.Zero).Expand(b), low, high, c);
-            }
-            Piece(0, 1.6f, 4, High - 4, paint.Darkened(0.45f));
-            for (int i = 0; i < 3; i++) Piece(9, 23, 27 + i * 3, 28.4f + i * 3, paint.Darkened(0.5f));
-            Piece(25, 28, 15, 21, Cream);
-        }
-        for (float x = r.Position.X; x < r.End.X; x += 32) { Door(new(x, r.End.Y - 2), Vector2.Right, Vector2.Down); Door(new(x, r.Position.Y + 2), Vector2.Right, Vector2.Up); }
-        for (float y = r.Position.Y; y < r.End.Y; y += 32) { Door(new(r.End.X - 2, y), Vector2.Down, Vector2.Right); Door(new(r.Position.X + 2, y), Vector2.Down, Vector2.Left); }
-        // Por arriba, la junta entre taquilla y taquilla, y algo olvidado.
+            Plate(at, along, way, 0, 1.6f, 4, High - 4, paint.Darkened(0.45f));
+            for (int i = 0; i < 3; i++) Plate(at, along, way, 9 * s, 23 * s, 27 + i * 3, 28.4f + i * 3, paint.Darkened(0.5f));
+            Plate(at, along, way, 25 * s, 28 * s, 15, 21, Cream);
+        });
+        // Por arriba, la junta entre una y otra.
         bool wide = r.Size.X >= r.Size.Y;
-        for (float a = 32; a < (wide ? r.Size.X : r.Size.Y); a += 32)
+        for (float a = door; a < (wide ? r.Size.X : r.Size.Y); a += door)
             _mesh.Box(wide ? new Rect2(r.Position.X + a - 1, r.Position.Y + 4, 2, r.Size.Y - 8) : new Rect2(r.Position.X + 4, r.Position.Y + a - 1, r.Size.X - 8, 2), High - 1, High - 0.6f, paint.Darkened(0.4f), sides: false);
-        foreach (Rect2 c in Cells(r))
-            if (_dice.Next(3) == 0) _mesh.Turned(c.GetCenter() + new Vector2(Roll(-9, 9), Roll(-9, 9)), new Vector2(26, 18), Roll(0, 3), High - 1, High + 3, Shade(Card, 0.1f), Stuff.Card, false);
     }
 
     // --- Laboratorio ---

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZombieBox</title>
-<meta name="description" content="Shooter desde arriba para jugar con amigos en Windows y Mac: solo ves lo que miras. Gratis.">
+<meta name="description" content="Shooter desde arriba para jugar con amigos en Windows y Mac, con humo, cegadoras y cámaras. Gratis.">
 <meta property="og:title" content="ZombieBox">
-<meta property="og:description" content="Shooter desde arriba para jugar con amigos: solo ves lo que miras. Gratis para Windows y Mac.">
-<meta property="og:image" content="https://zombiebox.rubenhig.com/img/equipos.webp">
+<meta property="og:description" content="Shooter desde arriba para jugar con amigos, con humo, cegadoras y cámaras. Gratis para Windows y Mac.">
+<meta property="og:image" content="https://zombiebox.rubenhig.com/img/portada.webp">
 <meta name="theme-color" content="#0a0d12">
 <link rel="icon" href="img/icono.svg">
 <style>
@@ -25,14 +25,14 @@ a{color:var(--amber)}
 .in{width:min(1240px,100% - max(32px,8vw));margin-inline:auto}
 section{padding-block:clamp(48px,7vw,96px)}
 
-.hero{position:relative;min-height:min(100svh,860px);padding:0;display:flex;background:#2c2322;overflow:hidden}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
-.hero .in{position:relative;display:flex;flex-direction:column;justify-content:center;gap:24px;padding-block:48px;pointer-events:none}
+.hero{position:relative;min-height:min(100svh,860px);padding:0;display:flex;background:var(--bg);overflow:hidden}
+.hero>img{position:absolute;top:0;right:0;width:76%;height:100%;object-fit:cover;object-position:100% 50%}
+.hero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,var(--bg) 26%,rgba(10,13,18,.92) 41%,rgba(10,13,18,0) 56%)}
+.hero .in{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:24px;padding-block:48px}
 .hero .in>*{max-width:560px}
-.hero a{pointer-events:auto}
 .logo{width:min(460px,100%)}
 h1{font-size:clamp(32px,4.4vw,52px)}
-.hero p{font-size:19px;color:#dfe5ec}
+.hero .in>p{max-width:490px;font-size:19px;color:#dfe5ec}
 .get{display:flex;flex-wrap:wrap;gap:12px}
 .get a{display:block;padding:14px 26px;border-radius:4px;background:var(--panel);border-left:4px solid #3d4c60;color:var(--ink);text-decoration:none;font-weight:800;font-size:20px;line-height:1.25}
 .get a:hover{background:#29364a;border-color:var(--amber)}
@@ -45,6 +45,10 @@ h1{font-size:clamp(32px,4.4vw,52px)}
 .modes{background:var(--floor);color:#170f0a}
 .shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
 .shots img{border:4px solid #2f353f;border-radius:4px;margin-bottom:14px}
+.tools{background:#3a404a}
+.tools .shots img{border-color:var(--bg)}
+.tools .shots p{color:#dfe5ec}
+.lead{max-width:640px;margin-top:-14px;margin-bottom:28px;font-size:19px}
 .more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 28px;margin-top:40px;padding-top:28px;border-top:3px solid #7d5638}
 
 ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;counter-reset:n}
@@ -56,8 +60,7 @@ li h3{margin-bottom:6px}
 .warn h3{margin-bottom:8px}
 .warn>p{grid-column:1/-1;color:var(--ink)}
 
-.keys{background:#3a404a}
-dl{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 28px}
+dl{margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px 28px}
 dt{display:inline-block;min-width:48px;padding:7px 12px;border-radius:4px;background:var(--bg);border-bottom:4px solid #9fbcc0;font-weight:800;text-align:center}
 dd{margin:8px 0 0}
 footer{padding-block:36px;color:var(--soft);font-size:15px}
@@ -65,18 +68,20 @@ footer{padding-block:36px;color:var(--soft);font-size:15px}
   .shots,ol,.warn{grid-template-columns:minmax(0,1fr)}
   .more,dl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hero{min-height:0}
-  .hero .in{justify-content:start;padding-block:32px 340px}
+  .hero .in{justify-content:start;padding-block:32px 300px}
+  .hero>img{top:auto;bottom:0;width:100%;height:320px}
+  .hero::before{background:linear-gradient(0deg,rgba(10,13,18,0) 200px,var(--bg) 320px)}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <section class="hero">
-  <canvas id="scene" aria-hidden="true"></canvas>
+  <img src="img/portada.webp" width="990" height="866" alt="Un jugador de azul, tras unas jardineras, frente a dos rivales de naranja">
   <div class="in">
     <img class="logo" src="img/logo.svg" alt="ZombieBox" width="460" height="54">
-    <h1>Un shooter desde arriba en el que solo ves lo que miras</h1>
-    <p>Partidas de hasta 8 con tus amigos, por equipos, todos contra todos o contra zombies. Gratis.</p>
+    <h1>Un shooter desde arriba para emboscar a tus amigos</h1>
+    <p>Las paredes tapan la vista: ni ves lo que hay detrás ni te ven a ti. Partidas de hasta 8, por equipos, todos contra todos o contra zombies. Gratis.</p>
     <div class="get">
       <a id="windows" href="https://github.com/rubenhig/ZombieBox/releases/latest/download/ZombieBox-windows.zip">Descargar para Windows<small>Windows 10 u 11</small></a>
       <a id="mac" href="https://github.com/rubenhig/ZombieBox/releases/latest/download/ZombieBox-macos.zip">Descargar para Mac<small>Apple Silicon o Intel</small></a>
@@ -90,15 +95,27 @@ footer{padding-block:36px;color:var(--soft);font-size:15px}
   <div class="in">
     <h2>Siete formas de jugar</h2>
     <div class="shots">
-      <div><img src="img/equipos.webp" width="720" height="405" alt="Partida por equipos: el jugador ilumina un pasillo con dos rivales" loading="lazy"><h3>Baja confirmada</h3><p>Una baja no cuenta hasta que recoges su placa.</p></div>
-      <div><img src="img/dominio.webp" width="720" height="405" alt="Partida de Dominio con las zonas A, B y C" loading="lazy"><h3>Dominio</h3><p>Tres zonas. Cuantas más tenga tu equipo, más rápido puntúa.</p></div>
-      <div><img src="img/zombies.webp" width="720" height="405" alt="Zombies: tres supervivientes esperan la primera oleada" loading="lazy"><h3>Zombies</h3><p>Aguantad las oleadas, comprad armas y abrid puertas.</p></div>
+      <div><img src="img/placas.webp" width="720" height="405" alt="Un jugador recibe disparos junto a una placa por recoger" loading="lazy"><h3>Baja confirmada</h3><p>Una baja no cuenta hasta que recoges su placa.</p></div>
+      <div><img src="img/dominio.webp" width="720" height="405" alt="Dos compañeros defienden la zona A, tapada con humo, cerca de la zona B" loading="lazy"><h3>Dominio</h3><p>Tres zonas. Cuantas más tenga tu equipo, más rápido puntúa.</p></div>
+      <div><img src="img/zombies.webp" width="720" height="405" alt="Una fila de zombies dobla la esquina hacia un jugador" loading="lazy"><h3>Zombies</h3><p>Aguantad las oleadas, encadenad explosiones y abrid puertas.</p></div>
     </div>
     <div class="more">
       <div><h3>Todos contra todos</h3><p>Gana quien más bajas consiga.</p></div>
       <div><h3>Duelo por equipos</h3><p>Lo que ve tu equipo, lo ves tú.</p></div>
       <div><h3>Capturar la bandera</h3><p>Róbala y vuelve con vida.</p></div>
-      <div><h3>Último en pie</h3><p>Sin reaparecer, con humo, cegadoras, cámaras y una caja que se cierra.</p></div>
+      <div><h3>Último en pie</h3><p>Por rondas y sin reaparecer, en una caja que se cierra.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="tools">
+  <div class="in">
+    <h2>Gana quien piensa antes</h2>
+    <p class="lead">Contra otros jugadores llevas un arma principal, una pistola y dos aparatos. Mantén la tecla para ver dónde caerá y suelta para lanzarlo.</p>
+    <div class="shots">
+      <div><img src="img/humo.webp" width="720" height="405" alt="Una nube de humo tapa el paso a otra sala" loading="lazy"><h3>Humo</h3><p>Nadie ve a través. Cruza, o haz creer que cruzas.</p></div>
+      <div><img src="img/cegadora.webp" width="720" height="405" alt="Una cegadora estalla junto a tres jugadores" loading="lazy"><h3>Cegadora</h3><p>Deja a oscuras a quien la tenga a la vista. A ti también.</p></div>
+      <div><img src="img/camara.webp" width="720" height="405" alt="Una cámara descubre a dos rivales detrás de unas cajas" loading="lazy"><h3>Cámara</h3><p>Vigila un rincón por ti, hasta que alguien la rompa.</p></div>
     </div>
   </div>
 </section>
@@ -109,7 +126,7 @@ footer{padding-block:36px;color:var(--soft);font-size:15px}
     <ol>
       <li><h3>Descarga y descomprime</h3><p>En Windows, abre ZombieBox.exe sin sacarlo de su carpeta. En Mac, mueve ZombieBox a Aplicaciones.</p></li>
       <li><h3>Crea tu cuenta</h3><p>Elige el nombre que verán los demás. Guarda bien la contraseña: todavía no se puede recuperar.</p></li>
-      <li><h3>Crea una sala</h3><p>Pasa el código de cinco letras a tus amigos y elige modo y mapa. Si sois pocos, puedes añadir bots.</p></li>
+      <li><h3>Crea una sala</h3><p>Pasa el código de cinco letras a tus amigos y elige modo y mapa. Si sois pocos, puedes añadir bots. Para probar a solas, entra en Practicar con bots.</p></li>
     </ol>
     <div class="warn">
       <p>La primera vez, tu ordenador te avisará de que no conoce el juego. Es porque aún no está firmado con un certificado de pago.</p>
@@ -119,7 +136,7 @@ footer{padding-block:36px;color:var(--soft);font-size:15px}
   </div>
 </section>
 
-<section class="keys">
+<section class="tools">
   <div class="in">
     <h2>Controles</h2>
     <dl>
@@ -129,13 +146,15 @@ footer{padding-block:36px;color:var(--soft);font-size:15px}
       <div><dt>1 y 2</dt><dd>Cambiar de arma, también con la rueda</dd></div>
       <div><dt>Mayús</dt><dd>Caminar sin hacer ruido</dd></div>
       <div><dt>Q y F</dt><dd>Lanzar aparatos: mantén y suelta</dd></div>
+      <div><dt>T</dt><dd>Señalar algo a tu equipo; mantenida, más avisos</dd></div>
       <div><dt>E</dt><dd>Comprar, abrir y reanimar en Zombies</dd></div>
       <div><dt>Tab</dt><dd>Marcador</dd></div>
+      <div><dt>Esc</dt><dd>Pausa y ajustes, también las teclas</dd></div>
     </dl>
   </div>
 </section>
 
-<footer><div class="in">El código está en <a href="https://github.com/rubenhig/ZombieBox">GitHub</a>. Personajes de <a href="https://kenney.nl">Kenney</a>.</div></footer>
+<footer><div class="in">El código está en <a href="https://github.com/rubenhig/ZombieBox">GitHub</a>. Animaciones de <a href="https://kaylousberg.com">Kay Lousberg</a> y texturas de <a href="https://ambientcg.com">ambientCG</a>.</div></footer>
 
 <script>
 {
@@ -144,93 +163,6 @@ footer{padding-block:36px;color:var(--soft);font-size:15px}
   if (touch) $('phone').style.display = 'block';
   else $(/Mac/.test(ua) ? 'mac' : 'windows').classList.add('mine');
   fetch('version.txt').then(r => r.ok ? r.text() : '').then(v => { if (/^\d+(\.\d+)+\s*$/.test(v)) $('version').textContent = 'Versión ' + v.trim(); }).catch(() => {});
-
-  // La portada: la visión del juego. Lo que no se ilumina no se ve, y ahí hay zombies.
-  const canvas = $('scene'), ctx = canvas.getContext('2d'), lit = document.createElement('canvas'), mask = document.createElement('canvas');
-  const walls = [[-190,-250,170,42],[-190,-250,42,130],[150,-190,86,86],[90,70,170,42],[90,70,42,150],[-260,120,130,42],[330,-300,42,170],[400,40,42,190],[420,-120,170,42],
-    [-520,-140,42,190],[-480,230,170,42],[-60,270,42,130],[250,300,170,42],[-420,-330,130,42],[600,-280,86,86],[600,200,130,42],[-760,-260,130,42],[-800,60,86,86],[-820,300,170,42],[60,-420,130,42],[760,-60,42,170]];
-  const zombies = [[290,-30,2.9],[215,-250,2.2],[330,175,-2.6],[520,-20,3.1],[-75,-180,1.2],[-215,40,0],[40,240,-1.4],[-330,-60,.2],[-120,215,-1],[510,-230,2.6],[-560,140,-.3]];
-  const [player, zombie] = ['jugador', 'zombie'].map(n => { const i = new Image(); i.onload = () => draw(); i.src = `img/${n}.webp`; return i; });
-  const lines = walls.flatMap(([x, y, w, h]) => [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]]);
-  const corners = walls.flatMap(([x, y, w, h]) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]).map(([x, y]) => Math.atan2(y, x));
-  const FAR = 1600, angles = [...corners.flatMap(a => [a - 1e-4, a, a + 1e-4]), ...Array.from({ length: 48 }, (_, i) => i * Math.PI / 24 - Math.PI)].sort((a, b) => a - b);
-  const seen = angles.map(a => {
-    const dx = Math.cos(a), dy = Math.sin(a); let best = FAR;
-    for (const [x1, y1, x2, y2] of lines) {
-      const ex = x2 - x1, ey = y2 - y1, d = dx * ey - dy * ex;
-      if (Math.abs(d) < 1e-9) continue;
-      const t = (x1 * ey - y1 * ex) / d, u = (x1 * dy - y1 * dx) / d;
-      if (t > 0 && t < best && u >= 0 && u <= 1) best = t;
-    }
-    return [dx * best, dy * best];
-  });
-  let W, H, scale, px, py, aim = -.12, want = null;
-
-  function floor(c, base, joint) {
-    c.fillStyle = base; c.fillRect(-FAR, -FAR, 2 * FAR, 2 * FAR);
-    c.strokeStyle = joint; c.lineWidth = 1.5; c.beginPath();
-    for (let y = -900, r = 0; y < 900; y += 21, r++) {
-      c.moveTo(-FAR, y); c.lineTo(FAR, y);
-      for (let x = -FAR + (r % 2) * 32; x < FAR; x += 64) { c.moveTo(x, y); c.lineTo(x, y + 21); }
-    }
-    c.stroke();
-  }
-  function sprite(c, image, x, y, angle, size) {
-    if (!image.complete || !image.naturalWidth) return;
-    c.save(); c.translate(x, y); c.rotate(angle);
-    c.drawImage(image, -size * .45, -size / 2, size * image.naturalWidth / image.naturalHeight, size); c.restore();
-  }
-  function world(c) { c.setTransform(scale, 0, 0, scale, px, py); }
-  function draw() {
-    if (!W) return;
-    const l = lit.getContext('2d'), m = mask.getContext('2d');
-    m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, W, H); world(m);
-    const cone = m.createConicGradient(aim + Math.PI, 0, 0), white = a => `rgba(255,255,255,${a})`;
-    [[0, 0], [.32, 0], [.40, 1], [.60, 1], [.68, 0], [1, 0]].forEach(([p, a]) => cone.addColorStop(p, white(a)));
-    m.fillStyle = cone; m.fillRect(-FAR, -FAR, 2 * FAR, 2 * FAR);
-    const near = m.createRadialGradient(0, 0, 60, 0, 0, 100); near.addColorStop(0, white(1)); near.addColorStop(1, white(0));
-    m.fillStyle = near; m.fillRect(-100, -100, 200, 200);
-
-    l.globalCompositeOperation = 'source-over'; l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, W, H); world(l);
-    l.save(); l.beginPath(); seen.forEach(([x, y]) => l.lineTo(x, y)); l.closePath(); l.clip();
-    floor(l, '#b07f58', '#9a6d4a'); zombies.forEach(([x, y, a]) => sprite(l, zombie, x, y, a, 46)); l.restore();
-    l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'destination-in'; l.drawImage(mask, 0, 0);
-
-    world(ctx); floor(ctx, '#382c2a', '#2f2523');
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lit, 0, 0); world(ctx);
-    ctx.fillStyle = '#3a404a'; ctx.strokeStyle = '#9fbcc0'; ctx.lineWidth = 4;
-    for (const [x, y, w, h] of walls) { ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 2, y + 2, w - 4, h - 4); }
-    sprite(ctx, player, 0, 0, aim, 46);
-    // El texto, siempre legible.
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const wide = innerWidth > 860, shade = wide ? ctx.createLinearGradient(0, 0, W * .62, 0) : ctx.createLinearGradient(0, 0, 0, H - 250 * W / canvas.clientWidth);
-    shade.addColorStop(0, 'rgba(10,13,18,.94)'); shade.addColorStop(.7, 'rgba(10,13,18,.82)'); shade.addColorStop(1, 'rgba(10,13,18,0)');
-    ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
-  }
-  function size() {
-    const ratio = Math.min(devicePixelRatio || 1, 1.5), w = canvas.clientWidth, h = canvas.clientHeight, wide = innerWidth > 860;
-    W = Math.round(w * ratio); H = Math.round(h * ratio);
-    for (const c of [canvas, lit, mask]) { c.width = W; c.height = H; }
-    scale = ratio * (wide ? Math.max(1, w / 1250) : .8);
-    px = W * (wide ? .67 : .36); py = wide ? H * .5 : H - 165 * ratio;
-    draw();
-  }
-  const watch = new ResizeObserver(size); watch.observe(canvas);
-  canvas.parentElement.addEventListener('pointermove', e => {
-    const box = canvas.getBoundingClientRect(), k = W / box.width;
-    want = Math.atan2((e.clientY - box.top) * k - py, (e.clientX - box.left) * k - px);
-  });
-  let visible = true;
-  const onScreen = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }); onScreen.observe(canvas);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  (function frame(t) {
-    requestAnimationFrame(frame);
-    if (!visible || !W) return;
-    const target = want ?? (calm ? aim : -.1 + Math.sin(t / 2600) * .75);
-    const turn = Math.atan2(Math.sin(target - aim), Math.cos(target - aim));
-    if (Math.abs(turn) < .002) return;
-    aim += turn * (calm ? 1 : .14); draw();
-  })(0);
 }
 </script>
 </body>

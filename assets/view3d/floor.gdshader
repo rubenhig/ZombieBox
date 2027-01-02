@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "gaze.gdshaderinc"
-// Hasta tres suelos por mapa. Cuál va en cada casilla sale de la textura de zonas.
+// Varios suelos por mapa. Cuál va en cada casilla sale de la textura de zonas.
 
-uniform int styles[3]; // Ground, en MapTheme.cs
-uniform vec3 tones_a[3] : source_color;
-uniform vec3 tones_b[3] : source_color;
+const int MANY = 14; // MapTheme.MaxFloors
+uniform int styles[MANY]; // Ground, en MapTheme.cs
+uniform vec3 tones_a[MANY] : source_color;
+uniform vec3 tones_b[MANY] : source_color;
 uniform sampler2D zones : filter_nearest, repeat_disable, hint_default_black;
 uniform sampler2D concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D planks : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -72,6 +73,13 @@ void fragment() {
 		vec2 bar = turn > 0.5 ? small : small.yx;
 		grain = mix(grain, 1.6, (1.0 - smoothstep(4.0, 5.5, abs(bar.x))) * (1.0 - smoothstep(0.8, 2.0, abs(bar.y))) * 0.6);
 		rough = -0.12;
+	} else if (style == 9) {
+		// Tierra de obra, con piedrecillas.
+		float bits = noise(at * 0.55) * 0.55 + noise(at * 1.3) * 0.45;
+		piece = smoothstep(0.35, 0.75, bits) * 0.8 + noise(at * 0.03) * 0.5;
+		grain = bits;
+		relief = 0.0;
+		rough = 0.2;
 	} else {
 		float size = style == 0 ? 128.0 : style == 2 ? 32.0 : style == 6 ? 256.0 : 64.0;
 		vec2 tile = floor(at / size);

@@ -67,6 +67,7 @@ public partial class IntegrationProbe : Node
                 case "z-server": await WavesServer(); break;
                 case "z-1": case "z-2": case "z-3": case "z-4": await WavesClient(); break;
                 case "z-measure": await MeasureWaves(); break;
+                case "z-chain": await ChainsAndDoll(); break;
                 case "ttk-measure": await MeasureTimeToKill(); break;
                 case "duel-measure": await MeasureDuels(); break;
                 case "screens-zombies": await ZombieScreens(); break;
@@ -77,6 +78,7 @@ public partial class IntegrationProbe : Node
                 case "gadgets3d": await new GadgetFilm(this).Run(); break;
                 case "tricks3d": await new TrickFilm(this).Run(); break;
                 case "guns3d": await new GunFilm(this).Run(); break;
+                case "wild3d": await new WildFilm(this).Run(); break;
                 case "return-server": await ReturnServer(); break;
                 case "return-client": await ReturnClient(); break;
                 default: throw new Exception($"prueba desconocida: {LaunchOptions.Probe}");
@@ -189,7 +191,7 @@ public partial class IntegrationProbe : Node
     /// <summary>Partidas enteras de bots, tan rápido como se pueda. Cuenta en ticks, no en segundos de verdad. Lo usa tools/zombies-measure.sh.</summary>
     private async Task MeasureWaves()
     {
-        const int near = 500, maxTicks = 30 * 60 * 60;
+        const int near = 500, maxTicks = 90 * 60 * 60; // entre cuatro, alguna pasa de media hora
         int matches = LaunchOptions.Rounds ?? 10;
         var reached = new System.Collections.Generic.List<int>();
         var firsts = EnemyKind.All.Select(_ => new System.Collections.Generic.List<double>()).ToArray();
@@ -241,6 +243,7 @@ public partial class IntegrationProbe : Node
         }
         reached.Sort();
         GD.Print($"MEDIDA oleada alcanzada: {string.Join(" ", reached)} (media {reached.Average():0.0})");
+        GD.Print($"MEDIDA muñecos lanzados: {Session.Dolls.Thrown}, humos: {Session.Gadgets.Thrown}");
         for (int k = 0; k < firsts.Length; k++) GD.Print($"MEDIDA {EnemyKind.All[k].Title}: lo ven en {firsts[k].Count} de {matches}, a los {(firsts[k].Count == 0 ? 0 : firsts[k].Average()):0} s");
         GD.Print("MEDIDA oleada | partidas | acaban aquí | dura | caídas | sin enemigos, máx | sin nadie cerca, máx | cerca a la vez, máx");
         foreach (var (wave, all) in waves)
@@ -277,19 +280,63 @@ public partial class IntegrationProbe : Node
         return () => string.Join("; ", early);
     }
 
-    /// <summary>Partidas enteras de bots a toda velocidad: cuántos aparatos se lanzan y cuánto humo hay. Lo usa tools/gadgets-measure.sh.</summary>
+    /// <summary>Servidor: qué parte del mapa se pisa, y dónde se ha quedado alguien 5 s queriendo andar sin salir de una casilla a la redonda.</summary>
+    private Func<string> WatchWalks()
+    {
+        var moves = new System.Collections.Generic.Dictionary<Player, Vector2>();
+        var anchors = new System.Collections.Generic.Dictionary<Player, (Vector2 At, int Ticks)>();
+        var walked = new System.Collections.Generic.HashSet<Vector2I>();
+        var stuck = new System.Collections.Generic.List<string>();
+        bool done = false;
+        void Look()
+        {
+            if (done || Session == null || State != GameState.Playing) return;
+            foreach (Player p in Session.Players)
+            {
+                if (p.Input.Controls is not Puppet)
+                {
+                    IControlSource bot = p.Input.Controls;
+                    p.Input.Controls = new Puppet(player =>
+                    {
+                        ControlState state = bot.Read(player);
+                        moves[player] = state.Move;
+                        return state;
+                    });
+                }
+                if (!p.IsAlive || !anchors.TryGetValue(p, out var anchor) || anchor.At.DistanceTo(p.Position) > TextLevel.Cell)
+                {
+                    anchors[p] = (p.Position, 0);
+                    continue;
+                }
+                walked.Add((Vector2I)(p.Position / TextLevel.Cell).Floor());
+                if (moves.GetValueOrDefault(p).Length() < 0.5f) continue;
+                anchors[p] = (anchor.At, anchor.Ticks + 1);
+                if (anchor.Ticks + 1 == 5 * Engine.PhysicsTicksPerSecond) stuck.Add($"{(Vector2I)(p.Position / TextLevel.Cell).Floor()}");
+            }
+        }
+        GetTree().PhysicsFrame += Look;
+        return () =>
+        {
+            done = true;
+            GetTree().PhysicsFrame -= Look;
+            int free = ((TextLevel)Session.Level).Layout.Count(c => c != '#' && c != '\n');
+            return $"se pisa el {100 * walked.Count / free} % del mapa, atascados {stuck.Count} {string.Join(" ", stuck)}".Trim();
+        };
+    }
+
+    /// <summary>Partidas enteras de bots a toda velocidad: cuántos aparatos se lanzan, cuánto humo hay, cuánto mapa se pisa y si alguien se atasca. Lo usa tools/gadgets-measure.sh.</summary>
     private async Task MeasureGadgets()
     {
         for (int match = 0; match < (LaunchOptions.Rounds ?? 2); match++)
         {
             await Until("empieza la partida", () => Session != null && State == GameState.Playing);
             foreach (string path in new[] { "World/Fog", "World/Effects", "UI/HUD", "Sound" }) Session.GetNode(path).ProcessMode = ProcessModeEnum.Disabled;
-            if (Me.Input.Controls is not BotControls) Me.Input.Controls = new BotControls(peaceful: false, plansGadgets: true);
+            if (Me.Input.Controls is KeyboardMouseControls) Me.Input.Controls = new BotControls(peaceful: false, plansGadgets: true);
             int start = Session.Netcode.Tick;
-            Func<string> early = WatchRecharge();
+            Func<string> early = WatchRecharge(), walks = WatchWalks();
             while (State == GameState.Playing && Session.Netcode.Tick - start < 30 * 60 * 60) await Seconds(1);
             string score = Session.Mode.HasTeams ? $"{Session.GameState.TeamScores}" : $"{Session.Mode.Score(Session.Ranking.First())}";
-            GD.Print($"MEDIDA {GameMode.TitleOf(Session.Setup.Mode)} en {Session.Setup.Map}, {score}: {Session.Log.Pace(Session.Netcode.Tick)}");
+            GD.Print($"MEDIDA {GameMode.TitleOf(Session.Setup.Mode)} en {Session.Setup.Map}, {score}: {Session.Log.Pace(Session.Netcode.Tick)}; {walks()}");
             Check($"nadie recupera un aparato antes de tiempo {early()}".Trim(), early() == "");
             Session.RequestRestart();
         }

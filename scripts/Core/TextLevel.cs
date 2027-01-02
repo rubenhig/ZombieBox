@@ -23,8 +23,22 @@ public partial class TextLevel : Level
         get => _layout;
         set { _layout = value; QueueRedraw(); }
     }
+    /// <summary>Los sitios con nombre, para avisarse, uno por línea y en casillas: «el bar: x y ancho alto».</summary>
+    [Export(PropertyHint.MultilineText)] public string Places { get; set; } = "";
     [Export] public Texture2D Tiles { get; set; }
     [Export] public Vector2I FloorTile { get; set; } = new(14, 3);
+
+    /// <summary>Los sitios con nombre y lo que ocupan, en píxeles.</summary>
+    public IReadOnlyList<(string Name, Rect2 Area)> NamedPlaces => _places ??= (
+        from line in Places.Split('\n')
+        let parts = line.Split(':')
+        where parts.Length == 2
+        let n = parts[1].Split(' ', System.StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()
+        select (parts[0].Trim(), new Rect2(n[0] * Cell, n[1] * Cell, n[2] * Cell, n[3] * Cell))).ToList();
+    private List<(string Name, Rect2 Area)> _places;
+
+    /// <summary>Cómo se llama ese sitio, o null si no tiene nombre.</summary>
+    public string PlaceAt(Vector2 at) => NamedPlaces.FirstOrDefault(p => p.Area.HasPoint(at)).Name;
 
     private string[] Rows => _layout.Split('\n').Select(r => r.TrimEnd()).Where(r => r.Length > 0).ToArray();
 
