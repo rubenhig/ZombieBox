@@ -2,13 +2,13 @@ using Godot;
 
 /// <summary>
 /// Junto a la mirilla, que se ha dado a alguien. Cada cosa tiene su forma, para distinguirla sin el color: una bala,
-/// un aspa blanca; eliminarlo, un aspa roja dentro de un aro; una explosión, un estallido de rayos alrededor; y
+/// un aspa blanca; eliminarlo, un aspa roja más grande; una explosión, un estallido de rayos alrededor; y
 /// cegar, un ojo tachado con a cuántos, sin decir quién ni dónde. Pueden salir varias a la vez sin taparse.
 /// </summary>
 public partial class HitMarks : Control
 {
     /// <summary>Lo que dura cada una en segundos. Entera casi todo el rato, y se apaga al final.</summary>
-    private static readonly float[] Lasts = { 0.28f, 0.6f, 1.6f, 0.5f };
+    private static readonly float[] Lasts = { 0.28f, 0.5f, 1.6f, 0.5f };
     private const float FadeShare = 0.35f, Opening = 0.07f;
     private static readonly Color Edge = new(0, 0, 0, 0.75f), Blinded = new("bfe3ff"), Blasted = new("ff9f43");
 
@@ -43,13 +43,13 @@ public partial class HitMarks : Control
         // Que quepa también con la mirilla pegada a un borde.
         center = center.Clamp(Vector2.One * 60, Size - Vector2.One * 60);
         if (Shown(HitKind.Blast, out float alpha, out float open)) Burst(center, alpha, open);
-        bool kill = Shown(HitKind.Kill, out alpha, out open);
-        if (kill)
+        if (Shown(HitKind.Kill, out _, out _))
         {
-            Cross(center, 10 + 10 * open, 22, 6.5f, Ui.Danger, alpha);
-            Ring(center, 41 + 14 * open, 4.5f, Ui.Danger, alpha);
+            // Esta se va cerrando y apagando todo el rato.
+            float left = 1 - _age[(int)HitKind.Kill] / Lasts[(int)HitKind.Kill];
+            Cross(center, 11 + 5 * left * left, 17, 3.5f, Ui.Danger, left);
         }
-        else if (Shown(HitKind.Bullet, out alpha, out open)) Cross(center, 9 + 7 * open, 15, 5, Colors.White, alpha);
+        else if (Shown(HitKind.Bullet, out alpha, out open)) Cross(center, 8 + 5 * open, 12, 3.5f, Colors.White, alpha);
         if (Shown(HitKind.Blind, out alpha, out open)) Eye(center + new Vector2(0, center.Y > 190 ? -104 : 104), alpha, 1 + 0.35f * open);
     }
 
@@ -77,12 +77,6 @@ public partial class HitMarks : Control
             Vector2 way = Vector2.FromAngle(Mathf.Pi / 4 + i * Mathf.Pi / 2);
             Stroke(center + way * gap, center + way * (gap + length), width, color, alpha);
         }
-    }
-
-    private void Ring(Vector2 center, float radius, float width, Color color, float alpha)
-    {
-        DrawArc(center, radius, 0, Mathf.Tau, 48, new Color(Edge, Edge.A * alpha), width + 4, true);
-        DrawArc(center, radius, 0, Mathf.Tau, 48, new Color(color, alpha), width, true);
     }
 
     /// <summary>Doce rayos, uno largo y dos cortos, por fuera de lo que ocupan las aspas.</summary>
