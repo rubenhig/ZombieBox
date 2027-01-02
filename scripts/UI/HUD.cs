@@ -46,7 +46,11 @@ public partial class HUD : CanvasLayer
 
         _hurt = Ui.Full(_root, new ColorRect { Color = Colors.White, Modulate = Colors.Transparent, Material = new ShaderMaterial { Shader = new Shader { Code = VignetteShader } } });
         _crosshair = Ui.Full(_root, new Crosshair());
-        Medals = Ui.Full(_root, new MedalPopup { Shown = () => _session.Sound.Play("medal") });
+        Medals = Ui.Full(_root, new MedalPopup
+        {
+            Shown = () => _session.Sound.Play("medal"), Top = () => _time.GetParent<Control>().GetGlobalRect().End.Y,
+            Character = () => _session.LocalPlayer is { } me ? _session.Cameras.ToScreen(me.Position) : null,
+        });
 
         _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
 
@@ -349,10 +353,17 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         return overlay;
     }
 
+    private readonly List<VBoxContainer> _corners = new();
+
+    /// <summary>De lo que se apartan las flechas: lo escrito ahora en los bordes (el reloj, el marcador, la vida, los aparatos…) y mi personaje.</summary>
+    public IEnumerable<Rect2> Written => _corners.SelectMany(c => c.GetChildren().OfType<Control>()).Where(c => c.Visible && c is not Label { Text: "" } && c.Size.Y > 0).Select(c => c.GetGlobalRect())
+        .Concat(Medals.Character() is { } me ? new[] { new Rect2(me - new Vector2(50, 100), new Vector2(100, 130)) } : System.Array.Empty<Rect2>());
+
     private VBoxContainer Corner(Control.LayoutPreset preset)
     {
         var column = new VBoxContainer();
         _root.AddChild(column);
+        _corners.Add(column);
         column.SetAnchorsAndOffsetsPreset(preset, Control.LayoutPresetMode.Minsize, 28);
         // Que crezca hacia dentro de la pantalla al cambiar el texto.
         bool right = preset is Control.LayoutPreset.TopRight or Control.LayoutPreset.BottomRight;

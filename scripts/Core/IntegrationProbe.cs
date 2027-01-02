@@ -531,9 +531,19 @@ public partial class IntegrationProbe : Node
         got.Clear();
         Vector2 middle = DominationMode.SpotsOf(Session.Level.PlayerSpawns, Session.Level.Visibility)[1];
         await Until("estoy vivo", () => Me.IsAlive);
-        Session.Netcode.AskMark(MarkKind.Here, middle + new Vector2(20, 0));
         Session.Netcode.AskMark(MarkKind.Attack, Me.Position + (Session.Level.Bounds.Value.GetCenter() - Me.Position).LimitLength(200));
-        await Until("la zona se reconoce", () => got.Any(m => m.Kind == MarkKind.Goal && m.Position.DistanceTo(middle) < 2), 3);
+        // Con un rival a la vista dentro de la zona, lo marcado es el rival: se repite hasta que salga.
+        int retry = 0;
+        await Until("la zona se reconoce", () =>
+        {
+            if (Me.IsAlive && Session.Netcode.Tick >= retry)
+            {
+                if (retry > 0) GD.Print($"MARCAS zona: vuelvo a marcarla; han llegado {string.Join(", ", got.Select(m => m.Kind))}");
+                retry = Session.Netcode.Tick + 120;
+                Session.Netcode.AskMark(MarkKind.Here, middle + new Vector2(20, 0));
+            }
+            return got.Any(m => m.Kind == MarkKind.Goal && m.Position.DistanceTo(middle) < 2);
+        }, 20);
         await ShotIfVisible("marcas-zona");
         // Quien esté peleando no viene: se repite hasta que alguno pueda.
         int again = Session.Netcode.Tick + 240;
@@ -559,6 +569,91 @@ public partial class IntegrationProbe : Node
             return got.Any(m => m.Kind == MarkKind.Enemy);
         }, 60);
         await ShotIfVisible("marcas-enemigo");
+        if (View3D.Current is not { } view) return;
+        await MarkPictures();
+        await MarkRunners(view, got);
+    }
+
+    /// <summary>En 3D, con el ratón sobre la cabeza o el pecho de rivales que corren y un toque lento. Lo que hay en el suelo detrás queda lejos.</summary>
+    private async Task MarkRunners(View3D view, System.Collections.Generic.List<TeamMark> got)
+    {
+        const int wanted = 8;
+        int tried = 0, hits = 0, next = 0;
+        float behind = 0;
+        bool Runs(Player p) => p.Visible && p.IsAlive && p.Team != Me.Team && view.Actors.ClarityOf(p) > 0.9f && p.Velocity.Length() > 150 && p.Position.DistanceTo(Me.Position) < 1400
+            && GetViewport().GetVisibleRect().Grow(-120).HasPoint(view.OnScreen(view.Actors.PlaceOf(p), Space3D.GunHeight));
+        double end = Time.GetTicksMsec() / 1000.0 + 150;
+        while (tried < wanted && Time.GetTicksMsec() / 1000.0 < end && State == GameState.Playing)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!Me.IsAlive || Session.Netcode.Tick < next || Session.Players.FirstOrDefault(Runs) is not { } rival) continue;
+            next = Session.Netcode.Tick + MarkLimit.Ticks / MarkLimit.Most + 20;
+            got.Clear();
+            Vector2 mouse = view.OnScreen(view.Actors.PlaceOf(rival), tried % 2 == 0 ? 88 : 50);
+            float ground = view.Under(mouse, 0).DistanceTo(view.Actors.PlaceOf(rival));
+            Point(mouse);
+            Press(Key.T, true);
+            await Seconds(0.05);
+            bool still = rival.Visible && view.Actors.ClarityOf(rival) > 0.9f; // si se esconde justo al pulsar, ya no se le veía
+            await Seconds(0.08);
+            Press(Key.T, false);
+            await Seconds(0.5);
+            if (got.LastOrDefault(m => m.Author == Me.PeerId) is not { Author: not 0 } mark) continue;
+            // Si uno de los dos ha caído a la vez, tampoco hay a quién señalar.
+            if (!still || !Me.IsAlive || !rival.IsAlive || rival.Position.DistanceTo(mark.Position) > 300) continue;
+            tried++;
+            behind += ground;
+            if (mark.Kind == MarkKind.Enemy) hits++;
+            else GD.Print($"MARCAS 3D: {mark} con el rival en {rival.Position}");
+            if (tried == 1) await Shot("marcas-enemigo-corriendo");
+        }
+        GD.Print($"RESULT en 3D, {hits} de {tried} toques sobre un rival que corre dicen «Enemigo»; el suelo bajo el ratón quedaba a {behind / Mathf.Max(1, tried):0} px");
+        Check("señalo a quien corre apuntando a su cuerpo", tried >= wanted / 2 && hits == tried);
+    }
+
+    /// <summary>Solo el dibujo: marcas de cada clase cerca, y fuera de la pantalla hacia el reloj, el marcador y los aparatos.</summary>
+    private async Task MarkPictures()
+    {
+        await Until("estoy vivo para las fotos", () => Me.IsAlive, 20);
+        int[] authors = Session.Players.Select(p => p.PeerId).ToArray();
+        // En una esquina del mapa, las de cerca se corren hacia el centro: el servidor no deja marcar fuera.
+        Rect2 inside = Session.Level.Bounds.Value.Grow(-400);
+        Vector2 around = Me.Position.Clamp(inside.Position, inside.End);
+        void Put(int i, MarkKind kind, Vector2 offset, string what = "") => Session.Marks.Add(new TeamMark(authors[i % authors.Length], kind, around + offset, Session.Netcode.SeenTick, what));
+        Point(GetViewport().GetVisibleRect().GetCenter() + new Vector2(200, 60));
+        Session.Marks.Clear();
+        Put(0, MarkKind.Here, new Vector2(230, -60));
+        Put(1, MarkKind.Enemy, new Vector2(-240, 40));
+        Put(2, MarkKind.Help, new Vector2(60, 220));
+        Put(3, MarkKind.Coming, new Vector2(-150, -190));
+        Put(4, MarkKind.Attack, new Vector2(330, 170));
+        Put(5, MarkKind.Goal, new Vector2(-360, 220), "zona B");
+        await Seconds(0.6);
+        await Shot("marcas-tipos");
+        await Tap(Key.Escape);
+        await Seconds(0.3);
+        await Shot("marcas-bajo-el-menu");
+        await Tap(Key.Escape);
+        Session.Marks.Clear();
+        Put(0, MarkKind.Help, new Vector2(0, -4000));
+        Put(1, MarkKind.Enemy, new Vector2(4000, 1700));
+        Put(2, MarkKind.Goal, new Vector2(4000, -2100), "nuestra bandera");
+        Put(3, MarkKind.Danger, new Vector2(-4000, 300));
+        Put(4, MarkKind.Attack, new Vector2(-4000, 2200));
+        Put(5, MarkKind.Coming, new Vector2(0, 4000));
+        await Seconds(0.6);
+        await Shot("marcas-borde");
+        Session.Marks.Clear();
+        // La flecha de la cámara espía, hacia los aparatos y hacia el reloj.
+        var alert = Session.GetNode<CameraAlert>("UI/CameraAlert");
+        alert.Sightings = () => new[] { new Vector2(4000, 2600), new Vector2(0, -4000), new Vector2(-4000, 0) }.Select(o => new CameraSighting(0, default, null, Me.Position + o, false, 2)).ToArray();
+        await Seconds(0.3);
+        await Shot("aviso-camara");
+        alert.Sightings = () => Session.Cameras.Sightings;
+        MedalPopup popup = Session.GetNode<HUD>("UI/HUD").Medals;
+        popup.Show(new[] { Medal.IndexOf("surprise") });
+        await Seconds(0.5);
+        await Shot("medalla");
     }
 
     private async Task RoundsServer()

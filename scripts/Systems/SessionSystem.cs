@@ -113,7 +113,7 @@ public partial class SessionSystem : Node
         Netcode.Gadgets = Gadgets;
         Marks = new MarkSystem { Name = "Marks", ViewTick = () => Netcode.ViewTick, FindPlayer = id => FindPlayer(id), LocalPlayer = () => LocalPlayer, Sound = name => Sound.Play(name) };
         AddChild(Marks);
-        GetNode("World").AddChild(new MarkOverlay { Name = "MarkOverlay", Marks = Marks });
+        UnderHud(new MarkOverlay { Name = "MarkOverlay", Marks = Marks, ToScreen = at => Cameras.ToScreen(at), Taken = () => _hud.Written });
         Netcode.MarkShown += Marks.Add;
         Netcode.MarkSpots = player => Mode.MarkSpots(player);
         Netcode.MapBounds = () => Level?.Bounds;

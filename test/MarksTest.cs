@@ -159,6 +159,24 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void ArrowsKeepAwayFromWhatIsWritten()
+        {
+            Vector2 screen = new(1920, 1080), half = new(70, 70);
+            var clock = new Rect2(900, 28, 120, 60);
+            var gadgets = new Rect2(1640, 840, 250, 212);
+            Vector2 Place(Vector2 target) => ScreenEdge.Place(screen, target, half, new[] { clock, gadgets });
+            AssertThat(Place(new Vector2(-900, 540))).IsEqual(new Vector2(70, 540)); // donde no hay nada, en el borde
+            foreach (Vector2 target in new[] { new Vector2(960, -500), new Vector2(990, -500), new Vector2(2600, 1500), new Vector2(2600, 1300), new Vector2(1800, 1400) })
+            {
+                Vector2 at = Place(target);
+                var box = new Rect2(at - half, half * 2);
+                AssertThat(box.Intersects(clock) || box.Intersects(gadgets)).IsFalse();
+                AssertThat(new Rect2(Vector2.Zero, screen).Encloses(box)).IsTrue();
+                AssertThat((at - screen / 2).Normalized().Dot((target - screen / 2).Normalized()) > 0.999f).IsTrue(); // y en su dirección
+            }
+        }
+
+        [TestCase]
         public void OneMarkEachAndAlarmsDoNotPileUp()
         {
             var sounds = new System.Collections.Generic.List<string>();

@@ -27,11 +27,14 @@ public partial class Objectives3D : Node3D
 
     /// <summary>Lo que lleva letrero: cuánto falta para que vuelva una bandera caída.</summary>
     public IReadOnlyList<(Vector2 At, float Height, string Text, Color Color)> Tags() => _tags;
+    /// <summary>Las banderas que no lleva nadie, para poder señalarlas por la tela.</summary>
+    public List<(Vector2 Place, float Height)> Flags { get; } = new();
     private Marks3D _marks;
 
     public override void _Process(double delta)
     {
         _tags.Clear();
+        Flags.Clear();
         bool on = Session.Mode is ObjectiveMode && Session.Level != null && Session.GameState.CurrentState is GameState.Playing or GameState.GameOver;
         Visible = on && !View.Replay.On;
         if (!on) return;
@@ -114,6 +117,7 @@ public partial class Objectives3D : Node3D
             _plinths.Add(Basis.Identity, Space3D.At(_homes[i]), Colors.White);
             _fallen[i].Visible = false;
             Vector2 at = mode.Spot(team);
+            if (state.FlagHolders[i] == 0) Flags.Add((at, at == _homes[i] ? PoleHeight : ClothHigh));
             if (state.FlagHolders[i] != 0)
             {
                 // Quien no se ve no se dibuja: su posición ni siquiera ha llegado.

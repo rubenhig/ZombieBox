@@ -69,7 +69,7 @@ public class KeyboardMouseControls : IControlSource
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
         ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);
-        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), player.GetViewport().GetMousePosition(), player.GetGlobalMousePosition(), player.Input.SeenTick);
+        state.Mark = Marks.Read(Engine.GetPhysicsFrames(), MarkRules.CanMark(player) && Input.IsActionPressed("mark"), cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), View3D.Current?.Mouse ?? player.GetViewport().GetMousePosition(), Input.IsActionPressed("mark") ? Pointed(player) : default, player.Input.SeenTick);
         if (Marks.Wheel != null) state.Aim = Vector2.Zero; // el ratón elige el mensaje: se sigue apuntando a donde estaba
         state.Fire = click && state.Holding == 0 && !_untilReleased;
         return state;
@@ -78,6 +78,9 @@ public class KeyboardMouseControls : IControlSource
     /// <param name="ground">Al suelo, y no a la altura a la que vuelan las balas.</param>
     public static Vector2 ToCursor(Player player, bool ground) =>
         (View3D.Current is { } view ? view.Under(view.Mouse, ground ? 0 : Space3D.GunHeight) : player.GetGlobalMousePosition()) - player.GlobalPosition;
+
+    /// <summary>A qué sitio del mapa se señala al marcar.</summary>
+    private static Vector2 Pointed(Player player) => View3D.Current is { } view ? view.Pointed(view.Mouse) : player.GetGlobalMousePosition();
 
     private void ReadGadget(Player player, bool click, bool cancel, ref ControlState state)
     {

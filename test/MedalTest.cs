@@ -383,6 +383,18 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void ThePopupLeavesTheCharacterAndTheClockAlone()
+        {
+            var screen = new Vector2(1920, 1080);
+            for (float top = 60; top < 300; top += 40)
+                for (float y = 200; y < 900; y += 20)
+                {
+                    float at = MedalPopup.PlaceFor(screen, top, new Vector2(960, y));
+                    AssertThat(at >= top && at < 960 && (at + 90 <= y - 110 || at >= y + 50)).OverrideFailureMessage($"reloj hasta {top}, personaje en {y}: {at}").IsTrue();
+                }
+        }
+
+        [TestCase]
         public void TheGuardIsToldByTheMode()
         {
             NotWon("guard", Kill(_a, _x));

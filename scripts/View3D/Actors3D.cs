@@ -94,6 +94,13 @@ public partial class Actors3D : Node3D
     public float AngleOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Angle : player.Rotation;
     /// <summary>Los jugadores de la partida, se vean o no.</summary>
     public IReadOnlyCollection<Player> People => _players.Keys;
+    /// <summary>A quién se puede señalar, con lo alto que es: los rivales que se distinguen y los compañeros caídos.</summary>
+    public IEnumerable<(Vector2 Place, float Height)> Tall()
+    {
+        foreach (var (p, t) in _players) if (p != _viewed && t.Clarity > MarkRules.ClearEnough && (p.Downed || _viewed?.IsMate(p) != true)) yield return (t.Place, p.Downed ? FallenHeight : BodyHeight);
+        foreach (var (e, t) in _enemies) if (t.Clarity > MarkRules.ClearEnough) yield return (t.Place, BodyHeight * e.Kind.Scale);
+    }
+    private const float BodyHeight = 92, FallenHeight = 35;
     public float ClarityOf(Player player) => _players.TryGetValue(player, out Track t) ? t.Clarity : 0;
 
     // --- Altas y bajas ---

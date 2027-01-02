@@ -18,20 +18,23 @@ public partial class MedalPopup : Control
     private static readonly HashSet<int> Explained = new();
     private readonly Queue<(int Medal, double Since)> _waiting = new();
     private Label _title, _why;
+    private VBoxContainer _column;
     private double _left, _now;
 
     /// <summary>Cada vez que sale una.</summary>
     public Action Shown { get; set; } = () => { };
     public int Count { get; private set; }
     public string Title => _title.Text;
+    /// <summary>Hasta dónde llega lo escrito bajo el reloj, y dónde está el personaje en la pantalla.</summary>
+    public Func<float> Top { get; set; } = () => 0;
+    public Func<Vector2?> Character { get; set; } = () => null;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var column = _column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(column);
         column.SetAnchorsPreset(LayoutPreset.CenterTop);
-        column.AnchorTop = column.AnchorBottom = 0.26f;
         column.GrowHorizontal = GrowDirection.Both;
         _title = Ui.Title(column, "", 32, Ui.Accent, HorizontalAlignment.Center).Outlined();
         _why = Ui.Label(column, "", 22, null, HorizontalAlignment.Center).Outlined();
@@ -42,6 +45,18 @@ public partial class MedalPopup : Control
     public void Show(int[] medals)
     {
         foreach (int i in medals.Where(i => i >= 0 && i < Medal.All.Length).Order().Take(MostAtOnce)) _waiting.Enqueue((i, _now));
+    }
+
+    /// <summary>Lo que ocupa, con su explicación, y lo que se deja libre alrededor del personaje: por arriba está su cuerpo.</summary>
+    private static readonly Vector2 Room = new(720, 90);
+    private const float Above = 130, Below = 60;
+
+    /// <summary>A qué altura sale: entre el reloj y el personaje o, si ahí no cabe, debajo de él.</summary>
+    public static float PlaceFor(Vector2 screen, float top, Vector2? character)
+    {
+        float y = Mathf.Max(screen.Y * 0.24f, top + 10);
+        if (character is not { } at || Mathf.Abs(at.X - screen.X / 2) > Room.X / 2 + 40) return y;
+        return y + Room.Y > at.Y - Above && y < at.Y + Below ? at.Y + Below : y;
     }
 
     public void Clear()
@@ -68,6 +83,8 @@ public partial class MedalPopup : Control
         _why.Text = Medal.All[index].Description;
         _why.Visible = isNew;
         _left = hurried ? HurriedSeconds : isNew ? ReadingSeconds : Seconds;
+        float y = PlaceFor(Size, Top(), Character());
+        (_column.OffsetTop, _column.OffsetBottom) = (y, y);
         Count++;
         Shown();
     }

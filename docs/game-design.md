@@ -487,7 +487,7 @@ El servidor decide quién consigue un logro y lo guarda en su cuenta. Jugando si
 - Una medalla solo puede decir algo de quien la gana, de quien ya ha caído o de lo que sale en el aviso de bajas. Nunca que alguien estaba mirando, escondido o dónde cayó un compañero. Por eso «Vigía», la de quien puso la cámara, llega solo cuando el rival ya ha caído.
 - Con una bala cuenta lo que tenía delante quien disparó: lo que se haya movido mientras volaba, no.
 - Quien se va deja de contar: no se salva ni se venga a quien ya no está.
-- De cada baja se enseñan dos como mucho, las que más dicen, y se descarta la que lleve 3 s esperando. En los resultados salen todas.
+- El aviso sale entre el reloj y el personaje, o debajo de él si está pegado arriba. De cada baja se enseñan dos como mucho, las que más dicen, y se descarta la que lleve 3 s esperando. En los resultados salen todas.
 - Durante la partida solo la ve, y la oye, quien la gana. Las de todos salen al final. A quien ha caído, o a quien pasaba por allí, no le llega nada: tampoco de una silenciada.
 - `tools/medals.sh` juega con bots y cuenta cuántas salen de cada una, para encontrar las que sobran y las que no salen nunca.
 
