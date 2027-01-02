@@ -97,6 +97,7 @@ public partial class SessionSystem : Node
         GetNode("World").AddChild(new BoxOverlay { Name = "Box", Session = this });
         _effects = new EffectsSystem { Name = "Effects", LocalPlayer = () => LocalPlayer, Viewed = () => Viewed, Players = () => Players };
         GetNode("World").AddChild(_effects);
+        AddChild(new PlayerCamera { Name = "PlayerCamera" });
         Barrels = new BarrelSystem { Name = "Barrels", CurrentTick = () => Netcode.Tick };
         Netcode.Barrels = Barrels;
         Gadgets = new GadgetSystem { Name = "Gadgets", Sight = Netcode.Sight, ViewTick = () => Netcode.ViewTick, Me = () => Multiplayer.GetUniqueId(), Eyes = () => _fog.Eyes, Aiming = Aiming };

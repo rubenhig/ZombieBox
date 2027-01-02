@@ -65,7 +65,7 @@ public class KeyboardMouseControls : IControlSource
             Distance = toCursor.Length(),
             Interact = Input.IsActionPressed("interact"),
             Reload = Input.IsActionJustPressed("reload"),
-            SwitchWeapon = !overPanel && Input.IsActionJustPressed(KeyMap.NextWeapon),
+            SwitchWeapon = PlayerCamera.Current?.TakeSwitch() == true,
             Weapon = Input.IsActionJustPressed("weapon_1") ? 1 : Input.IsActionJustPressed("weapon_2") ? 2 : 0,
         };
         ReadGadget(player, click, cancel: overPanel || Input.IsMouseButtonPressed(KeyMap.CancelButton), ref state);

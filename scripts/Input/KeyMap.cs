@@ -162,17 +162,14 @@ public class KeyMap
             InputMap.ActionEraseEvents(k.Action);
             InputMap.ActionAddEvent(k.Action, new InputEventKey { PhysicalKeycode = this[k.Action] });
         }
-        // El ratón: disparar y, con la rueda, la otra arma.
-        foreach (var (action, button) in new[] { (Shoot, ShootButton), (NextWeapon, MouseButton.WheelUp), (NextWeapon, MouseButton.WheelDown) })
-        {
-            if (!InputMap.HasAction(action)) InputMap.AddAction(action);
-            if (button != MouseButton.WheelDown) InputMap.ActionEraseEvents(action);
-            InputMap.ActionAddEvent(action, new InputEventMouseButton { ButtonIndex = button });
-        }
+        // La rueda no está aquí: un gesto suyo son muchos avisos (ver WheelGesture).
+        if (!InputMap.HasAction(Shoot)) InputMap.AddAction(Shoot);
+        InputMap.ActionEraseEvents(Shoot);
+        InputMap.ActionAddEvent(Shoot, new InputEventMouseButton { ButtonIndex = ShootButton });
     }
 
-    /// <summary>Acciones del ratón, que no se cambian de sitio.</summary>
-    public const string Shoot = "shoot", NextWeapon = "next_weapon";
+    /// <summary>Acción del ratón, que no se cambia de sitio.</summary>
+    public const string Shoot = "shoot";
 
     public static MouseButton ShootButton => PlayerSettings.SwapMouse ? MouseButton.Right : MouseButton.Left;
     public static MouseButton CancelButton => PlayerSettings.SwapMouse ? MouseButton.Left : MouseButton.Right;
