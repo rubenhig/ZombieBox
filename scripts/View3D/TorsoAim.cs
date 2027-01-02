@@ -13,7 +13,7 @@ public partial class TorsoAim : SkeletonModifier3D
     public float Meant { get; set; }
     /// <summary>De 0 a 1, lo plantado que está: la cadera de lado, el cuerpo bajo y el torso echado sobre el arma.</summary>
     public float Brace { get; set; }
-    private const float BraceTurn = 0.7f, BraceLean = 0.3f, BraceDrop = 0.1f;
+    private const float BraceTurn = 1f, BraceLean = 0.5f, BraceDrop = 0.18f;
 
     private Skeleton3D _skeleton;
     private int _hips, _spine;

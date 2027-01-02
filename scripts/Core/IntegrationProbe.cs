@@ -1167,7 +1167,9 @@ public partial class IntegrationProbe : Node
         await Seconds(0.2);
         int ammo = Me.Weapons.Ammo;
         await Hold(MouseButton.Left);
-        Check("el botón izquierdo ya no dispara", Me.Weapons.Ammo == ammo);
+        Check("el botón izquierdo ya no dispara: apunta", Me.Weapons.Ammo == ammo && Me.Input.Aiming);
+        await Hold(MouseButton.Left);
+        Check("y otra vez lo deja", !Me.Input.Aiming);
         await Hold(MouseButton.Right);
         Check("el derecho, sí", Me.Weapons.Ammo < ammo);
         Press(Key.U, true);
@@ -1212,6 +1214,10 @@ public partial class IntegrationProbe : Node
         Press(Key.Up, false);
         await Seconds(0.3);
         Check("sin gastarlo", Left() == had);
+        Check("ni ponerse a apuntar el arma", !Me.Input.Aiming);
+        await Hold(MouseButton.Left);
+        Check("volver a pulsarlo, sí", Me.Input.Aiming);
+        await Hold(MouseButton.Left);
         Press(Key.Up, true);
         await Seconds(0.3);
         Press(Key.Up, false);

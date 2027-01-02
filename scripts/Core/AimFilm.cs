@@ -42,6 +42,7 @@ public class AimFilm
         foreach (Player p in _others) p.Input.Controls = new Puppet();
 
         await Pictures();
+        if (LaunchOptions.Rounds == 0) return; // solo las imágenes
         await MeasureGuide();
         await MeasureHits();
         Offscreen.Idle = false;
@@ -157,6 +158,7 @@ public class AimFilm
         Vector2 offset = new(430, -120), at = Spot(offset).Value;
         Me.Respawn(at, 0);
         _others[0].Respawn(at + offset, 0);
+        await Seconds(0.3); // que llegue la vista
         Point(OnScreen(at + offset, 82));
         await Seconds(0.8);
         await Shot("apuntar-1-sin-apuntar");
@@ -170,6 +172,7 @@ public class AimFilm
         // La mirilla, andando.
         Equip("machine_gun");
         Me.Respawn(at, 0);
+        await Seconds(0.3); // que llegue la vista
         Point(OnScreen(at + offset, 50));
         await Seconds(0.6);
         foreach (bool aiming in new[] { false, true })
@@ -202,9 +205,10 @@ public class AimFilm
             Button(MouseButton.Right, false);
         }
 
-        // Desde fuera: los de arriba no apuntan y los de abajo sí, cada uno hacia un lado.
-        Vector2 middle = Spot(new Vector2(0, 200)) ?? at;
-        Me.Respawn(middle + Vector2.Down * 220, 0);
+        // Desde fuera: por parejas, el de la izquierda no apunta y el de la derecha sí, cada una hacia un lado.
+        Vector2 middle = Spot(new Vector2(0, 450)) ?? at;
+        Me.Respawn(middle + Vector2.Down * 250, 0);
+        await Seconds(0.3); // que llegue la vista
         Point(OnScreen(middle, 0));
         await Seconds(0.6);
         var bodies = new List<(Character3D Body, Vector2 At, float Facing, WeaponData Gun)>();
@@ -213,7 +217,7 @@ public class AimFilm
             for (int i = 0; i < guns.Length; i++)
             {
                 Character3D body = View.Actors.Make(CharacterModels.Skin(1), false);
-                bodies.Add((body, View.Frame.GetCenter() + new Vector2((i - 2.5f) * 120, line * 130 - 60), i * Mathf.Tau / guns.Length, guns[i]));
+                bodies.Add((body, View.Frame.GetCenter() + new Vector2((i % 3 - 1) * 260 + line * 100 - 50, i / 3 * 190 - 90), (i + 0.5f) * Mathf.Tau / guns.Length, guns[i]));
             }
         foreach (bool walking in new[] { false, true })
         {
@@ -260,7 +264,10 @@ public class AimFilm
 
     private async Task Shot(string name, Rect2I? part = null)
     {
-        RenderingServer.ForceDraw(false);
+        // Lo dibujado va unos frames por detrás de lo calculado.
+        Offscreen.Idle = false;
+        for (int i = 0; i < 4; i++) await Frame();
+        Offscreen.Idle = true;
         using Image image = _host.GetViewport().GetTexture().GetImage();
         if (part is { } p)
         {
