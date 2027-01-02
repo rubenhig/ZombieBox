@@ -81,7 +81,12 @@ SOUNDS = {
     "step": (0.35, lambda: mix(0.1, (0, 1, noise(0.1, 60, 420) * decay(0.1, 55)), (0.012, 0.25, noise(0.05, 900, 2600) * decay(0.05, 110)))),
     "wall_hit": (0.5, lambda: mix(0.18, (0, 1, noise(0.12, 700, 5000) * decay(0.12, 60)), (0, 0.4, tone(0.15, 900, 350) * decay(0.15, 45)))),
     "body_hit": (0.7, lambda: mix(0.2, (0, 1, noise(0.15, 80, 900) * decay(0.15, 35)), (0, 0.8, tone(0.12, 160, 70) * decay(0.12, 30)))),
-    "hit_marker": (0.45, lambda: tone(0.07, 1500, 1250) * decay(0.07, 55)),
+    # Que se ha dado. Tienen que asomar sobre el arma propia, así que van en agudo, donde ella suena menos, y cada
+    # uno con su ritmo: la bala, un golpecito seco; la explosión, dos golpes de chapa después del estampido; cegar,
+    # un cristal que baja y tiembla.
+    "hit_marker": (0.85, lambda: mix(0.12, (0, 0.8, noise(0.035, 3000, 12000) * decay(0.035, 110)), (0, 1, tone(0.11, 2350, 1900) * decay(0.11, 36)), (0, 0.5, tone(0.11, 3520) * decay(0.11, 42)))),
+    "hit_blast": (0.9, lambda: mix(0.5, *[(at, volume, sum(share * tone(0.3, f) * decay(0.3, speed) for share, f, speed in ((1, 1870, 17), (0.8, 2790, 20), (0.6, 4130, 26))) + 0.7 * noise(0.3, 1800, 7000) * decay(0.3, 70)) for at, volume in ((0.07, 1), (0.17, 0.75))])),
+    "hit_blind": (0.8, lambda: mix(0.85, *[(i * 0.085, 1 - 0.15 * i, (tone(0.55, f) + 0.45 * tone(0.55, 2.76 * f) * decay(0.55, 8)) * (0.7 + 0.3 * np.sin(2 * np.pi * 13 * t(0.55))) * decay(0.55, 7)) for i, f in enumerate((2637, 1976, 1319))])),
     "hurt": (0.8, lambda: mix(0.3, (0, 1, tone(0.25, 130, 55) * decay(0.25, 14)), (0, 0.5, noise(0.2, 100, 700) * decay(0.2, 22)))),
     "death": (0.8, lambda: mix(0.8, (0, 0.9, tone(0.6, 220, 50) * decay(0.6, 6)), (0, 0.4, noise(0.5, 60, 600) * decay(0.5, 10)))),
     "kill": (0.55, lambda: notes(660, 990, each=0.08, length=0.25)),

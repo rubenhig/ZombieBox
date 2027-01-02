@@ -98,7 +98,9 @@ public class BotControls : IControlSource
         if (_rng.Next(20) != 0) return false;
         _lastSeen = player.Position + toThem;
         _fleeUntil = _tick + 120;
-        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toThem, slot, 340, true, false);
+        // Detrás de una pared no lo oirían: se queda de este lado.
+        float reach = session.Level.Visibility.FreeDistance(player.Position, toThem.Normalized() * (340 + GadgetRules.WallMargin)) - GadgetRules.WallMargin;
+        (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toThem, slot, Mathf.Max(0, reach), true, false);
         return true;
     }
 
@@ -106,23 +108,26 @@ public class BotControls : IControlSource
     private static int SlotOf(Player player, Gadget gadget) => player.Gadgets[1] == gadget && player.Gadgets.Left(1) > 0 ? 1 : player.Gadgets[2] == gadget && player.Gadgets.Left(2) > 0 ? 2 : 0;
 
     private int _flashUntil;
-    private Vector2 _flashAt;
+    private Vector2 _flashAt, _flashedRival;
 
-    /// <summary>Cegadora antes de entrar donde sabe que hay alguien a quien no ve. Espera de espaldas a que estalle y entonces va.</summary>
+    /// <summary>
+    /// Cegadora antes de entrar donde sabe que hay alguien a quien no ve, también por encima de una pared. Espera a
+    /// que estalle y entonces va: de espaldas, o ya mirando hacia él si una pared lo cubre.
+    /// </summary>
     private bool PlanFlash(Player player, SessionSystem session, ref ControlState state)
     {
         if (_tick < _flashUntil)
         {
             _lastSeenTick = _tick; // parado no avanza: que no se le olvide a dónde iba
             // Si aparece alguien, lo primero es disparar.
-            if (_seenSince < 0) (state.Aim, state.Move, state.Fire) = (player.Position - _flashAt, Vector2.Zero, false);
+            if (_seenSince < 0) (state.Aim, state.Move, state.Fire) = (session.Level.Visibility.LineOfSight(player.Position, _flashAt) ? player.Position - _flashAt : _flashedRival - player.Position, Vector2.Zero, false);
             return true;
         }
         int slot = SlotOf(player, Gadget.Flash);
         if (slot == 0 || _seenSince >= 0 || _tick - Math.Max(_heardTick, _seenTick) > RememberTicks || session?.Mode?.CanUse(Gadget.Flash, session.Netcode.Tick) != true) return false;
         if (_rng.Next(40) != 0 || BotFlashes.Landing(session.Level.Visibility, player.Position, _lastSeen) is not { } landing) return false;
         Vector2 toRival = _lastSeen - player.Position;
-        (_flashAt, _flashUntil) = (landing, _tick + Flash.TotalTicks + 2);
+        (_flashAt, _flashedRival, _flashUntil) = (landing, _lastSeen, _tick + Flash.TotalTicks + 2);
         _path.Clear();
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (toRival, slot, toRival.Length(), true, false);
         return true;

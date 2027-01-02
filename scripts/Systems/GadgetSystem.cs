@@ -12,17 +12,19 @@ public readonly record struct CloudView(Vector2 Position, float Radius, float Gr
 
 /// <summary>Un aparato por el aire.</summary>
 /// <param name="Progress">De 0, al salir, a 1, al caer.</param>
-public readonly record struct FlightView(Vector2 From, Vector2 To, Vector2 Position, float Progress)
+/// <param name="Ours">Es mío o de un compañero. Uno de un rival solo se dibuja donde alcanza la vista, aunque ya se sepa dónde cae.</param>
+/// <param name="Drops">Solo se ve caer: no se sabe de dónde sale.</param>
+public readonly record struct FlightView(Vector2 From, Vector2 To, Vector2 Position, float Progress, bool Ours = true, bool Drops = false)
 {
     /// <summary>De 0, en el suelo, a 1, en lo más alto.</summary>
     public float Height => Mathf.Sin(Progress * Mathf.Pi);
 }
 
 /// <summary>Lo que se está apuntando: de dónde sale, dónde cae, hasta dónde se llega, lo que ocupará y si ya se puede lanzar.</summary>
-/// <param name="Wanted">Dónde caería sin paredes.</param>
+/// <param name="Wanted">A dónde se señala.</param>
 public readonly record struct AimView(Vector2 From, Vector2 To, float Reach, float Radius, bool Ready, Vector2 Wanted, Gadget Gadget = Gadget.Smoke)
 {
-    /// <summary>Una pared lo acorta.</summary>
+    /// <summary>Ahí no se puede, porque hay una pared o no se llega: cae al lado.</summary>
     public bool Blocked => Wanted.DistanceSquaredTo(To) > 36;
 }
 
@@ -102,7 +104,7 @@ void fragment() {
         {
             float tick = ViewTick();
             return Smokes.Concat(_foreseen).Where(s => tick >= s.StartTick && tick < s.PopTick)
-                .Select(s => new FlightView(s.From, s.Position, s.InFlight(tick), s.ProgressAt(tick)));
+                .Select(s => new FlightView(s.From, s.Position, s.InFlight(tick), s.ProgressAt(tick), s.Owner == Me() || s.IsMates || s.Slot > 0, s.PopTick - s.StartTick <= GadgetRules.FallTicks));
         }
     }
 

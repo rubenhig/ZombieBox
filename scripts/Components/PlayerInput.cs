@@ -13,8 +13,6 @@ public partial class PlayerInput : Node
     /// <summary>Apunta con el arma: va más despacio, dispersa menos y ve más lejos.</summary>
     public bool Aiming { get; private set; }
 
-    /// <summary>Ha tocado la tecla de un aparato sin apuntar: cuál.</summary>
-    public event System.Action<int> Tapped;
     /// <summary>Ha querido lanzarlo cuando las reglas aún no dejan.</summary>
     public event System.Action TooSoon;
     /// <summary>Quiere marcar algo para su equipo: qué, dónde y qué tick veía al pulsar.</summary>
@@ -46,7 +44,6 @@ public partial class PlayerInput : Node
         (Holding, Distance) = (state.Holding, state.Distance);
         Aiming = state.Aiming && Holding == 0 && _player.Standing;
         if (state.Aim != Vector2.Zero) _lastAim = state.Aim.Angle();
-        if (state.Tapped) Tapped?.Invoke(Holding);
         if (state.Mark is { } mark) Marked?.Invoke(mark.Kind, mark.Place, mark.SeenTick);
         bool throws = state.Throw && _player.Controller.CanUse(_player.Gadgets[Holding], tick);
         if (state.Throw && !throws) TooSoon?.Invoke();

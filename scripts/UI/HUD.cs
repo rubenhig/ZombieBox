@@ -24,6 +24,7 @@ public partial class HUD : CanvasLayer
     private Crosshair _crosshair;
     private GadgetBar _gadgets;
     public MedalPopup Medals { get; private set; }
+    public HitMarks Hits { get; private set; }
     private Label _help;
     private ColorRect _hurt;
     private Button _next, _change;
@@ -46,6 +47,7 @@ public partial class HUD : CanvasLayer
 
         _hurt = Ui.Full(_root, new ColorRect { Color = Colors.White, Modulate = Colors.Transparent, Material = new ShaderMaterial { Shader = new Shader { Code = VignetteShader } } });
         _crosshair = Ui.Full(_root, new Crosshair());
+        Hits = Ui.Full(_root, new HitMarks { Name = "HitMarks" });
         Medals = Ui.Full(_root, new MedalPopup
         {
             Shown = () => _session.Sound.Play("medal"), Top = () => _time.GetParent<Control>().GetGlobalRect().End.Y,
@@ -157,9 +159,6 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     public void ShowAchievement(string title) => (_achievement.Text, _achievementFor) = ($"★ Logro: {title}", 5);
 
-    public void ShowHit() => _crosshair.Hit();
-    public void ShowMyKill() => _crosshair.Kill();
-
     public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause, Color? killerColor = null, Color? victimColor = null)
     {
         if (isMe) (_killer, _cause) = (killer, cause);
@@ -190,6 +189,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _results.Visible = state == GameState.GameOver;
         _pause.Visible = false;
         Medals.Clear();
+        Hits.Clear();
         if (state == GameState.Playing)
         {
             _killer = null;

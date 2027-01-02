@@ -50,7 +50,7 @@ public partial class RaffleScreen : CanvasLayer
         bool done = _time >= MapStopsAt;
         // Un espacio y no vacío, para que el panel no cambie de tamaño al parar.
         _summary.Text = _time >= ModeStopsAt ? _session.Mode.Summary : " ";
-        _keys.Text = $"{KeyMap.MoveLabel} moverse · {KeyMap.CancelClick.ToLower()} o {KeyMap.Label("aim")} apuntar · {KeyMap.Label("reload")} recargar · {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")} armas{(_time >= ModeStopsAt && (_session.Mode.HasTeams || _session.Setup.Mode == GameMode.Zombies) ? $" · {KeyMap.Label("mark")} marcar" : "")}" + (_time >= ModeStopsAt && _session.Mode.Equip(PlayerSettings.Gadgets) is { FirstLeft: > 0 } mine ? $"\nMantén para apuntar y suelta para lanzar: {GadgetKeys(mine)}" : "\n ");
+        _keys.Text = $"{KeyMap.MoveLabel} moverse · {KeyMap.CancelClick.ToLower()} o {KeyMap.Label("aim")} apuntar · {KeyMap.Label("reload")} recargar · {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")} armas{(_time >= ModeStopsAt && (_session.Mode.HasTeams || _session.Setup.Mode == GameMode.Zombies) ? $" · {KeyMap.Label("mark")} marcar" : "")}" + (_time >= ModeStopsAt && _session.Mode.Equip(PlayerSettings.Gadgets) is { FirstLeft: > 0 } mine ? $"\nUn toque lanza al cursor; mantén para ver dónde cae: {GadgetKeys(mine)}" : "\n ");
         _preview.Show(done ? setup.Map : null);
         foreach (double stop in new[] { ModeStopsAt, MapStopsAt })
             if (before < stop && _time >= stop) _session.Sound.Play("hit_marker");
