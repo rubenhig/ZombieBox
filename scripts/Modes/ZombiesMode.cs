@@ -36,7 +36,7 @@ public class ZombiesMode : GameMode
     private int Now => Session.Netcode.Tick;
     private readonly Random _random = new();
     private readonly Queue<int> _waiting = new();
-    private int _nextSpawn, _restUntil, _boxUses, _renewUntil;
+    private int _nextSpawn, _restUntil, _boxUses;
     private readonly WaveDirector _director;
     private readonly Dictionary<Player, Tension> _tensions = new();
     /// <summary>Del grupo que está saliendo: cuántos faltan y por dónde.</summary>
@@ -190,15 +190,15 @@ public class ZombiesMode : GameMode
         Session.Tell(null, $"Cadena x{chain.Links}" + (chain.Starter is { } by ? $" de {by.DisplayName} · +{bonus}" : ""));
     }
 
-    /// <summary>Si ahí cabe un bidón sin dejar a nadie dentro.</summary>
+    /// <summary>Si ahí cabe un bidón sin dejar a nadie dentro, aunque eche a correr hacia él antes de que aparezca.</summary>
     private bool IsFree(Vector2 at) =>
-        Session.Players.All(p => !p.IsAlive || p.Position.DistanceTo(at) > 90) && Session.Enemies.All.All(e => e.Position.DistanceTo(at) > 70);
+        Session.Players.All(p => !p.IsAlive || p.Position.DistanceTo(at) > 220) && Session.Enemies.All.All(e => e.Position.DistanceTo(at) > 160);
 
     public override void Tick()
     {
         foreach (Doll doll in Session.Dolls.TakeEnded(Now)) Session.Explode(doll.Position, Session.Players.FirstOrDefault(p => p.PeerId == doll.Owner), _dollBlast);
         Session.Chains.Step(Now, (at, weapon, chain) => Session.Explode(at, chain.Starter, weapon, chain));
-        if (_renewUntil > Now && Now % 30 == 0) Session.Barrels.Renew(Now, IsFree);
+        if (Now % 30 == 0) Session.Barrels.Renew(Now, IsFree);
         if (LaunchOptions.Sandbox) return;
         _rescue.Step(Session.Players, Now);
         if (State.Resting)
@@ -247,8 +247,8 @@ public class ZombiesMode : GameMode
         // Quien cayó vuelve con la oleada, y con lo puesto.
         foreach (Player p in Session.Players.Where(p => !p.IsAlive).ToList()) p.Respawn(SpawnPosition(p), Engine.PhysicsTicksPerSecond * 2);
         Session.RefillGadgets();
-        // Los bidones gastados vuelven. Si hay alguien encima, en cuanto se aparte.
-        _renewUntil = Now + 10 * Engine.PhysicsTicksPerSecond;
+        // Los bidones gastados vuelven. Si hay alguien cerca, en cuanto se aparte.
+        Session.Barrels.RenewSpent();
         StartEvent();
         foreach (int kind in WavePlan.Enemies(State.Wave, Session.Players.Count(), _random, Event as WaveTheme)) _waiting.Enqueue(kind);
         _tensions.Clear();

@@ -53,22 +53,38 @@ namespace ZombieBox.Test
         public void BarrelsBrokenTogetherBurstInTurnsAndComeBackLater()
         {
             var level = GD.Load<PackedScene>(MapInfo.Get(MapInfo.Laboratory).Path).Instantiate<TextLevel>();
-            var barrels = new BarrelSystem();
+            var barrels = new BarrelSystem { TakeTurns = true };
             barrels.Configure(level);
             foreach (Barrel b in barrels.All.Take(3)) barrels.Damage(b, 500, 100, 1);
             int[] gone = barrels.All.Take(3).Select(b => b.GoneTick).ToArray();
             Barrel first = barrels.All[0], second = barrels.All[1];
+            barrels.RenewSpent();
             barrels.Renew(gone[0], _ => true);
             bool notYet = first.Broken;
             barrels.Renew(300, at => at != second.Position);
             bool waits = !first.Broken && !first.IsUp(301) && second.Broken, back = first.IsUp(300 + 2 * BarrelSystem.FuseTicks);
             int count = barrels.All.Count;
+            // Lo que revienta después de apuntarlos no vuelve, aunque se haya repuesto un momento antes: si no, la cadena no acaba nunca.
+            barrels.Damage(first, 500, 400, 1);
+            barrels.Renew(500, at => at != second.Position);
+            bool stays = first.Broken;
+            barrels.RenewSpent();
+            barrels.Renew(600, _ => true);
+            bool next = !first.Broken && !second.Broken;
+            // Entre jugadores, los que se rompen a la vez revientan a la vez, como siempre.
+            barrels.Restore();
+            barrels.TakeTurns = false;
+            foreach (Barrel b in barrels.All.Take(3)) barrels.Damage(b, 500, 100, 1);
+            bool together = barrels.All.Take(3).All(b => b.GoneTick == 100 + BarrelSystem.FuseTicks);
             level.Free();
             barrels.Free();
             AssertThat(gone.Distinct().Count()).IsEqual(3);
             AssertThat(notYet).IsTrue();
             AssertThat(waits).IsTrue();
             AssertThat(back).IsTrue();
+            AssertThat(stays).IsTrue();
+            AssertThat(next).IsTrue();
+            AssertThat(together).IsTrue();
             AssertThat(count).IsBetween(10, 31); // caben en un número de 32 bits
         }
 
@@ -84,6 +100,26 @@ namespace ZombieBox.Test
             level.Free();
             AssertThat(all).IsTrue();
             AssertThat(clear).IsTrue();
+        }
+
+        [TestCase]
+        public void TheWayIsBlockedExactlyWhereThereIsSomething()
+        {
+            foreach (MapInfo info in MapInfo.Versus.Concat(MapInfo.Coop))
+            {
+                var level = GD.Load<PackedScene>(info.Path).Instantiate<TextLevel>();
+                Rect2 bounds = level.Bounds.Value;
+                var map = new VisibilityMap(level.WallRects()) { Low = level.Barrels.Select(b => new Rect2(b, Vector2.Zero).Grow(Barrel.Size / 2)).ToArray() };
+                level.Free();
+                var cells = new List<Vector2>();
+                for (float y = bounds.Position.Y + TextLevel.Cell / 2f; y < bounds.End.Y; y += TextLevel.Cell)
+                    for (float x = bounds.Position.X + TextLevel.Cell / 2f; x < bounds.End.X; x += TextLevel.Cell) cells.Add(new Vector2(x, y));
+                // Con una meta en cada casilla, las libres quedan a cero y las demás no se alcanzan.
+                var field = new FlowField(map, bounds);
+                field.Update(cells);
+                AssertThat(cells.Count(c => map.IsInsideWall(c) == (field.Distance(c) == 0))).IsEqual(0);
+                AssertThat(cells.Count(c => map.IsInsideWall(c))).IsGreater(50);
+            }
         }
 
         [TestCase]
@@ -115,7 +151,10 @@ namespace ZombieBox.Test
             // Las balas de siempre no cambian.
             var rifle = GD.Load<WeaponData>("res://resources/weapons/rifle.tres");
             AssertThat(rifle.StepAt(0)).IsEqual(rifle.StepAt(40));
-            AssertThat(Shop.BoxWeapons.Any(w => w.Weapon == 6)).IsTrue();
+            // Sale en la caja, y su puesto en el catálogo cabe en los cuatro bits con los que viaja.
+            int place = System.Array.FindIndex(LoadoutScreen.Catalog, w => w.Id == "grenade_launcher");
+            AssertThat(Shop.BoxWeapons.Any(w => w.Weapon == place)).IsTrue();
+            AssertThat(LoadoutScreen.Catalog.Length <= 16).IsTrue();
         }
 
         [TestCase]

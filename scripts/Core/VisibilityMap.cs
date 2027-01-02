@@ -43,6 +43,8 @@ public class VisibilityMap
         _corners = _walls.SelectMany(r => new[] { r.Position, r.End, new Vector2(r.End.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y) }).Distinct().ToArray();
     }
 
+    /// <summary>Las paredes que hay ahora, con las puertas cerradas.</summary>
+    public IReadOnlyList<Rect2> Standing => _walls;
     public bool HasWalls => _walls.Length > 0;
 
     /// <summary>Sin LINQ: al cambiar algo se pregunta por todas las casillas, y con una cadena de bidones eso pasa muchas veces seguidas.</summary>

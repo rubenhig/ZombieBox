@@ -16,6 +16,8 @@ public class Barrel
     public int BackTick;
     /// <summary>Servidor: lo han repuesto y nadie lo ha vuelto a tocar.</summary>
     public bool Renewed;
+    /// <summary>Servidor: ya estaba gastado al empezar la oleada y toca reponerlo.</summary>
+    public bool Due;
     /// <summary>Servidor: quién lo rompió.</summary>
     public int BrokenBy;
     public Vector2 Position;
@@ -71,7 +73,7 @@ public partial class BarrelSystem : Node2D
     /// <summary>Todos enteros y en su sitio, para empezar otra ronda o partida.</summary>
     public void Restore()
     {
-        foreach (Barrel b in _all) (b.Health, b.GoneTick, b.BackTick, b.Renewed) = (Barrel.MaxHealth, int.MaxValue, 0, false);
+        foreach (Barrel b in _all) (b.Health, b.GoneTick, b.BackTick, b.Renewed, b.Due) = (Barrel.MaxHealth, int.MaxValue, 0, false, false);
     }
 
     /// <summary>Deja en pie solo los que lo están en ese tick, para moverse.</summary>
@@ -115,17 +117,28 @@ public partial class BarrelSystem : Node2D
         b.KnownBy.Clear();
         b.Renewed = false;
         if (b.Health > 0) return;
+        b.Due = false;
         b.GoneTick = tick + FuseTicks;
         while (TakeTurns && Array.Exists(_all, o => o != b && o.Broken && Math.Abs(o.GoneTick - b.GoneTick) < GapTicks)) b.GoneTick += GapTicks;
         b.BrokenBy = attacker;
     }
 
-    /// <summary>Repone los gastados cuyo sitio esté libre, avisando antes de que estorben. Los demás, cuando se pueda.</summary>
+    /// <summary>
+    /// Apunta los que hay que reponer: los gastados ahora. Los que revienten después esperan a la siguiente vez; si
+    /// no, una cadena los encontraría otra vez enteros a su paso y no acabaría nunca.
+    /// </summary>
+    public void RenewSpent()
+    {
+        foreach (Barrel b in _all) b.Due = b.Health < Barrel.MaxHealth;
+    }
+
+    /// <summary>Repone los apuntados cuyo sitio esté libre, avisando antes de que estorben. Los demás, cuando se pueda.</summary>
     public void Renew(int tick, Func<Vector2, bool> isFree)
     {
         foreach (Barrel b in _all)
         {
-            if (b.Health == Barrel.MaxHealth || tick <= b.GoneTick && b.Broken || !isFree(b.Position)) continue;
+            if (!b.Due || tick <= b.GoneTick && b.Broken || !isFree(b.Position)) continue;
+            b.Due = false;
             // Uno solo dañado no llega a quitarse.
             (b.BackTick, b.Health, b.GoneTick, b.Renewed) = (b.Broken ? tick + 2 * FuseTicks : b.BackTick, Barrel.MaxHealth, int.MaxValue, true);
             b.KnownBy.Clear();
