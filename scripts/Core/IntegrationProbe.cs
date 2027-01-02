@@ -1193,7 +1193,8 @@ public partial class IntegrationProbe : Node
         await Hold(MouseButton.WheelDown);
         await Until("la rueda cambia", () => Me.Weapons.Index == Me.Weapons.Carried.Second);
         await TryGadget();
-        bool Scoreboard() => Session.GetNode("UI").FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == "Jugador" && l.IsVisibleInTree());
+        // La tabla, y no un texto: quien juega se puede llamar como una columna.
+        bool Scoreboard() => Session.GetNode("UI").FindChildren("*", "", true, false).OfType<ScoreTable>().Any(t => t.IsVisibleInTree());
         Press(Key.Tab, true);
         await Seconds(0.1);
         Check("Tab ya no enseña el marcador", !Scoreboard());
