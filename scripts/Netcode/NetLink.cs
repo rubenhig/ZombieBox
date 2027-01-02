@@ -61,6 +61,18 @@ namespace ZombieBox.Netcode
             && _multiplayer.MultiplayerPeer is ENetMultiplayerPeer enet
             && enet.GetPeer(peer) is { } p && p.GetState() == ENetPacketPeer.PeerState.Connected;
 
+        private readonly Dictionary<int, (double At, double Ms)> _roundTrips = new();
+        public void Forget(int peer) => _roundTrips.Remove(peer);
+
+        /// <summary>Lo que tarda en ir y volver un mensaje, medido por la conexión y no por lo que diga el otro. Se renueva cada segundo.</summary>
+        public double RoundTripMs(int peer)
+        {
+            if (_roundTrips.TryGetValue(peer, out var known) && _clock - known.At < 1) return known.Ms;
+            double ms = IsConnected(peer) ? ((ENetMultiplayerPeer)_multiplayer.MultiplayerPeer).GetPeer(peer).GetStatistic(ENetPacketPeer.PeerStatistic.RoundTripTime) + LaunchOptions.SimRttMs : 0;
+            _roundTrips[peer] = (_clock, ms);
+            return ms;
+        }
+
         /// <summary>Entrega lo que toca. Se llama una vez por tick, al final.</summary>
         public void Flush(double delta)
         {

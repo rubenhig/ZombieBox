@@ -11,7 +11,8 @@ public partial class HUD : CanvasLayer
 {
     [Signal] public delegate void RestartRequestedEventHandler();
 
-    private const double KillFeedSeconds = 5;
+    private const double KillFeedSeconds = 4, KillFadeSeconds = 1;
+    private const int MaxKills = 5;
 
     private SessionSystem _session;
     private Control _root, _death, _scoreboard, _pause, _results;
@@ -22,11 +23,13 @@ public partial class HUD : CanvasLayer
     private StyleBoxFlat _healthFill;
     private Crosshair _crosshair;
     private GadgetBar _gadgets;
+    public MedalPopup Medals { get; private set; }
+    private Label _help;
     private ColorRect _hurt;
     private Button _next, _change;
     public System.Action LoadoutChanged { get; set; } = () => { };
     private Label _prompt, _message, _perks, _pointsChange;
-    private Label _achievement, _resultsEarned;
+    private Label _achievement, _resultsEarned, _resultsMedals;
     private int _lastPoints;
     private double _achievementFor;
     private double _messageFor;
@@ -43,6 +46,11 @@ public partial class HUD : CanvasLayer
 
         _hurt = Ui.Full(_root, new ColorRect { Color = Colors.White, Modulate = Colors.Transparent, Material = new ShaderMaterial { Shader = new Shader { Code = VignetteShader } } });
         _crosshair = Ui.Full(_root, new Crosshair());
+        Medals = Ui.Full(_root, new MedalPopup
+        {
+            Shown = () => _session.Sound.Play("medal"), Top = () => _time.GetParent<Control>().GetGlobalRect().End.Y,
+            Character = () => _session.LocalPlayer is { } me ? _session.Cameras.ToScreen(me.Position) : null,
+        });
 
         _time = Ui.Label(Corner(Control.LayoutPreset.CenterTop), "", 40, null, HorizontalAlignment.Center).Outlined();
 
@@ -74,6 +82,7 @@ public partial class HUD : CanvasLayer
         _achievement = Ui.Label(bottom, "", 30, Ui.Good, HorizontalAlignment.Center).Outlined();
         _message = Ui.Label(bottom, "", 30, Ui.Accent, HorizontalAlignment.Center).Outlined();
         _prompt = Ui.Label(bottom, "", 26, null, HorizontalAlignment.Center).Outlined();
+        _help = Ui.Label(bottom, "", 24, null, HorizontalAlignment.Center).Outlined();
         Ui.Label(bottom, "", 60); // que no tape al personaje cuando está pegado al borde de abajo
 
         _death = Ui.Full(_root, new CenterContainer());
@@ -97,14 +106,18 @@ public partial class HUD : CanvasLayer
         Ui.Label(pause, "La partida sigue en marcha", 20, Ui.Muted, HorizontalAlignment.Center);
         Ui.VolumeSlider(pause);
         Ui.Button(pause, "Seguir jugando", () => _pause.Visible = false, primary: true);
-        _change = Ui.Button(pause, "Cambiar armas", () => _pause.AddChild(new LoadoutScreen { Note = "Las armas cambian en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
+        _change = Ui.Button(pause, "Cambiar de arma", () => _pause.AddChild(new LoadoutScreen { Note = "El arma cambia en tu próxima vida; el personaje, al volver a entrar.", Closed = () => LoadoutChanged() }));
         Ui.Button(pause, "Ajustes", () => _pause.AddChild(new SettingsScreen()));
+        VBoxContainer mutes = Ui.Column(pause, 8);
+        _pause.VisibilityChanged += () => { if (_pause.Visible) FillMutes(mutes); };
         Ui.Button(pause, InRoom ? "Volver a la sala" : "Salir al menú", Leave);
 
         _results = Overlay();
         VBoxContainer results = Ui.Dialog(_results, new Color(0, 0, 0, 0.7f), 700);
         _resultsTitle = Ui.Title(results, "", 48, Ui.Accent, HorizontalAlignment.Center);
-        _resultsTable = Table(results);
+        _resultsTable = Table(results, 5);
+        _resultsMedals = Ui.Label(results, "", 20, Ui.Accent, HorizontalAlignment.Center);
+        _resultsMedals.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _resultsEarned = Ui.Label(results, "", 22, Ui.Good, HorizontalAlignment.Center);
         _resultsEarned.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _next = Ui.Button(results, "Revancha", () => { if (InRoom) Leave(); else EmitSignal(SignalName.RestartRequested); }, primary: true);
@@ -117,6 +130,24 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
 
     public override void _ExitTree() => Input.MouseMode = Input.MouseModeEnum.Visible;
 
+    /// <summary>Un botón por compañero que marca, para dejar de ver y oír sus marcas. Los bots, con número negativo, no marcan.</summary>
+    private void FillMutes(Node list)
+    {
+        Ui.Clear(list);
+        if (_session?.LocalPlayer is not { Team: not 0 } me) return;
+        foreach (Player mate in _session.Players.Where(p => p != me && p.IsMate(me) && p.PeerId > 0))
+        {
+            (int id, string name) = (mate.PeerId, mate.DisplayName);
+            string Text() => _session.Marks.IsMuted(id) ? $"Volver a ver las marcas de {name}" : $"Silenciar las marcas de {name}";
+            Button button = null;
+            button = Ui.Small(list, Text(), () =>
+            {
+                _session.Marks.Mute(id, !_session.Marks.IsMuted(id));
+                button.Text = Text();
+            });
+        }
+    }
+
     // --- Avisos de la sesión ---
 
     private const double MessageSeconds = 3.5;
@@ -127,12 +158,30 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public void ShowAchievement(string title) => (_achievement.Text, _achievementFor) = ($"★ Logro: {title}", 5);
 
     public void ShowHit() => _crosshair.Hit();
+    public void ShowMyKill() => _crosshair.Kill();
 
-    public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause)
+    public void ShowKill(string killer, string victim, string weapon, bool isMe, DeathCause cause, Color? killerColor = null, Color? victimColor = null)
     {
         if (isMe) (_killer, _cause) = (killer, cause);
-        Label line = Ui.Label(_killFeed, killer == "" ? $"{victim} ha muerto" : $"{killer}  ›  {victim}   {weapon}", 20, isMe ? Ui.Danger : null, HorizontalAlignment.Right).Outlined();
-        GetTree().CreateTimer(KillFeedSeconds).Timeout += () => { if (IsInstanceValid(line)) line.QueueFree(); };
+        HBoxContainer line = Ui.Row(_killFeed, 0);
+        line.Alignment = BoxContainer.AlignmentMode.End;
+        line.MouseFilter = Control.MouseFilterEnum.Ignore;
+        void Part(string text, Color? color) => Ui.Label(line, text, 20, color).Outlined();
+        Color? rest = isMe ? Ui.Danger : null;
+        if (killer != "") Part(killer, killerColor ?? rest);
+        if (killer != "") Part("  ›  ", rest);
+        Part(victim, victimColor ?? rest);
+        Part(killer == "" ? " ha muerto" : $"   {weapon}", rest);
+        // Sin tapar la partida: solo las últimas, y cada una se apaga.
+        while (_killFeed.GetChildCount() > MaxKills)
+        {
+            Node oldest = _killFeed.GetChild(0);
+            _killFeed.RemoveChild(oldest);
+            oldest.QueueFree();
+        }
+        Tween fade = line.CreateTween();
+        fade.TweenProperty(line, "modulate:a", 0, KillFadeSeconds).SetDelay(KillFeedSeconds);
+        fade.TweenCallback(Callable.From(line.QueueFree));
     }
 
     public void OnStateChanged(GameState state)
@@ -140,6 +189,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _root.Visible = state is GameState.Playing or GameState.GameOver;
         _results.Visible = state == GameState.GameOver;
         _pause.Visible = false;
+        Medals.Clear();
         if (state == GameState.Playing)
         {
             _killer = null;
@@ -152,6 +202,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
     public override void _Process(double delta)
     {
         if (_session?.Mode == null || _session.LocalPlayer is not { } me) return;
+        _root.Modulate = _session.Replay.Covers ? Colors.Transparent : Colors.White;
         List<Player> ranking = _session.Ranking.ToList();
         bool playing = _session.GameState.CurrentState == GameState.Playing;
         GameMode mode = _session.Mode;
@@ -203,10 +254,12 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _perks.Text = string.Join("  ·  ", PerkInfo.All.Where(p => me.Has(p.Perk)).Select(p => p.Title));
         _health.MaxValue = me.FullHealth;
         _health.Value = me.Health;
-        _healthFill.BgColor = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
+        Color level = me.Health > 60 ? Ui.Good : me.Health > 34 ? Ui.Accent : Ui.Danger;
+        if (_healthFill.BgColor != level) _healthFill.BgColor = level; // ponerlo, aunque sea igual, vuelve a dibujar la barra
 
         WeaponHolder weapons = me.Weapons;
-        _gadgets.Show(me);
+        _gadgets.Show(me, _session.Netcode.Tick, _session.Mode?.NextTurn ?? "");
+        _help.Text = _gadgets.Help;
         _weapon.Text = weapons.Carried.Count == 2 ? $"{KeyMap.Hint($"weapon_{(weapons.Index == weapons.Carried.First ? 2 : 1)}")} {weapons.Weapons[weapons.Carried.Other(weapons.Index)].DisplayName}   ·   {weapons.Current.DisplayName}" : weapons.Current.DisplayName;
         _change.Visible = mode.FixedLoadout == null;
         _ammo.Text = weapons.Reloading ? "Recargando" : $"{weapons.Ammo} / {weapons.Current.MagazineSize}";
@@ -229,7 +282,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         if (_scoreboard.Visible) Fill(_scoreboardTable, mode, ranking, me);
         if (_results.Visible)
         {
-            Fill(_resultsTable, mode, ranking, me);
+            Fill(_resultsTable, mode, ranking, me, p => MedalsOf(p, 3));
+            _resultsMedals.Text = MedalsOf(me, Medal.All.Length) is not "" and var mine ? $"Tus medallas: {mine}" : "";
+            _resultsMedals.Visible = _resultsMedals.Text != "";
             _resultsEarned.Text = _session.EarnedNow.Count == 0 ? "" : "★ " + string.Join("  ·  ", _session.EarnedNow);
             _resultsEarned.Visible = _resultsEarned.Text != "";
             int nextIn = _session.GameState.NextIn;
@@ -246,10 +301,21 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
             _pause.Visible = !_pause.Visible;
     }
 
-    private static void Fill(GridContainer table, GameMode mode, List<Player> ranking, Player me)
+    /// <summary>Las medallas de alguien al acabar, las mejores primero, y cuántas más hay si no caben.</summary>
+    private string MedalsOf(Player p, int most)
     {
-        string[] cells = new[] { "", "Jugador", mode.Columns[0].Title, mode.Columns[1].Title }
-            .Concat(ranking.SelectMany((p, i) => new[] { $"{i + 1}", p.DisplayName + (p.Badge > 0 && p.Badge <= Achievement.All.Length ? $"  ·  {Achievement.All[p.Badge - 1].Title}" : ""), $"{mode.Columns[0].Value(p)}", $"{mode.Columns[1].Value(p)}" })).ToArray();
+        if (!_session.MedalTable.TryGetValue(p.PeerId, out int[] counts)) return "";
+        var won = Enumerable.Range(0, counts.Length).Where(i => counts[i] > 0).ToList();
+        int more = won.Skip(most).Sum(i => counts[i]);
+        return string.Join("  ·  ", won.Take(most).Select(i => Medal.All[i].Title + (counts[i] > 1 ? $" ×{counts[i]}" : ""))) + (more > 0 ? $"  +{more}" : "");
+    }
+
+    /// <param name="medals">Lo que va en la quinta columna, si la tabla la tiene.</param>
+    private static void Fill(GridContainer table, GameMode mode, List<Player> ranking, Player me, System.Func<Player, string> medals = null)
+    {
+        string[] Row(params string[] row) => row.Take(table.Columns).ToArray();
+        string[] cells = Row("", "Jugador", mode.Columns[0].Title, mode.Columns[1].Title, mode is ZombiesMode ? "" : "Medallas")
+            .Concat(ranking.SelectMany((p, i) => Row($"{i + 1}", p.DisplayName + (p.Badge > 0 && p.Badge <= Achievement.All.Length ? $"  ·  {Achievement.All[p.Badge - 1].Title}" : ""), $"{mode.Columns[0].Value(p)}", $"{mode.Columns[1].Value(p)}", medals?.Invoke(p) ?? ""))).ToArray();
         while (table.GetChildCount() > cells.Length)
         {
             Node last = table.GetChild(-1);
@@ -259,7 +325,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         while (table.GetChildCount() < cells.Length)
         {
             int column = table.GetChildCount() % table.Columns;
-            Label cell = Ui.Label(table, "", 26, null, column >= 2 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
+            Label cell = Ui.Label(table, "", column == 4 ? 20 : 26, null, column is 2 or 3 ? HorizontalAlignment.Right : HorizontalAlignment.Left);
             if (column == 1) cell.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         }
         int mine = ranking.IndexOf(me) + 1;
@@ -287,10 +353,17 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         return overlay;
     }
 
+    private readonly List<VBoxContainer> _corners = new();
+
+    /// <summary>De lo que se apartan las flechas: lo escrito ahora en los bordes (el reloj, el marcador, la vida, los aparatos…) y mi personaje.</summary>
+    public IEnumerable<Rect2> Written => _corners.SelectMany(c => c.GetChildren().OfType<Control>()).Where(c => c.Visible && c is not Label { Text: "" } && c.Size.Y > 0).Select(c => c.GetGlobalRect())
+        .Concat(Medals.Character() is { } me ? new[] { new Rect2(me - new Vector2(50, 100), new Vector2(100, 130)) } : System.Array.Empty<Rect2>());
+
     private VBoxContainer Corner(Control.LayoutPreset preset)
     {
         var column = new VBoxContainer();
         _root.AddChild(column);
+        _corners.Add(column);
         column.SetAnchorsAndOffsetsPreset(preset, Control.LayoutPresetMode.Minsize, 28);
         // Que crezca hacia dentro de la pantalla al cambiar el texto.
         bool right = preset is Control.LayoutPreset.TopRight or Control.LayoutPreset.BottomRight;
@@ -307,9 +380,9 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         return bar;
     }
 
-    private static GridContainer Table(Node parent)
+    private static GridContainer Table(Node parent, int columns = 4)
     {
-        var table = new GridContainer { Columns = 4 };
+        var table = new GridContainer { Columns = columns };
         table.AddThemeConstantOverride("h_separation", 32);
         table.AddThemeConstantOverride("v_separation", 10);
         parent.AddChild(table);

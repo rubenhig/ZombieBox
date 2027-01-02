@@ -9,6 +9,7 @@ public partial class Master : Node
     {
         var network = GetNode<NetworkSystem>("/root/NetworkSystem");
         PlayerSettings.Keys.Apply();
+        WeaponData.KeepAll();
 
         if (LaunchOptions.Probe != null) AddChild(new IntegrationProbe { Name = "IntegrationProbe" });
 
@@ -23,6 +24,18 @@ public partial class Master : Node
         else if (!PlayerSettings.Fullscreen) PlayerSettings.ApplyWindow();
 
         if (LaunchOptions.Host != null || LaunchOptions.Server) return;
+        if (!LaunchOptions.View3D || DisplayServer.GetName() == "headless")
+        {
+            Begin(network);
+            return;
+        }
+        var preheat = new Preheat { Name = "Preheat" };
+        preheat.Done += () => Begin(network);
+        AddChild(preheat);
+    }
+
+    private void Begin(NetworkSystem network)
+    {
         if (LaunchOptions.SinglePlayer) network.StartSinglePlayer();
         else if (LaunchOptions.Connect != null) network.StartClient(LaunchOptions.Connect, LaunchOptions.Port);
         else LoadMenu();

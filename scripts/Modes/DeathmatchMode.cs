@@ -12,6 +12,10 @@ public class DeathmatchMode : GameMode
     private readonly Dictionary<Player, int> _respawnAt = new();
     private int _elapsed;
 
+    /// <summary>Todos los que existan: en los modos en que se reaparece vuelven con el tiempo.</summary>
+    public override Gadget[] Gadgets => GadgetInfo.All;
+    public override int? RechargeSeconds(Gadget gadget) => GadgetTiming.Of(gadget).Seconds;
+
     public override string Summary => $"Todos contra todos: gana quien llegue a {Session.ScoreLimit} bajas";
     public override bool CanHit(int shooter, Player victim) => true;
     public override int ScoreLimit { get; } = LaunchOptions.KillLimit ?? 15;
@@ -36,6 +40,7 @@ public class DeathmatchMode : GameMode
                 _respawnAt.Remove(player);
                 Session.Log.Born(player, Session.Netcode.Tick);
                 player.Respawn(SpawnPosition(player), InvulnerableTicks);
+                Session.EquipGadgets(player);
             }
         }
     }

@@ -15,6 +15,11 @@ public partial class PlayerInput : Node
     public event System.Action<int> Tapped;
     /// <summary>Ha querido lanzarlo cuando las reglas aún no dejan.</summary>
     public event System.Action TooSoon;
+    /// <summary>Quiere marcar algo para su equipo: qué, dónde y qué tick veía al pulsar.</summary>
+    public event System.Action<MarkKind, Vector2, int> Marked;
+
+    /// <summary>Tick en que se ve a los demás mientras se leen los controles.</summary>
+    public int SeenTick { get; private set; }
 
     private Player _player;
     private float _lastAim;
@@ -25,12 +30,21 @@ public partial class PlayerInput : Node
         Controls ??= LaunchOptions.Bot ? new BotControls(LaunchOptions.BotPeaceful) : new KeyboardMouseControls();
     }
 
+    /// <summary>Ha caído o la partida no está en marcha: deja de apuntar.</summary>
+    public void Release()
+    {
+        Holding = 0;
+        Controls.Cancel();
+    }
+
     public PlayerCommand Read(int tick, int viewTick)
     {
+        SeenTick = viewTick;
         ControlState state = Controls.Read(_player);
         (Holding, Distance) = (state.Holding, state.Distance);
         if (state.Aim != Vector2.Zero) _lastAim = state.Aim.Angle();
         if (state.Tapped) Tapped?.Invoke(Holding);
+        if (state.Mark is { } mark) Marked?.Invoke(mark.Kind, mark.Place, mark.SeenTick);
         bool throws = state.Throw && _player.Controller.CanUse(_player.Gadgets[Holding], tick);
         if (state.Throw && !throws) TooSoon?.Invoke();
         return new PlayerCommand

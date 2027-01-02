@@ -11,6 +11,10 @@ public static class PlayerSettings
     /// <summary>De 0 a 1.</summary>
     public static float Volume { get; set; } = 0.7f;
     public static bool Fullscreen { get; set; } = true;
+    /// <summary>Si la cámara tiembla un poco al disparar, al recibir daño y con las explosiones.</summary>
+    public static bool Shake { get; set; } = true;
+    /// <summary>De la vista 3D, de 0, la mejor, a 3. Con -1 se ajusta sola (ver Quality).</summary>
+    public static int Quality { get; set; } = -1;
 
     /// <summary>Las teclas y, para zurdos, disparar con el botón derecho. Tras cambiarlos hay que aplicarlos (ver KeyMap).</summary>
     public static KeyMap Keys { get; set; } = KeyMap.Default;
@@ -41,17 +45,27 @@ public static class PlayerSettings
     public static void Load()
     {
         var file = new ConfigFile();
-        if (file.Load(Path) != Error.Ok) return;
+        if (file.Load(Path) != Error.Ok)
+        {
+            // Quien nunca tocó un ajuste no tiene este archivo, pero puede llevar tiempo jugando. Al nuevo se le
+            // guarda ya, para no confundirlo con él la próxima vez.
+            if (LaunchOptions.Probe != null || LaunchOptions.Server || LaunchOptions.Bot) return;
+            KeysChanged = FileAccess.FileExists("user://session.cfg") || FileAccess.FileExists("user://profile.cfg");
+            if (!KeysChanged) Save();
+            return;
+        }
         Name = file.GetValue(Section, "name", Name).AsString();
-        Loadout = Loadout.Unpack(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32());
-        if (!Loadout.IsValid(LoadoutScreen.Catalog)) Loadout = Loadout.Default;
+        Loadout = Loadout.FromSaved(file.GetValue("player", "loadout", Loadout.Pack()).AsInt32(), LoadoutScreen.Catalog);
         Gadgets = GadgetSlots.Unpack(file.GetValue("player", "gadgets", Gadgets.Pack()).AsInt32());
+        // Quien guardó sus aparatos cuando solo había humo tiene vacío el segundo hueco.
         if (!Gadgets.IsValid) Gadgets = GadgetSlots.Default;
         Skin = Mathf.PosMod(file.GetValue("player", "skin", Skin).AsInt32(), CharacterSkins.Count);
         Trail = Mathf.Clamp(file.GetValue("player", "trail", 0).AsInt32(), 0, global::Trail.All.Length - 1);
         Badge = Mathf.Clamp(file.GetValue("player", "badge", 0).AsInt32(), 0, Achievement.All.Length);
         Volume = Mathf.Clamp(file.GetValue("audio", "volume", Volume).AsSingle(), 0, 1);
         Fullscreen = file.GetValue("video", "fullscreen", Fullscreen).AsBool();
+        Shake = file.GetValue("video", "shake", Shake).AsBool();
+        Quality = Mathf.Clamp(file.GetValue("video", "quality", Quality).AsInt32(), -1, global::Quality.All.Length - 1);
         Keys = KeyMap.Load(file);
         WalkToggles = file.GetValue("controls", "walk_toggles", WalkToggles).AsBool();
         SwapMouse = file.GetValue("controls", "swap_mouse", SwapMouse).AsBool();
@@ -69,6 +83,8 @@ public static class PlayerSettings
         file.SetValue("player", "badge", Badge);
         file.SetValue("audio", "volume", Volume);
         file.SetValue("video", "fullscreen", Fullscreen);
+        file.SetValue("video", "quality", Quality);
+        file.SetValue("video", "shake", Shake);
         Keys.Save(file);
         file.SetValue("controls", "walk_toggles", WalkToggles);
         file.SetValue("controls", "swap_mouse", SwapMouse);

@@ -93,6 +93,8 @@ Todo lo que ocurre cada tick pasa por `NetcodeSystem`: en el servidor aplica com
 
 El cliente va **por delante** del servidor, lo justo para que sus inputs lleguen a tiempo. En cada snapshot el servidor le dice cuántos ticks de margen le sobran. Si en algún momento faltan, el cliente ejecuta un tick extra; si sobran durante unos segundos, se salta uno. Si se aleja mucho, por ejemplo al conectar, salta de golpe.
 
+ENet, por defecto, tira paquetes sin acuse cuando nota que la red tarda de repente: hasta 31 de cada 32, durante segundos. Aquí está quitado (`NetworkSystem.KeepEveryPacket`): un tirón al cargar el mapa dejaba al servidor sin comandos y a los clientes sin snapshots al empezar.
+
 Los rivales se dibujan **un poco por detrás** del último snapshot, con un reloj propio. Los dos márgenes, el de los comandos y el de los rivales, los lleva `Cushion`: se quedan en lo mínimo que cada conexión necesita en su peor momento reciente.
 
 ### 3.4 Predicción, interpolación y compensación
@@ -145,9 +147,11 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Bots** (`--bots N`): completan la sala hasta N jugadores. Los mueve el servidor con `BotControls`, solo apuntan a quien verían en su pantalla y reciben los mismos ruidos aproximados que una persona en su sitio. Ceden el puesto a quien entra.
 
-**Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance y humo en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
+**Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance, humo y ceguera en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
 
-**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje.
+**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje. Las cegadoras van aparte, en `FlashSystem` (`Flights`, `Pops`, `Blindness` y `BlindedPlayers`), con la regla en `Flash` y su red en `NetcodeSystem.Flash.cs`.
+
+**Marcas**: las reglas están en `Marks.cs`, el gesto de la tecla en `MarkGesture`, y en `NetcodeMarks.cs` el servidor decide qué se ha señalado y lo cuenta solo al equipo. `MarkSystem.All` da lo que hay que dibujar (sitio, tipo, texto, autor y vida) y `MarkSystem.Wheel`, la rueda. `MarkOverlay` escribe lo que dicen sobre la pantalla y pone las flechas del borde, en 2D y en 3D; el aro del suelo en 3D es de `Gadgets3D`.
 
 **Zombies más alocado**: `ChainReactions` (`scripts/Zombies/Chains.cs`) reparte en el tiempo las explosiones que provocan otras, como mucho una de un zombie cada 4 ticks, y recuerda de quién es cada cadena. `DollSystem` lleva los muñecos; para dibujarlos da `Flights` y `Playing`, y `ProjectileSystem.Grenades`, las granadas del lanzagranadas. Una granada frena según su edad y nada más: por eso quien la descubre a medio camino la mueve igual que el servidor.
 
@@ -168,7 +172,7 @@ Una entidad tiene estado, física y señales. No conoce a los sistemas ni la int
 
 Los demás jugadores y los enemigos los coloca `NetcodeSystem`. En un jugador, un mismo proceso hace de servidor y de cliente dueño.
 
-**Armas y daño** ([D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
+**Armas y daño** ([D4](./decisions.md) y [D5](./decisions.md)): cada arma es un recurso `WeaponData`; un único `WeaponHolder` las dispara todas. Si un arma frena al disparar, sale de los ticks de sus disparos y se aplica en `PlayerController.Move`, igual al predecir y al repetir. El daño pasa siempre por `DamageInfo` y el modo decide si vale. Las bajas se cuentan al morir la víctima.
 
 ### Dependencias
 

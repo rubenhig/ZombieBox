@@ -74,7 +74,7 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 - Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si no camina despacio.
 - Un arco rojo indica de dónde viene cada disparo que recibes.
 
-La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
+La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre, salvo los de la silenciada, y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
 
 ### 3.4 Armas
 
@@ -82,13 +82,15 @@ Cada arma cambia cómo disparas sin cambiar cómo te mueves ni apuntas.
 
 | Arma | Disparo | Particularidad |
 |------|---------|----------------|
-| **Pistola** | Semi-automático, un proyectil | Arma base. Fiable, munición infinita |
-| **Metralleta** | Automático, ráfaga rápida | Mucho volumen de fuego, menos daño por bala |
+| **Pistola** | Semi-automático, un proyectil | Precisa y siempre a mano, pero elimina más lento que una principal en su distancia |
+| **Metralleta** | Automático, ráfaga rápida | La mejor de cerca sin dejar de moverse. De lejos se dispersa |
 | **Escopeta** | Semi-automático, cono de 8 proyectiles | Devastadora de cerca, inútil de lejos |
 | **Rifle** | Semi-automático, lento y muy rápido de bala | Dos impactos bastan, pero solo es preciso si te paras |
+| **Silenciada** | Automático, poco daño por bala | Quien no te ve no sabe que disparas ni desde dónde. Necesita más impactos |
+| **Ametralladora pesada** | Automático, 60 balas | Cierra un paso o barre el humo. Te frena al disparar y tarda en recargar |
 | **Lanzacohetes** | Semi-automático, proyectil con explosión de área | Daño masivo pero **puede matar a compañeros** en los modos con fuego amigo |
 
-**Solo se llevan dos encima.** Cómo se consiguen depende del modo: en el multijugador las elige cada uno en «Personalizar», junto con su personaje; en Zombies se compran. Se pueden cambiar durante la partida, pero valen desde la siguiente vida. El lanzacohetes queda para Zombies: en el multijugador premiaría disparar sin apuntar.
+**Solo se llevan dos encima.** En el multijugador, cada uno elige **una principal** en «Personalizar» y todos llevan la pistola: así nadie cubre todas las distancias y hacen falta los aparatos y los compañeros ([D5](./decisions.md)). En Zombies se empieza con la pistola y se compran. La principal se puede cambiar durante la partida, pero vale desde la siguiente vida. El lanzacohetes queda para Zombies: en el multijugador premiaría disparar sin apuntar.
 
 ### 3.5 Daño, equipos y fuego amigo
 
@@ -104,8 +106,9 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
 | Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Último en pie y Zombies |
+| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Todos |
 | E | Comprar, abrir puertas y reanimar | Zombies |
+| T | Marcar: un toque señala lo que hay bajo el cursor y mantener abre la rueda de mensajes | Con compañeros |
 
 Son las teclas normales: cada uno puede moverlas en bloque o cambiarlas ([D6](./decisions.md)).
 
@@ -141,7 +144,7 @@ De 5.1 a 5.3, el Deathmatch mínimo, el primer modo que se construyó. Si no div
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
 | **Victoria** | Más bajas al acabar el tiempo, o primero en llegar al límite |
-| **Armas** | Las dos que elija cada uno entre pistola, metralleta, escopeta y rifle |
+| **Armas** | Una principal a elegir entre metralleta, escopeta, rifle, silenciada y ametralladora pesada, y la pistola |
 | **Muerte** | Reapareces lejos de los enemigos, con una breve invulnerabilidad que se pierde al disparar |
 | **Marcador** | Bajas y muertes, visible durante la partida |
 | **Final** | Resultados y revancha sin salir del servidor |
@@ -174,7 +177,7 @@ Armas repartidas por el mapa, equipos, progresión y matchmaking.
 | | |
 |---|---|
 | **Jugadores** | 2-8, todos contra todos |
-| **Preparación** | 5 segundos para moverse, sin disparos, aparatos ni daño. Siempre los mismos, sea cual sea la carta |
+| **Preparación** | 5 segundos para moverse, sin disparos ni daño; de los aparatos, solo se puede poner la cámara. Siempre los mismos, sea cual sea la carta |
 | **Ronda** | Una vida. La caja empieza a cerrarse a los 40 segundos y termina a los 100 |
 | **Fuera de la caja** | Se pierde vida poco a poco |
 | **Victoria** | Un punto por ronda para el último en pie. Gana quien llegue a 5 |
@@ -197,13 +200,30 @@ Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo.
 
 ### 5.5 Aparatos
 
-Se llevan en dos huecos, como las armas, y se reponen en cada ronda. Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrada, humo y cegadora). Están los tres en todos los modos entre jugadores. En Zombies todos llevan el humo y el muñeco, que es solo de ese modo ([6.4](#64-cómo-se-consiguen-las-armas)). Cuándo vuelve uno gastado:
 
-| Aparato | Por ronda | Qué hace |
-|---|---|---|
-| **Humo** | 1 | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| Modo | Vuelve |
+|---|---|
+| Con reaparición (Deathmatch, equipos y objetivos) | Cuando acaba su efecto, más 30 s el humo y la cegadora y 40 s la cámara. Si la rompen, cuenta desde entonces |
+| Último en pie | En la siguiente ronda |
+| Zombies | En la siguiente oleada |
 
-El segundo hueco va vacío hasta que llegue otro. Cada modo decide qué aparatos tiene.
+La espera es del hueco: no la saltan morir, cambiar de aparato ni salir y volver. Bajo el icono se lee cuándo vuelve. Lo saben su dueño y sus compañeros, nunca un rival.
+
+Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+
+| Aparato | Qué hace |
+|---|---|
+| **Humo** | Una nube de 130 px de radio durante 8 segundos. Corta la vista, pero no las balas: a través de ella solo se ve a menos de 80 px, y los dos por igual ([D7](./decisions.md)) |
+| **Cegadora** | Cae y estalla medio segundo después. A quien la tuviera delante a menos de 350 px y sin nada en medio, le deja ver solo a 170 px durante 1,2 segundos. Se evita dándole la espalda o cubriéndose |
+| **Cámara** | Ve 320 px a la redonda durante 40 segundos, y lo que ve lo sabe todo el equipo. No atraviesa paredes ni humo, pita a los rivales cercanos y se rompe de un disparo. Una por jugador; se puede poner en la preparación ([D7](./decisions.md)) |
+
+**Entre ellos**:
+
+- El humo tapa lo que ve una cámara.
+- La cegadora apaga 5 s las cámaras a menos de 350 px y sin nada en medio, también las propias. No ciega a los compañeros de quien la lanza; a él, sí.
+- Un cegado no ve nada por sus cámaras ni por sus compañeros.
+- Si la cegadora cae dentro de una nube, la deshace y no ciega ni apaga nada. Así el humo también tiene quien le gane.
 
 **Bidones**: cuatro fijos en Almacén y en Mercado, que vuelven en cada ronda. Cubren de las balas, pero dejan ver. Con 40 de daño explotan: hasta 110 en 170 px, también a quien disparó, y hacen estallar a otros. Una pared protege.
 
@@ -282,7 +302,7 @@ La caja tiene tres sitios. A partir del tercer uso, la mitad de las veces se va 
 
 **Explosiones en cadena**: hay 17 bidones por el Laboratorio y vuelven con cada oleada. Lo que revienta por otra explosión, bidón o zombie explosivo, espera un momento, así que se ve correr la cadena. Toda ella es de quien la empezó: suyas son las bajas y, desde tres explosiones, 25 puntos por cada una. También hiere a los compañeros, pero como mucho dos corazones por cadena, y a quien le da se le dice de quién era.
 
-**Muñeco**: el aparato de Zombies, **uno por oleada** para cada uno, sin guardar los que no se usan. Se lanza como el humo. Su música atrae durante 5 segundos a los zombies que estén a menos de nueve casillas de camino, que no atacan mientras, y luego explota: 120 de daño en 160 px, también a compañeros. Si el evento tiene a todos detrás de alguien (imán, zona de sacrificio), no les hace efecto. Es gratis para que se pruebe desde la primera oleada y no compita con puertas, armas y ventajas; lo que se decide es cuándo gastarlo.
+**Muñeco**: el aparato propio de Zombies, junto al humo. **Uno por oleada** para cada uno, sin guardar los que no se usan. Se lanza como el humo. Su música atrae durante 5 segundos a los zombies que estén a menos de nueve casillas de camino, que no atacan mientras, y luego explota: 120 de daño en 160 px, también a compañeros. Si el evento tiene a todos detrás de alguien (imán, zona de sacrificio), no les hace efecto. Es gratis para que se pruebe desde la primera oleada y no compita con puertas, armas y ventajas; lo que se decide es cuándo gastarlo.
 
 Cualquier jugador puede comprar la misma arma de una wall buy — no es exclusiva. El conflicto social no viene de "te la quito" sino de "¿gasto mis puntos en esto o en otra cosa?".
 
@@ -423,10 +443,10 @@ Los clásicos, con dos equipos que comparten lo que ven y ajustes en la sala. La
 | Modo | Reglas |
 |---|---|
 | **Capturar la bandera** | Llevar la bandera rival a la base propia, con la tuya en casa. Gana quien haga 3. Al caer se queda en el suelo; un compañero la devuelve tocándola, o vuelve sola a los 20 s. Se aparece en la mitad propia |
-| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 100 |
+| **Dominio** | Tres zonas: una junto a cada base y otra en medio. Se toman en 4 s estando solo tu equipo dentro (la mitad si sois dos) y dan un punto por segundo. Gana quien llegue a 200 |
 | **Baja confirmada** | Quien cae deja una placa 30 s. Si la coge un rival, punto; si la coge un compañero, se anula. Gana quien llegue a 20 |
 
-**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve.
+**Qué se ve**: las banderas en el suelo, las zonas y las placas se ven siempre, a través de la niebla. Se sabe **quién** lleva una bandera, pero no **dónde** está: eso no se envía a quien no lo ve. Salvo que la lleve más de 30 s seguidos: entonces, cada 5 s, los rivales ven en qué casilla de 256 px anda. Esconderse con ella no puede salir gratis.
 
 ### 7.1 Duelo por equipos
 
@@ -467,6 +487,17 @@ La meta-progresión existe para dar razones de volver, no para dar ventaja.
 **Personalización cosmética**: skins de personaje, colores, efectos visuales de disparo, emotes. Se desbloquean por jugar, por logros, por llegar a oleadas altas. No afectan al gameplay. De momento: ocho rastros de bala que dan algunos logros, y el nombre de cada logro como título en el marcador. Los personajes son libres para todos.
 
 El servidor decide quién consigue un logro y lo guarda en su cuenta. Jugando sin conexión o por conexión directa se guardan aparte, en el ordenador, y no cuentan para la cuenta.
+
+**Medallas de buena jugada** ([#165](https://github.com/rubenhig/ZombieBox/issues/165)): avisos breves en el multijugador que premian pensar, no solo apuntar. No desbloquean nada y se ganan muchas veces. Cada una, con su condición y su frase, está en `scripts/Progress/Medal.cs`; `MedalJudge.cs` hace las cuentas en el servidor. Reglas:
+
+- Una medalla solo puede decir algo de quien la gana, de quien ya ha caído o de lo que sale en el aviso de bajas. Nunca que alguien estaba mirando, escondido o dónde cayó un compañero. Por eso «Vigía», la de quien puso la cámara, llega solo cuando el rival ya ha caído.
+- Con una bala cuenta lo que tenía delante quien disparó: lo que se haya movido mientras volaba, no.
+- Quien se va deja de contar: no se salva ni se venga a quien ya no está.
+- El aviso sale entre el reloj y el personaje, o debajo de él si está pegado arriba. De cada baja se enseñan dos como mucho, las que más dicen, y se descarta la que lleve 3 s esperando. En los resultados salen todas.
+- Durante la partida solo la ve, y la oye, quien la gana. Las de todos salen al final. A quien ha caído, o a quien pasaba por allí, no le llega nada: tampoco de una silenciada.
+- `tools/medals.sh` juega con bots y cuenta cuántas salen de cada una, para encontrar las que sobran y las que no salen nunca.
+
+Aún no se guardan en la cuenta. Haría falta que `server_result` aceptara en cada jugador `medals: { "surprise": 2, … }`, por `Id`, nunca por posición, y que el backend las sumara a un contador por cuenta que solo escriba el servidor y que se lea con el perfil. `GameHost.Count` es donde se añadirían: se suman, porque alguien puede irse y volver, así que hay que contar también al que se va.
 
 **Estadísticas sociales**: kills totales, oleada récord, tiempo jugado. Pero sobre todo: estadísticas compartidas con amigos. "Jaime te ha revivido 47 veces. Tú a él, 3." "Tu equipo con Pablo tiene una media de oleada 22." Los números cuentan la historia de tu grupo.
 

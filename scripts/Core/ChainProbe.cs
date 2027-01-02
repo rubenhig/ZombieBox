@@ -86,7 +86,7 @@ public partial class IntegrationProbe
         bullets.Fire(Me.PeerId, Session.Netcode.Tick, from, Mathf.Pi + 0.4f, weapon, rewind: 0);
         await Until("la granada rebota", () => walls > 0);
         var seen = bullets.Grenades.Single();
-        bullets.Fire(Me.PeerId, Session.Netcode.Tick, seen.Position, seen.Direction.Angle(), weapon, rewind: 0, age: Mathf.RoundToInt(seen.Fuse * weapon.LifetimeTicks));
+        bullets.Add(new(0, Me.PeerId, Session.Netcode.Tick, 0, seen.Position, seen.Direction.Angle(), weapon, Mathf.RoundToInt(seen.Fuse * weapon.LifetimeTicks), weapon.LifetimeTicks, 0));
         await Until("revientan las dos", () => bursts.Count >= 2);
         GD.Print($"GRANADA rebota {walls} veces y revienta en {bursts[0]} y {bursts[1]}");
         Check("revientan en el mismo sitio", bursts[0].DistanceTo(bursts[1]) < 2);

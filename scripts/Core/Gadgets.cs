@@ -3,30 +3,31 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>Aparatos: lo que se lleva además de las armas. Los números del 1 al 4 eran los objetos de antes y no se reutilizan.</summary>
-public enum Gadget { None, Smoke = 5, Doll = 8 }
+public enum Gadget { None, Smoke = 5, Flash = 6, Camera = 7, Doll = 8 }
 
 /// <summary>Lo que hay que saber de cada aparato para elegirlo.</summary>
 public static class GadgetInfo
 {
-    /// <summary>Todos los que se pueden elegir de casa. Los que hay en cada modo los dice su GameMode; el muñeco es solo de Zombies.</summary>
-    public static readonly Gadget[] All = { Gadget.Smoke };
+    /// <summary>Los que se pueden elegir en «Personalizar». Los que hay en cada modo los dice su GameMode; el muñeco es solo de Zombies.</summary>
+    public static readonly Gadget[] All = { Gadget.Smoke, Gadget.Flash, Gadget.Camera };
 
-    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Doll => "Muñeco", _ => "" };
+    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Flash => "Cegadora", Gadget.Camera => "Cámara", Gadget.Doll => "Muñeco", _ => "" };
     public static string Description(Gadget gadget) => gadget switch
     {
         Gadget.Smoke => "Corta la vista 8 segundos, pero no las balas",
+        Gadget.Flash => "Quien la tenga delante solo ve lo que tiene al lado durante un momento. Dale la espalda",
+        Gadget.Camera => "Vigila un sitio 40 segundos: ves a quien pase cerca",
         Gadget.Doll => "Su música atrae a los zombies 5 segundos y luego explota",
         _ => "",
     };
-    /// <summary>Lo que ocupa donde cae, para enseñarlo al apuntar.</summary>
-    public static float Radius(Gadget gadget) => gadget == Gadget.Doll ? Doll.Radius : Smoke.Radius;
+    /// <summary>Lo que ocupa o a lo que afecta, para enseñarlo al apuntar.</summary>
+    public static float Radius(Gadget gadget) => gadget switch { Gadget.Flash => Flash.Radius, Gadget.Camera => SpyCamera.Range, Gadget.Doll => Doll.Radius, _ => Smoke.Radius };
 }
 
 /// <summary>Los dos huecos de un jugador y cuántos usos le quedan en cada uno. Viaja como un solo número.</summary>
-public readonly record struct GadgetSlots(Gadget First, int FirstLeft, Gadget Second, int SecondLeft)
+public readonly partial record struct GadgetSlots(Gadget First, int FirstLeft, Gadget Second, int SecondLeft)
 {
-    /// <summary>Por ahora solo hay uno: el segundo hueco va vacío.</summary>
-    public static readonly GadgetSlots Default = Full(Gadget.Smoke, Gadget.None);
+    public static readonly GadgetSlots Default = Full(Gadget.Smoke, Gadget.Flash);
 
     public static GadgetSlots Full(Gadget first, Gadget second, int uses = 1) => new(first, first == Gadget.None ? 0 : uses, second, second == Gadget.None ? 0 : uses);
     /// <summary>Lo elegido, adaptado a los aparatos de un modo: lo que allí no hay se cambia por el primero libre.</summary>
@@ -45,9 +46,13 @@ public readonly record struct GadgetSlots(Gadget First, int FirstLeft, Gadget Se
     public int Pack() => (int)First | FirstLeft << 4 | (int)Second << 8 | SecondLeft << 12;
     public static GadgetSlots Unpack(int packed) => new((Gadget)(packed & 15), packed >> 4 & 15, (Gadget)(packed >> 8 & 15), packed >> 12 & 15);
 
-    /// <summary>Si se puede llevar a una partida. Lo comprueba el servidor: lo elige cada cliente.</summary>
-    public bool IsValid => First != Second && IsKnown(First) && IsKnown(Second);
-    private static bool IsKnown(Gadget gadget) => gadget == Gadget.None || Array.IndexOf(GadgetInfo.All, gadget) >= 0;
+    public bool Has(Gadget gadget) => First == gadget || Second == gadget;
+
+    /// <summary>Si se puede elegir: dos distintos de los que hay. Lo comprueba el servidor, que no se fía de cada cliente.</summary>
+    public bool IsValid => First != Second && Array.IndexOf(GadgetInfo.All, First) >= 0 && Array.IndexOf(GadgetInfo.All, Second) >= 0;
+
+    /// <summary>Elige otro: sustituye al que se eligió hace más tiempo. Si ya lo lleva, cambian de tecla.</summary>
+    public GadgetSlots Pick(Gadget gadget) => Full(Second, Has(gadget) ? First : gadget);
 }
 
 /// <summary>Dónde cae lo que se lanza. Igual en el servidor, que decide, y en el cliente, que lo enseña antes.</summary>
@@ -58,6 +63,12 @@ public static class GadgetRules
     /// <summary>Ticks desde que se suelta hasta que hace algo. Da tiempo a que el aviso llegue a todos antes.</summary>
     public const int FlightTicks = 30;
     private const float WallMargin = 24;
+
+    /// <summary>Lo que ve caer quien no sabe de dónde sale, y desde qué distancia.</summary>
+    public const int FallTicks = 12;
+    private const float FallDistance = 150;
+    /// <summary>El final de un vuelo de mentira: misma dirección, pero lo mismo de largo venga de donde venga.</summary>
+    public static Vector2 Falling(Vector2 from, Vector2 to, float ticksLeft) => (to + (from - to).Normalized() * FallDistance * Mathf.Clamp(ticksLeft / FallTicks, 0, 1)).Round();
 
     /// <summary>Hacia el cursor, sin pasar del alcance ni de la primera pared. En píxeles enteros, que es como viaja.</summary>
     public static Vector2 Landing(VisibilityMap map, Vector2 from, float aim, float distance)

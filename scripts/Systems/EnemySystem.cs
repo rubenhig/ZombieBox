@@ -18,13 +18,25 @@ public partial class EnemySystem : Node
     private const float Reach = 12, Slack = 14, BurstDistance = 62, GatherGap = 25;
     private const float SpitFar = 460, SpitNear = 260;
 
-    public Node Container { get; set; }
+    private Node _container;
+    public Node Container
+    {
+        get => _container;
+        set
+        {
+            _container = value;
+            _container.ChildOrderChanged += () => _all = null;
+        }
+    }
+    private Enemy[] _all; // se pregunta muchas veces por frame: se olvida en cuanto entra o sale uno
     public Func<int> CurrentTick { get; set; } = () => 0;
     public Func<bool> Playing { get; set; } = () => false;
     /// <summary>A quién se puede perseguir ahora.</summary>
     public Func<IEnumerable<Player>> Targets { get; set; } = () => Array.Empty<Player>();
     /// <summary>Lo que atrae a un enemigo más que los jugadores: dónde está y por dónde se va. O null.</summary>
     public Func<Enemy, (Vector2 At, Vector2 Way)?> Lure { get; set; } = _ => null;
+    /// <summary>Si el humo les deja verse, o null si esta vez van a por alguien esté donde esté.</summary>
+    public Func<Vector2, Vector2, bool> CanSee { get; set; }
     public Action<Enemy, Player> Bite { get; set; }
     public Action<Enemy, float> Spit { get; set; }
     public Action<Enemy> Burst { get; set; }
@@ -34,7 +46,7 @@ public partial class EnemySystem : Node
     private int _fieldTick;
     private readonly Dictionary<Player, int> _bitten = new();
 
-    public IEnumerable<Enemy> All => Container.GetChildren().OfType<Enemy>().Where(e => !e.IsQueuedForDeletion());
+    public IEnumerable<Enemy> All => (_all ??= Container.GetChildren().OfType<Enemy>().ToArray()).Where(e => !e.IsQueuedForDeletion());
 
     public void Configure(Level level)
     {
@@ -67,12 +79,40 @@ public partial class EnemySystem : Node
         {
             Enemy enemy = all[i];
             if (tick < enemy.AwakeTick || enemy.IsQueuedForDeletion()) { enemy.Velocity = Vector2.Zero; continue; }
-            Player target = targets.Where(t => t.Standing).MinBy(t => t.Position.DistanceSquaredTo(enemy.Position));
-            enemy.Velocity = Lure(enemy) is { } lure ? Gather(enemy, lure.At, lure.Way) : target == null ? Vector2.Zero : Decide(enemy, target, tick);
+            Player target = Chase(enemy, targets);
+            enemy.Velocity = Lure(enemy) is { } lure ? Gather(enemy, lure.At, lure.Way) : target != null ? Decide(enemy, target, tick) : enemy.Prey != null ? Search(enemy) : Vector2.Zero;
             if (enemy.IsQueuedForDeletion()) continue;
             if (enemy.Velocity != Vector2.Zero) enemy.Velocity = (enemy.Velocity + Apart(enemy, all)).LimitLength(enemy.Kind.Speed);
             enemy.MoveAndSlide();
         }
+    }
+
+    /// <summary>El más cercano de los que no le tapa el humo, o null si los tapa a todos. Las paredes no cuentan: los huelen.</summary>
+    private Player Chase(Enemy enemy, List<Player> targets)
+    {
+        Player seen = targets.Where(t => t.Standing && CanSee?.Invoke(enemy.Position, t.Position) != false).MinBy(t => t.Position.DistanceSquaredTo(enemy.Position));
+        if (seen != null) (enemy.Prey, enemy.PreySeenAt) = (seen, seen.Position);
+        // Recién salido y con humo por medio: sabe por dónde andaban, como todos.
+        else if (enemy.Prey == null && targets.Where(t => t.Standing).MinBy(t => t.Position.DistanceSquaredTo(enemy.Position)) is { } near) (enemy.Prey, enemy.PreySeenAt) = (near, near.Position);
+        return seen;
+    }
+
+    /// <summary>Lo ha perdido en el humo: va al último sitio donde lo vio y allí da vueltas.</summary>
+    private Vector2 Search(Enemy enemy)
+    {
+        enemy.StrikeTick = -1;
+        Vector2 offset = enemy.PreySeenAt - enemy.Position;
+        Vector2 toward = offset.Length() < 30 ? Vector2.FromAngle(CurrentTick() / 40f + enemy.NetId) * 0.4f
+            : Clear(enemy, enemy.PreySeenAt) ? offset.Normalized() : _field?.Direction(enemy.Position) ?? offset.Normalized();
+        if (toward != Vector2.Zero) enemy.Rotation = Mathf.LerpAngle(enemy.Rotation, toward.Angle(), 0.2f);
+        return toward * enemy.Kind.Speed;
+    }
+
+    /// <summary>Un disparo desde dentro del humo los atrae: saben de dónde ha salido.</summary>
+    public void HearShot(Player shooter)
+    {
+        foreach (Enemy enemy in All)
+            if (enemy.Position.DistanceTo(shooter.Position) < SoundSystem.ShotRange) (enemy.Prey, enemy.PreySeenAt) = (shooter, shooter.Position);
     }
 
     /// <summary>La velocidad que quiere llevar. De paso, ataca.</summary>

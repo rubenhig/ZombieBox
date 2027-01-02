@@ -24,11 +24,13 @@ public class ZombiesMode : GameMode
     public override int TeamOf(Player player) => 1;
     public override bool MatesBlock => true;
     public override bool ChainsBlasts => true;
-    /// <summary>El muñeco: uno por oleada para cada uno, sin guardar los que no se usan.</summary>
-    public override Gadget[] Gadgets { get; } = { Gadget.Doll };
     /// <summary>Si el evento tiene a todos detrás de alguien: entonces el muñeco no los distrae.</summary>
     public bool IsHunt => Event?.Lures != null;
     public override ScoreColumn[] Columns { get; } = { new("Bajas", p => p.Kills), new("Caídas", p => p.Deaths) };
+
+    /// <summary>Todos llevan los mismos: uno de cada por oleada, sin guardar los que no se usan.</summary>
+    public override Gadget[] Gadgets { get; } = { Gadget.Smoke, Gadget.Doll };
+    public override string NextTurn => "próxima oleada";
 
     private GameStateManager State => Session.GameState;
     private int Now => Session.Netcode.Tick;
@@ -128,6 +130,9 @@ public class ZombiesMode : GameMode
     public override float SightOf(Player player) => Event?.SightOf(player) ?? 0;
     public override bool CanFire(Player player, int tick) => Event?.CanFire(player) ?? true;
     /// <summary>Para los bots: lo que pide el evento, o null.</summary>
+    public override System.Collections.Generic.IEnumerable<MarkSpot> MarkSpots(Player by) => base.MarkSpots(by).Concat(_stations.Where(s => Shop.IsActive(s, State.Doors, State.BoxSpot))
+        .Select(s => new MarkSpot(s.Center, s.Area.Size.Length() / 2 + 20, MarkKind.Goal, Shop.NameOf(s))));
+
     public override EventGoal? GoalFor(Player bot) => bot.Standing ? Event?.GoalFor(bot) : null;
 
     public override (string Title, string Rule, bool Big) Banner(int tick, Player me)
@@ -241,7 +246,7 @@ public class ZombiesMode : GameMode
         State.Wave = Math.Max(State.Wave + 1, LaunchOptions.Wave);
         // Quien cayó vuelve con la oleada, y con lo puesto.
         foreach (Player p in Session.Players.Where(p => !p.IsAlive).ToList()) p.Respawn(SpawnPosition(p), Engine.PhysicsTicksPerSecond * 2);
-        foreach (Player p in Session.Players) p.Gadgets = Equip(default);
+        Session.RefillGadgets();
         // Los bidones gastados vuelven. Si hay alguien encima, en cuanto se aparte.
         _renewUntil = Now + 10 * Engine.PhysicsTicksPerSecond;
         StartEvent();

@@ -53,7 +53,11 @@ public class VisibilityMap
         return false;
     }
 
-    public bool LineOfSight(Vector2 from, Vector2 to) => FirstHit(from, to - from) >= 1;
+    public bool LineOfSight(Vector2 from, Vector2 to)
+    {
+        foreach (Rect2 r in _walls) if (Hit(r, from, to - from) < 1) return false; // con una basta
+        return true;
+    }
 
     /// <summary>Si en esa línea estorba un bidón a algo de ese radio.</summary>
     public bool LowBetween(Vector2 from, Vector2 to, float radius)
@@ -88,11 +92,17 @@ public class VisibilityMap
         return false;
     }
 
+    // Para Polygon, que se pide en cada frame: así no da trabajo al recolector.
+    private readonly List<float> _angles = new();
+    private (float Away, Rect2 Wall)[] _nearest = Array.Empty<(float, Rect2)>();
+
     /// <summary>Contorno de lo visible desde un punto, en orden de ángulo.</summary>
-    public List<Vector2> Polygon(Vector2 origin)
+    /// <param name="points">Donde se deja, o null para una lista nueva.</param>
+    public List<Vector2> Polygon(Vector2 origin, List<Vector2> points = null)
     {
         const float epsilon = 0.0004f;
-        var angles = new List<float>(_corners.Length * 3 + 8);
+        List<float> angles = _angles;
+        angles.Clear();
         foreach (Vector2 corner in _corners)
         {
             float a = (corner - origin).Angle();
@@ -104,11 +114,23 @@ public class VisibilityMap
         for (int i = 0; i < 8; i++) angles.Add(-Mathf.Pi + i * Mathf.Pi / 4);
         angles.Sort();
 
-        var points = new List<Vector2>(angles.Count);
+        // Las paredes, de cerca a lejos: cada rayo para en cuanto las que quedan están más allá de la que ya toca.
+        if (_nearest.Length != _walls.Length) _nearest = new (float, Rect2)[_walls.Length];
+        for (int i = 0; i < _walls.Length; i++) _nearest[i] = (origin.DistanceTo(origin.Clamp(_walls[i].Position, _walls[i].End)), _walls[i]);
+        Array.Sort(_nearest, (a, b) => a.Away.CompareTo(b.Away));
+
+        points ??= new List<Vector2>(angles.Count);
+        points.Clear();
         foreach (float a in angles)
         {
             Vector2 ray = Vector2.FromAngle(a) * Far;
-            points.Add(origin + ray * Math.Min(1, FirstHit(origin, ray)));
+            float best = float.PositiveInfinity;
+            foreach (var (away, wall) in _nearest)
+            {
+                if (away > best * Far + 1) break;
+                best = Math.Min(best, Hit(wall, origin, ray));
+            }
+            points.Add(origin + ray * Math.Min(1, best));
         }
         return points;
     }
@@ -117,14 +139,15 @@ public class VisibilityMap
     private float FirstHit(Vector2 from, Vector2 delta)
     {
         float best = float.PositiveInfinity;
-        foreach (Rect2 r in _walls)
-        {
-            float enter = 0, exit = 1;
-            if (Clip(from.X, delta.X, r.Position.X, r.End.X, ref enter, ref exit) &&
-                Clip(from.Y, delta.Y, r.Position.Y, r.End.Y, ref enter, ref exit) && enter < best)
-                best = enter;
-        }
+        foreach (Rect2 r in _walls) best = Math.Min(best, Hit(r, from, delta));
         return best < 1 ? best : float.PositiveInfinity;
+    }
+
+    /// <summary>Fracción del recorrido en que se entra en esa pared, o infinito.</summary>
+    private static float Hit(Rect2 r, Vector2 from, Vector2 delta)
+    {
+        float enter = 0, exit = 1;
+        return Clip(from.X, delta.X, r.Position.X, r.End.X, ref enter, ref exit) && Clip(from.Y, delta.Y, r.Position.Y, r.End.Y, ref enter, ref exit) ? enter : float.PositiveInfinity;
     }
 
     private static bool Clip(float from, float delta, float min, float max, ref float enter, ref float exit)

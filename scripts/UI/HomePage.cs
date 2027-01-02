@@ -12,6 +12,7 @@ public partial class HomePage : Control
     /// <summary>Hace algo que puede fallar y enseña el motivo.</summary>
     public Func<Func<Task>, Task> Try { get; set; }
     public Action SinglePlayer { get; set; }
+    public Action<RoomSettings> Practice { get; set; }
     /// <summary>Ha cambiado el aspecto del personaje.</summary>
     public Action Dressed { get; set; }
 
@@ -56,7 +57,8 @@ public partial class HomePage : Control
         code.TextSubmitted += _ => Join(code.Text);
         Ui.Button(join, "Unirse", () => Join(code.Text));
         Play(left, new ModeIcon(GameMode.Zombies), "Zombies en solitario", "Aguanta todas las oleadas que puedas", () => SinglePlayer());
-        Play(left, null, "Personalizar", "Tu personaje, tus armas y tus aparatos", () => AddChild(new LoadoutScreen { Closed = () => { Refresh(); Dressed(); } }));
+        Play(left, new ModeIcon(GameMode.LastStanding), "Practicar con bots", "Cualquier modo y mapa, sin conexión", () => AddChild(new PracticeScreen { Start = Practice }));
+        Play(left, null, "Personalizar", "Tu personaje, tu arma y tus aparatos", () => AddChild(new LoadoutScreen { Closed = () => { Refresh(); Dressed(); } }));
         _achievements = Play(left, null, "Logros", "", () => AddChild(new AchievementsScreen()));
         Ui.Spring(left);
         HBoxContainer numbers = Ui.Row(left, 34);

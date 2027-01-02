@@ -14,6 +14,8 @@ public partial class Player : CharacterBody2D, IDamageable
 
     /// <summary>Muerte, con lo que la causó. Solo servidor.</summary>
     public event System.Action<Player, DamageInfo> Died;
+    /// <summary>Le han quitado vida, justo antes de Died si era la última. Solo servidor.</summary>
+    public event System.Action<Player, DamageInfo> Hurt;
 
     [Export] public PlayerInput Input { get; private set; }
     [Export] public PlayerController Controller { get; private set; }
@@ -42,6 +44,26 @@ public partial class Player : CharacterBody2D, IDamageable
             EmitSignal(SignalName.HealthChanged, _health);
         }
     }
+
+    private int _startHealth = MaxHealth, _lives, _life = -1;
+    /// <summary>
+    /// Lo único de la vida que se replica a todos: 0 si está muerto o, si no, con cuánta empezó y qué vida es.
+    /// La que le queda va en el snapshot, a quien lo ve: cuándo baja diría a qué distancia está quien se esconde.
+    /// </summary>
+    [Export]
+    public int Life
+    {
+        get => IsAlive ? (_lives & 0xFFFF) << 8 | _startHealth : 0;
+        set
+        {
+            if (value == _life) return;
+            _life = value;
+            Health = value & 255;
+        }
+    }
+
+    /// <summary>Servidor: la vida con la que empieza esta ronda.</summary>
+    public void StartWith(int health) => Health = _startHealth = health;
 
     /// <summary>Nombre para el marcador. Lo fija el servidor.</summary>
     [Export] public string DisplayName { get; set; } = "Jugador";
@@ -102,16 +124,21 @@ public partial class Player : CharacterBody2D, IDamageable
     /// <summary>Aparatos que lleva y cuántos usos le quedan. No se replica: NetcodeSystem se lo cuenta solo a él y a su equipo.</summary>
     public GadgetSlots Gadgets { get; set; }
 
-    /// <summary>Las armas que lleva, en un número (ver Loadout).</summary>
-    [Export]
-    public int PackedLoadout
-    {
-        get => Weapons?.Carried.Pack() ?? 0;
-        set { if (Weapons != null) Weapons.Carried = Loadout.Unpack(value); }
-    }
-
-    /// <summary>Servidor: lo que ha elegido llevar. Se aplica al aparecer, no en mitad de una vida.</summary>
+    /// <summary>
+    /// Servidor: lo que ha elegido llevar. Se aplica al aparecer, no en mitad de una vida. Lo que lleva
+    /// (Weapons.Carried) tampoco se replica: diría de quién es una bala sin dueño.
+    /// </summary>
     public Loadout NextLoadout { get; set; } = Loadout.Default;
+
+    /// <summary>
+    /// Servidor: acaba de entrar y aún puede recibir en esta vida lo que ha elegido, armas y aparatos. Se acaba al
+    /// disparar, al lanzar algo, al morir o a los 2 s de jugar. Cuentan desde su primer comando: antes no se le envía nada.
+    /// </summary>
+    public bool CanStillEquip => _equipTicks > 0;
+    public void AwaitChoices() => _equipTicks = EquipTicks;
+    public void CloseChoices() => _equipTicks = 0;
+    private const int EquipTicks = 120;
+    private int _equipTicks;
 
     public bool IsAlive => _health > 0;
 
@@ -142,6 +169,7 @@ public partial class Player : CharacterBody2D, IDamageable
             return;
         }
         Health = Mathf.Max(0, Health - damage.Amount);
+        Hurt?.Invoke(this, damage);
         if (!IsAlive) Died?.Invoke(this, damage);
     }
 
@@ -175,7 +203,6 @@ public partial class Player : CharacterBody2D, IDamageable
         Wins = 0;
         Points = 0;
         Weapons.Carried = NextLoadout;
-        Weapons.Reset();
         Respawn(position, 0);
     }
 
@@ -184,19 +211,26 @@ public partial class Player : CharacterBody2D, IDamageable
         Position = position;
         Velocity = Vector2.Zero;
         Perks = 0;
+        CloseChoices();
         Weapons.Carried = NextLoadout;
         Weapons.Refill();
         BleedSeconds = ReviveShare = 0;
         Protect(invulnerableTicks);
-        Health = MaxHealth;
+        _lives++;
+        StartWith(MaxHealth);
     }
 
     /// <summary>Lanzar un aparato quita la protección de recién aparecido, como disparar.</summary>
-    public void LoseProtection() => Protect(0);
+    public void LoseProtection()
+    {
+        CloseChoices();
+        Protect(0);
+    }
 
-    /// <summary>Descuenta la protección. Disparar la quita.</summary>
+    /// <summary>Descuenta la protección y el rato para recibir lo elegido. Disparar quita las dos cosas.</summary>
     public void TickInvulnerability(bool fired)
     {
+        _equipTicks = fired ? 0 : Mathf.Max(0, _equipTicks - 1);
         // En el cliente vale 0: allí la protección la dice el servidor.
         if (_invulnerableTicks <= 0) return;
         if (fired) _invulnerableTicks = 1;

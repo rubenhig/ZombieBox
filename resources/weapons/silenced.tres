@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Weapons/WeaponData.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+DisplayName = "Silenciada"
+Description = "No delata desde dónde disparas"
+Weakness = "Necesita más aciertos que ninguna"
+Damage = 14
+ShotsPerSecond = 7.5
+BulletSpeed = 1100.0
+SpreadDegrees = 0.5
+MovingSpreadDegrees = 2.0
+MagazineSize = 20
+ReloadSeconds = 1.7
+Automatic = true
+BestDistance = 450.0
+Silent = true
+Pose = "machine"
+Sound = "silenced"
+BarrelLength = 14.0
+BarrelWidth = 6.0
+BarrelColor = Color(0.07, 0.08, 0.1, 1)
+BulletColor = Color(0.72, 0.8, 0.86, 1)

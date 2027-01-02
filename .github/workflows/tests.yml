@@ -9,6 +9,10 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Con el .NET 8 del juego publicado: el editor de Godot cogería el más nuevo que tenga la máquina (ver #108).
+  DOTNET_ROLL_FORWARD: LatestMinor
+
 jobs:
   tests:
     name: Compilar y probar

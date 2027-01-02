@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 /// <summary>Una granada de humo, desde que se lanza hasta que se deshace la nube.</summary>
@@ -9,13 +10,20 @@ public class Smoke
     /// <summary>Lo que tarda en crecer, lo que dura entera y lo que tarda en deshacerse.</summary>
     public const int GrowTicks = 20, FullTicks = 480, VanishTicks = 45;
 
-    public int Id, Owner;
-    /// <summary>De dónde sale y cuándo. A quien no ve a quien la lanza se le cuenta solo el trozo de vuelo que ve.</summary>
+    /// <summary>De 0 a 63, al azar: solo para dibujarla distinta. Un número de orden diría cuántas se han gastado.</summary>
+    public int Id;
+    public int Owner;
+    /// <summary>De dónde sale y cuándo. En un cliente, desde donde la ve.</summary>
     public Vector2 From;
     public int StartTick;
     /// <summary>Dónde cae, y el tick en que empieza a salir el humo.</summary>
     public Vector2 Position;
     public int PopTick;
+    /// <summary>Cliente: el hueco del que ha salido, si aún no lo ha confirmado el servidor.</summary>
+    public int Slot;
+    public const int Never = int.MaxValue;
+    /// <summary>El tick en que una cegadora empieza a deshacerla antes de tiempo.</summary>
+    public int ClearedTick = Never;
     /// <summary>Servidor: quién sabe que existe.</summary>
     public readonly HashSet<int> KnownBy = new();
     /// <summary>Servidor: le ha tapado la vista a alguien.</summary>
@@ -24,7 +32,9 @@ public class Smoke
     public bool HasPopped;
 
     /// <summary>Lo que mide la nube en un tick. Es lo que tapa y también lo que se dibuja.</summary>
-    public float RadiusAt(float tick) => RadiusAfter(tick - PopTick);
+    public float RadiusAt(float tick) => Mathf.Min(RadiusAfter(tick - PopTick), tick < ClearedTick ? Radius : RadiusAfter(ClearedAge(tick)));
+    /// <summary>La edad que aparenta desde que la deshace una cegadora.</summary>
+    private float ClearedAge(float tick) => tick < ClearedTick ? 0 : GrowTicks + FullTicks + tick - ClearedTick;
 
     /// <param name="age">Ticks desde que se abrió.</param>
     public static float RadiusAfter(float age)
@@ -36,21 +46,54 @@ public class Smoke
 
     /// <summary>De 0 a 1, cuánto lleva de crecer y de deshacerse. Para dibujarla.</summary>
     public float GrownAt(float tick) => Mathf.Clamp((tick - PopTick) / GrowTicks, 0, 1);
-    public float FadedAt(float tick) => Faded(tick - PopTick);
+    public float FadedAt(float tick) => Mathf.Max(Faded(tick - PopTick), Faded(ClearedAge(tick)));
     private static float Faded(float age) => Mathf.Clamp((age - GrowTicks - FullTicks) / VanishTicks, 0, 1);
 
-    public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks;
+    /// <summary>Es de una ronda anterior. El último tick de una es el mismo en que empieza la siguiente, y lo de ese tick es de la vieja.</summary>
+    public bool IsBefore(int roundStart) => PopTick - GadgetRules.FlightTicks <= roundStart;
+    public bool IsOver(float tick) => tick >= PopTick + GrowTicks + FullTicks + VanishTicks || ClearedTick != Never && tick >= ClearedTick + VanishTicks;
 
     /// <summary>Dónde va la granada en un tick del vuelo.</summary>
     public Vector2 InFlight(float tick) => From.Lerp(Position, ProgressAt(tick));
     /// <summary>De 0 a 1, cuánto lleva de vuelo.</summary>
     public float ProgressAt(float tick) => Mathf.Clamp((tick - StartTick) / Mathf.Max(1, PopTick - StartTick), 0, 1);
 
+    /// <summary>
+    /// Lo que se le cuenta a alguien, y desde dónde la ve él. Si ya se está deshaciendo, va en el mismo mensaje: en
+    /// otro, podría llegar antes un snapshot y su humo taparía a alguien a quien el servidor ya ve.
+    /// </summary>
+    public void Write(BinaryWriter w, int to, Vector2 from, int start)
+    {
+        w.Write((ushort)Id);
+        w.Write((short)Position.X);
+        w.Write((short)Position.Y);
+        w.Write(PopTick);
+        w.Write(ClearedTick);
+        w.Write((short)from.X);
+        w.Write((short)from.Y);
+        w.Write(start);
+        w.Write(Owner == to);
+    }
+
+    public static Smoke Read(BinaryReader r, int me) => new()
+    {
+        Id = r.ReadUInt16(), Position = new Vector2(r.ReadInt16(), r.ReadInt16()), PopTick = r.ReadInt32(), ClearedTick = r.ReadInt32(),
+        From = new Vector2(r.ReadInt16(), r.ReadInt16()), StartTick = r.ReadInt32(), Owner = r.ReadBoolean() ? me : 0,
+    };
+
     /// <summary>Si la línea entre dos sitios toca la nube.</summary>
     public bool Touches(float tick, Vector2 a, Vector2 b)
     {
         float radius = RadiusAt(tick);
-        return radius > 0 && Geometry2D.GetClosestPointToSegment(Position, a, b).DistanceSquaredTo(Position) < radius * radius;
+        return radius > 0 && Closest(Position, a, b).DistanceSquaredTo(Position) < radius * radius;
+    }
+
+    /// <summary>Como Geometry2D.GetClosestPointToSegment, sin pasar por el motor: se pregunta cientos de veces por frame.</summary>
+    public static Vector2 Closest(Vector2 point, Vector2 a, Vector2 b)
+    {
+        Vector2 way = b - a;
+        float length = way.LengthSquared(), share = length < 1e-20f ? 0 : way.Dot(point - a) / length;
+        return share <= 0 ? a : share >= 1 ? b : a + way * share;
     }
 
     /// <summary>

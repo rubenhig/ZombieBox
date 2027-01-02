@@ -29,7 +29,7 @@ public static class Shop
     /// <summary>Lo que cuesta cada puerta, por su número en el mapa.</summary>
     private static readonly int[] DoorPrices = { 750, 750, 1000, 500, 500 };
     /// <summary>Lo que puede tocar en la caja y cuánto pesa. El lanzacohetes y el lanzagranadas solo salen aquí.</summary>
-    public static readonly (int Weapon, int Weight)[] BoxWeapons = { (1, 3), (2, 3), (3, 3), (5, 3), (6, 3) };
+    public static readonly (int Weapon, int Weight)[] BoxWeapons = { (1, 3), (2, 3), (3, 3), (5, 3), (8, 3) };
 
     public static List<Station> Stations(Level level)
     {
@@ -49,6 +49,15 @@ public static class Shop
         StationKind.Door => (openDoors & s.Value) == 0,
         StationKind.Box => boxSpot == s.Value,
         _ => true,
+    };
+
+    /// <summary>Cómo se llama al señalarla.</summary>
+    public static string NameOf(Station s) => s.Kind switch
+    {
+        StationKind.Door => "puerta",
+        StationKind.Box => "caja misteriosa",
+        StationKind.Weapon => LoadoutScreen.Catalog[s.Value].DisplayName,
+        _ => PerkInfo.All.First(p => (int)p.Perk == s.Value).Title,
     };
 
     public static Offer For(Station s, Player player)

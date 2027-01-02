@@ -17,13 +17,13 @@ public record RoundCard(string Id, string Title, string Description)
     /// <summary>Lo que dura la ronda respecto a una normal.</summary>
     public float Length { get; init; } = 1;
 
-    private const int Pistol = 0, Shotgun = 2, Rifle = 3;
+    private const int Shotgun = 2, Rifle = 3;
 
     /// <summary>La primera es una ronda normal.</summary>
     public static readonly RoundCard[] All =
     {
         new("none", "", ""),
-        new("pistols", "Solo pistolas", "Nadie lleva otra arma") { Loadout = new Loadout(Pistol) },
+        new("pistols", "Solo pistolas", "Nadie lleva otra arma") { Loadout = new Loadout(global::Loadout.Pistol) },
         new("dark", "A oscuras", "Solo ves lo que tienes cerca") { SightRange = 420 },
         new("bare", "Manos vacías", "Sin aparatos: solo tus armas") { GadgetUses = 0 },
         new("double", "Doble ración", "Dos usos de cada aparato") { GadgetUses = 2 },

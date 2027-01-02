@@ -1,0 +1,4 @@
+survivor.glb, zombie*.glb y sus imágenes: modelos y colores propios de ZombieBox.
+
+Su esqueleto y sus animaciones salen de KayKit Adventurers y KayKit Skeletons, de Kay Lousberg
+(www.kaylousberg.com), con licencia CC0: ver LICENSE-KayKit-Adventurers.txt y LICENSE-KayKit-Skeletons.txt.
