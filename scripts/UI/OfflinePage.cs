@@ -11,20 +11,24 @@ public partial class OfflinePage : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        VBoxContainer page = Ui.Screen(this, 36);
-        Ui.Spring(page);
-        page.AddChild(new Logo(13));
-        VBoxContainer column = Ui.Column(page, 14);
-        column.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        HomePage.Play(column, new ModeIcon(GameMode.LastStanding), "Practicar con bots", "Cualquier modo y mapa, sin conexión", () => AddChild(new PracticeScreen { Start = Practice }), primary: true);
-        HomePage.Play(column, new ModeIcon(GameMode.Zombies), "Zombies en solitario", "Aguanta todas las oleadas que puedas", () => SinglePlayer());
-        HomePage.Play(column, null, "Personalizar", "Tu personaje, tu arma y tus aparatos", () => AddChild(new LoadoutScreen()));
-        HomePage.Play(column, null, "Logros", $"{Profile.Count} de {Achievement.All.Length}", () => AddChild(new AchievementsScreen()));
-        HomePage.Play(column, null, "Ajustes", "Sonido, pantalla y controles", () => AddChild(new SettingsScreen()));
-        Ui.Spring(page);
-        HBoxContainer bottom = Ui.Row(page, 16);
-        Ui.Small(bottom, "Entrar con mi cuenta", () => Back());
-        Ui.Small(bottom, "Salir", () => GetTree().Quit());
-        Ui.Spring(bottom);
+        Ui.Page(this);
+        Photos.Prepare();
+        (Studio studio, Label subject) = HomePage.MainMonitor(this, 48, 36, 1150, 860);
+        subject.Text = "SIN CONEXIÓN\nEL OTRO NO LO NOTA";
+        void Dressed() => studio.Dress(PlayerSettings.Skin, LoadoutScreen.Catalog[PlayerSettings.Loadout.First]);
+        Ui.Put(this, Ui.Button(null, "Entrar con mi cuenta", () => Back()), 48, 945, 340, 72);
+        Ui.Put(this, Ui.Button(null, "Salir", () => GetTree().Quit()), 998, 945, 200, 72);
+
+        float y = 36;
+        void Key(string title, string what, Action pressed, float height, int size, bool primary = false)
+        {
+            Ui.Put(this, Ui.BigKey(null, title, what, pressed, size, primary).Key, 1238, y, 634, height);
+            y += height + 26;
+        }
+        Key("Practicar con bots", "Cualquier modo y mapa, sin conexión", () => AddChild(new PracticeScreen { Start = Practice }), 220, 56, primary: true);
+        Key("Zombies en solitario", "Aguanta todas las oleadas que puedas", () => SinglePlayer(), 164, 42);
+        Key("Personalizar", "Tu personaje, tu arma y tus aparatos", () => AddChild(new LoadoutScreen { Closed = Dressed }), 164, 42);
+        Key("Logros", $"{Profile.Count} de {Achievement.All.Length}", () => AddChild(new AchievementsScreen()), 164, 42);
+        Key("Ajustes", "Sonido, pantalla y controles", () => AddChild(new SettingsScreen()), 164, 42);
     }
 }

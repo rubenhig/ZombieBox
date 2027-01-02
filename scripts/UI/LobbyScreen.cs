@@ -1,7 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 
-/// <summary>Sala: conectando o esperando a que haya jugadores suficientes.</summary>
+/// <summary>Conectando o esperando a que haya jugadores suficientes: la portada del manual, para leer mientras.</summary>
 public partial class LobbyScreen : CanvasLayer
 {
     private Label _status;
@@ -12,19 +12,19 @@ public partial class LobbyScreen : CanvasLayer
 
     public override void _Ready()
     {
-        VBoxContainer column = Ui.Dialog(Ui.Root(this), Ui.Background, 560);
-        column.AddChild(new Logo(8) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter });
-        _status = Ui.Label(column, "Entrando en la partida…", 26, null, HorizontalAlignment.Center);
-        _players = new VBoxContainer();
-        column.AddChild(_players);
-        Ui.Button(column, "Personalizar", () => AddChild(new LoadoutScreen { Closed = Changed }));
-        Ui.Button(column, "Cancelar", () => GetNode<NetworkSystem>("/root/NetworkSystem").Leave());
+        Control root = Ui.Root(this);
+        VBoxContainer side = ManualCover.Build(root);
+        _status = Ui.Write(side, "Entrando en la partida…", 29, Tone.Title).Wrap();
+        _players = Ui.Column(side, 4);
+        _players.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        Ui.Button(side, "Personalizar", () => AddChild(new LoadoutScreen { Closed = Changed })).CustomMinimumSize = new Vector2(0, 74);
+        Ui.Button(side, "Cancelar", () => GetNode<NetworkSystem>("/root/NetworkSystem").Leave()).CustomMinimumSize = new Vector2(0, 74);
     }
 
     public void ShowPlayers(IReadOnlyCollection<string> names, int needed)
     {
         _status.Text = $"Esperando jugadores ({names.Count} de {needed})";
         Ui.Clear(_players);
-        foreach (string name in names) Ui.Label(_players, name, 24, Ui.Muted, HorizontalAlignment.Center);
+        foreach (string name in names) Ui.Write(_players, name, 27, Tone.Strong);
     }
 }

@@ -11,8 +11,14 @@ namespace ZombieBox.Netcode
         /// <summary>Más adelantados que esto se descartan: nadie puede llenar la memoria.</summary>
         public const int MaxTicksAhead = 120;
 
-        private readonly Dictionary<int, PlayerCommand> _pending = new();
+        private readonly Dictionary<int, (PlayerCommand Command, int Spare)> _pending = new();
         private PlayerCommand _last;
+
+        /// <summary>
+        /// Con cuántos ticks de sobra llegó la última orden aplicada, contando desde la última vez que cambió. Lo
+        /// mide el servidor: no pudo decidirla viendo nada posterior a ese momento.
+        /// </summary>
+        public int Spare { get; private set; }
 
         /// <summary>
         /// Tick del último paquete, aunque haya que descartarlo: con él ajusta el cliente su reloj. Si se
@@ -37,7 +43,11 @@ namespace ZombieBox.Netcode
         private void Add(PlayerCommand command, int serverTick)
         {
             if (command.Tick >= serverTick + MaxTicksAhead) return;
-            if (command.Tick > serverTick) _pending[command.Tick] = command;
+            if (command.Tick <= serverTick) return;
+            // Las copias repetidas son iguales y no cuentan. Si cambia, cuenta desde ahora: quien la corrigiera al
+            // final habría elegido tarde pareciendo que llegó pronto.
+            if (!_pending.TryGetValue(command.Tick, out var known) || !known.Command.Matches(command))
+                _pending[command.Tick] = (command, command.Tick - serverTick - 1);
         }
 
         /// <summary>
@@ -46,11 +56,11 @@ namespace ZombieBox.Netcode
         /// </summary>
         public PlayerCommand Take(int tick)
         {
-            if (_pending.Remove(tick, out PlayerCommand command))
+            if (_pending.Remove(tick, out var arrived))
             {
-                _last = command;
+                (_last, Spare) = arrived;
                 Applied++;
-                return command;
+                return arrived.Command;
             }
 
             if (NewestTick >= 0) Missing++;

@@ -18,7 +18,7 @@ namespace ZombieBox.Netcode
 
         private readonly CircularBuffer<Vector2> _path = new(MaxTicks + 1);
 
-        /// <param name="claimed">El retraso que dice el cliente: puede bajarlo, pero no subirlo.</param>
+        /// <param name="claimed">El retraso que se le da por bueno (ver ViewDelay). Aquí, además, nunca más que el viaje y el colchón.</param>
         public static int Delay(double roundTripMs, int claimed) =>
             Math.Clamp(Math.Min(claimed, (int)Math.Ceiling(roundTripMs * Engine.PhysicsTicksPerSecond / 1000) + Cushion), 0, MaxTicks);
 

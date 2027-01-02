@@ -101,7 +101,7 @@ Los rivales se dibujan **un poco por detrás** del último snapshot, con un relo
 
 - **Predicción**: el cliente aplica su input al momento y guarda el resultado por tick. Al llegar el snapshot compara ese mismo tick; si difiere en más de 0,5 px, coloca la posición del servidor y vuelve a simular los inputs posteriores.
 - **Interpolación**: los rivales se colocan entre dos estados conocidos.
-- **Compensación**: el servidor comprueba la bala contra la posición que veía el tirador, con un límite de 21 ticks ([D1](./decisions.md)). Los choques entre personajes miran igual hacia atrás, con un límite de 45: el del disparo se queda corto en conexiones lentas y separaría al servidor de la predicción.
+- **Compensación**: el servidor comprueba la bala contra la posición que veía el tirador, con un límite de 21 ticks ([D1](./decisions.md)). El retraso con el que veía lo declara el cliente en cada orden; `ViewDelay` lo deja en lo que cuadra con el viaje que mide ENet y con la antelación con que llegan sus órdenes (`CommandQueue.Spare`), sin saltos, y todo lo que rebobina usa ese. `tools/delay-cheat.sh` lo prueba con clientes que mienten (`--cheat-delay`). Los choques entre personajes miran igual hacia atrás, con un límite de 45: el del disparo se queda corto en conexiones lentas y separaría al servidor de la predicción.
 
 > **Los paquetes se guardan al llegar y se procesan dentro de `_PhysicsProcess`.** Fuera de él, `MoveAndSlide` usa el tiempo de render y la resimulación avanza de menos.
 
@@ -149,9 +149,13 @@ Sala --> Sorteo --> Partida --> Resultados --> Sorteo --> ...
 
 **Qué sabe cada uno** ([D7](./decisions.md)): `Sight` junta paredes, mirada, alcance, humo y ceguera en una sola cuenta. La usan el servidor para decidir qué envía, los bots, el dibujo y la comprobación de los clientes.
 
-**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje. Las cegadoras van aparte, en `FlashSystem` (`Flights`, `Pops`, `Blindness` y `BlindedPlayers`), con la regla en `Flash` y su red en `NetcodeSystem.Flash.cs`.
+**Aparatos y bidones**: los gestionan `GadgetSystem` y `BarrelSystem`, y `NetcodeSystem` cuenta a cada jugador solo lo que ve. `GadgetSystem` da lo que hay que dibujar como datos (`Clouds`, `Flights` y `Aiming`), sin depender de cómo se dibuje. Las cegadoras van aparte, en `FlashSystem` (`Flights`, `Pops`, `Blindness` y `BlindedPlayers`), con la regla en `Flash` y su red en `NetcodeSystem.Flash.cs`. Dónde cae todo lo dice `GadgetRules.Landing`.
+
+**Avisos de haber dado**: `SessionSystem.Struck` los enseña (`HitMarks`) y los hace sonar (`HitKindInfo`). Lo que no se sabe por las balas propias lo manda el servidor en `NetcodeSystem.Hits.cs`. `PROBE=throws3d` y `PROBE=hits3d` en `tools/gadgets3d.sh` sacan imágenes de los lanzamientos y de cada aviso.
 
 **Marcas**: las reglas están en `Marks.cs`, el gesto de la tecla en `MarkGesture`, y en `NetcodeMarks.cs` el servidor decide qué se ha señalado y lo cuenta solo al equipo. `MarkSystem.All` da lo que hay que dibujar (sitio, tipo, texto, autor y vida) y `MarkSystem.Wheel`, la rueda. `MarkOverlay` escribe lo que dicen sobre la pantalla y pone las flechas del borde, en 2D y en 3D; el aro del suelo en 3D es de `Gadgets3D`.
+
+**Zombies más alocado**: `ChainReactions` (`scripts/Zombies/Chains.cs`) reparte en el tiempo las explosiones que provocan otras, como mucho una de un zombie cada 4 ticks, y recuerda de quién es cada cadena. `DollSystem` lleva los muñecos; para dibujarlos da `Flights` y `Playing`. Las granadas del lanzagranadas son balas que rebotan (`WeaponData.Bounces`) y salen con las demás en `ShownBullets`. En 3D dibuja todo eso `Wild3D`. Una granada frena según su edad y nada más: por eso quien la descubre a medio camino la mueve igual que el servidor.
 
 **Mapas**: `TextLevel` construye el mapa desde un texto editable en el inspector (`#` pared, `S` aparición, `X` bidón) y une las paredes en rectángulos, para que nadie se enganche en las juntas.
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3 uid="uid://d0j2f7wylnxqe"]
+[gd_scene load_steps=16 format=3 uid="uid://d0j2f7wylnxqe"]
 
 [ext_resource type="Script" uid="uid://cxesdjnn247ut" path="res://scripts/Entities/Player.cs" id="1_gx2j3"]
 [ext_resource type="Script" uid="uid://cyb7hxdrvv15n" path="res://scripts/Components/PlayerInput.cs" id="3_input"]
@@ -15,6 +15,7 @@
 [ext_resource type="Resource" path="res://resources/weapons/rocket_launcher.tres" id="16_rocket"]
 [ext_resource type="Resource" path="res://resources/weapons/silenced.tres" id="17_silenced"]
 [ext_resource type="Resource" path="res://resources/weapons/heavy.tres" id="18_heavy"]
+[ext_resource type="Resource" path="res://resources/weapons/grenade_launcher.tres" id="19_grenade"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 20.0
@@ -40,7 +41,7 @@ script = ExtResource("3_input")
 
 [node name="WeaponHolder" type="Node" parent="."]
 script = ExtResource("10_weapons")
-Weapons = [ExtResource("11_pistol"), ExtResource("12_mg"), ExtResource("13_shotgun"), ExtResource("14_rifle"), ExtResource("15_spit"), ExtResource("16_rocket"), ExtResource("17_silenced"), ExtResource("18_heavy")]
+Weapons = [ExtResource("11_pistol"), ExtResource("12_mg"), ExtResource("13_shotgun"), ExtResource("14_rifle"), ExtResource("15_spit"), ExtResource("16_rocket"), ExtResource("17_silenced"), ExtResource("18_heavy"), ExtResource("19_grenade")]
 
 [node name="PlayerVisuals" type="Node" parent="." node_paths=PackedStringArray("PlayerRef", "VisualRoot", "Sprite")]
 script = ExtResource("7_visuals")

@@ -101,8 +101,11 @@ namespace ZombieBox.Test
             AssertThat(BotFlashes.Landing(open, Vector2.Zero, new Vector2(900, 0)) == null).IsTrue(); // no llega
             // Hasta donde alcanza, si desde allí aún lo ciega.
             AssertThat(BotFlashes.Landing(open, Vector2.Zero, new Vector2(680, 0))).IsEqual(new Vector2(GadgetRules.MaxReach, 0));
-            // Con una pared en medio se queda de este lado y no serviría.
-            AssertThat(BotFlashes.Landing(Walled(new Rect2(250, -300, 40, 600)).Walls, Vector2.Zero, new Vector2(400, 0)) == null).IsTrue();
+            // Con una pared en medio, por encima. Y pegado a ella por el otro lado, cae justo detrás.
+            AssertThat(BotFlashes.Landing(Walled(new Rect2(250, -300, 40, 600)).Walls, Vector2.Zero, new Vector2(400, 0))).IsEqual(new Vector2(400, 0));
+            AssertThat(BotFlashes.Landing(Walled(new Rect2(250, -300, 40, 600)).Walls, Vector2.Zero, new Vector2(312, 0))).IsEqual(new Vector2(314, 0));
+            // Si donde cae lo tapa otra pared, no sirve.
+            AssertThat(BotFlashes.Landing(Walled(new Rect2(480, -300, 40, 600)).Walls, Vector2.Zero, new Vector2(600, 0)) == null).IsTrue();
         }
 
         [TestCase]

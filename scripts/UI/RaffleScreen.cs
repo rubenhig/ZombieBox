@@ -11,7 +11,8 @@ public partial class RaffleScreen : CanvasLayer
     private const double ModeStopsAt = 1.8, MapStopsAt = 3.4;
 
     private SessionSystem _session;
-    private Label _mode, _map, _summary, _keys;
+    private Label _mode, _map, _summary;
+    private HFlowContainer _keys;
     private MapPreview _preview;
     private double _time;
 
@@ -20,24 +21,52 @@ public partial class RaffleScreen : CanvasLayer
     public override void _Ready()
     {
         Visible = false;
-        VBoxContainer column = Ui.Dialog(Ui.Root(this), Ui.Background, 940);
-        Ui.Label(column, "Siguiente partida", 26, Ui.Muted, HorizontalAlignment.Center);
-        _mode = Ui.Title(column, "", 60, null, HorizontalAlignment.Center);
-        _map = Ui.Title(column, "", 44, null, HorizontalAlignment.Center);
-        var center = new CenterContainer();
-        column.AddChild(center);
-        center.AddChild(_preview = new MapPreview { CustomMinimumSize = new Vector2(420, 260) });
-        _summary = Ui.Label(column, "", 26, null, HorizontalAlignment.Center);
-        _keys = Ui.Label(column, "", 20, Ui.Muted, HorizontalAlignment.Center);
+        Control root = Ui.Root(this);
+        Ui.Desk(root);
+        Crt screen = Ui.Put(root, new Crt("Siguiente partida", padding: 40), 260, 30, 1400, 790);
+        HBoxContainer both = Ui.Row(screen.Glass, 40);
+        both.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        VBoxContainer said = Ui.Column(both, 10);
+        (said.SizeFlagsHorizontal, said.Alignment) = (Control.SizeFlags.ExpandFill, BoxContainer.AlignmentMode.Center);
+        Ui.Write(said, "MODO", 32, Tone.Quiet);
+        _mode = Ui.Write(said, "", 74).Wrap();
+        _mode.CustomMinimumSize = new Vector2(0, 150); // dos líneas: que no salte al girar
+        Ui.Write(said, "MAPA", 32, Tone.Quiet);
+        _map = Ui.Write(said, "", 74).Stretch();
+        both.AddChild(_preview = new MapPreview(screen: true) { CustomMinimumSize = new Vector2(620, 0) });
+        _summary = Ui.Write(screen.Glass, "", 38, Tone.Loud, HorizontalAlignment.Center);
+
+        VBoxContainer sheet = Ui.Manual(Ui.Put(root, new PanelContainer(), 260, 842, 1400, 214), "Tus teclas", 10, margin: 16);
+        _keys = new HFlowContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, Alignment = FlowContainer.AlignmentMode.Center };
+        _keys.AddThemeConstantOverride("h_separation", 30);
+        _keys.AddThemeConstantOverride("v_separation", 10);
+        sheet.AddChild(_keys);
     }
 
     public void Start()
     {
         _time = 0;
         Visible = true;
+        ShowKeys(known: false);
     }
 
-    private static string GadgetKeys(GadgetSlots mine) => string.Join(" · ", new[] { 1, 2 }.Where(slot => mine.Left(slot) > 0).Select(slot => $"{KeyMap.Label($"gadget_{slot}")} {GadgetInfo.Title(mine[slot]).ToLower()}"));
+    /// <summary>Las de este modo. Salen de KeyMap: si cambia una acción, aquí también.</summary>
+    /// <param name="known">Ya se sabe el modo: se añaden las que dependen de él.</param>
+    private void ShowKeys(bool known)
+    {
+        Ui.Clear(_keys);
+        void Add(string key, string what)
+        {
+            HBoxContainer one = Ui.Row(_keys, 10);
+            one.AddChild(new KeyPicture(key, 22));
+            Ui.Write(one, what, 23, Tone.Strong).SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        }
+        Add(KeyMap.MoveLabel, "Moverse");
+        bool marks = known && (_session.Mode.HasTeams || _session.Setup.Mode == GameMode.Zombies);
+        foreach (GameKey k in KeyMap.All.Where(k => k.Short != "" && !k.Action.StartsWith("gadget") && (k.Action != "mark" || marks) && (k.Action != KeyMap.Center || PlayerSettings.CameraMode == CameraMode.Manual))) Add(k.Action == "aim" ? $"{KeyMap.CancelClick} o {KeyMap.Label(k.Action)}" : KeyMap.Label(k.Action), k.Short);
+        if (!known || _session.Mode.Equip(PlayerSettings.Gadgets) is not { FirstLeft: > 0 } mine) return;
+        foreach (int slot in new[] { 1, 2 }.Where(slot => mine.Left(slot) > 0)) Add(KeyMap.Label($"gadget_{slot}"), $"{GadgetInfo.Title(mine[slot])}: toca y sale al cursor");
+    }
 
     public override void _Process(double delta)
     {
@@ -47,11 +76,10 @@ public partial class RaffleScreen : CanvasLayer
         MatchSetup setup = _session.Setup;
         Spin(_mode, ModeStopsAt, Raffle.Modes.Select(GameMode.TitleOf).ToArray(), GameMode.TitleOf(setup.Mode));
         Spin(_map, MapStopsAt, MapInfo.Versus.Select(m => m.Title).ToArray(), MapInfo.Get(setup.Map).Title);
-        bool done = _time >= MapStopsAt;
-        // Un espacio y no vacío, para que el panel no cambie de tamaño al parar.
+        // Un espacio y no vacío, para que no cambie de tamaño al parar.
         _summary.Text = _time >= ModeStopsAt ? _session.Mode.Summary : " ";
-        _keys.Text = $"{KeyMap.MoveLabel} moverse · {KeyMap.Label("walk")} sin ruido · {KeyMap.Label("reload")} recargar · {KeyMap.Label("weapon_1")} y {KeyMap.Label("weapon_2")} armas{(_time >= ModeStopsAt && (_session.Mode.HasTeams || _session.Setup.Mode == GameMode.Zombies) ? $" · {KeyMap.Label("mark")} marcar" : "")}" + (_time >= ModeStopsAt && _session.Mode.Equip(PlayerSettings.Gadgets) is { FirstLeft: > 0 } mine ? $"\nMantén para apuntar y suelta para lanzar: {GadgetKeys(mine)}" : "\n ");
-        _preview.Show(done ? setup.Map : null);
+        if (before < ModeStopsAt && _time >= ModeStopsAt) ShowKeys(known: true);
+        _preview.Show(_time >= MapStopsAt ? setup.Map : null);
         foreach (double stop in new[] { ModeStopsAt, MapStopsAt })
             if (before < stop && _time >= stop) _session.Sound.Play("hit_marker");
     }
@@ -60,7 +88,7 @@ public partial class RaffleScreen : CanvasLayer
     {
         double left = stopsAt - _time;
         // Cada vez más despacio: la raíz comprime los últimos cambios.
-        label.Text = left <= 0 ? result : names[(int)(Mathf.Sqrt((float)left) * 14) % names.Length];
-        label.Modulate = left <= 0 ? Ui.Accent : Ui.Muted;
+        label.Text = (left <= 0 ? result : names[(int)(Mathf.Sqrt((float)left) * 14) % names.Length]).ToUpper();
+        label.ThemeTypeVariation = left <= 0 ? Tone.Loud : Tone.Quiet;
     }
 }

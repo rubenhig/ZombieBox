@@ -21,7 +21,7 @@ public partial class Preheat : CanvasLayer
     private readonly Queue<Action> _waiting = new();
     private SubViewport _stage;
     private OmniLight3D _shot;
-    private ProgressBar _bar;
+    private Blocks _bar;
     private MeshInstance3D _one;
     private MultiMeshInstance3D _many;
     private int _total;
@@ -50,12 +50,9 @@ public partial class Preheat : CanvasLayer
         _many.Multimesh.SetInstanceTransform(0, Transform3D.Identity); // sin sitio no se dibuja
 
         Control root = Ui.Root(this);
-        Ui.Full(root, new ColorRect { Color = Ui.Background });
-        var middle = Ui.Full(root, new CenterContainer());
-        var column = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
-        middle.AddChild(column);
-        Ui.Label(column, "Preparando los gráficos…", 28, null, HorizontalAlignment.Center);
-        column.AddChild(_bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 14) });
+        VBoxContainer side = ManualCover.Build(root);
+        Ui.Write(side, "Preparando los gráficos…", 32, Tone.Title).Wrap();
+        side.AddChild(_bar = new Blocks { CustomMinimumSize = new Vector2(0, 34) });
         root.Visible = false;
         _root = root;
 
@@ -96,6 +93,6 @@ public partial class Preheat : CanvasLayer
             return;
         }
         _waiting.Dequeue()();
-        _bar.Value = 100.0 * (_total - _waiting.Count) / _total;
+        _bar.Share = (float)(_total - _waiting.Count) / _total;
     }
 }

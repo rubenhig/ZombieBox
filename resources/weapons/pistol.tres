@@ -17,3 +17,4 @@ ReloadSeconds = 1.1
 Automatic = false
 Selectable = false
 Pose = "gun"
+AimReach = 180.0

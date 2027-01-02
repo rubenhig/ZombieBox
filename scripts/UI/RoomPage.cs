@@ -5,14 +5,16 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 
-/// <summary>La sala: quién está, a qué se va a jugar y el chat. Los ajustes los cambia quien la lleva.</summary>
+/// <summary>La sala: quién está, cada uno en su monitor, a qué se va a jugar y el chat. Los ajustes los cambia quien la lleva.</summary>
 public partial class RoomPage : Control
 {
+    private const int Side = 4; // monitores de cada equipo
+
     public Action<string> Say { get; set; }
     public Func<Func<Task>, Task> Try { get; set; }
-    public Action Dressed { get; set; }
 
-    private Label _count, _chat, _code;
+    private Label _host, _count, _chat;
+    private CodeCards _code;
     private VBoxContainer _members, _settings;
     private Button _start;
     // Lo último dibujado. Solo se rehace lo que cambia: si no, un aviso cualquiera se comería un clic a medias.
@@ -22,51 +24,46 @@ public partial class RoomPage : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        VBoxContainer page = Ui.Screen(this, 24);
+        Ui.Page(this);
 
-        HBoxContainer top = Ui.Row(page, 16);
-        Ui.Title(top, "Sala", 40).SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        var plate = new PanelContainer();
-        plate.AddThemeStyleboxOverride("panel", Ui.Framed(Ui.Background, Ui.Accent, 8));
-        top.AddChild(plate);
-        _code = Ui.Title(plate, "", 40, Ui.Accent, HorizontalAlignment.Center);
-        _code.CustomMinimumSize = new Vector2(230, 0);
-        Ui.Button(top, "Copiar código", () =>
+        HBoxContainer top = Ui.Row(Ui.Well(this, 48, 24, 1150, 124), 14);
+        top.SizeFlagsVertical = SizeFlags.ExpandFill;
+        VBoxContainer whose = Ui.Column(top, 0);
+        (whose.SizeFlagsHorizontal, whose.Alignment) = (SizeFlags.ExpandFill, BoxContainer.AlignmentMode.Center);
+        _host = Ui.Write(whose, "", 34, Tone.Title).Stretch();
+        _count = Ui.Write(whose, "", 24, Tone.Quiet);
+        top.AddChild(_code = new CodeCards { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        foreach (Button key in new[]
         {
-            DisplayServer.ClipboardSet(Online.Room.Code);
-            Say("Código copiado. Pásaselo a tus amigos.");
-        });
-        Ui.Spring(top);
-        Ui.Button(top, "Personalizar", () => AddChild(new LoadoutScreen { Closed = () => Dressed() }));
-        Ui.Button(top, "Salir de la sala", () => _ = Try(Online.LeaveRoom));
+            Ui.Button(top, "Copiar código", () =>
+            {
+                DisplayServer.ClipboardSet(Online.Room.Code);
+                Say("Código copiado. Pásaselo a tus amigos.");
+            }),
+            Ui.Button(top, "Personalizar", () => AddChild(new LoadoutScreen { Closed = () => { _shownMembers = null; Refresh(); } })),
+            Ui.Button(top, "Salir de la sala", () => _ = Try(Online.LeaveRoom)),
+        })
+        {
+            key.AddThemeFontSizeOverride("font_size", 25);
+            (key.SizeFlagsVertical, key.CustomMinimumSize) = (SizeFlags.ShrinkCenter, new Vector2(0, 70));
+        }
 
-        HBoxContainer columns = Ui.Row(page, 20);
-        columns.SizeFlagsVertical = SizeFlags.ExpandFill;
-        VBoxContainer players = Ui.Card(columns, "", 420);
-        _count = Ui.Title(players, "", 20, Ui.Muted);
-        _members = Ui.Scroll(players);
+        _members = Ui.Put(this, Ui.Column(null, 10), 48, 160, 1150, 626);
 
-        VBoxContainer game = Ui.Card(columns, "");
-        _settings = Ui.Column(game, 12);
-        _settings.SizeFlagsVertical = SizeFlags.ExpandFill;
-        _start = Ui.Button(game, "", Start, primary: true);
-        _start.CustomMinimumSize = new Vector2(0, 78);
-        _start.AddThemeFontSizeOverride("font_size", 32);
-
-        VBoxContainer people = Ui.Column(columns, 20);
-        people.CustomMinimumSize = new Vector2(400, 0);
-        VBoxContainer chat = Ui.Card(people, "Chat");
-        _chat = Ui.Label(chat, "", 20);
-        (_chat.SizeFlagsVertical, _chat.VerticalAlignment, _chat.ClipText, _chat.AutowrapMode) = (SizeFlags.ExpandFill, VerticalAlignment.Bottom, true, TextServer.AutowrapMode.WordSmart);
+        VBoxContainer chat = Ui.Paper(this, 48, 804, 640, 252, 8);
+        _chat = Ui.Write(chat, "", 20, Tone.Typed).Wrap();
+        (_chat.SizeFlagsVertical, _chat.VerticalAlignment, _chat.ClipText) = (SizeFlags.ExpandFill, VerticalAlignment.Bottom, true);
         var say = new LineEdit { PlaceholderText = "Escribe y pulsa Intro", MaxLength = 200, KeepEditingOnTextSubmit = true };
-        say.AddThemeFontSizeOverride("font_size", 20);
         chat.AddChild(say);
         say.TextSubmitted += text =>
         {
             Online.Say(text);
             say.Text = "";
         };
-        Ui.Card(people, "Amigos").AddChild(new FriendsPanel { Say = Say, Try = Try, SizeFlagsVertical = SizeFlags.ExpandFill });
+        Ui.Well(this, 708, 804, 490, 252).AddChild(new FriendsPanel { Title = "Amigos", Say = Say, Try = Try, SizeFlagsVertical = SizeFlags.ExpandFill });
+
+        _settings = Ui.Clipboard(this, 1238, 30, 640, 862, 12);
+        _start = Ui.Put(this, Ui.Button(null, "", Start, primary: true), 1238, 916, 640, 140);
 
         Online.Changed += Refresh;
         Refresh();
@@ -86,165 +83,122 @@ public partial class RoomPage : Control
         bool leads = Online.Leads, idle = room.Phase == "lobby";
         RoomSettings s = room.Settings;
         _code.Text = room.Code;
+        _host.Text = $"Sala de {room.Members.FirstOrDefault(m => m.User == room.Leader)?.Name}";
         _count.Text = $"Jugadores  {room.Members.Count} / {s.MaxPlayers}";
 
         string members = JsonSerializer.Serialize(new { room.Members, room.Leader, room.Phase, s.Mode, s.Bots });
-        if (members != _shownMembers) ShowMembers(room, leads, idle);
+        if (members != _shownMembers) Ui.Rebuild(_members, () => ShowMembers(room, leads, idle));
         _shownMembers = members;
         string settings = JsonSerializer.Serialize(new { s, can = leads && idle });
-        if (settings != _shownSettings) ShowSettings(s, leads && idle);
+        if (settings != _shownSettings) Ui.Rebuild(_settings, () => ShowSettings(s, leads && idle));
         _shownSettings = settings;
 
-        _start.Text = (room.Phase == "starting" ? "Preparando la partida…" : Online.CanPlay ? "Volver a la partida" : leads ? "Empezar" : "Esperando a que empiece").ToUpper();
+        _start.Text = room.Phase == "starting" ? "Preparando la partida…" : Online.CanPlay ? "Volver a la partida" : leads ? "Empezar" : "Esperando a que empiece";
+        _start.AddThemeFontSizeOverride("font_size", _start.Text.Length > 10 ? 46 : 70);
         _start.Disabled = !Online.Connected || room.Phase == "starting" || !Online.CanPlay && !leads;
-        _chat.Text = Online.Chat.Count == 0 ? "" : string.Join("\n", Online.Chat.TakeLast(14).Select(c => $"{c.From}: {c.Text}"));
+        _chat.Text = string.Join("\n", Online.Chat.TakeLast(14).Select(c => $"{c.From}: {c.Text}"));
     }
 
     // --- Jugadores ---
 
     private void ShowMembers(RoomInfo room, bool leads, bool idle)
     {
-        Ui.Clear(_members);
-        if (!GameMode.IsTeam(room.Settings.Mode))
+        RoomSettings s = room.Settings;
+        if (!GameMode.IsTeam(s.Mode))
         {
-            foreach (RoomMember m in room.Members) Member(m, room, leads, Ui.Line);
-            Free(room.Settings.MaxPlayers - room.Members.Count, room.Settings.Bots - room.Members.Count);
+            // Zombies son cuatro: se ven más grandes.
+            GridContainer all = Monitors(s.MaxPlayers > 4 ? 4 : 2);
+            foreach (RoomMember m in room.Members) Member(all, m, room, leads);
+            for (int i = room.Members.Count; i < s.MaxPlayers; i++) Empty(all, i < s.Bots);
             return;
         }
         int mine = room.Members.FirstOrDefault(m => m.User == Online.UserId)?.Team ?? 0;
-        foreach (var (team, title) in new[] { (1, "Equipo A"), (2, "Equipo B"), (0, "Les da igual") })
+        foreach (var (team, title) in new[] { (1, "EQUIPO A"), (2, "EQUIPO B") })
         {
-            Color color = team == 0 ? Ui.Muted : mine == 0 ? team == 1 ? Ui.Mate : Ui.Rival : team == mine ? Ui.Mate : Ui.Rival;
             List<RoomMember> here = room.Members.Where(m => m.Team == team).ToList();
-            HBoxContainer head = Ui.Row(_members);
-            Ui.Title(head, title, 20, color).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            if (idle && mine != team) Ui.Small(head, team == 0 ? "Me da igual" : "Ir aquí", () => Online.ChooseTeam(team));
-            foreach (RoomMember m in here) Member(m, room, leads, color);
-            if (team != 0 && here.Count == 0) Slot("Nadie todavía");
-            _members.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
+            HBoxContainer head = Head();
+            Ui.Tape(head, title, (mine == 0 ? team == 1 : team == mine) ? Look.Blue : Look.Red, 26);
+            Ui.Write(head, team == mine ? "El tuyo. Compartís lo que veis." : "", 24, Tone.Quiet).Stretch();
+            if (idle && mine != team) Ui.Small(head, "Ir aquí", () => Online.ChooseTeam(team));
+            GridContainer row = Monitors(Math.Max(Side, here.Count));
+            foreach (RoomMember m in here) Member(row, m, room, leads);
+            for (int i = here.Count; i < Side; i++) Empty(row, false);
         }
-        if (room.Settings.Bots > room.Members.Count) Ui.Label(_members, $"Los bots completan hasta {room.Settings.Bots}.", 18, Ui.Muted);
+
+        HBoxContainer any = Head();
+        Ui.Write(any, "Les da igual:", 24, Tone.Quiet);
+        var names = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        names.AddThemeConstantOverride("h_separation", 20);
+        any.AddChild(names);
+        List<RoomMember> loose = room.Members.Where(m => m.Team == 0).ToList();
+        if (loose.Count == 0) Ui.Write(names, "nadie", 24, Tone.Quiet);
+        foreach (RoomMember m in loose)
+        {
+            HBoxContainer one = Ui.Row(names, 8);
+            Ui.Write(one, m.Name + (m.User == room.Leader ? " (anfitrión)" : ""), 24, m.User == Online.UserId ? Tone.Loud : Tone.Strong);
+            if (leads && m.User != Online.UserId) Ui.Small(one, "Echar", () => Online.Kick(m.User)).AddThemeFontSizeOverride("font_size", 19);
+        }
+        if (s.Bots > room.Members.Count) Ui.Write(any, $"Los bots completan hasta {s.Bots}.", 24, Tone.Quiet);
+        if (idle && mine != 0) Ui.Small(any, "Me da igual", () => Online.ChooseTeam(0));
     }
 
-    private void Member(RoomMember m, RoomInfo room, bool leads, Color edge)
+    private HBoxContainer Head()
+    {
+        HBoxContainer head = Ui.Row(_members, 14);
+        head.CustomMinimumSize = new Vector2(0, 46);
+        return head;
+    }
+
+    private GridContainer Monitors(int columns)
+    {
+        GridContainer grid = Ui.Grid(_members, columns, 16, 14);
+        grid.SizeFlagsVertical = SizeFlags.ExpandFill;
+        return grid;
+    }
+
+    private static Crt Monitor(Node parent, string caption)
+    {
+        var screen = new Crt(caption, small: true, padding: 10) { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        parent.AddChild(screen);
+        return screen;
+    }
+
+    private void Member(Node parent, RoomMember m, RoomInfo room, bool leads)
     {
         bool me = m.User == Online.UserId;
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(0, 58) };
-        StyleBoxFlat box = Ui.Box(me ? Ui.Lit : Ui.Raised, 4, 8);
-        box.BorderWidthLeft = 5;
-        box.BorderColor = me ? Ui.Accent : edge;
-        panel.AddThemeStyleboxOverride("panel", box);
-        _members.AddChild(panel);
-        HBoxContainer row = Ui.Row(panel, 12);
-        Avatar(row, m.Name);
-        Label name = Ui.Label(row, m.Name, 24, me ? Ui.Accent : null);
-        (name.SizeFlagsHorizontal, name.SizeFlagsVertical, name.ClipText) = (SizeFlags.ExpandFill, SizeFlags.ShrinkCenter, true);
-        if (m.User == room.Leader) Ui.Label(row, "anfitrión", 16, Ui.Muted).SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        if (leads && !me) Ui.Small(row, "Echar", () => Online.Kick(m.User));
+        Crt screen = Monitor(parent, m.Name);
+        screen.Mine = me;
+        // De los demás no se sabe qué personaje llevan hasta que empieza: salen sin color.
+        screen.Show(Photos.Head(me ? PlayerSettings.Skin : 0), color: me);
+        Ui.Spring(screen.Glass);
+        if (me || m.User == room.Leader) screen.Tag(m.User == room.Leader ? "ANFITRIÓN" : "TÚ");
+        if (leads && !me) Ui.Small(screen.Glass, "Echar", () => Online.Kick(m.User)).SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
     }
 
-    private void Free(int free, int bots)
+    private static void Empty(Node parent, bool bot)
     {
-        for (int i = 0; i < free; i++) Slot(i < bots ? "Bot" : "Hueco libre");
-    }
-
-    private void Slot(string text)
-    {
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(0, 52) };
-        panel.AddThemeStyleboxOverride("panel", Ui.Framed(new Color(Ui.Background, 0.4f), new Color(Ui.Line, 0.6f), 10));
-        _members.AddChild(panel);
-        Ui.Label(panel, text, 19, new Color(Ui.Muted, text == "Bot" ? 0.9f : 0.5f)).SizeFlagsVertical = SizeFlags.ShrinkCenter;
-    }
-
-    /// <summary>La inicial sobre un color propio de cada nombre.</summary>
-    public static void Avatar(Node parent, string name)
-    {
-        uint hash = 17;
-        foreach (char c in name) hash = hash * 31 + c;
-        var plate = new PanelContainer { CustomMinimumSize = new Vector2(38, 38), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        plate.AddThemeStyleboxOverride("panel", Ui.Box(Color.FromHsv(hash % 360 / 360f, 0.5f, 0.55f), 4, 0));
-        parent.AddChild(plate);
-        Label letter = Ui.Title(plate, name.Left(1), 22, null, HorizontalAlignment.Center);
-        letter.VerticalAlignment = VerticalAlignment.Center;
+        Crt screen = Monitor(parent, bot ? "Bot" : "Hueco libre");
+        if (bot)
+        {
+            screen.Show(Photos.Head(0), color: false, light: 0.55f);
+            return;
+        }
+        Ui.Spring(screen.Glass);
+        Ui.Write(screen.Glass, "SIN\nSUJETO", 32, Tone.Quiet, HorizontalAlignment.Center);
+        Ui.Spring(screen.Glass);
     }
 
     // --- Partida ---
 
     private void ShowSettings(RoomSettings s, bool can)
     {
-        Ui.Clear(_settings);
-        Choices(_settings, s, RoomSettings.Modes, can, mode => Online.ChangeSettings(new { mode }), map => Online.ChangeSettings(new { map }));
-
+        OrderSheet.Fill(_settings, s, RoomSettings.Modes, can, mode => Online.ChangeSettings(new { mode }), map => Online.ChangeSettings(new { map }));
         Ui.Spring(_settings);
-        GridContainer rest = Grid(_settings, 2);
-        rest.AddThemeConstantOverride("h_separation", 28);
-        if (s.Mode != GameMode.Zombies) Setting(rest, s.Goal.Title, $"{s.Score}", can, step => new { score = s.Score + step * s.Goal.Step });
-        if (s.Mode is not GameMode.Zombies and not GameMode.LastStanding) Setting(rest, "Tiempo", $"{s.Minutes} min", can, step => new { minutes = s.Minutes + step });
-        Setting(rest, "Bots", s.Bots == 0 ? "No" : $"hasta {s.Bots}", can, step => new { bots = s.Bots + step });
-        Setting(rest, "Entra", s.IsPublic ? "cualquiera" : "con código", can, _ => new { isPublic = !s.IsPublic });
-    }
-
-    /// <summary>Casillas para elegir modo y mapa. También las usa PracticeScreen.</summary>
-    public static void Choices(Node parent, RoomSettings s, IEnumerable<string> offered, bool can, Action<string> pickMode, Action<string> pickMap)
-    {
-        Ui.Title(parent, "Modo", 20, Ui.Muted);
-        GridContainer modes = Grid(parent, 4);
-        foreach (string mode in offered)
-        {
-            VBoxContainer column = Pick(modes, 92, mode == s.Mode, can, () => pickMode(mode));
-            column.AddChild(new ModeIcon(mode));
-            Ui.Label(column, GameMode.TitleOf(mode), 17, mode == s.Mode ? Ui.Accent : null, HorizontalAlignment.Center);
-        }
-        Ui.Label(parent, s.Summary, 20, Ui.Text);
-
-        Ui.Title(parent, "Mapa", 20, Ui.Muted);
-        GridContainer maps = Grid(parent, 4);
-        IEnumerable<string> all = s.Maps.Select(m => m.Id);
-        // Con un solo mapa no hay nada que sortear.
-        foreach (string map in s.Maps.Length > 1 ? all.Append("") : all)
-        {
-            bool chosen = map == s.Map || s.Maps.Length == 1;
-            VBoxContainer column = Pick(maps, 122, chosen, can, () => pickMap(map));
-            var preview = new MapPreview { CustomMinimumSize = new Vector2(0, 76) };
-            column.AddChild(preview);
-            preview.Show(map);
-            Ui.Label(column, map == "" ? "Al azar" : MapInfo.Get(map).Title, 17, chosen ? Ui.Accent : null, HorizontalAlignment.Center);
-        }
-    }
-
-    private static GridContainer Grid(Node parent, int columns)
-    {
-        var grid = new GridContainer { Columns = columns };
-        grid.AddThemeConstantOverride("h_separation", 10);
-        grid.AddThemeConstantOverride("v_separation", 10);
-        parent.AddChild(grid);
-        return grid;
-    }
-
-    private static VBoxContainer Pick(Node parent, float height, bool chosen, bool can, Action pressed)
-    {
-        Button tile = Ui.Tile(parent, new Vector2(0, height), chosen, pressed);
-        tile.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        tile.Disabled = !can;
-        if (!can && !chosen) tile.Modulate = new Color(1, 1, 1, 0.45f);
-        var margin = Ui.Full(tile, new MarginContainer { MouseFilter = MouseFilterEnum.Ignore });
-        foreach (string side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 8);
-        VBoxContainer column = Ui.Column(margin, 4);
-        column.Alignment = BoxContainer.AlignmentMode.Center;
-        return column;
-    }
-
-    private static void Setting(Node parent, string title, string value, bool can, Func<int, object> change)
-    {
-        HBoxContainer row = Ui.Row(parent, 8);
-        row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.CustomMinimumSize = new Vector2(0, 44);
-        Label name = Ui.Label(row, title, 20, Ui.Muted);
-        (name.SizeFlagsHorizontal, name.ClipText) = (SizeFlags.ExpandFill, true);
-        Online online = row.GetNode<Online>("/root/Online");
-        if (can) Ui.Small(row, " ‹ ", () => online.ChangeSettings(change(-1)));
-        Label shown = Ui.Label(row, value, 21, null, HorizontalAlignment.Center);
-        shown.CustomMinimumSize = new Vector2(112, 0);
-        if (can) Ui.Small(row, " › ", () => online.ChangeSettings(change(1)));
+        VBoxContainer rest = Ui.Column(_settings, 0);
+        void Setting(string title, string value, Func<int, object> change) => Ui.Stepper(rest, title, value, can ? step => Online.ChangeSettings(change(step)) : null, 130);
+        if (s.Mode != GameMode.Zombies) Setting(s.Goal.Title, $"{s.Score}", step => new { score = s.Score + step * s.Goal.Step });
+        if (s.Mode is not GameMode.Zombies and not GameMode.LastStanding) Setting("Tiempo", $"{s.Minutes} min", step => new { minutes = s.Minutes + step });
+        Setting("Bots", s.Bots == 0 ? "No" : $"hasta {s.Bots}", step => new { bots = s.Bots + step });
+        Setting("Entra", s.IsPublic ? "cualquiera" : "con código", _ => new { isPublic = !s.IsPublic });
     }
 }

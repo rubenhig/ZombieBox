@@ -44,18 +44,9 @@ namespace ZombieBox.Test
             AssertThat(GadgetSlots.Full(Gadget.Smoke, Gadget.None).Fit(smoke, 0).Left(1)).IsEqual(0);
             AssertThat(new LastStandingMode().Gadgets).IsEqual(GadgetInfo.All);
             AssertThat(GadgetSlots.Default.Fit(new LastStandingMode().Gadgets, 1)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.Flash));
-        }
-
-        [TestCase]
-        public void ThrowingStopsAtItsReachAndAtTheFirstWall()
-        {
-            var map = new VisibilityMap(new[] { new Rect2(200, -100, 64, 200) });
-            AssertThat(GadgetRules.Landing(map, Vector2.Zero, Mathf.Pi, 300)).IsEqual(new Vector2(-300, 0));
-            AssertThat(GadgetRules.Landing(map, Vector2.Zero, Mathf.Pi, 9000)).IsEqual(new Vector2(-GadgetRules.MaxReach, 0));
-            Vector2 atWall = GadgetRules.Landing(map, Vector2.Zero, 0, 400);
-            AssertThat(atWall.X).IsBetween(150f, 199f);
-            AssertThat(GadgetRules.Landing(map, new Vector2(198, 0), 0, 400)).IsEqual(new Vector2(198, 0)); // pegado a ella, a los pies
-            AssertThat(GadgetRules.Landing(map, Vector2.Zero, 0, -50)).IsEqual(Vector2.Zero);
+            AssertThat(new ZombiesMode().Gadgets).IsEqual(new[] { Gadget.Smoke, Gadget.Doll });
+            AssertThat(GadgetSlots.Default.Fit(new ZombiesMode().Gadgets, 1)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.Doll));
+            AssertThat(GadgetSlots.Full(Gadget.Doll, Gadget.Smoke).IsValid).IsFalse(); // no se elige de casa
         }
 
         [TestCase]

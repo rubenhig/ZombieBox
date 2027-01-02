@@ -61,7 +61,9 @@ Todo lo de esta sección funciona igual en todos los modos.
 
 ### 3.2 Apuntado y disparo
 
-El personaje mira hacia el cursor, sin ayuda de apuntado. Se dispara con el click izquierdo, con una cadencia propia de cada arma. Las balas son proyectiles visibles que se pueden esquivar.
+El personaje mira hacia el cursor, sin ayuda de apuntado: si el ratón está sobre alguien a la vista se le apunta a él, sea a la cabeza o a los pies, pero a su lado no atrae. Se dispara con el click izquierdo, con una cadencia propia de cada arma. Las balas son proyectiles visibles que se pueden esquivar.
+
+**Apuntar**: con clic derecho o Shift vas al 55 % de velocidad, la dispersión se queda en la mitad y la vista se adelanta hacia el cursor. Entra en 0,15 s. Compensa de lejos; de cerca es mejor seguir moviéndose ([D5](./decisions.md#apuntar)).
 
 Cómo se resuelve en red: [decisión D1](./decisions.md).
 
@@ -71,7 +73,7 @@ La cámara muestra el mapa completo a tu alrededor, pero **solo ves lo que no qu
 
 - El terreno oscurecido se reconoce.
 - Los enemigos que hay en él no se muestran.
-- Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si no camina despacio.
+- Se ve todo alrededor, también a la espalda. Se sorprende a alguien con las paredes, no por pillarlo de espaldas, y los pasos de quien está detrás de una se oyen si se mueve.
 - Un arco rojo indica de dónde viene cada disparo que recibes.
 
 La regla es la misma en todos los modos. Los compañeros comparten visión. Los disparos se oyen siempre, salvo los de la silenciada, y los pasos, solo de cerca. Detalles en la [decisión D2](./decisions.md).
@@ -105,8 +107,8 @@ Todo daño tiene un autor. Cada modo define quién puede dañar a quién: en Dea
 | Click izquierdo | Disparar (mantener en automáticas) | Todos |
 | 1, 2 o la rueda | Cambiar de arma | Todos |
 | R | Recargar | Todos |
-| Shift | Caminar despacio, sin que se oigan los pasos | Todos |
-| Q y F | Aparatos: mantener para apuntar, soltar para lanzar y clic derecho para cancelar | Todos |
+| Clic derecho o Shift | Apuntar con el arma, manteniendo o alternando | Todos |
+| Q y F | Aparatos: un toque lanza al cursor; mantener enseña antes dónde cae, y clic derecho cancela | Todos |
 | E | Comprar, abrir puertas y reanimar | Zombies |
 | T | Marcar: un toque señala lo que hay bajo el cursor y mantener abre la rueda de mensajes | Con compañeros |
 
@@ -160,11 +162,22 @@ Los hay de dos tamaños, y cada uno pide jugar de otra manera:
 | **Almacén** | 3-8 | Variado, el de referencia |
 | **Mercado** | 3-8 | Puestos sueltos: muchas esquinas y nunca se está del todo a cubierto |
 | **Oficinas** | 3-8 | Habitaciones con varias puertas y un pasillo central |
+| **Calle Mayor** | 4-8 | Para equipos. Una calle de mentira: coches en medio, tiendas a los lados y callejones por detrás |
+| **Estación** | 4-8 | Para equipos. Una estación de mentira: se cruza por dentro del tren o rodeando por las taquillas o la oficina |
 | **Patio** | 2-4 | Abierto en el centro |
 | **Pasillos** | 2-4 | Líneas largas y puertas |
 | **Cruce** | 2-4 | Cuatro esquinas cerradas; el camino corto pasa por el centro |
 
-Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. `test/MapTest.cs` lo comprueba en cada mapa.
+Todos tienen paredes que cortan la visión y al menos dos rutas para llegar a cualquier punto. Sin callejones sin salida, para que se pueda flanquear y huir. En los de 8, nadie ve a un rival al empezar por equipos. Si varios salen del mismo punto, se colocan al lado, nunca dentro de una pared. `test/MapTest.cs` lo comprueba en cada mapa.
+
+**Calle Mayor y Estación** se han hecho para jugar por equipos con aparatos. Son iguales para los dos lados (girando el mapa media vuelta) y desde ningún punto se ve más de una cuarta parte. Cada sitio tiene un nombre para avisarse, guardado en el propio mapa (`Places`):
+
+- **Calle Mayor**: el equipo del *portal* contra el del *garaje*. Lo más corto es la calle, 10 s entre el *autobús*, la *plaza* y el *camión*: tramos largos, con coches para avanzar por pasos. Las tiendas cuestan 2 o 3 s más: *panadería*, *bar* y *farmacia* a un lado; *banco*, *peluquería* y *ferretería* al otro. Detrás quedan el *callejón* y la *obra*. El humo sirve para salir de la base y para cruzar la plaza; la cegadora, para entrar en una tienda.
+- **Estación**: el equipo del *vestíbulo* contra el de la *sala de espera*. Por dentro del *tren* se tarda 12 s, a corta distancia. Rodear por las *taquillas* y la *cafetería*, o por los *tornos*, la *oficina* y el *almacén*, cuesta 1 s más. Los dos *andenes* son los tramos largos, y las puertas del tren, los pasos que abre un humo. Quedan la *salida*, la *consigna* y los *aseos*.
+
+Planos: [Calle Mayor](maps/CalleMayor.png) y [Estación](maps/Estacion.png).
+
+`tools/map_report.py` mide cualquier mapa: cuánto se ve desde cada casilla, tramos largos y cortos, rutas entre bases, segundos hasta el primer contacto y equilibrio entre lados. Con `--draw carpeta` guarda un plano. Conviene pasarlo antes de dar por bueno un mapa. Después, `MAP=street tools/gadgets-measure.sh` juega partidas enteras con bots en todos los modos y dice cuánto duran, qué parte del mapa se pisa y dónde se atasca alguien.
 
 ### 5.3 Fuera de esta versión
 
@@ -200,7 +213,7 @@ Son datos (`scripts/Modes/RoundCard.cs`): añadir una no obliga a tocar el modo.
 
 ### 5.5 Aparatos
 
-Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrada, humo y cegadora). Están los tres en todos los modos entre jugadores; en Zombies, de momento, solo el humo. Cuándo vuelve uno gastado:
+Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrada, humo y cegadora). Están los tres en todos los modos entre jugadores. En Zombies todos llevan el humo y el muñeco, que es solo de ese modo ([6.4](#64-cómo-se-consiguen-las-armas)). Cuándo vuelve uno gastado:
 
 | Modo | Vuelve |
 |---|---|
@@ -210,7 +223,7 @@ Hay tres y se llevan dos distintos, que se eligen en **Personalizar** (de entrad
 
 La espera es del hueco: no la saltan morir, cambiar de aparato ni salir y volver. Bajo el icono se lee cuándo vuelve. Lo saben su dueño y sus compañeros, nunca un rival.
 
-Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, y soltarla lo lanza hacia el cursor, hasta 450 px o la primera pared. Actúan medio segundo después, para que dé tiempo a reaccionar.
+Todos se usan igual: un toque lo lanza a donde señala el cursor, hasta 450 px y **por encima de las paredes**. Mantener la tecla enseña antes hasta dónde llega y dónde cae, y sale al soltarla. Si se señala una pared, cae en el hueco libre más cercano; nunca fuera del mapa ni en una zona de Zombies cerrada. Actúan medio segundo después, para que dé tiempo a reaccionar.
 
 | Aparato | Qué hace |
 |---|---|
@@ -224,6 +237,15 @@ Todos se usan igual: mantener la tecla enseña hasta dónde llega y dónde cae, 
 - La cegadora apaga 5 s las cámaras a menos de 350 px y sin nada en medio, también las propias. No ciega a los compañeros de quien la lanza; a él, sí.
 - Un cegado no ve nada por sus cámaras ni por sus compañeros.
 - Si la cegadora cae dentro de una nube, la deshace y no ciega ni apaga nada. Así el humo también tiene quien le gane.
+
+**Saber que has dado**: junto a la mirilla y con su sonido, distinto según con qué ([D7](./decisions.md)).
+
+| Con qué | Qué se ve |
+|---|---|
+| Una bala | Un aspa blanca |
+| Una bala que elimina | Un aspa roja, más grande |
+| Una explosión tuya: bidón, granada, cohete o muñeco | Un estallido de rayos naranja |
+| Tu cegadora | Un ojo tachado y a cuántos rivales, aunque no los veas |
 
 **Bidones**: cuatro fijos en Almacén y en Mercado, que vuelven en cada ronda. Cubren de las balas, pero dejan ver. Con 40 de daño explotan: hasta 110 en 170 px, también a quien disparó, y hacen estallar a otros. Una pared protege.
 
@@ -292,11 +314,17 @@ Se llevan **dos armas** como mucho: una tercera sustituye a la que se tiene en l
 | Sala inicial | Escopeta | 600 |
 | Izquierda | Metralleta | 700 |
 | Derecha | Rifle | 900 |
-| Caja misteriosa | Metralleta, escopeta, rifle o **lanzacohetes**, que solo sale aquí | 600 |
+| Caja misteriosa | Metralleta, escopeta, rifle, **lanzacohetes** o **lanzagranadas**; los dos últimos solo salen aquí | 600 |
 
 La caja tiene tres sitios. A partir del tercer uso, la mitad de las veces se va a otro.
 
 **Lanzacohetes**: 170 de daño en 150 px, dos cohetes y 2,6 s de recarga. A quien dispara y a sus compañeros les quita hasta dos corazones.
+
+**Lanzagranadas**: 120 de daño en 140 px, cuatro granadas y 2,8 s de recarga. Rebotan en las paredes, van frenando y revientan al dar a un zombie o al segundo y medio. Hieren a los compañeros igual que los cohetes.
+
+**Explosiones en cadena**: hay 17 bidones por el Laboratorio y vuelven con cada oleada. Lo que revienta por otra explosión, bidón o zombie explosivo, espera un momento, así que se ve correr la cadena. Toda ella es de quien la empezó: suyas son las bajas y, desde tres explosiones, 25 puntos por cada una. También hiere a los compañeros, pero como mucho dos corazones por cadena, y a quien le da se le dice de quién era.
+
+**Muñeco**: el aparato propio de Zombies, junto al humo. **Uno por oleada** para cada uno, sin guardar los que no se usan. Se lanza como el humo. Su música atrae durante 5 segundos a los zombies que estén a menos de nueve casillas de camino, que no atacan mientras, y luego explota: 120 de daño en 160 px, también a compañeros. Si el evento tiene a todos detrás de alguien (imán, zona de sacrificio), no les hace efecto. Es gratis para que se pruebe desde la primera oleada y no compita con puertas, armas y ventajas; lo que se decide es cuándo gastarlo.
 
 Cualquier jugador puede comprar la misma arma de una wall buy — no es exclusiva. El conflicto social no viene de "te la quito" sino de "¿gasto mis puntos en esto o en otra cosa?".
 

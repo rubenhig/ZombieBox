@@ -44,7 +44,7 @@ public partial class Map3D : Node3D
         Tops = new WallTops(_solid, _size);
 
         ShaderMaterial floor = Space3D.Material("floor");
-        Floor3D[] floors = Enumerable.Range(0, 3).Select(i => _theme.Floors[Math.Min(i, _theme.Floors.Length - 1)]).ToArray();
+        Floor3D[] floors = Enumerable.Range(0, MapTheme.MaxFloors).Select(i => _theme.Floors[Math.Min(i, _theme.Floors.Length - 1)]).ToArray();
         floor.SetShaderParameter("styles", floors.Select(f => (int)f.Kind).ToArray());
         floor.SetShaderParameter("tones_a", floors.Select(f => f.A).ToArray());
         floor.SetShaderParameter("tones_b", floors.Select(f => f.B).ToArray());
@@ -87,7 +87,7 @@ public partial class Map3D : Node3D
         walls.SetShaderParameter("edge", _theme.Edge);
         walls.SetShaderParameter("stripe", _theme.Stripe);
         walls.SetShaderParameter("height", Space3D.WallHeight);
-        walls.SetShaderParameter("pattern", _theme.Bricks ? 0 : 1);
+        walls.SetShaderParameter("pattern", (int)_theme.Walls);
         walls.SetShaderParameter("wood", Texture("wood"));
         walls.SetShaderParameter("coat", Texture("plaster"));
         Materials.Add(walls);
@@ -134,7 +134,8 @@ public partial class Map3D : Node3D
         marking.RenderPriority = -10; // debajo de la sangre y de todo lo demás
         Materials.Add(marking);
         IEnumerable<Rect2> blocks = _walls.Walls.Where(w => w.Position.X > 0 && w.Position.Y > 0 && w.End.X < Area.End.X && w.End.Y < Area.End.Y && w.Area <= 12 * Cell * Cell);
-        ArrayMesh marks = new FloorMarks((x, y) => !Inside(x, y) || Solid(x, y), _size, _theme).Build(blocks, level.EnemySpawns.ToList());
+        ArrayMesh marks = new FloorMarks((x, y) => !Inside(x, y) || Solid(x, y), _size, _theme).Build(blocks, level.EnemySpawns.ToList(), ((TextLevel)level).NamedPlaces,
+            DominationMode.SpotsOf(level.PlayerSpawns, level.Visibility));
         AddChild(new MeshInstance3D { Mesh = marks, MaterialOverride = marking, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
@@ -203,6 +204,15 @@ public partial class Map3D : Node3D
         var props = new List<(Prop Kind, List<Vector2I> Cells)>();
         var seen = new HashSet<Vector2I>();
         int turn = 0;
+        void Dressed(Prop kind, List<Vector2I> group)
+        {
+            if (kind != Prop.Crates) { props.Add((kind, group)); return; }
+            Color color = _theme.Crates[(group[0].X * 7 + group[0].Y * 3) % _theme.Crates.Length];
+            foreach (Vector2I c in group) crates[c] = new Color(color, 0.75f);
+        }
+        foreach (var (area, kind) in _theme.Blocks)
+            if (_solid.Where(c => area.HasPoint(c)).OrderBy(c => c.Y).ThenBy(c => c.X).ToList() is { Count: > 0 } group) Dressed(kind, group);
+        if (_theme.Blocks.Length > 0) return (crates, props);
         foreach (Vector2I start in _solid.OrderBy(c => c.Y).ThenBy(c => c.X))
         {
             if (!seen.Add(start)) continue;
@@ -212,10 +222,7 @@ public partial class Map3D : Node3D
                     if (_solid.Contains(group[i] + way) && seen.Add(group[i] + way)) group.Add(group[i] + way);
             if (group.Count > 12 || group.Any(c => c.X == 0 || c.Y == 0 || c.X == _size.X - 1 || c.Y == _size.Y - 1)) continue;
             // Por turnos, para que dos vecinos no salgan iguales.
-            Prop kind = _theme.Props[turn++ % _theme.Props.Length];
-            if (kind != Prop.Crates) { props.Add((kind, group)); continue; }
-            Color color = _theme.Crates[(start.X * 7 + start.Y * 3) % _theme.Crates.Length];
-            foreach (Vector2I c in group) crates[c] = new Color(color, 0.75f);
+            Dressed(_theme.Props[turn++ % _theme.Props.Length], group);
         }
         return (crates, props);
     }

@@ -55,6 +55,13 @@ namespace ZombieBox.Test
             AssertThat(missing).IsEqual(0);
         }
 
+        [TestCase]
+        public void CushionShrinksQuicklyWhenThereIsPlentyToSpare()
+        {
+            // Tras un tirón sobran muchos ticks: se recortan seguidos, no uno cada tres segundos y medio.
+            AssertThat(RunCushion(start: 13, hiccup: 0, every: 0, ticks: 600)).IsEqual((1, 0));
+        }
+
         // --- Mensajes ---
 
         private static List<PlayerCommand> RoundTrip(byte[] data, out bool ok)
@@ -90,10 +97,15 @@ namespace ZombieBox.Test
             PlayerCommand got = RoundTrip(Pack(sent, Right(49)), out bool ok)[0];
             AssertThat(ok && got.Equals(sent) && got.Slot == 2 && got.Weapon == 3).IsTrue();
             AssertThat(Mathf.Abs(got.Distance - 333.3f) <= 1).IsTrue();
-            // Más lejos de lo que cabe no da la vuelta; un uso que no existe tira el paquete.
+            // Más lejos de lo que cabe no da la vuelta.
             AssertThat(new PlayerCommand { Use = Use.FirstGadget, Distance = 99999 }.Quantized().Distance).IsEqual(510f);
-            RoundTrip(Pack(new PlayerCommand { Tick = 5, Use = (Use)5 }), out bool unknown);
-            AssertThat(unknown).IsFalse();
+            // El uso y el arma comparten byte: caben las cuatro cosas que se usan y 16 armas sin pisarse.
+            foreach (Use use in System.Enum.GetValues<Use>())
+                for (int weapon = 0; weapon < 16; weapon++)
+                {
+                    PlayerCommand both = RoundTrip(Pack(new PlayerCommand { Tick = 5, Use = use, Weapon = weapon, Fire = true }), out _)[0];
+                    AssertThat(both.Use == use && both.Weapon == weapon && both.Fire && !both.Reload).IsTrue();
+                }
         }
 
         [TestCase]

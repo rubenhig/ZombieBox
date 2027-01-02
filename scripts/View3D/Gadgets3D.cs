@@ -19,7 +19,7 @@ public partial class Gadgets3D : Node3D
     private Batch3D[] _batches;
     private const int MaxCameras = 16;
     private const float CameraScale = 1.9f, WreckSeconds = 5;
-    private Batch3D _flashes, _cameras, _lights;
+    private Batch3D _flashes, _cameras, _dolls, _lights;
     private Reaches3D _reaches;
     private readonly List<Mark3D> _feet = new();
     private readonly List<(Vector2 At, float Age)> _wrecks = new();
@@ -63,14 +63,15 @@ public partial class Gadgets3D : Node3D
         AddChild(_reaches = new Reaches3D { Name = "Reaches", View = View });
         _flashes = Batch(Guns3D.Thrown(Gadget.Flash), "prop", 16, 0);
         _cameras = Batch(Guns3D.Thrown(Gadget.Camera), "prop", MaxCameras, 0);
-        foreach (Batch3D thing in new[] { _flashes, _cameras })
+        _dolls = Batch(Guns3D.Thrown(Gadget.Doll), "prop", 8, 0);
+        foreach (Batch3D thing in new[] { _flashes, _cameras, _dolls })
         {
             thing.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             ((ShaderMaterial)thing.MaterialOverride).SetShaderParameter("readable", 1);
         }
         _lights = Batch(sheet, "glow", 48, 21);
         ((ShaderMaterial)_lights.MaterialOverride).SetShaderParameter("shape", 1);
-        _batches = new[] { _clouds, _cloudTops, _dashes, _shadows, _trail, _grenades, _flashes, _cameras, _lights };
+        _batches = new[] { _clouds, _cloudTops, _dashes, _shadows, _trail, _grenades, _flashes, _cameras, _dolls, _lights };
         Session.Cameras.Broke += Break;
         Session.GameState.RoundStarted += _wrecks.Clear;
     }
@@ -111,12 +112,31 @@ public partial class Gadgets3D : Node3D
         return texture;
     }
 
-    /// <summary>Por dónde va un lanzamiento: sale de la mano, sube y cae al suelo.</summary>
-    private static Vector3 Arc(Vector2 from, Vector2 to, float t)
+    /// <summary>Por dónde va un lanzamiento: sale de la mano, sube y cae al suelo. Si hay paredes en medio, les pasa por encima.</summary>
+    private readonly record struct Path(Vector2 From, Vector2 To, float Rise, bool Over, bool Drops)
     {
-        float rise = Mathf.Clamp(from.DistanceTo(to) * 0.24f, 14, 95);
-        return Space3D.At(from.Lerp(to, t), Mathf.Lerp(HandHeight, 5, t) + Mathf.Sin(t * Mathf.Pi) * rise);
+        private const float Floor = 5, Clearance = Space3D.WallHeight + 14, Highest = 190;
+
+        public static Path Between(VisibilityMap map, Vector2 from, Vector2 to, bool drops = false)
+        {
+            var path = new Path(from, to, Mathf.Clamp(from.DistanceTo(to) * 0.24f, 14, 95), drops, drops);
+            if (map.WallsBetween(from, to) is not { } walls) return path;
+            path = path with { Over = true };
+            // Lo que tiene que subir para librar la primera y la última.
+            foreach (float t in new[] { walls.First, walls.Last })
+                if (path.Shape(t) > 0.02f) path = path with { Rise = Mathf.Min(Highest, Mathf.Max(path.Rise, (Clearance - path.Base(t)) / path.Shape(t))) };
+            return path;
+        }
+
+        private float Base(float t) => Mathf.Lerp(Drops ? Floor : HandHeight, Floor, t);
+        /// <summary>De 0 a 1. Por encima de una pared sube y baja más deprisa; lo que solo se ve caer viene ya de arriba.</summary>
+        private float Shape(float t) => Drops ? 1 - Mathf.Pow(t, 4) : Over ? 1 - Mathf.Pow(Mathf.Abs(2 * t - 1), 5) : Mathf.Sin(t * Mathf.Pi);
+
+        public Vector3 At(float t) => Space3D.At(From.Lerp(To, t), Base(t) + Shape(t) * Rise);
     }
+
+    /// <summary>Si se dibuja lo que hay en el aire o a punto de caer ahí: lo de un rival, solo donde alcanza la vista.</summary>
+    private bool Shows(Vector2 at, bool ours) => ours || Session.Effects.InSight(at);
 
     public override void _Process(double delta)
     {
@@ -136,7 +156,7 @@ public partial class Gadgets3D : Node3D
             Dash(Space3D.At(at, -40), Vector3.Right, 20, 6, ReadyColor);
             _trail.Add(Basis.Identity, Space3D.At(at, -40), Band);
             _shadows.Add(Basis.Identity, Space3D.At(at, -40), Colors.Black);
-            foreach (Batch3D thing in new[] { _grenades, _flashes, _cameras, _lights }) thing.Add(Basis.Identity, Space3D.At(at, -60), Colors.White);
+            foreach (Batch3D thing in new[] { _grenades, _flashes, _cameras, _dolls, _lights }) thing.Add(Basis.Identity, Space3D.At(at, -60), Colors.White);
         }
         IEnumerable<CloudView> clouds = View.Replay.On ? View.Replay.Clouds : Session.Gadgets.Clouds;
         foreach (CloudView c in clouds) DrawCloud(c);
@@ -145,6 +165,11 @@ public partial class Gadgets3D : Node3D
         if (!View.Replay.On)
         {
             foreach (FlightView f in Session.Gadgets.Flights) DrawFlight(f);
+            foreach (FlightView f in Session.Dolls.Flights)
+            {
+                Throw(_dolls, f.From, f.To, f.Position, f.Progress, 9, 1.25f);
+                _landings.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Doll.Radius, new Color(Ui.Danger, 0.4f + 0.4f * f.Progress), Fill: 0.12f, Edge: 4, Dashes: 18));
+            }
             DrawFlashes(Session.Gadgets.Flashes);
             DrawCameras((float)delta);
             if (Session.Gadgets.Aiming() is { } aim) DrawAim(aim);
@@ -191,15 +216,17 @@ public partial class Gadgets3D : Node3D
 
     private void DrawFlight(FlightView f)
     {
-        Throw(_grenades, f.From, f.To, f.Position, f.Progress, 15, 1.5f);
+        if (Shows(f.Position, f.Ours)) Throw(_grenades, f.From, f.To, f.Position, f.Progress, 15, 1.5f, f.Drops);
+        if (!Shows(f.To, f.Ours)) return;
         // Dónde va a caer y cuánto falta: el relleno llega al borde justo al abrirse.
         _landings.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Smoke.Radius, new Color(Band, 0.7f + 0.3f * f.Progress), Fill: 0.24f, Edge: 4, Dashes: 18, Progress: f.Progress));
     }
 
     /// <summary>Algo por el aire: dando vueltas, con su sombra y una estela corta.</summary>
-    private void Throw(Batch3D thing, Vector2 from, Vector2 to, Vector2 position, float progress, float spins, float scale)
+    private void Throw(Batch3D thing, Vector2 from, Vector2 to, Vector2 position, float progress, float spins, float scale, bool drops = false)
     {
-        Vector3 at = Arc(from, to, progress);
+        Path path = Path.Between(Session.Level.Visibility, from, to, drops);
+        Vector3 at = path.At(progress);
         float angle = (to - from).Angle(), high = Mathf.Sin(progress * Mathf.Pi);
         var turn = new Basis(Vector3.Up, -angle) * new Basis(Vector3.Forward, progress * spins);
         thing.Add(turn.Scaled(Vector3.One * scale), at, Colors.White);
@@ -211,7 +238,7 @@ public partial class Gadgets3D : Node3D
             float back = progress - i * 0.028f;
             if (back < 0) break;
             float size = (20 + i * 2.5f) / Space3D.PixelsPerUnit;
-            _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), Arc(from, to, back), new Color(1.6f, 1.5f, 1.35f, 0.75f * (1 - i / 10f)));
+            _trail.Add(new Basis(facing.X * size, facing.Z * size, -facing.Y * size), path.At(back), new Color(1.6f, 1.5f, 1.35f, 0.75f * (1 - i / 10f)));
         }
     }
 
@@ -224,9 +251,10 @@ public partial class Gadgets3D : Node3D
             Color color = f.Harmless ? TeamLook.Paint(TeamLook.Own) : Ui.Accent;
             if (f.Progress < 1)
             {
-                Throw(_flashes, f.From, f.To, f.Position, f.Progress, 19, 1.5f);
+                if (Shows(f.Position, f.Ours)) Throw(_flashes, f.From, f.To, f.Position, f.Progress, 19, 1.5f, f.Drops);
                 continue;
             }
+            if (!Shows(f.To, f.Ours)) continue;
             // En el suelo: hasta dónde va a cegar y un aro que se cierra. Parpadea cada vez más deprisa.
             _flashes.Add(new Basis(Vector3.Up, f.To.X).Scaled(Vector3.One * 1.5f), Space3D.At(f.To, 7), Colors.White);
             _reaches.Show(new Reach(f.To, Flash.Radius, new Color(color, 0.5f + 0.4f * f.Fuse), 0.1f, 4, Rays: true), Session.Level.Visibility);
@@ -341,8 +369,8 @@ public partial class Gadgets3D : Node3D
 
     private void DrawAim(AimView aim)
     {
-        Color color = !aim.Ready ? NotYet : aim.Blocked ? Short : ReadyColor;
-        _marks.Show(new Mark(MarkShape.Circle, aim.From, Vector2.One * aim.Reach, new Color(aim.Ready ? ReadyColor : NotYet, 0.5f), Fill: 0.05f, Edge: 2.5f));
+        Color color = aim.Ready ? ReadyColor : NotYet;
+        _marks.Show(new Mark(MarkShape.Circle, aim.From, Vector2.One * aim.Reach, new Color(color, 0.5f), Fill: 0.05f, Edge: 2.5f));
         // El humo ocupa todo su círculo; lo que ve una cámara y lo que alcanza una cegadora se para en las paredes.
         if (aim.Gadget is Gadget.Flash or Gadget.Camera)
         {
@@ -351,19 +379,30 @@ public partial class Gadgets3D : Node3D
         }
         else _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * aim.Radius, color, Fill: 0.26f, Edge: 4.5f, Hatched: !aim.Ready));
         _marks.Show(new Mark(MarkShape.Circle, aim.To, Vector2.One * 9, color, Fill: 1, Edge: 9));
-        // Una pared lo acorta: una cruz donde choca y, más allá, adónde se quería.
-        if (aim.Blocked) Cross(Space3D.At(aim.To + (aim.Wanted - aim.To).Normalized() * 18, 24), color);
-        if (aim.Ready && aim.Blocked) _marks.Show(new Mark(MarkShape.Circle, aim.Wanted, Vector2.One * 22, new Color(color, 0.75f), Fill: 0, Edge: 3.5f, Dashes: 6));
+        // Donde se señala no puede caer: una cruz encima. El arco lleva a donde cae de verdad.
+        if (aim.Blocked) Cross(Space3D.At(aim.Wanted, Space3D.WallHeight + 6), Short);
 
+        Path path = Path.Between(Session.Level.Visibility, aim.From, aim.To);
+        // Detrás de una pared, el suelo queda medio tapado: un poste señala el sitio desde arriba.
+        if (path.Over) Pole(aim.To, color);
         float length = aim.From.DistanceTo(aim.To);
         if (length < 40) return;
         // Trazos que corren hacia donde cae.
         float step = DashGap / length, start = Mathf.PosMod(_clock * 1.6f, 1) * step;
         for (float t = start + 24 / length; t < 1 - 8 / length; t += step)
         {
-            Vector3 at = Arc(aim.From, aim.To, t), next = Arc(aim.From, aim.To, Mathf.Min(1, t + 0.01f));
+            Vector3 at = path.At(t), next = path.At(Mathf.Min(1, t + 0.01f));
             float shown = Mathf.Min(1, Mathf.Min((t * length - 20) / 30, (1 - t) * length / 20));
             Dash(at, (next - at).Normalized(), 19, 8.5f, new Color(color, Mathf.Clamp(shown, 0, 1)));
         }
+    }
+
+    /// <summary>Del suelo hasta por encima de las paredes, con una punta que mira hacia abajo.</summary>
+    private void Pole(Vector2 at, Color color)
+    {
+        const float top = Space3D.WallHeight + 34;
+        Dash(Space3D.At(at, top / 2 + 6), Vector3.Up, top - 12, 5, new Color(color, 0.9f));
+        Basis facing = View.Camera.GlobalBasis;
+        foreach (int side in new[] { -1, 1 }) Dash(Space3D.At(at, 16) + facing.X * side * 7 / Space3D.PixelsPerUnit, (Vector3.Up + facing.X * side * 0.9f).Normalized(), 22, 6, color);
     }
 }

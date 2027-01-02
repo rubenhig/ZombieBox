@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Mide el netcode del juego real con mala red: servidor y tres bots, con 50, 100 y 150 ms a la vez.
+# RTTS, JITTER y LOSS cambian la red simulada: RTTS="0 50 100 150" JITTER=15 LOSS=0.05. KEEP=carpeta guarda lo que dice cada proceso.
 # Uso: tools/netcode-bench.sh [segundos]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,7 +14,7 @@ port="${PORT:-7820}"
 # Con tres bots por servidor hay impactos de sobra en medio minuto. Mapa abierto para que se vean.
 for rtt in ${RTTS:-50 100 150}; do
   port=$((port + 1))
-  common=(--port "$port" --sandbox --probe measure --sim-rtt "$rtt" --sim-jitter 5 --sim-loss 0.02 --mode deathmatch --map arena ${EXTRA:-})
+  common=(--port "$port" --sandbox --probe measure --sim-rtt "$rtt" --sim-jitter "${JITTER:-5}" --sim-loss "${LOSS:-0.02}" --mode deathmatch --map arena ${EXTRA:-})
   "$GODOT" --headless --path . -- --server --min-players 3 "${common[@]}" --seconds "$((seconds + 1))" >"$logs/$rtt-s" 2>&1 & pids+=($!)
   sleep 1
   for n in 1 2 3; do
@@ -33,6 +34,7 @@ for rtt in ${RTTS:-50 100 150}; do
   cat "$logs/$rtt"-c* | sed -nE 's/^RESULT.* inHits=([0-9]+) inCrossed=([0-9]+) inUntouched=([0-9]+).*/\1 \2 \3/p' \
     | awk -v rtt="$rtt" '{a+=$1; b+=$2; c+=$3} END {printf "  %s ms: %d dan; %d lo cruzan sin dar; %d dan sin tocarlo\n", rtt, a, b, c}'
 done
+[ -z "${KEEP:-}" ] || cp -r "$logs" "$KEEP"
 # El error excluido es de Godot al replicar a un cliente que acaba de irse. No tiene efecto.
 if for f in "$logs"/*; do sed '/^PROBE measure: OK/q' "$f"; done | grep -E '^(ERROR|SCRIPT ERROR)|Exception|FAIL' | grep -v 'Unable to send packet on channel 0, max channels: 0'; then failed=1; fi
 exit $failed

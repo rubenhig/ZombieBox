@@ -28,8 +28,8 @@ public static class Shop
     private static readonly (char Mark, int Weapon, int Price)[] Walls = { ('e', 2, 600), ('m', 1, 700), ('r', 3, 900) };
     /// <summary>Lo que cuesta cada puerta, por su número en el mapa.</summary>
     private static readonly int[] DoorPrices = { 750, 750, 1000, 500, 500 };
-    /// <summary>Lo que puede tocar en la caja y cuánto pesa. El lanzacohetes solo sale aquí.</summary>
-    public static readonly (int Weapon, int Weight)[] BoxWeapons = { (1, 3), (2, 3), (3, 3), (5, 3) };
+    /// <summary>Lo que puede tocar en la caja y cuánto pesa. El lanzacohetes y el lanzagranadas solo salen aquí.</summary>
+    public static readonly (int Weapon, int Weight)[] BoxWeapons = { (1, 3), (2, 3), (3, 3), (5, 3), (8, 3) };
 
     public static List<Station> Stations(Level level)
     {

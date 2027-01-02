@@ -22,6 +22,8 @@ public partial class Marks3D : Node3D
 {
     private const float Margin = 6;
     private static readonly Mesh Sheet = new PlaneMesh { Size = Vector2.One };
+    // Guardados: con el texto suelto se crea uno nuevo en cada uso (ver «Rendimiento» en la guía visual).
+    private static readonly StringName ShapeKey = "shape", SizeKey = "size", SpreadKey = "spread", SheetKey = "sheet", TintKey = "tint", FillKey = "fill", EdgeKey = "edge", DashesKey = "dashes", HatchKey = "hatch", ProgressKey = "progress", ClockKey = "clock";
 
     private class Piece { public MeshInstance3D Floor, Top; public ShaderMaterial[] Paints; }
 
@@ -51,17 +53,17 @@ public partial class Marks3D : Node3D
         Vector2 sheet = (mark.Shape == MarkShape.Lane ? new Vector2(mark.Size.X * 2, mark.Size.Y) : Vector2.One * mark.Size.X * 2) + Vector2.One * Margin * 2;
         foreach (ShaderMaterial paint in piece.Paints)
         {
-            paint.SetShaderParameter("shape", (int)mark.Shape);
-            paint.SetShaderParameter("size", mark.Size);
-            paint.SetShaderParameter("spread", mark.Spread);
-            paint.SetShaderParameter("sheet", sheet);
-            paint.SetShaderParameter("tint", mark.Color);
-            paint.SetShaderParameter("fill", mark.Fill);
-            paint.SetShaderParameter("edge", mark.Edge);
-            paint.SetShaderParameter("dashes", mark.Dashes);
-            paint.SetShaderParameter("hatch", mark.Hatched ? 1f : 0);
-            paint.SetShaderParameter("progress", mark.Progress);
-            paint.SetShaderParameter("clock", _clock);
+            paint.SetShaderParameter(ShapeKey, (int)mark.Shape);
+            paint.SetShaderParameter(SizeKey, mark.Size);
+            paint.SetShaderParameter(SpreadKey, mark.Spread);
+            paint.SetShaderParameter(SheetKey, sheet);
+            paint.SetShaderParameter(TintKey, mark.Color);
+            paint.SetShaderParameter(FillKey, mark.Fill);
+            paint.SetShaderParameter(EdgeKey, mark.Edge);
+            paint.SetShaderParameter(DashesKey, mark.Dashes);
+            paint.SetShaderParameter(HatchKey, mark.Hatched ? 1f : 0);
+            paint.SetShaderParameter(ProgressKey, mark.Progress);
+            paint.SetShaderParameter(ClockKey, _clock);
         }
         Basis basis = Space3D.Flat(mark.Angle, new Vector3(sheet.X, 1, sheet.Y));
         piece.Floor.Transform = new Transform3D(basis, Space3D.At(mark.At, 1.6f - depth));

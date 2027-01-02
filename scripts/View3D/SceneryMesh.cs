@@ -19,6 +19,8 @@ public class SceneryMesh
 
     public SceneryMesh(Func<Vector2, bool> inside) => _inside = inside;
     public int Triangles => _points.Count / 3;
+    /// <summary>Lo más fino que esto es como una pegatina: sin canto.</summary>
+    private const float Flat = 0.55f;
 
     public static Color Tint(Color c, float by) => by >= 0 ? c.Lightened(by) : c.Darkened(-by);
 
@@ -35,6 +37,8 @@ public class SceneryMesh
 
     public void Quad(Vector3 normal, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color, Stuff stuff, bool? open = null)
     {
+        // La cámara mira siempre desde el sur y no gira: lo que da al norte no se ve nunca.
+        if (normal.Z < -0.99f) return;
         Vector3 center = (a + c) / 2;
         // Las caras que dan al suelo del mapa reciben la niebla de delante; las de dentro, la luz del tejado.
         bool outer = open ?? (Mathf.Abs(normal.Y) < 0.7f && !_inside(new Vector2(center.X, center.Z) + new Vector2(normal.X, normal.Z).Normalized() * 9));
@@ -53,12 +57,19 @@ public class SceneryMesh
         else { A(); B(); C(); A(); C(); D(); }
     }
 
+    /// <summary>Un trozo de tapa, mirando hacia arriba.</summary>
+    private void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color, Stuff stuff, bool? open)
+    {
+        bool outer = open ?? !_inside(new Vector2(a.X, a.Z));
+        foreach (Vector3 p in new[] { a, b, c }) Point(p, Vector3.Up, With(color, stuff), new Vector2(p.X, p.Z), outer);
+    }
+
     /// <summary>Una caja sin la cara de abajo.</summary>
     public void Box(float x0, float z0, float x1, float z1, float low, float high, Color color, Stuff stuff = Stuff.Paint, bool? open = null, bool sides = true, bool top = true)
     {
         Vector3 V(float x, float y, float z) => new(x, y, z);
         if (top) Quad(Vector3.Up, V(x0, high, z0), V(x1, high, z0), V(x1, high, z1), V(x0, high, z1), color, stuff, open);
-        if (!sides) return;
+        if (!sides || high - low < Flat) return;
         Quad(Vector3.Back, V(x0, high, z1), V(x1, high, z1), V(x1, low, z1), V(x0, low, z1), color, stuff, open);
         Quad(Vector3.Forward, V(x1, high, z0), V(x0, high, z0), V(x0, low, z0), V(x1, low, z0), color, stuff, open);
         Quad(Vector3.Right, V(x1, high, z1), V(x1, high, z0), V(x1, low, z0), V(x1, low, z1), color, stuff, open);
@@ -85,6 +96,7 @@ public class SceneryMesh
         Vector2[] c = { center - x - y, center + x - y, center + x + y, center - x + y };
         Vector3 V(Vector2 p, float h) => new(p.X, h, p.Y);
         Quad(Vector3.Up, V(c[0], high), V(c[1], high), V(c[2], high), V(c[3], high), color, stuff, open);
+        if (high - low < Flat) return;
         for (int i = 0; i < 4; i++)
         {
             Vector2 a = c[i], b = c[(i + 1) % 4], way = ((a + b) / 2 - center).Normalized();
@@ -119,8 +131,8 @@ public class SceneryMesh
         {
             Vector2 a = Vector2.Right.Rotated(i * Mathf.Tau / sides), b = Vector2.Right.Rotated((i + 1) * Mathf.Tau / sides), way = (a + b).Normalized();
             Vector3 V(Vector2 p, float h) => new(at.X + p.X * radius, h, at.Y + p.Y * radius);
-            Quad(new Vector3(way.X, 0, way.Y), V(a, high), V(b, high), V(b, low), V(a, low), color, stuff, open);
-            Quad(Vector3.Up, new Vector3(at.X, high, at.Y), V(a, high), V(b, high), new Vector3(at.X, high, at.Y), color, stuff, open);
+            if (high - low >= Flat) Quad(new Vector3(way.X, 0, way.Y), V(a, high), V(b, high), V(b, low), V(a, low), color, stuff, open);
+            Triangle(new Vector3(at.X, high, at.Y), V(a, high), V(b, high), color, stuff, open);
         }
     }
 
