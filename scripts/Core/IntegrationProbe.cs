@@ -470,6 +470,9 @@ public partial class IntegrationProbe : Node
         await Seconds(4); // quien se va desaparece del marcador de los que aún no lo han apuntado
         GD.Print($"RESULT rtt={LaunchOptions.SimRttMs} client {Session.Netcode.Stats}");
         CheckLoadouts();
+        // Si volviera a hacerlo, un tirón dejaría al servidor sin comandos durante segundos (ver NetworkSystem.KeepEveryPacket).
+        Check("la conexión no tira paquetes por su cuenta", ((ENetMultiplayerPeer)Multiplayer.MultiplayerPeer).GetPeer(1) is { } server
+            && server.GetStatistic(ENetPacketPeer.PeerStatistic.PacketThrottleDeceleration) == 0 && server.GetStatistic(ENetPacketPeer.PeerStatistic.PacketThrottle) == ENetPacketPeer.PacketThrottleScale);
         GD.Print($"SILENCIADAS vistas={Session.Netcode.Silence.Seen} de paso={Session.Netcode.Silence.Passing}");
         Check("mi reloj sigue al del servidor", Math.Abs(Session.Netcode.Stats.Margin) < 120);
         Check("hay rivales ocultos y no recibo ninguno", Session.Netcode.Stats.HiddenRivals > 0 && Session.Netcode.Stats.Leaks == 0);
