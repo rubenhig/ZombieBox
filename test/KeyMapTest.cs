@@ -71,6 +71,27 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public void TheCenterKeyGoesWithTheBlockWithoutHoldingItBack()
+        {
+            foreach (bool european in new[] { true, false })
+            {
+                Keyboard.IsEuropean = european;
+                AssertThat(Keys(KeyMap.Default, KeyMap.Center) + Keys(KeyMap.LeftHanded, KeyMap.Center)).IsEqual("CM");
+                AssertThat(Keys(KeyMap.Default.Moved(2), KeyMap.Center)).IsEqual("B");
+                foreach (KeyMap map in new[] { KeyMap.Default, KeyMap.LeftHanded })
+                    for (int to = -9; to <= 9; to++)
+                    {
+                        KeyMap moved = map.Moved(to);
+                        AssertThat(AreDifferent(moved)).IsTrue();
+                        AssertThat(Same(moved.Moved(-moved.Offset), map)).IsTrue(); // vuelve a su sitio aunque se apartara
+                    }
+            }
+            // La que elige el jugador se mueve desde donde la puso, y fuera de las letras no se mueve.
+            AssertThat(Keys(KeyMap.Default.With(KeyMap.Center, Key.X, out _).Moved(1), KeyMap.Center)).IsEqual("C");
+            AssertThat(Keys(KeyMap.Default.With(KeyMap.Center, Key.Ctrl, out _).Moved(3), KeyMap.Center)).IsEqual("Ctrl");
+        }
+
+        [TestCase]
         public void LeftHandedIsAMirror()
         {
             KeyMap map = KeyMap.LeftHanded;
@@ -136,7 +157,7 @@ namespace ZombieBox.Test
             // Así, quien no ha tocado nada recibe las teclas normales de otra versión.
             SaveAndLoad(KeyMap.LeftHanded.Moved(1), out ConfigFile file);
             AssertThat(file.GetSectionKeys("keys").Length).IsEqual(2);
-            SaveAndLoad(KeyMap.Default.With("reload", Key.C, out _), out file);
+            SaveAndLoad(KeyMap.Default.With("reload", Key.V, out _), out file);
             AssertThat(file.GetSectionKeys("keys").Length).IsEqual(3);
         }
 

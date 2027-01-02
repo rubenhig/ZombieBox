@@ -15,6 +15,10 @@ public static class PlayerSettings
     public static bool Shake { get; set; } = true;
     /// <summary>Cuánto acerca la cámara quien juega, de 1 a CameraRules.MaxZoom.</summary>
     public static float Zoom { get; set; } = 1;
+    public static CameraMode CameraMode { get; set; } = CameraMode.Fixed;
+    /// <summary>A qué velocidad se mueve la manual, en píxeles por segundo.</summary>
+    public static float CameraSpeed { get; set; } = 900;
+    public const float SlowestCamera = 400, FastestCamera = 1800;
     /// <summary>De la vista 3D, de 0, la mejor, a 3. Con -1 se ajusta sola (ver Quality).</summary>
     public static int Quality { get; set; } = -1;
 
@@ -69,6 +73,8 @@ public static class PlayerSettings
         Shake = file.GetValue("video", "shake", Shake).AsBool();
         Quality = Mathf.Clamp(file.GetValue("video", "quality", Quality).AsInt32(), -1, global::Quality.All.Length - 1);
         Zoom = Mathf.Clamp(file.GetValue("camera", "zoom", Zoom).AsSingle(), 1, CameraRules.MaxZoom);
+        CameraMode = (CameraMode)Mathf.Clamp(file.GetValue("camera", "mode", (int)CameraMode).AsInt32(), 0, 2);
+        CameraSpeed = Mathf.Clamp(file.GetValue("camera", "speed", CameraSpeed).AsSingle(), SlowestCamera, FastestCamera);
         Keys = KeyMap.Load(file);
         WalkToggles = file.GetValue("controls", "walk_toggles", WalkToggles).AsBool();
         SwapMouse = file.GetValue("controls", "swap_mouse", SwapMouse).AsBool();
@@ -89,6 +95,8 @@ public static class PlayerSettings
         file.SetValue("video", "quality", Quality);
         file.SetValue("video", "shake", Shake);
         file.SetValue("camera", "zoom", Zoom);
+        file.SetValue("camera", "mode", (int)CameraMode);
+        file.SetValue("camera", "speed", CameraSpeed);
         Keys.Save(file);
         file.SetValue("controls", "walk_toggles", WalkToggles);
         file.SetValue("controls", "swap_mouse", SwapMouse);
@@ -100,7 +108,9 @@ public static class PlayerSettings
     public static void ApplyWindow()
     {
         if (LaunchOptions.Probe != null || DisplayServer.GetName() == "headless") return;
-        DisplayServer.WindowSetMode(Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+        // En un Mac, llevar el ratón al borde sacaría la barra de menús y el Dock encima de la partida.
+        DisplayServer.WindowMode full = OS.GetName() == "macOS" && CameraMode == CameraMode.Manual ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Fullscreen;
+        DisplayServer.WindowSetMode(Fullscreen ? full : DisplayServer.WindowMode.Windowed);
         if (Fullscreen) return;
         Vector2I size = DisplayServer.ScreenGetUsableRect().Size * 4 / 5;
         DisplayServer.WindowSetSize(size);

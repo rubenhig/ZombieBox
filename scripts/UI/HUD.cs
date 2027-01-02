@@ -244,7 +244,7 @@ void fragment() { COLOR = vec4(0.85, 0.1, 0.08, COLOR.a * smoothstep(0.35, 0.75,
         _achievement.Visible = _achievementFor > 0;
         _crosshair.Player = me;
         _crosshair.Visible = aiming;
-        if (DisplayServer.GetName() != "headless") Input.MouseMode = aiming ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+        if (DisplayServer.GetName() != "headless") Input.MouseMode = _session.PlayerCamera.MouseMode(aiming, playing && !_pause.Visible);
 
         float hurt = me.Health < _lastHealth ? 1 : Mathf.MoveToward(_hurt.Modulate.A, 0, (float)delta * 2);
         _hurt.Modulate = new Color(1, 1, 1, hurt);

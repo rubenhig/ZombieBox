@@ -1,8 +1,11 @@
 using Godot;
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 
-/// <summary>La rueda y el zoom con ratón y teclado simulados. Lo usa tools/camera.sh.</summary>
+/// <summary>La rueda, el zoom y la cámara con ratón y teclado simulados. Lo usa tools/camera.sh.</summary>
 public partial class IntegrationProbe
 {
     private static readonly Vector2 Middle = new(960, 540);
@@ -17,7 +20,240 @@ public partial class IntegrationProbe
         await Seconds(0.5);
         await Wheel();
         await Zoom();
+        await FollowMode();
+        await ManualMode();
+        await FlatModes();
+        await Films();
+        (PlayerSettings.CameraMode, PlayerSettings.Zoom) = (CameraMode.Fixed, 1);
+    }
+
+    /// <summary>Dónde se dibuja mi personaje.</summary>
+    private Vector2 MeOnScreen => View3D.Current.OnScreen(Session.Fog.Eyes, Space3D.GunHeight);
+    /// <summary>Lo que la cámara se ha movido de verdad: junto al borde del mapa es menos de lo que se pide.</summary>
+    private Vector2 Moved => View3D.Current.CenterOf(Session.Fog.Eyes + Cam.Lead) - View3D.Current.CenterOf(Session.Fog.Eyes);
+
+    /// <summary>Va andando al sitio abierto más cercano al centro del mapa, para que los bordes no cuenten.</summary>
+    private async Task GoToTheMiddle()
+    {
+        Rect2 map = Session.Level.Bounds.Value;
+        bool Free(Vector2 at) => !Session.Level.Visibility.Walls.Concat(Session.Level.Visibility.Low).Any(w => w.Grow(85).HasPoint(at));
+        Vector2 goal = Enumerable.Range(0, 400).Select(i => map.GetCenter() + Vector2.FromAngle(i * 2.4f) * Mathf.Sqrt(i) * 20).First(Free);
+        var path = new FlowField(Session.Level.Visibility, map);
+        path.Update(new[] { goal });
+        for (double end = Time.GetTicksMsec() + 25000; Time.GetTicksMsec() < end && Me.Position.DistanceTo(goal) > 20;)
+        {
+            Vector2 way = Me.Position.DistanceTo(goal) < 90 ? goal - Me.Position : path.Direction(Me.Position);
+            Press(Key.D, way.X > 4 || way.X > 0.3f && way.Length() < 2);
+            Press(Key.A, way.X < -4 || way.X < -0.3f && way.Length() < 2);
+            Press(Key.S, way.Y > 4 || way.Y > 0.3f && way.Length() < 2);
+            Press(Key.W, way.Y < -4 || way.Y < -0.3f && way.Length() < 2);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        foreach (Key key in new[] { Key.W, Key.A, Key.S, Key.D }) Press(key, false);
+        await Seconds(0.2);
+        Check($"estoy en medio del mapa, en {Me.Position.Round()}", Me.Position.DistanceTo(goal) < 60);
+    }
+
+    private async Task Run(double seconds, params Key[] keys)
+    {
+        foreach (Key key in keys) Press(key, true);
+        await Seconds(seconds);
+        foreach (Key key in keys) Press(key, false);
+    }
+
+    /// <summary>Corre con el ratón quieto y mide si la cámara tiembla respecto al personaje.</summary>
+    private async Task CheckSteady(string when)
+    {
+        var leads = new List<Vector2>();
+        var spots = new List<Vector2>();
+        int frames = 0;
+        void Note()
+        {
+            // Lejos de los bordes del mapa: junto a ellos el personaje se aparta del centro, y eso sí cuenta.
+            Vector2 eyes = Session.Fog.Eyes;
+            frames++;
+            if (View3D.Current.CenterOf(eyes) != eyes) return;
+            leads.Add(Cam.Lead);
+            if (View3D.Current.CenterOf(eyes + Cam.Lead) == eyes + Cam.Lead) spots.Add(MeOnScreen);
+        }
+        GetTree().ProcessFrame += Note;
+        foreach (Key key in new[] { Key.D, Key.W, Key.A, Key.S, Key.A, Key.D }) await Run(0.3, key);
+        GetTree().ProcessFrame -= Note;
+        float Spread(List<Vector2> all) => all.Count == 0 ? 0 : all.Max(a => a.DistanceTo(all[0]));
+        Check($"{when}, corriendo con el ratón quieto no se mueve sola ({Spread(leads):0.00} px del mapa; mi personaje, {Spread(spots):0.0} px de pantalla en {spots.Count} de {frames} frames)", leads.Count > 20 && Spread(leads) < 1 && Spread(spots) < 2.5f);
+    }
+
+    private void CheckInSight(string when)
+    {
+        Vector2 me = MeOnScreen;
+        Check($"{when}, mi personaje se ve con margen ({me.Round()})", me.X > 151 && me.X < 1589 && me.Y > 161 && me.Y < 819);
+    }
+
+    private async Task FollowMode()
+    {
+        PlayerSettings.CameraMode = CameraMode.Follow;
+        await GoToTheMiddle();
+        Point(View3D.Current.Home + new Vector2(120, 90));
+        await Seconds(0.8);
+        Check("SIGUE: de cerca no se mueve", Cam.Lead == Vector2.Zero);
+        await CheckSteady("SIGUE: en calma");
+        foreach (var (name, at) in new[] { ("derecha", new Vector2(1915, 540)), ("arriba", new Vector2(960, 3)), ("esquina", new Vector2(5, 1075)), ("media", new Vector2(1500, 400)) })
+        {
+            Point(at);
+            await Seconds(1);
+            GD.Print($"PROBE {LaunchOptions.Probe}: {name}: adelanta {Cam.Lead.Round()}, se mueve {Moved.Round()}");
+            CheckInSight($"SIGUE: {name}");
+            CheckExact($"SIGUE: {name}");
+            await ShotIfVisible($"camara-sigue-{name}");
+        }
+        await GoToTheMiddle();
+        await Seconds(0.8);
+        await CheckSteady("SIGUE: adelantada");
+        Point(new Vector2(960, 3));
+        for (int i = 0; i < 8; i++) Turn(1, ctrl: true);
+        await Seconds(1);
+        CheckInSight("SIGUE: con zoom");
+        CheckExact("SIGUE: con zoom");
         PlayerSettings.Zoom = 1;
+        // En la pausa el ratón va a otra cosa.
+        await Seconds(1);
+        Vector2 before = Cam.Lead;
+        await Tap(Key.Escape);
+        Point(new Vector2(960, 900));
+        await Seconds(0.5);
+        Check("SIGUE: en la pausa se queda quieta", Cam.Lead.DistanceTo(before) < 1);
+        await Tap(Key.Escape);
+    }
+
+    private async Task ManualMode()
+    {
+        PlayerSettings.CameraMode = CameraMode.Manual;
+        Point(Middle);
+        await Until("MANUAL: empieza centrada y el ratón no sale de la ventana", () => Cam.Lead == Vector2.Zero && Cam.Holds, 3);
+        Vector2 most = CameraRules.MaxLead(1);
+        foreach (var (name, at, way) in new[] { ("derecha", new Vector2(1919, 540), Vector2.Right), ("arriba", new Vector2(960, 0), Vector2.Up), ("esquina", new Vector2(0, 1079), new Vector2(-1, 1)) })
+        {
+            await Tap(PlayerSettings.Keys[KeyMap.Center]);
+            await Until("MANUAL: la tecla la centra", () => Cam.Lead == Vector2.Zero, 2);
+            Point(at);
+            await Seconds(0.25);
+            Vector2 early = Cam.Lead;
+            await Seconds(1.6);
+            GD.Print($"PROBE {LaunchOptions.Probe}: {name}: a los 0,25 s {early.Round()}, al final {Cam.Lead.Round()}, se mueve {Moved.Round()}");
+            Check($"MANUAL: hacia {name}", Cam.Lead.Dot(way) > 50 && Mathf.Abs(Cam.Lead.X) <= most.X && Mathf.Abs(Cam.Lead.Y) <= most.Y);
+            Vector2 left = Cam.Lead;
+            Point(Middle + new Vector2(200, -100));
+            await Seconds(0.5);
+            Check("MANUAL: se queda donde la dejo", Cam.Lead.DistanceTo(left) < 25);
+            CheckInSight($"MANUAL: {name}");
+            CheckExact($"MANUAL: {name}");
+            await ShotIfVisible($"camara-manual-{name}");
+        }
+        await GoToTheMiddle();
+        await CheckSteady("MANUAL: apartada");
+        await Tap(PlayerSettings.Keys[KeyMap.Center]);
+        await Seconds(0.8);
+        await Tap(Key.Escape);
+        Point(new Vector2(1919, 540));
+        Vector2 paused = Cam.Lead;
+        await Seconds(0.5);
+        Check("MANUAL: en la pausa no se mueve y suelta el ratón", Cam.Lead.DistanceTo(paused) < 1 && !Cam.Holds);
+        await Tap(Key.Escape);
+        await Until("MANUAL: al volver, otra vez", () => Cam.Holds && Cam.Lead.X > paused.X + 50, 2);
+        Point(Middle);
+        await Seconds(0.3);
+        // Aquí nadie hace daño: caer y reaparecer, de mentira y solo en esta pantalla.
+        Me.Health = 0;
+        await Seconds(0.3);
+        Check("MANUAL: caído, se queda donde estaba", Cam.Lead.Length() > 50);
+        Me.Health = Player.MaxHealth;
+        await Until("MANUAL: al reaparecer vuelve sola", () => Me.IsAlive && Cam.Lead == Vector2.Zero, 3);
+    }
+
+    /// <summary>Lo mismo en el panorama 2D de F3. Allí el juego lee el cursor de verdad, así que la cámara se aparta antes, en 3D.</summary>
+    private async Task FlatModes()
+    {
+        foreach (CameraMode mode in new[] { CameraMode.Follow, CameraMode.Manual })
+        {
+            PlayerSettings.CameraMode = mode;
+            Point(new Vector2(1919, 540));
+            await Seconds(1.5);
+            View3D view = View3D.Current;
+            view.ShowFlat(true);
+            await Seconds(mode == CameraMode.Manual ? 0.2 : 1.5);
+            Transform2D canvas = GetViewport().CanvasTransform;
+            Vector2 drawn = canvas * Session.Fog.Eyes, moved = canvas.AffineInverse() * (GetViewport().GetVisibleRect().Size / 2) - Session.Fog.Eyes;
+            Vector2 aimed = canvas.AffineInverse() * GetViewport().GetMousePosition();
+            Check($"2D, {mode}: adelanta {Cam.Lead.Round()}, se mueve {moved.Round()}, mi personaje está en {drawn.Round()} y el cursor apunta bien",
+                (mode != CameraMode.Manual || moved.X > 100) && GetViewport().GetVisibleRect().Grow(-45).HasPoint(drawn)
+                && Mathf.Abs((aimed - Me.GlobalPosition).AngleTo(Vector2.FromAngle(Me.Rotation))) < 0.04f);
+            await ShotIfVisible($"camara-2d-{mode}");
+            view.ShowFlat(false);
+        }
+    }
+
+    // --- Vídeo ---
+
+    /// <summary>Doce segundos de cada cámara haciendo lo mismo: pelear de cerca, mirar lejos, correr y volver.</summary>
+    private async Task Films()
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        foreach (CameraMode mode in new[] { CameraMode.Fixed, CameraMode.Follow, CameraMode.Manual })
+        {
+            PlayerSettings.CameraMode = mode;
+            Point(Middle);
+            await Seconds(0.6);
+            await Film(mode.ToString().ToLower(), mode == CameraMode.Manual);
+        }
+    }
+
+    private async Task Film(string name, bool manual)
+    {
+        const int rate = 30;
+        var info = new ProcessStartInfo("ffmpeg") { RedirectStandardInput = true, UseShellExecute = false };
+        foreach (string a in $"-y -loglevel error -f rawvideo -pix_fmt rgba -s 1280x720 -r {rate} -i - -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -movflags +faststart".Split(' ')) info.ArgumentList.Add(a);
+        info.ArgumentList.Add(System.IO.Path.Combine(LaunchOptions.PlaytestDir, $"camara-{name}.mp4"));
+        using Process encoder = Process.Start(info);
+        // A dónde va el ratón, con el tiempo en segundos. La manual necesita tocar el borde y volver.
+        (double At, Vector2 To)[] path = manual
+            ? new[] { (0.0, Middle + new Vector2(120, 40)), (1.5, Middle + new Vector2(-130, 60)), (2.5, new Vector2(1919, 300)), (3.2, new Vector2(1500, 300)), (7, new Vector2(1000, 0)), (7.5, new Vector2(1000, 250)), (10, Middle + new Vector2(-150, 0)) }
+            : new[] { (0.0, Middle + new Vector2(120, 40)), (1.5, Middle + new Vector2(-130, 60)), (2.5, new Vector2(1700, 300)), (7, new Vector2(1000, 60)), (10, Middle + new Vector2(-150, 0)) };
+        (double From, double To, Key Key)[] runs = { (0.3, 1.3, Key.S), (1.3, 2.3, Key.W), (3.6, 4.8, Key.D), (4.8, 6, Key.A), (6, 6.8, Key.W), (8, 9, Key.S), (9, 10, Key.D), (10.5, 11.5, Key.A) };
+        bool centered = false;
+        double start = Time.GetTicksMsec() / 1000.0, now = 0;
+        Vector2 mouse = Middle;
+        float fastest = 0;
+        Vector2 lead = Cam.Lead;
+        double last = 0;
+        for (int written = 0; now < 12;)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            now = Time.GetTicksMsec() / 1000.0 - start;
+            float delta = (float)(now - last);
+            last = now;
+            if (delta > 0.001f)
+            {
+                Vector2 newSpeed = (Cam.Lead - lead) / delta;
+                fastest = Mathf.Max(fastest, newSpeed.Length());
+                lead = Cam.Lead;
+            }
+            mouse = mouse.Lerp(path.Last(p => p.At <= now).To, 1 - Mathf.Exp(-delta * 18)); // como una mano: rápido al principio
+            if (mouse.DistanceTo(path.Last(p => p.At <= now).To) < 1) mouse = path.Last(p => p.At <= now).To;
+            Point(mouse);
+            foreach (Key key in new[] { Key.W, Key.A, Key.S, Key.D })
+                if (runs.Any(r => r.Key == key && now >= r.From && now < r.To) is var down && Input.IsPhysicalKeyPressed(key) != down) Press(key, down);
+            if (manual && now > 9.5 && !centered) { centered = true; _ = Tap(PlayerSettings.Keys[KeyMap.Center]); }
+            if (now * rate < written) continue;
+            using Image image = GetViewport().GetTexture().GetImage();
+            if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
+            image.Resize(1280, 720, Image.Interpolation.Bilinear);
+            byte[] data = image.GetData();
+            for (; written <= now * rate; written++) encoder.StandardInput.BaseStream.Write(data);
+        }
+        foreach (Key key in new[] { Key.W, Key.A, Key.S, Key.D }) Press(key, false);
+        encoder.StandardInput.Close();
+        encoder.WaitForExit();
+        GD.Print($"PROBE {LaunchOptions.Probe}: vídeo {name}: la cámara llega a {fastest:0} px/s respecto al personaje");
     }
 
     /// <summary>Un aviso de la rueda como los de un Mac: pulsado y soltado, con una fracción.</summary>

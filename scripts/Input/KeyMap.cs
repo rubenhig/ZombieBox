@@ -35,6 +35,7 @@ public class KeyMap
         new("gadget_2", "Segundo aparato", "Aparato 2", Key.F, Key.H),
         // Está en el centro del espejo: para zurdos es la misma.
         new("mark", "Marcar para tu equipo", "Marcar", Key.T, Key.T),
+        new(Center, "Centrar la cámara", "Centrar", Key.C, Key.M),
         new("weapon_1", "Primera arma", "Arma 1", Key.Key1, Key.Key9),
         new("weapon_2", "Segunda arma", "Arma 2", Key.Key2, Key.Key8),
         new("scoreboard", "Marcador", "Marcador", Key.Tab, Near: Key.Backspace),
@@ -69,13 +70,13 @@ public class KeyMap
     /// <summary>
     /// Mueve las teclas esas columnas, cada una en su fila, o las que quepan. Van todas las que estén en
     /// las filas de letras, también las cambiadas: así no se pisan nunca y se conserva la forma.
-    /// La de marcar no pone límite: llegó después, y quien tenía el bloque en el extremo no debe notarlo.
+    /// La de marcar y la de centrar no ponen límite: llegaron después, y quien tenía el bloque en el extremo no debe notarlo.
     /// </summary>
     public KeyMap Moved(int columns)
     {
         // Las de la orilla se buscan sitio después, salvo que el jugador les haya puesto otra.
         List<GameKey> edges = All.Where(k => k.Near.Length > 0 && (_keys[k.Action] == k.Default || k.Near.Contains(_keys[k.Action]))).ToList();
-        List<string> loose = edges.Select(k => k.Action).Append(Mark).ToList();
+        List<string> loose = edges.Select(k => k.Action).Append(Mark).Append(Center).ToList();
         var block = _keys.Where(k => !loose.Contains(k.Key) && Keyboard.Find(k.Value) != null).Select(k => (Action: k.Key, At: Keyboard.Find(k.Value).Value)).ToList();
         if (block.Count == 0) return this;
         columns = Math.Clamp(columns, -block.Min(k => k.At.Column), block.Min(k => Keyboard.Rows[k.At.Row].Length - 1 - k.At.Column));
@@ -83,11 +84,29 @@ public class KeyMap
         var keys = new Dictionary<string, Key>(_keys);
         foreach (var (action, at) in block) keys[action] = Keyboard.Rows[at.Row][at.Column + columns];
         keys[Mark] = MarkMoved(keys.Where(k => !loose.Contains(k.Key)).Select(k => k.Value).ToList(), columns);
+        // La de centrar, la última: con las demás ya en su sitio.
+        bool inRows = Keyboard.Find(this[Center]) != null;
+        if (inRows) keys.Remove(Center);
         PlaceEdges(keys, edges);
+        if (inRows) keys[Center] = CenterMoved(keys.Values, columns);
         return new KeyMap(keys, IsMirrored, Offset + columns);
     }
 
     private const string Mark = "mark";
+    /// <summary>Devuelve la cámara manual al personaje.</summary>
+    public const string Center = "center_camera";
+
+    /// <summary>La de centrar, igual: con las demás o, si su tecla no existe o la ocupa otra, a la libre más cercana de su fila.</summary>
+    private Key CenterMoved(ICollection<Key> others, int columns)
+    {
+        GameKey center = All.First(k => k.Action == Center);
+        (int row, int column) = Keyboard.Find(IsMirrored ? center.Mirrored : center.Default).Value;
+        static Key Nearest(int row, int column, ICollection<Key> taken) => Keyboard.Rows[row].Where(k => !taken.Contains(k)).MinBy(k => Math.Abs(Array.IndexOf(Keyboard.Rows[row], k) - column));
+        // Si está donde le toca con este bloque, aunque sea apartada, vuelve a salir de su sitio; si la ha cambiado el jugador, de la suya.
+        if (this[Center] == Nearest(row, column + Offset, _keys.Where(k => k.Key != Center).Select(k => k.Value).ToList())) return Nearest(row, column + Offset + columns, others);
+        (row, column) = Keyboard.Find(this[Center]).Value;
+        return Nearest(row, column + columns, others);
+    }
 
     /// <summary>La de marcar va con las demás y, si se sale del teclado, a la libre de su fila más cercana a ese borde.</summary>
     /// <param name="others">Dónde quedan las demás.</param>

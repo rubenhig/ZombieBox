@@ -324,15 +324,22 @@ public partial class View3D : Node3D
     /// Junto al borde del mapa, la cámara se pasa de él lo justo para que quien juega no quede bajo lo escrito en
     /// pantalla. Por ese lado solo aparece lo de fuera, y nadie se dibuja más allá de Frame: no se ve más que antes.
     /// </summary>
-    private void StepAside()
+    /// <param name="lead">De -1 a 1, cuánto se adelanta la cámara. Entonces se deja arrimarse más: dentro del mapa, apartarla enseñaría sitio donde no se dibuja a nadie.</param>
+    private void StepAside(Vector2 lead)
     {
         Vector2 eyes = Session.Fog.Eyes, screen = GetViewport().GetVisibleRect().Size;
-        Vector2 at = OnScreen(eyes, Space3D.GunHeight), free = at.Clamp(HudTopLeft, screen - HudBottomRight);
+        Vector2 at = OnScreen(eyes, Space3D.GunHeight), free = at.Clamp(HudTopLeft - new Vector2(0, LeadRoom * Mathf.Max(0, lead.Y)), screen - HudBottomRight + new Vector2(LeadRoom * Mathf.Max(0, -lead.X), 0));
         if (at != free) Camera.Position += Space3D.At(eyes - Under(free, Space3D.GunHeight), 0);
     }
     /// <summary>Lo que ocupa lo escrito en cada lado: la lista de bajas a la derecha, la vida y los aparatos abajo.</summary>
     private static readonly Vector2 HudTopLeft = new(150, 250), HudBottomRight = new(420, 260);
+    private const float LeadRoom = 90;
 
+    /// <summary>Dónde queda en la pantalla quien mira cuando la cámara no se adelanta.</summary>
+    public Vector2 Home { get; private set; } = new(960, 540);
+    /// <summary>A dónde mira la cámara al pedirle ese sitio, sin salirse del mapa.</summary>
+    public Vector2 CenterOf(Vector2 at) => _level?.Bounds is { } bounds ? ViewFrame.Within(at, bounds, _close) : _level == null ? at : new Vector2(960, 540);
+    private Vector2 _close = new(1920, 1080);
 
     /// <summary>La cámara mira a donde miraría la de 2D, con sus mismos límites y sacudidas.</summary>
     private void Follow()
@@ -344,6 +351,9 @@ public partial class View3D : Node3D
         float closer = Replay.On ? 1 : Session.PlayerCamera.Zoom, ground = GroundHeight / zoom / closer, height = ground / (far - near);
 
         Vector2 size = new Vector2(1920, 1080) / zoom, eyes = Replay.On ? Replay.Center : _viewed == null ? size / 2 : Session.Fog.Eyes, center = size / 2;
+        bool leads = _viewed != null && !Replay.On;
+        Vector2 home = eyes;
+        if (leads) eyes += Session.PlayerCamera.Lead;
         if (_level.Bounds is { } bounds)
         {
             Vector2 Within(Vector2 view) => ViewFrame.Within(eyes, bounds, view);
@@ -351,7 +361,8 @@ public partial class View3D : Node3D
             // Con la cámara inclinada, abajo cabe menos ancho: se arrima más al borde del mapa para no dejar fuera a nadie.
             float narrow = 2 * height / Mathf.Sin(Mathf.DegToRad(Pitch + FieldOfView / 2)) * Mathf.Sin(Mathf.DegToRad(FieldOfView / 2)) * size.Aspect();
             Vector2 close = size / closer;
-            center = new Vector2(Within(new Vector2(narrow - 20 / closer, close.Y)).X, Within(close).Y);
+            _close = new Vector2(narrow - 20 / closer, close.Y);
+            center = CenterOf(eyes);
             _covered = new Rect2(Within(close) - close / 2, close);
         }
         else _covered = Frame = new Rect2(Vector2.Zero, size);
@@ -362,9 +373,16 @@ public partial class View3D : Node3D
         if (_viewed != null && !Replay.On && IsInstanceValid(_shake)) center += _shake.Offset / closer;
 
         Camera.Rotation = new Vector3(-Mathf.DegToRad(Pitch), 0, 0);
-        Camera.Position = Space3D.At(center + Vector2.Down * (ground / 2 - GroundShift / closer + height * near), height);
+        void Look(Vector2 at) => Camera.Position = Space3D.At(at + Vector2.Down * (ground / 2 - GroundShift / closer + height * near), height);
+        if (leads)
+        {
+            Look(CenterOf(home));
+            StepAside(Vector2.Zero);
+            Home = OnScreen(home, Space3D.GunHeight);
+        }
+        Look(center);
         Camera.Near = NearPlane / closer;
-        if (_viewed != null && !Replay.On) StepAside();
+        if (leads) StepAside(Session.PlayerCamera.Lead / CameraRules.MaxLead(closer));
 
         Lay(_fog, _sheets * 0.5f * zoom);
         Lay(_flat, _sheets * zoom);

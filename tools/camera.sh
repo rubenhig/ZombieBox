@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# La rueda y el zoom, con ratón y teclado simulados (~60 s). Guarda imágenes.
+# La rueda, el zoom y las tres cámaras, con ratón y teclado simulados (~60 s). Guarda imágenes y vídeos.
 # Uso: tools/camera.sh [carpeta] [mapa]   (NO_BUILD=1 si ya está compilado)
 set -euo pipefail
 cd "$(dirname "$0")/.."
