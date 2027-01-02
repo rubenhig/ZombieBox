@@ -16,6 +16,7 @@ namespace ZombieBox.Netcode
 
         private readonly CircularBuffer<(HashSet<int> Players, HashSet<(int Player, Vector2 Camera)> Eyes)> _shown = new(128);
         private readonly Queue<(int Shooter, int Tick)> _pending = new();
+        private readonly HashSet<int> _cameraEnded = new();
 
         /// <summary>Balas de alguien a la vista, y las que han entrado en ella sin decir de quién son.</summary>
         public int Seen { get; private set; }
@@ -45,10 +46,14 @@ namespace ZombieBox.Netcode
             }
         }
 
+        /// <summary>Se ha acabado una cámara de los míos. Si se encendió en ese mismo tick, no llega a salir en ningún snapshot.</summary>
+        public void CameraEnded(int tick) => _cameraEnded.Add(tick);
+
         /// <summary>
         /// Juzga los disparos de hace un rato: quien dispara tiene que venir en el snapshot de ese tick. El servidor
-        /// cuenta los disparos antes de mover las balas y envía el snapshot después, así que si en medio cayó él, o
-        /// alguien por cuyos ojos se veía, o se rompió la cámara que lo enseñaba, no se puede saber. Tampoco si se perdió un snapshot.
+        /// cuenta los disparos antes de mover las balas y envía el snapshot después, así que si en medio cayó él no se
+        /// puede saber. Tampoco si en ese tick cambió por qué ojos se ve: cae o vuelve alguien, se rompe una cámara o se
+        /// pasa una ceguera. Ni si se perdió un snapshot.
         /// </summary>
         /// <param name="players">Quiénes vienen en él.</param>
         /// <param name="eyes">Por qué ojos se ve: a quien se sigue, los compañeros y las cámaras, que no se mueven.</param>
@@ -58,8 +63,8 @@ namespace ZombieBox.Netcode
             while (_pending.TryPeek(out var shot) && shot.Tick < tick - SettleTicks)
             {
                 _pending.Dequeue();
-                if (!alive(shot.Shooter) || !_shown.TryGet((uint)shot.Tick, out var then) || !_shown.TryGet((uint)shot.Tick - 1, out var before)) continue;
-                if (before.Eyes.IsSubsetOf(then.Eyes) && !then.Players.Contains(shot.Shooter))
+                if (!alive(shot.Shooter) || _cameraEnded.Contains(shot.Tick) || !_shown.TryGet((uint)shot.Tick, out var then) || !_shown.TryGet((uint)shot.Tick - 1, out var before)) continue;
+                if (before.Eyes.SetEquals(then.Eyes) && !then.Players.Contains(shot.Shooter))
                     Leaked?.Invoke($"llega el disparo de {shot.Shooter}, a quien no veo, en el tick {shot.Tick}");
             }
         }
