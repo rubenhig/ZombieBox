@@ -47,11 +47,14 @@ namespace ZombieBox.Netcode
             foreach (Flash f in Flashes.All.Where(f => f.PopTick == Tick))
             {
                 if (!f.Drowning(Sight.Smokes).Any()) Flashes.CamerasBlinded += Cameras.Field.Blind(f.Position, Flash.Radius, Sight, Tick);
+                int rivals = 0;
                 foreach (Player p in alive.Where(p => !f.Spares(p.PeerId, p.Team) && Flashes.Blinds(f, p.PeerId)))
                 {
                     Sight.Blind.Set(p.PeerId, Tick, Tick + Flash.BlindTicks);
                     Flashes.BlindedCount++;
+                    if (p.PeerId != f.Owner) rivals++;
                 }
+                TellStruck(f.Owner, HitKind.Blind, rivals);
             }
         }
 
@@ -95,8 +98,9 @@ namespace ZombieBox.Netcode
         {
             var flash = new Flash { Position = new Vector2(r.ReadInt16(), r.ReadInt16()), PopTick = r.ReadInt32(), From = new Vector2(r.ReadInt16(), r.ReadInt16()), StartTick = r.ReadInt32() };
             byte side = r.ReadByte();
-            (flash.IsMine, flash.IsMates) = (side == 2, side == 1);
+            (flash.IsMine, flash.IsMates, flash.Drops) = (side == 2, side == 1, flash.LandTick - flash.StartTick <= GadgetRules.FallTicks);
             if (!flash.IsMine && flash.StartTick < flash.LandTick) _blindNews.Add((flash.StartTick, flash.From, 0, "cegadora"));
+            if (side == 0 && flash.StartTick < flash.LandTick) ClaimFlight(flash.StartTick, flash.From, "cegadora");
             // Un aviso retrasado de la ronda anterior no cuenta.
             if (!flash.IsBefore(_gameState.RoundStart)) Flashes.Add(flash, Tick);
         }

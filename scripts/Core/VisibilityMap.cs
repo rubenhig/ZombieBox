@@ -39,6 +39,7 @@ public class VisibilityMap
     private void Rebuild()
     {
         Version++;
+        _ground = null;
         _walls = Walls.Concat(_doors).ToArray();
         _corners = _walls.SelectMany(r => new[] { r.Position, r.End, new Vector2(r.End.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y) }).Distinct().ToArray();
     }
@@ -53,6 +54,88 @@ public class VisibilityMap
         foreach (Rect2 r in _walls) if (r.Grow(margin).HasPoint(point)) return true;
         foreach (Rect2 r in _low) if (r.Grow(margin).HasPoint(point)) return true;
         return false;
+    }
+
+    // --- El suelo que se pisa ---
+
+    /// <summary>Hasta dónde llega el mapa, o null si no tiene límites.</summary>
+    public Rect2? Floor { get; init; }
+    /// <summary>De qué trozo de suelo es cada casilla, o 0 si es pared. Se calcula al preguntarlo y se olvida si cambia una puerta.</summary>
+    private int[] _ground;
+
+    /// <summary>
+    /// Si se puede ir andando de un sitio a otro con las puertas que hay cerradas ahora. Lo de fuera del mapa, los
+    /// huecos sellados y las zonas sin abrir no se alcanzan. Los bidones no cuentan: cada uno los ve caer en su tick.
+    /// </summary>
+    public bool AreConnected(Vector2 a, Vector2 b)
+    {
+        if (Floor is not { } floor) return true;
+        _ground ??= FindGround(floor);
+        int from = GroundAt(floor, a);
+        return from > 0 && from == GroundAt(floor, b);
+    }
+
+    private int GroundAt(Rect2 floor, Vector2 at)
+    {
+        if (!floor.HasPoint(at)) return 0;
+        Vector2I cell = (Vector2I)((at - floor.Position) / TextLevel.Cell).Floor();
+        return _ground[cell.Y * Columns(floor) + cell.X];
+    }
+
+    private static int Columns(Rect2 floor) => Mathf.CeilToInt(floor.Size.X / TextLevel.Cell);
+
+    private int[] FindGround(Rect2 floor)
+    {
+        int width = Columns(floor), height = Mathf.CeilToInt(floor.Size.Y / TextLevel.Cell), found = 0;
+        var ground = new int[width * height];
+        for (int i = 0; i < ground.Length; i++)
+        {
+            Vector2 center = floor.Position + new Vector2(i % width + 0.5f, i / width + 0.5f) * TextLevel.Cell;
+            if (Array.Exists(_walls, w => w.HasPoint(center))) ground[i] = -1;
+        }
+        var pending = new Stack<int>();
+        for (int first = 0; first < ground.Length; first++)
+        {
+            if (ground[first] != 0) continue;
+            found++;
+            pending.Push(first);
+            while (pending.TryPop(out int i))
+            {
+                if (ground[i] != 0) continue;
+                ground[i] = found;
+                if (i % width > 0) pending.Push(i - 1);
+                if (i % width < width - 1) pending.Push(i + 1);
+                if (i >= width) pending.Push(i - width);
+                if (i < ground.Length - width) pending.Push(i + width);
+            }
+        }
+        return ground;
+    }
+
+    /// <summary>Los tramos de esa línea en los que hay pared, de 0 a 1 y sin ordenar. El que llega hasta el final no tiene salida.</summary>
+    /// <param name="margin">Lo que se agranda cada una. Con las que están más cerca que eso del principio, solo hasta él.</param>
+    public void Crossed(Vector2 from, Vector2 delta, float margin, List<(float Enter, float Exit)> into)
+    {
+        into.Clear();
+        foreach (Rect2 wall in _walls)
+        {
+            Rect2 r = wall.Grow(Math.Clamp(from.DistanceTo(from.Clamp(wall.Position, wall.End)) - 0.5f, 0, margin));
+            float enter = 0, exit = 1;
+            if (Clip(from.X, delta.X, r.Position.X, r.End.X, ref enter, ref exit) && Clip(from.Y, delta.Y, r.Position.Y, r.End.Y, ref enter, ref exit))
+                into.Add((enter, exit < 1 ? exit : float.PositiveInfinity)); // sigue más allá de la línea
+        }
+    }
+
+    /// <summary>Entre qué dos fracciones de esa línea hay paredes: dónde empieza la primera y dónde acaba la última. Null si no hay ninguna.</summary>
+    public (float First, float Last)? WallsBetween(Vector2 from, Vector2 to)
+    {
+        (float first, float last) = (1, 0);
+        foreach (Rect2 r in _walls)
+        {
+            float enter = 0, exit = 1;
+            if (Clip(from.X, to.X - from.X, r.Position.X, r.End.X, ref enter, ref exit) && Clip(from.Y, to.Y - from.Y, r.Position.Y, r.End.Y, ref enter, ref exit)) (first, last) = (Math.Min(first, enter), Math.Max(last, exit));
+        }
+        return last > 0 ? (first, last) : null;
     }
 
     public bool LineOfSight(Vector2 from, Vector2 to)

@@ -20,6 +20,8 @@ public class Flash
     public int Team;
     /// <summary>Cliente: es mía o de un compañero. Las de los compañeros no ciegan.</summary>
     public bool IsMine, IsMates;
+    /// <summary>Cliente: solo se ha contado el final de la caída.</summary>
+    public bool Drops;
     public Vector2 From, Position;
     public int StartTick, PopTick;
     public int LandTick => PopTick - FuseTicks;

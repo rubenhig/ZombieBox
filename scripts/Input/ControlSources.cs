@@ -15,8 +15,6 @@ public struct ControlState
     public int Holding;
     public float Distance;
     public bool Throw;
-    /// <summary>Ha tocado la tecla de un aparato sin mantenerla: no gasta nada y se le recuerda cómo va.</summary>
-    public bool Tapped;
     /// <summary>Mantiene pulsado el botón de usar lo que tiene delante.</summary>
     public bool Interact;
     /// <summary>Marca para su equipo: un toque (Here) o un mensaje de la rueda, en qué sitio del mapa y qué tick veía al pulsar.</summary>
@@ -32,23 +30,21 @@ public interface IControlSource
 }
 
 /// <summary>
-/// Teclado y ratón. Un aparato se apunta manteniendo su tecla y se lanza al soltarla o con el clic de
-/// disparar; el otro botón cancela.
+/// Teclado y ratón. Un toque a la tecla de un aparato lo lanza al cursor; mantenerla enseña antes dónde cae, y sale
+/// al soltarla o con el clic de disparar. El otro botón cancela.
 /// </summary>
 public class KeyboardMouseControls : IControlSource
 {
-    /// <summary>Menos que esto es un toque, no una intención de lanzar: 0,15 s.</summary>
-    private const int TapTicks = 9;
-
     public MarkGesture Marks { get; } = new();
 
-    private int _holding, _heldTicks;
+    private int _holding;
     private bool _untilReleased, _walkPressed, _walking;
 
     public ControlState Read(Player player)
     {
         // Lo que se lanza cae en el suelo, no a la altura de las armas: se señala justo donde va a caer.
-        bool throwing = _holding > 0 || Input.IsActionPressed("gadget_1") || Input.IsActionPressed("gadget_2");
+        // Un toque muy corto ya está soltado al llegar aquí: cuenta que se acabe de pulsar.
+        bool throwing = _holding > 0 || Input.IsActionJustPressed("gadget_1") || Input.IsActionJustPressed("gadget_2");
         Vector2 toCursor = ToCursor(player, throwing);
         // Con el ratón sobre un panel, el click es para el panel.
         bool overPanel = player.GetViewport().GuiGetHoveredControl() != null, click = Input.IsActionPressed(KeyMap.Shoot) && !overPanel;
@@ -86,18 +82,16 @@ public class KeyboardMouseControls : IControlSource
     {
         for (int slot = 1; slot <= 2; slot++)
             // Si ya disparaba, ese clic no cuenta para lanzar. Con el hueco vacío, la tecla no hace nada.
-            if (player.Standing && player.Gadgets.Left(slot) > 0 && Input.IsActionJustPressed($"gadget_{slot}")) (_holding, _heldTicks, _untilReleased) = (slot, 0, click);
+            if (player.Standing && player.Gadgets.Left(slot) > 0 && Input.IsActionJustPressed($"gadget_{slot}")) (_holding, _untilReleased) = (slot, click);
         if (_holding == 0) return;
         if (cancel || player.Gadgets.Left(_holding) == 0 || !player.Standing) { (_holding, _untilReleased) = (0, false); return; }
 
         state.Holding = _holding;
         bool released = !Input.IsActionPressed($"gadget_{_holding}");
-        state.Throw = click && !_untilReleased || released && _heldTicks >= TapTicks;
-        state.Tapped = released && !state.Throw;
-        _heldTicks++;
-        if (!state.Throw && !released) return;
-        // El mismo clic que lanza no debe disparar después. Si no se lanza nada, la ráfaga que hubiera sigue.
-        (_holding, _untilReleased) = (0, state.Throw && click);
+        state.Throw = click && !_untilReleased || released;
+        if (!state.Throw) return;
+        // El mismo clic que lanza no debe disparar después. Si ya se disparaba y ha sido la tecla, la ráfaga sigue.
+        (_holding, _untilReleased) = (0, click && !_untilReleased);
     }
 
     public void Cancel() => _holding = 0;

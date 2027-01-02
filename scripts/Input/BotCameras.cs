@@ -24,7 +24,7 @@ public class BotCameras
         (state.Aim, state.Holding, state.Distance, state.Throw, state.Fire) = (spot - player.Position, slot, player.Position.DistanceTo(spot), true, false);
     }
 
-    /// <summary>El sitio a tiro desde el que más se ve de lo que uno no ve, mejor en un paso estrecho o junto al objetivo.</summary>
+    /// <summary>El sitio al alcance, también detrás de una pared, desde el que más se ve de lo que uno no ve, mejor en un paso estrecho o junto al objetivo.</summary>
     public static Vector2? BestSpot(VisibilityMap map, Vector2 from, Vector2? goal)
     {
         const int directions = 16;
