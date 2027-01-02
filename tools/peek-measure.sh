@@ -2,6 +2,7 @@
 # Asomarse, que te den y volver a cubierto, con el impulso y corriendo, con 100 ms (~1 min; prueba, #194). Cuántas balas te
 # dan desde que decides volver y cuántas cuando en tu pantalla ya te tapa la pared. Dispara alguien que no falla.
 # POPS=13 mide otra cosa, sin red: cuánto tarda en verse a alguien al salir de un salto, con ese retraso en ticks (13 son 100 ms).
+# CORNERS=1, también sin red: cuántos saltos a cubierto se quedan cortos por rozar una esquina, sin rodearla y rodeándola.
 # Uso: tools/peek-measure.sh [segundos, 50]   (RTT=100, MAP=warehouse, PAIRS=2 parejas de cada; NO_BUILD=1)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,6 +11,10 @@ seconds="${1:-50}"; port="${PORT:-7880}"
 [ -n "${NO_BUILD:-}" ] || dotnet build --nologo -v quiet
 if [ -n "${POPS:-}" ]; then
   "$GODOT" --headless --path . -- --single-player --mode deathmatch --probe peek-pops --rounds "$POPS" 2>/dev/null | sed -n 's/^MEDIDA //p; /^PROBE.*FAIL/p'
+  exit
+fi
+if [ -n "${CORNERS:-}" ]; then
+  "$GODOT" --headless --path . -- --single-player --mode deathmatch --probe dash-corners 2>/dev/null | sed -n 's/^MEDIDA //p; /^PROBE.*FAIL/p'
   exit
 fi
 logs="$(mktemp -d)"; pids=()

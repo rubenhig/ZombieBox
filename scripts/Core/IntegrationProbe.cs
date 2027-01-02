@@ -75,6 +75,7 @@ public partial class IntegrationProbe : Node
                 case "measure": await Measure(); break;
                 case "peek-server": await new DashProbe(this).Serve(); break;
                 case "peek-pops": new DashProbe(this).CountPops(Math.Max(1, LaunchOptions.Rounds ?? 13)); break;
+                case "dash-corners": await new DashProbe(this).CountCaught(); break;
                 case "peek": await new DashProbe(this).Play(); break;
                 case "film": await new Film(this).Run(); break;
                 case "replay": await new ReplayShots(this).Run(); break;

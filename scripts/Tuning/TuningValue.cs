@@ -16,6 +16,7 @@ public record TuningValue(string Key, string Group, string Label, float Min, flo
             new("near", "General", "Con menos de 360°, se nota detrás hasta (px)", 0, 500, 10, () => s.VisionNear, v => s.VisionNear = v),
             new("dash.distance", "Impulso (prueba)", "Distancia (px)", 60, 200, 5, () => s.DashDistance, v => s.DashDistance = v),
             new("dash.time", "Impulso (prueba)", "Duración (s)", 0.1f, 0.3f, 0.01f, () => s.DashSeconds, v => s.DashSeconds = v),
+            new("dash.corner", "Impulso (prueba)", "Esquina que rodea (px)", 0, 40, 4, () => s.DashCorner, v => s.DashCorner = v),
             new("dash.cooldown", "Impulso (prueba)", "Espera (s)", 1, 15, 0.5f, () => s.DashCooldown, v => s.DashCooldown = v),
             new("dash.landing", "Impulso (prueba)", "Frenada al caer (s)", 0, 1, 0.05f, () => s.DashLandingSeconds, v => s.DashLandingSeconds = v),
             new("dash.landingpace", "Impulso (prueba)", "Velocidad en la frenada (parte)", 0.1f, 1, 0.05f, () => s.DashLandingShare, v => s.DashLandingShare = v),

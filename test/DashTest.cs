@@ -110,6 +110,48 @@ namespace ZombieBox.Test
         }
 
         [TestCase]
+        public async Task ItRoundsACornerButStopsAgainstAWall()
+        {
+            // La pared pilla el cuerpo por un lado o por el otro, a estos px del centro: negativos, el centro también da.
+            foreach (int sign in new[] { 1, -1 })
+                foreach (float beside in new[] { 18f, 12, 6, 1, -2, -30 })
+                {
+                    Rect2 wall = new(50, sign > 0 ? beside : -beside - 300, 64, 300);
+                    var (player, stage) = await Stage(wall);
+                    float fastest = 0;
+                    bool inside = false;
+                    Vector2 before = Vector2.Zero;
+                    for (int t = 1; t <= Dash.Ticks; t++, before = player.Position)
+                    {
+                        player.Controller.Move(Ask(t, dash: t == 1));
+                        fastest = Mathf.Max(fastest, before.DistanceTo(player.Position));
+                        inside |= player.Position.DistanceTo(player.Position.Clamp(wall.Position, wall.End)) < ProjectileSystem.PlayerRadius - 0.5f;
+                    }
+                    float x = player.Position.X;
+                    stage.Free();
+                    string what = $"{sign} {beside}: llega a {x}, {fastest} px en un tick, dentro={inside}";
+                    AssertThat(!inside && fastest <= Dash.Step + 0.1f).OverrideFailureMessage(what).IsTrue();
+                    AssertThat(beside < -10 ? x < 31 : x > 95).OverrideFailureMessage(what).IsTrue();
+                }
+        }
+
+        [TestCase]
+        public async Task ItDoesNotSqueezeThroughAGapThatIsTooNarrow()
+        {
+            // Una pared con el borde del mapa a 30 px: por ahí no cabe, aunque la esquina esté cerca.
+            var (player, stage) = await Stage(new Rect2(50, -300, 64, 302));
+            var floor = new StaticBody2D { Position = new Vector2(0, 82), CollisionLayer = 1 };
+            floor.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(1000, 100) } });
+            stage.AddChild(floor);
+            var tree = (SceneTree)Engine.GetMainLoop();
+            for (int i = 0; i < 2; i++) await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+            for (int t = 1; t <= Dash.Ticks; t++) player.Controller.Move(Ask(t, dash: t == 1));
+            float x = player.Position.X;
+            stage.Free();
+            AssertThat(x < 32).OverrideFailureMessage($"{x}").IsTrue();
+        }
+
+        [TestCase]
         public async Task ItDoesNotGoThroughPeople()
         {
             foreach (float beside in new[] { 0f, 6, 15 })

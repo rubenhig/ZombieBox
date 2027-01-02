@@ -18,6 +18,8 @@ public partial class GameSettings : Resource
     // El impulso (ver Dash). Es una prueba (#194).
     [Export] public float DashDistance { get; set; } = 130;
     [Export] public float DashSeconds { get; set; } = 0.18f;
+    /// <summary>Si lo para una esquina que lo pilla por menos de esto, la rodea. El cuerpo mide 20 de radio; 0, nunca.</summary>
+    [Export] public float DashCorner { get; set; } = 24;
     /// <summary>De un impulso al siguiente, contando desde que empieza.</summary>
     [Export] public float DashCooldown { get; set; } = 4;
     /// <summary>Al caer se corre a esta parte de la velocidad durante este rato.</summary>

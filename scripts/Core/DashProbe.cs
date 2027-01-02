@@ -118,6 +118,72 @@ public class DashProbe
         }
     }
 
+    /// <summary>
+    /// Sin red, con los mapas de verdad: de los saltos que con las teclas llevan a donde el rival no te ve, y que
+    /// por el centro del cuerpo pasan limpios, cuántos se quedan cortos porque el cuerpo roza algo. Antes y después de rodear esquinas.
+    /// </summary>
+    public async Task CountCaught()
+    {
+        float corner = GameSettings.Current.DashCorner, whole = GameSettings.Current.DashDistance;
+        foreach (string id in new[] { "warehouse", "offices", "street", "station" })
+        {
+            // En un mundo aparte: la partida tiene sus propias paredes.
+            var world = new SubViewport { World2D = new World2D() };
+            _host.AddChild(world);
+            Level level = GD.Load<PackedScene>(MapInfo.Get(id).Path).Instantiate<Level>();
+            world.AddChild(level);
+            var player = GD.Load<PackedScene>("res://scenes/entities/player/player.tscn").Instantiate<Player>();
+            world.AddChild(player);
+            for (int i = 0; i < 5; i++) await Frame();
+
+            VisibilityMap map = level.Visibility;
+            Rect2 inside = level.Bounds.Value.Grow(-40);
+            var random = new Random(7);
+            Vector2 Any(Rect2 area) { while (true) { Vector2 at = area.Position + area.Size * new Vector2((float)random.NextDouble(), (float)random.NextDouble()); if (inside.HasPoint(at) && !map.IsInsideWall(at, 21)) return at; } }
+            int all = 0, grazes = 0, tick = 0;
+            var shortBy = new int[2];
+            var stuck = new int[2];
+            var seen = new int[2];
+            var reached = new double[2];
+            float fastest = 0;
+            bool entered = false;
+            while (all < 2000)
+            {
+                Vector2 from = Any(inside), rival = Any(new Rect2(from - new Vector2(700, 450), new Vector2(1400, 900)));
+                Vector2 way = Vector2.FromAngle(random.Next(8) * Mathf.Pi / 4), to = from + way * whole;
+                if (!map.CanSee(rival, from, 0, 20) || map.CanSee(rival, to, 0, 20) || map.FreeDistance(from, way * whole) < whole || !inside.HasPoint(to)) continue;
+                if (!map.IsInsideWall(from, 45)) continue; // pegado a algo, que es de donde se salta a cubrirse
+                all++;
+                for (float t = 0; t <= whole; t += 4) if (map.IsInsideWall(from + way * t, 19)) { grazes++; break; }
+                for (int k = 0; k < 2; k++)
+                {
+                    GameSettings.Current.DashCorner = k == 0 ? 0 : corner;
+                    player.Position = from;
+                    player.Dash.Clear();
+                    tick += 1000;
+                    for (int t = 0; t < Dash.Ticks; t++)
+                    {
+                        Vector2 before = player.Position;
+                        player.Controller.Move(new ZombieBox.Netcode.PlayerCommand { Tick = tick + t, Move = way, Dash = t == 0 }.Quantized());
+                        fastest = Mathf.Max(fastest, before.DistanceTo(player.Position));
+                        entered |= map.IsInsideWall(player.Position, 0);
+                    }
+                    float went = (player.Position - from).Dot(way);
+                    reached[k] += went;
+                    if (went < whole * 0.8f) shortBy[k]++;
+                    if (went < whole * 0.5f) stuck[k]++;
+                    if (map.CanSee(rival, player.Position, 0, 20)) seen[k]++;
+                }
+                if (all % 20 == 0) await Frame();
+            }
+            GameSettings.Current.DashCorner = corner;
+            for (int k = 0; k < 2; k++)
+                GD.Print($"MEDIDA {id} {(k == 0 ? "antes  " : "después")}: de {all} saltos a cubierto saliendo junto a una pared, {grazes} rozan algo; cortos (menos del 80 %) el {100f * shortBy[k] / all:0.0} %, o sea el {100f * shortBy[k] / grazes:0} % de los que rozan; a menos de la mitad, el {100f * stuck[k] / all:0.0} % de todos; acaban a la vista el {100f * seen[k] / all:0.0} %; {reached[k] / all:0} px de media");
+            GD.Print($"MEDIDA   lo más que avanza en un tick, {fastest:0.0} px de {Dash.Step:0.0}; dentro de una pared: {(entered ? "SÍ" : "nunca")}");
+            world.Free();
+        }
+    }
+
     private sealed class Puppet : IControlSource
     {
         public Func<Player, ControlState> Does;

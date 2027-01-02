@@ -33,7 +33,9 @@ public partial class PlayerController : Node
         _player.Rotation = command.Aim;
         Vector2 run = command.Move.LimitLength(1) * GameSettings.Current.PlayerSpeed * _player.SpeedShare * _player.Weapons.SpeedShareAt(command.Tick);
         _player.Velocity = _player.Dash.Velocity(command, !_player.Downed, run);
+        Vector2 from = _player.Position;
         _player.MoveAndSlide();
+        if (!_player.Downed && _player.Dash.IsActive(command.Tick)) RoundCorner(from, _player.Dash.MoveAt(command.Tick).Normalized());
 
         // A quien está en el suelo se le pasa por encima: con una horda encima no pararían de empujarlo.
         if (_player.Downed) return;
@@ -47,6 +49,32 @@ public partial class PlayerController : Node
             Vector2 direction = distance > 0.01f ? away / distance : Vector2.Right;
             _player.MoveAndCollide(direction * Mathf.Min(contact - distance, push)); // sin entrar en paredes
         }
+    }
+
+    /// <summary>
+    /// Un impulso que roza una esquina no se para: se aparta lo justo hacia el lado libre y sigue. Gasta en apartarse lo
+    /// mismo que habría avanzado, y siempre chocando, así que ni va más deprisa ni atraviesa nada. De frente a un muro no hay
+    /// lado libre, y en diagonal ya resbala. Sale solo de la posición: la predicción lo repite igual.
+    /// </summary>
+    private void RoundCorner(Vector2 from, Vector2 way)
+    {
+        const float Look = 4;
+        if ((_player.Position - from).Dot(way) > Dash.Step * 0.95f) return;
+        Vector2 slid = _player.Position, side = way.Orthogonal();
+        _player.Position = from;
+        Transform2D here = _player.GlobalTransform;
+        for (float aside = Look; aside <= GameSettings.Current.DashCorner; aside += Look)
+            foreach (Vector2 off in new[] { side * aside, -side * aside })
+            {
+                // Tiene que caber al lado y, desde ahí, dejar atrás la esquina.
+                if (_player.TestMove(here, off) || _player.TestMove(here.Translated(off), way * (ProjectileSystem.PlayerRadius + Dash.Step))) continue;
+                float across = Mathf.Min(aside, Dash.Step);
+                _player.MoveAndCollide(off / aside * across);
+                _player.MoveAndCollide(way * (Dash.Step - across));
+                _player.Velocity = (_player.Position - from) * 60;
+                return;
+            }
+        _player.Position = slid;
     }
 
     /// <summary>Tick completo: moverse y usar el arma. Devuelve true si dispara.</summary>
