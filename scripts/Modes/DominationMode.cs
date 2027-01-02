@@ -84,7 +84,12 @@ public class DominationMode : ObjectiveMode
         Session.Tell(null, $"{inside[0].DisplayName} ha tomado la zona {Names[zone]}");
     }
 
+    public override bool GuardsAlone(Player guard, Player rival) => guard.IsAlive && Enumerable.Range(0, Zones).Any(z => Owner(z) == guard.Team
+        && guard.Position.DistanceTo(Spots[z]) < Radius && rival.Position.DistanceTo(Spots[z]) < Radius && !Alive.Any(p => p.IsMate(guard) && p.Position.DistanceTo(Spots[z]) < Radius));
+
     private void SetOwner(int zone, int team) => State.ZoneOwners = State.ZoneOwners & ~(3 << zone * 2) | team << zone * 2;
+
+    public override IEnumerable<MarkSpot> MarkSpots(Player by) => base.MarkSpots(by).Concat(Spots.Select((s, z) => new MarkSpot(s, Radius, MarkKind.Goal, $"zona {Names[z]}")));
 
     public override EventGoal? GoalFor(Player bot)
     {

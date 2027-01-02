@@ -149,6 +149,9 @@ public partial class Gadgets3D : Node3D
             DrawCameras((float)delta);
             if (Session.Gadgets.Aiming() is { } aim) DrawAim(aim);
         }
+        int pings = 0;
+        if (!View.Replay.On) foreach (MarkView m in Session.Marks.All) DrawPing(m, pings++);
+        for (int i = pings; i < _pings.Count; i++) _pings[i].Visible = false;
         for (int i = _watching; i < _feet.Count; i++) _feet[i].Visible = false;
         _reaches.End();
         _marks.End();
@@ -284,6 +287,25 @@ public partial class Gadgets3D : Node3D
             if (!Session.Effects.InSight(at) || Session.Effects.Clarity(at) < 0.3f) continue;
             _cameras.Add((new Basis(Vector3.Up, at.X) * new Basis(Vector3.Right, 1.45f * Mathf.Min(1, age * 5))).Scaled(Vector3.One * CameraScale), Space3D.At(at, 5 - 40 * Mathf.Max(0, age - WreckSeconds + 0.5f)), new Color(0.3f, 0.3f, 0.33f));
         }
+    }
+
+    // --- Marcas del equipo ---
+
+    public const float PingRadius = 40;
+    private readonly List<Mark3D> _pings = new();
+
+    /// <summary>Un aro con una cortina de luz, que se cierra al aparecer y se vacía con el tiempo. Lo que dice lo escribe MarkOverlay.</summary>
+    private void DrawPing(MarkView m, int i)
+    {
+        if (i == _pings.Count)
+        {
+            var made = new Mark3D(View, PingRadius, 7, 60, 0.2f);
+            AddChild(made);
+            _pings.Add(made);
+        }
+        Color color = MarkOverlay.ColorOf(m.Kind);
+        _pings[i].Show(m.Position, m.Kind is MarkKind.Enemy or MarkKind.Danger ? TeamLook.Rival : TeamLook.Own, color, m.Life);
+        _pings[i].Scale = Vector3.One * Mathf.Lerp(2.4f, 1, MarkOverlay.Arrived(m));
     }
 
     private Mark3D Foot()

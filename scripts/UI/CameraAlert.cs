@@ -1,4 +1,6 @@
 using Godot;
+using System;
+using System.Collections.Generic;
 
 /// <summary>Una flecha en el borde hacia cada rival que ven mis cámaras y no cabe en la pantalla.</summary>
 public partial class CameraAlert : CanvasLayer
@@ -6,10 +8,15 @@ public partial class CameraAlert : CanvasLayer
     private const float Margin = 70;
 
     public CameraSystem Cameras { get; set; }
+    /// <summary>A quién se avisa. Las pruebas lo sustituyen.</summary>
+    public Func<IReadOnlyList<CameraSighting>> Sightings { get; set; }
+    /// <summary>Lo escrito en pantalla, que no se debe tapar.</summary>
+    public Func<IEnumerable<Rect2>> Taken { get; set; } = () => Array.Empty<Rect2>();
     private Control _view;
 
     public override void _Ready()
     {
+        Sightings ??= () => Cameras.Sightings;
         _view = Ui.Full(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         _view.Draw += DrawArrows;
     }
@@ -18,19 +25,15 @@ public partial class CameraAlert : CanvasLayer
 
     private void DrawArrows()
     {
-        foreach (CameraSighting s in Cameras.Sightings)
+        foreach (CameraSighting s in Sightings())
         {
             if (s.OnScreen) continue;
-            Vector2 center = _view.Size / 2, toward = Cameras.ToScreen(s.Position) - center;
+            Vector2 target = Cameras.ToScreen(s.Position), toward = target - _view.Size / 2;
             if (toward.IsZeroApprox()) continue;
-            // Hasta el borde en esa dirección.
-            Vector2 half = center - Vector2.One * Margin;
-            Vector2 at = center + toward * Mathf.Min(half.X / Mathf.Max(1, Mathf.Abs(toward.X)), half.Y / Mathf.Max(1, Mathf.Abs(toward.Y)));
+            Vector2 at = ScreenEdge.Place(_view.Size, target, Vector2.One * Margin, Taken());
             // Al aparecer late, para que se note.
             float pulse = s.Since < 1.2f ? 1 + 0.35f * Mathf.Abs(Mathf.Sin(s.Since * 8)) : 1;
-            _view.DrawSetTransform(at, toward.Angle(), Vector2.One * pulse);
-            _view.DrawColoredPolygon(new Vector2[] { new(34, 0), new(-10, -24), new(0, 0), new(-10, 24) }, Ui.Background);
-            _view.DrawColoredPolygon(new Vector2[] { new(28, 0), new(-5, -18), new(3, 0), new(-5, 18) }, Ui.Rival);
+            ScreenEdge.DrawArrow(_view, at, toward.Angle(), pulse, Ui.Rival);
             // Un objetivo, para distinguirla de otras flechas.
             _view.DrawCircle(new Vector2(-28, 0), 13, Ui.Background);
             _view.DrawCircle(new Vector2(-28, 0), 10, Ui.Mate);

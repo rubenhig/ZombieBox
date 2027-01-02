@@ -106,6 +106,9 @@ SOUNDS = {
     "camera_beep": (0.5, lambda: mix(0.28, (0, 1, tone(0.07, 2090) * decay(0.07, 18)), (0.11, 0.8, tone(0.07, 2090) * decay(0.07, 18)))),
     "camera_break": (0.6, lambda: mix(0.5, (0, 1, noise(0.12, 1800, 9000) * decay(0.12, 30)), (0.02, 0.7, tone(0.4, 1900, 260) * decay(0.4, 9)))),
     "camera_alert": (0.55, lambda: notes(988, 1319, each=0.09, length=0.28)),
+    "mark": (0.45, lambda: notes(880, 1175, each=0.07, length=0.2)),
+    "mark_alert": (0.6, lambda: notes(988, 988, 740, each=0.08, length=0.25)),
+    "medal": (0.5, lambda: notes(1175, 1760, each=0.07, length=0.45)),
 }
 
 os.makedirs(OUT, exist_ok=True)

@@ -228,15 +228,37 @@ public partial class View3D : Node3D
         return Space3D.Flat(from + way * ((height / Space3D.PixelsPerUnit - from.Y) / way.Y));
     }
 
+    /// <summary>
+    /// Qué se señala al marcar: el suelo o, si el ratón está sobre alguien o sobre una bandera, a la altura en que
+    /// su rayo pasa más cerca. Apuntando a la cabeza, el suelo que hay detrás queda a dos pasos.
+    /// </summary>
+    public Vector2 Pointed(Vector2 screen)
+    {
+        Vector2 floor = Under(screen, 0), best = floor;
+        float nearest = PointRoom;
+        foreach (var (place, height) in Actors.Tall().Concat(Objectives.Flags))
+        {
+            Vector2 near = Geometry2D.GetClosestPointToSegment(place, floor, Under(screen, height));
+            if (near.DistanceTo(place) is var far && far < nearest) (best, nearest) = (near, far);
+        }
+        return best;
+    }
+    /// <summary>Lo ancho de alguien y algo más. Menos que lo que perdona el servidor, que lo busca donde estaba en un tick entero.</summary>
+    private const float PointRoom = 32;
+
     /// <summary>Dónde cae en la pantalla. Lo que no se dibuja por estar más allá de Frame, siempre fuera de ella: así sale su flecha.</summary>
     private Vector2 Edge(Vector2 at)
     {
-        Vector2 half = GetViewport().GetVisibleRect().Size / 2;
-        // Muy por detrás de la cámara saldría del revés.
-        Vector2 way = OnScreen(at.Clamp(Frame.Position - Frame.Size, Frame.End + Frame.Size), Space3D.GunHeight) - half;
+        Vector2 half = GetViewport().GetVisibleRect().Size / 2, way = OnScreen(Near(at), Space3D.GunHeight) - half;
         float out_ = Mathf.Max(Mathf.Abs(way.X) / half.X, Mathf.Abs(way.Y) / half.Y);
         return InFrame(at) > 0.5f || out_ >= 1 || out_ <= 0 ? half + way : half + way / out_ * 1.01f;
     }
+
+    /// <summary>Muy por detrás de la cámara saldría del revés.</summary>
+    private Vector2 Near(Vector2 at) => at.Clamp(Frame.Position - Frame.Size, Frame.End + Frame.Size);
+
+    /// <summary>Dónde cae un sitio del suelo, aunque quede fuera de la pantalla.</summary>
+    public Vector2 Ground(Vector2 at) => OnScreen(Near(at), 0);
 
     public Vector2 OnScreen(Vector2 at, float height) => Camera.UnprojectPosition(Space3D.At(at, height));
 

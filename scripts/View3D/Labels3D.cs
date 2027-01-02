@@ -34,7 +34,9 @@ public partial class Labels3D : Node2D
     private readonly List<Player> _gone = new();
     private readonly Vector2[] _arc = new Vector2[25];
     private readonly Color[] _arcColors = new Color[25];
-    private float _scale = 1;
+    private static float _scale = 1;
+    /// <summary>Lo que crece la letra en esta ventana.</summary>
+    public static float Growth => _scale;
 
     public override void _Ready()
     {
