@@ -3,24 +3,25 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>Aparatos: lo que se lleva además de las armas. Los números del 1 al 4 eran los objetos de antes y no se reutilizan.</summary>
-public enum Gadget { None, Smoke = 5, Flash = 6, Camera = 7 }
+public enum Gadget { None, Smoke = 5, Flash = 6, Camera = 7, Doll = 8 }
 
 /// <summary>Lo que hay que saber de cada aparato para elegirlo.</summary>
 public static class GadgetInfo
 {
-    /// <summary>Todos los que existen. Los que hay en cada modo los dice su GameMode.</summary>
+    /// <summary>Los que se pueden elegir en «Personalizar». Los que hay en cada modo los dice su GameMode; el muñeco es solo de Zombies.</summary>
     public static readonly Gadget[] All = { Gadget.Smoke, Gadget.Flash, Gadget.Camera };
 
-    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Flash => "Cegadora", Gadget.Camera => "Cámara", _ => "" };
+    public static string Title(Gadget gadget) => gadget switch { Gadget.Smoke => "Humo", Gadget.Flash => "Cegadora", Gadget.Camera => "Cámara", Gadget.Doll => "Muñeco", _ => "" };
     public static string Description(Gadget gadget) => gadget switch
     {
         Gadget.Smoke => "Corta la vista 8 segundos, pero no las balas",
         Gadget.Flash => "Quien la tenga delante solo ve lo que tiene al lado durante un momento. Dale la espalda",
         Gadget.Camera => "Vigila un sitio 40 segundos: ves a quien pase cerca",
+        Gadget.Doll => "Su música atrae a los zombies 5 segundos y luego explota",
         _ => "",
     };
     /// <summary>Lo que ocupa o a lo que afecta, para enseñarlo al apuntar.</summary>
-    public static float Radius(Gadget gadget) => gadget switch { Gadget.Flash => Flash.Radius, Gadget.Camera => SpyCamera.Range, _ => Smoke.Radius };
+    public static float Radius(Gadget gadget) => gadget switch { Gadget.Flash => Flash.Radius, Gadget.Camera => SpyCamera.Range, Gadget.Doll => Doll.Radius, _ => Smoke.Radius };
 }
 
 /// <summary>Los dos huecos de un jugador y cuántos usos le quedan en cada uno. Viaja como un solo número.</summary>

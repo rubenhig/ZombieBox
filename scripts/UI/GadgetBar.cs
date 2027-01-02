@@ -13,6 +13,7 @@ public partial class GadgetIcon : Control
         float s = Size.X / 64;
         if (_gadget == Gadget.Flash) DrawFlash(s);
         if (_gadget == Gadget.Camera) DrawCamera(s);
+        if (_gadget == Gadget.Doll) DrawDoll(s);
         if (_gadget != Gadget.Smoke) return;
         void Puff(float x, float y, float radius, Color color) => DrawCircle(new Vector2(x, y) * s, radius * s, color);
         Color dark = new("7d8998"), light = new("d5dbe2");
@@ -50,6 +51,15 @@ public partial class GadgetIcon : Control
         DrawCircle(new Vector2(32, 26) * s, 14 * s, dark);
         DrawCircle(new Vector2(32, 26) * s, 8 * s, Ui.Accent);
         DrawCircle(new Vector2(28, 22) * s, 3 * s, Colors.White);
+    }
+
+    /// <summary>Una cabeza con sonrisa sobre su caja de música.</summary>
+    private void DrawDoll(float s)
+    {
+        DrawRect(new Rect2(new Vector2(20, 32) * s, new Vector2(24, 26) * s), new Color("b8862f"));
+        DrawCircle(new Vector2(32, 21) * s, 15 * s, new Color("f0c27a"));
+        foreach (float x in new[] { 26f, 38f }) DrawCircle(new Vector2(x, 19) * s, 3 * s, Colors.Black);
+        DrawArc(new Vector2(32, 23) * s, 7 * s, 0.3f, Mathf.Pi - 0.3f, 12, Colors.Black, 2 * s);
     }
 }
 

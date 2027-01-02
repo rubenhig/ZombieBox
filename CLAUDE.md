@@ -82,6 +82,8 @@ tools/teams8.sh
 # EVENT=potato|zone|magnet|dark to force an event, EVENT=pack|move|fireworks a theme
 tools/zombies4.sh 21
 
+# Chain of explosions and musical doll among 40 zombies: what they cost per tick (~25 s)
+tools/chain.sh
 # How long each weapon takes to kill by distance, and bot duels between every pair of mains (~1 min; argument: duels per pair)
 tools/weapons-measure.sh
 
@@ -142,6 +144,7 @@ tools/integration.sh
 | scripts/Core/SpyCamera.cs, scripts/Systems/CameraSystem.cs, scripts/Netcode/NetcodeSystem.Cameras.cs | Camera gadget: rules, what to draw and warn about, and who is told what |
 | scripts/Core/Marks.cs, scripts/Netcode/NetcodeMarks.cs, scripts/Systems/MarkSystem.cs | Team marks (pings): rules, who receives them, and what to draw. The server decides what was pointed at |
 | scripts/Systems/BarrelSystem.cs | Explosive barrels placed by the map (`X`) |
+| scripts/Zombies/Chains.cs, scripts/Systems/DollSystem.cs | Chained explosions (staggered, owned by whoever started them) and the musical doll, a Zombies-only gadget |
 | scripts/Tuning/ | Live tuning (`tuning.json`) and match summaries (`playtests/`), both git-ignored |
 | resources/game_settings.tres | Speed, respawn time, camera zoom |
 

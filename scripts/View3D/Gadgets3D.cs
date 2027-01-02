@@ -19,7 +19,7 @@ public partial class Gadgets3D : Node3D
     private Batch3D[] _batches;
     private const int MaxCameras = 16;
     private const float CameraScale = 1.9f, WreckSeconds = 5;
-    private Batch3D _flashes, _cameras, _lights;
+    private Batch3D _flashes, _cameras, _dolls, _lights;
     private Reaches3D _reaches;
     private readonly List<Mark3D> _feet = new();
     private readonly List<(Vector2 At, float Age)> _wrecks = new();
@@ -63,14 +63,15 @@ public partial class Gadgets3D : Node3D
         AddChild(_reaches = new Reaches3D { Name = "Reaches", View = View });
         _flashes = Batch(Guns3D.Thrown(Gadget.Flash), "prop", 16, 0);
         _cameras = Batch(Guns3D.Thrown(Gadget.Camera), "prop", MaxCameras, 0);
-        foreach (Batch3D thing in new[] { _flashes, _cameras })
+        _dolls = Batch(Guns3D.Thrown(Gadget.Doll), "prop", 8, 0);
+        foreach (Batch3D thing in new[] { _flashes, _cameras, _dolls })
         {
             thing.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             ((ShaderMaterial)thing.MaterialOverride).SetShaderParameter("readable", 1);
         }
         _lights = Batch(sheet, "glow", 48, 21);
         ((ShaderMaterial)_lights.MaterialOverride).SetShaderParameter("shape", 1);
-        _batches = new[] { _clouds, _cloudTops, _dashes, _shadows, _trail, _grenades, _flashes, _cameras, _lights };
+        _batches = new[] { _clouds, _cloudTops, _dashes, _shadows, _trail, _grenades, _flashes, _cameras, _dolls, _lights };
         Session.Cameras.Broke += Break;
         Session.GameState.RoundStarted += _wrecks.Clear;
     }
@@ -136,7 +137,7 @@ public partial class Gadgets3D : Node3D
             Dash(Space3D.At(at, -40), Vector3.Right, 20, 6, ReadyColor);
             _trail.Add(Basis.Identity, Space3D.At(at, -40), Band);
             _shadows.Add(Basis.Identity, Space3D.At(at, -40), Colors.Black);
-            foreach (Batch3D thing in new[] { _grenades, _flashes, _cameras, _lights }) thing.Add(Basis.Identity, Space3D.At(at, -60), Colors.White);
+            foreach (Batch3D thing in new[] { _grenades, _flashes, _cameras, _dolls, _lights }) thing.Add(Basis.Identity, Space3D.At(at, -60), Colors.White);
         }
         IEnumerable<CloudView> clouds = View.Replay.On ? View.Replay.Clouds : Session.Gadgets.Clouds;
         foreach (CloudView c in clouds) DrawCloud(c);
@@ -145,6 +146,11 @@ public partial class Gadgets3D : Node3D
         if (!View.Replay.On)
         {
             foreach (FlightView f in Session.Gadgets.Flights) DrawFlight(f);
+            foreach (FlightView f in Session.Dolls.Flights)
+            {
+                Throw(_dolls, f.From, f.To, f.Position, f.Progress, 9, 1.25f);
+                _landings.Show(new Mark(MarkShape.Circle, f.To, Vector2.One * Doll.Radius, new Color(Ui.Danger, 0.4f + 0.4f * f.Progress), Fill: 0.12f, Edge: 4, Dashes: 18));
+            }
             DrawFlashes(Session.Gadgets.Flashes);
             DrawCameras((float)delta);
             if (Session.Gadgets.Aiming() is { } aim) DrawAim(aim);

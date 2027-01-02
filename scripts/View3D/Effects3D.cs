@@ -110,6 +110,14 @@ public partial class Effects3D : Node3D
             _flares.Add(new Flare(muzzle, angle, 20, 0, 0.05f, from, false, weapon.BulletColor));
             return;
         }
+        if (weapon.Bounces)
+        {
+            // Un taponazo: mucho humo y poco fuego.
+            for (int i = 0; i < 7; i++) Fly(Shape.Puff, muzzle, (way + side * Chance(-0.5f, 0.5f)) * Chance(30, 150) + Vector3.Up * Chance(5, 40), Chance(10, 20), Chance(0.3f, 0.65f), -20, new Color(Dust, 0.45f), from);
+            _flares.Add(new Flare(muzzle, angle, 40, 0, 0.06f, from, false, weapon.BulletColor));
+            Light(muzzle, Fire, 2.5f, 130, 0.07f, from);
+            return;
+        }
         float size = weapon.Pellets > 1 || weapon.Damage >= 70 || weapon.FiringSpeedShare < 1 ? 1.5f : 1; // la pesada, también
         _flares.Add(new Flare(muzzle, angle, 58 * size, 0, 0.07f, from, false, Fire));
         Light(muzzle, Fire, 5.5f * size, 230 * size, 0.08f, from);
@@ -175,6 +183,15 @@ public partial class Effects3D : Node3D
         for (int i = 0; i < pieces; i++) Fly(Shape.Chunk, place, Space3D.Direction(Chance(0, Mathf.Tau)) * Chance(40, 190) + Vector3.Up * Chance(80, 240), Chance(3, 6), Chance(0.4f, 0.8f), 620, Scorch.Lightened(0.25f), from);
     }
 
+    /// <summary>Una mecha encendida: un par de chispas que saltan y algo de humo.</summary>
+    public void Fizz(Vector2 at, float height)
+    {
+        Source from = Happens(at);
+        var place = new Vector3(at.X, height, at.Y);
+        for (int i = 0; i < 2; i++) Fly(Shape.Spark, place, new Vector3(Chance(-90, 90), Chance(90, 240), Chance(-90, 90)), 2.6f, Chance(0.12f, 0.3f), 520, Fire, from);
+        Fly(Shape.Puff, place, new Vector3(Chance(-8, 8), Chance(14, 34), Chance(-8, 8)), Chance(5, 8), Chance(0.25f, 0.45f), -20, new Color(Dust, 0.4f), from);
+    }
+
     /// <summary>
     /// Si deja mancha en el suelo. Entre jugadores no: en 2D un golpe se borra al momento, y una
     /// mancha diría por dónde anda un rival. Tampoco si no se estaba mirando.
@@ -236,12 +253,21 @@ public partial class Effects3D : Node3D
         }
     }
 
+    /// <summary>Las granadas de este frame: no son un trazo, las dibuja Wild3D.</summary>
+    public List<ZombieBox.Netcode.ProjectileSystem.ShownBullet> Grenades { get; } = new();
+
     private void DrawBullets()
     {
         // Entre dos ticks, como los personajes, para que no vayan a saltos.
         float behind = 1 - (float)Engine.GetPhysicsInterpolationFraction();
+        Grenades.Clear();
         foreach (var b in Session.Projectiles.ShownBullets())
         {
+            if (b.Weapon.Bounces)
+            {
+                Grenades.Add(b);
+                continue;
+            }
             Vector2 head = b.Head - b.Step * behind, way = b.Head - b.Tail;
             float clarity = Shine(b.Clarity * View.InFrame(head));
             if (clarity <= 0 || way.IsZeroApprox()) continue;

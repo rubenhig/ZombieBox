@@ -30,6 +30,8 @@ namespace ZombieBox.Netcode
         /// <summary>Una bala explosiva ha llegado a algo o al final de su alcance.</summary>
         public event Action<Vector2, WeaponData, int> Burst;
         private const uint WorldLayer = 1;
+        /// <summary>Lo que se separa de la pared al rebotar, para no empezar dentro de ella.</summary>
+        private const float BounceGap = 1;
         private const int StatsSettleTicks = 150;
 
         /// <summary>Lo que se le cuenta a alguien de una bala que entra en su vista.</summary>
@@ -385,7 +387,7 @@ namespace ZombieBox.Netcode
         {
             Bullet b = _bullets[i];
             b.From = b.Position;
-            b.Position += b.Direction * b.Weapon.BulletSpeed / Engine.PhysicsTicksPerSecond;
+            b.Position += b.Direction * b.Weapon.StepAt(b.Age);
             b.Age++;
 
             // Se sueltan al momento: si se acumulan, el motor puede fallar al cerrarse.
@@ -401,6 +403,15 @@ namespace ZombieBox.Netcode
                 return false;
             }
             bool ends = hitsSomeone(b) || b.Age >= b.Life;
+            if (wall.Count > 0 && !ends && b.Weapon.Bounces)
+            {
+                Vector2 normal = (Vector2)wall["normal"];
+                b.Direction = normal == Vector2.Zero ? -b.Direction : b.Direction.Bounce(normal);
+                b.Position += normal * BounceGap;
+                _bullets[i] = b;
+                ImpactShown?.Invoke(b.Position, b.Direction, false, false);
+                return true;
+            }
             // Un paso atrás, para que no estalle dentro de la pared.
             if (b.Weapon.BlastRadius > 0 && (ends || wall.Count > 0)) Burst?.Invoke(b.Position - b.Direction * 8, b.Weapon, b.Shooter);
             if (!ends && wall.Count == 0)
@@ -423,7 +434,8 @@ namespace ZombieBox.Netcode
 
         /// <summary>Una bala tal como se enseña en este tick.</summary>
         /// <param name="Step">Lo que ha avanzado en él.</param>
-        public readonly record struct ShownBullet(Vector2 Tail, Vector2 Head, Vector2 Step, Color Color, float Clarity, WeaponData Weapon);
+        /// <param name="Fuse">De 0 a 1, lo que lleva de su tiempo: la mecha de una granada.</param>
+        public readonly record struct ShownBullet(Vector2 Tail, Vector2 Head, Vector2 Step, Color Color, float Clarity, WeaponData Weapon, float Fuse);
 
         /// <summary>Las balas que se ven. Las que no, no salen de aquí.</summary>
         public IEnumerable<ShownBullet> ShownBullets()
@@ -434,7 +446,7 @@ namespace ZombieBox.Netcode
                 float clarity = Clarity(b.Position);
                 if (clarity <= 0) continue;
                 Vector2 tail = b.Position - b.Direction * Math.Max(b.Streak, Math.Min(28, b.Weapon.BulletSpeed / 60 * b.Age));
-                yield return new ShownBullet(tail, b.Position, b.Direction * b.Streak, TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity, b.Weapon);
+                yield return new ShownBullet(tail, b.Position, b.Direction * b.Streak, TrailOf(b.Shooter).For(b.Weapon, b.ShotTick * 0.083f), clarity, b.Weapon, 1 - (b.Life - b.Age) / (float)b.Weapon.LifetimeTicks);
             }
         }
 
@@ -442,6 +454,13 @@ namespace ZombieBox.Netcode
         {
             foreach (ShownBullet b in ShownBullets())
             {
+                if (b.Weapon.Bounces)
+                {
+                    // Una granada: parpadea más deprisa según se acaba la mecha.
+                    DrawCircle(b.Head, 9, new Color(0.15f, 0.1f, 0.05f, b.Clarity));
+                    DrawCircle(b.Head, 7, new Color(b.Fuse * (4 + 8 * b.Fuse) % 1 < 0.5f ? b.Weapon.BulletColor : Ui.Danger, b.Clarity));
+                    continue;
+                }
                 DrawLine(b.Tail, b.Head, new Color(0.15f, 0.1f, 0.05f, b.Clarity), 7);
                 DrawLine(b.Tail, b.Head, new Color(b.Color, b.Clarity), 4);
             }

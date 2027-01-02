@@ -43,14 +43,37 @@ public class VisibilityMap
         _corners = _walls.SelectMany(r => new[] { r.Position, r.End, new Vector2(r.End.X, r.Position.Y), new Vector2(r.Position.X, r.End.Y) }).Distinct().ToArray();
     }
 
+    /// <summary>Las paredes que hay ahora, con las puertas cerradas.</summary>
+    public IReadOnlyList<Rect2> Standing => _walls;
     public bool HasWalls => _walls.Length > 0;
 
-    public bool IsInsideWall(Vector2 point, float margin = 0) => _walls.Concat(_low).Any(r => r.Grow(margin).HasPoint(point));
+    /// <summary>Sin LINQ: al cambiar algo se pregunta por todas las casillas, y con una cadena de bidones eso pasa muchas veces seguidas.</summary>
+    public bool IsInsideWall(Vector2 point, float margin = 0)
+    {
+        foreach (Rect2 r in _walls) if (r.Grow(margin).HasPoint(point)) return true;
+        foreach (Rect2 r in _low) if (r.Grow(margin).HasPoint(point)) return true;
+        return false;
+    }
 
     public bool LineOfSight(Vector2 from, Vector2 to)
     {
         foreach (Rect2 r in _walls) if (Hit(r, from, to - from) < 1) return false; // con una basta
         return true;
+    }
+
+    /// <summary>Si en esa línea estorba un bidón a algo de ese radio.</summary>
+    public bool LowBetween(Vector2 from, Vector2 to, float radius)
+    {
+        Vector2 delta = to - from;
+        foreach (Rect2 low in _low)
+        {
+            Rect2 r = low.Grow(radius);
+            // Quien ya lo toca puede apartarse de él.
+            if (r.HasPoint(from) && delta.Dot(low.GetCenter() - from) <= 0) continue;
+            float enter = 0, exit = 1;
+            if (Clip(from.X, delta.X, r.Position.X, r.End.X, ref enter, ref exit) && Clip(from.Y, delta.Y, r.Position.Y, r.End.Y, ref enter, ref exit)) return true;
+        }
+        return false;
     }
 
     /// <summary>Cuánto se puede avanzar en esa dirección sin tocar una pared, como mucho lo que mide.</summary>

@@ -44,6 +44,9 @@ namespace ZombieBox.Test
             AssertThat(GadgetSlots.Full(Gadget.Smoke, Gadget.None).Fit(smoke, 0).Left(1)).IsEqual(0);
             AssertThat(new LastStandingMode().Gadgets).IsEqual(GadgetInfo.All);
             AssertThat(GadgetSlots.Default.Fit(new LastStandingMode().Gadgets, 1)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.Flash));
+            AssertThat(new ZombiesMode().Gadgets).IsEqual(new[] { Gadget.Smoke, Gadget.Doll });
+            AssertThat(GadgetSlots.Default.Fit(new ZombiesMode().Gadgets, 1)).IsEqual(GadgetSlots.Full(Gadget.Smoke, Gadget.Doll));
+            AssertThat(GadgetSlots.Full(Gadget.Doll, Gadget.Smoke).IsValid).IsFalse(); // no se elige de casa
         }
 
         [TestCase]

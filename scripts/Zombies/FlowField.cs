@@ -29,6 +29,18 @@ public class FlowField
     private Vector2I CellOf(Vector2 position) => (Vector2I)((position - _bounds.Position) / TextLevel.Cell).Floor();
     private Vector2 Center(Vector2I cell) => _bounds.Position + (new Vector2(cell.X, cell.Y) + Vector2.One / 2) * TextLevel.Cell;
     private int Index(Vector2I c) => c.X >= 0 && c.Y >= 0 && c.X < _width && c.Y < _height ? c.Y * _width + c.X : -1;
+    /// <summary>
+    /// Las casillas cuyo centro cae dentro. De pared en pared y no de casilla en casilla: con los bidones de una
+    /// cadena desapareciendo uno tras otro, preguntar por cada casilla a cada pared costaba varios milisegundos.
+    /// </summary>
+    private void Block(Rect2 wall)
+    {
+        Vector2I first = Inside(wall.Position), end = Inside(wall.End);
+        for (int y = Mathf.Max(0, first.Y); y < Mathf.Min(_height, end.Y); y++)
+            for (int x = Mathf.Max(0, first.X); x < Mathf.Min(_width, end.X); x++) _solid[y * _width + x] = true;
+        Vector2I Inside(Vector2 edge) => (Vector2I)((edge - _bounds.Position) / TextLevel.Cell - Vector2.One / 2).Ceil();
+    }
+
     private bool Open(Vector2I c) => Index(c) is >= 0 and var i && !_solid[i];
 
     /// <summary>En diagonal solo si no se roza una esquina.</summary>
@@ -41,8 +53,9 @@ public class FlowField
         {
             // Se ha abierto o cerrado algo: las paredes ya no son las mismas.
             _version = _map.Version;
-            for (int y = 0; y < _height; y++)
-                for (int x = 0; x < _width; x++) _solid[y * _width + x] = _map.IsInsideWall(Center(new Vector2I(x, y)));
+            System.Array.Clear(_solid);
+            foreach (Rect2 wall in _map.Standing) Block(wall);
+            foreach (Rect2 low in _map.Low) Block(low);
         }
         System.Array.Fill(_distance, float.PositiveInfinity);
         var pending = new PriorityQueue<Vector2I, float>();

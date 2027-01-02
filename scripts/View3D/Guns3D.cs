@@ -32,6 +32,7 @@ public static class Guns3D
         ["silenced"] = (0.989f, true),
         ["heavy"] = (1.219f, true),
         ["rocket_launcher"] = (1.219f, true),
+        ["grenade_launcher"] = (0.943f, true),
     };
 
     /// <summary>
@@ -41,25 +42,37 @@ public static class Guns3D
     private static Gun Load(string key)
     {
         if (!Models.TryGetValue(key, out var info)) return null;
-        return new Gun(Bake($"res://assets/models/weapons/{key}.glb"), info.Muzzle, info.TwoHands);
+        return new Gun(Bake(($"res://assets/models/weapons/{key}.glb", Vector3.Zero)), info.Muzzle, info.TwoHands);
     }
 
     /// <summary>Lo que se lanza, con el origen en su centro.</summary>
     public static Mesh Thrown(Gadget gadget)
     {
-        if (Things.TryGetValue(gadget, out Mesh mesh)) return mesh;
-        return Things[gadget] = Bake($"res://assets/models/gadgets/{gadget.ToString().ToLower()}.glb");
+        if (Held.TryGetValue(gadget, out Mesh mesh)) return mesh;
+        // El muñeco son dos piezas, con el origen en el suelo: en el suelo la cabeza bota sobre la caja.
+        return Held[gadget] = gadget == Gadget.Doll ? Bake((ThingPath("doll"), Vector3.Down * 0.6f), (ThingPath("doll_head"), Vector3.Up * (DollNeck - 0.6f)))
+            : Bake((ThingPath(gadget.ToString().ToLower()), Vector3.Zero));
     }
-    private static readonly Dictionary<Gadget, Mesh> Things = new();
+    private static readonly Dictionary<Gadget, Mesh> Held = new();
+    /// <summary>A qué altura de la caja va la cabeza del muñeco.</summary>
+    public const float DollNeck = 0.66f;
 
-    private static Mesh Bake(string path)
+    /// <summary>Un modelo suelto de la carpeta de los aparatos, tal cual.</summary>
+    public static Mesh Thing(string name) => Things.TryGetValue(name, out Mesh mesh) ? mesh : Things[name] = Bake((ThingPath(name), Vector3.Zero));
+    private static readonly Dictionary<string, Mesh> Things = new();
+    private static string ThingPath(string name) => $"res://assets/models/gadgets/{name}.glb";
+
+    private static Mesh Bake(params (string Path, Vector3 At)[] models)
     {
-        Node scene = GD.Load<PackedScene>(path).Instantiate();
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (MeshInstance3D part in scene.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
-            for (int s = 0; s < part.Mesh.GetSurfaceCount(); s++) Paint(tool, part.Mesh, s, part.Transform);
-        scene.Free();
+        foreach (var (path, at) in models)
+        {
+            Node scene = GD.Load<PackedScene>(path).Instantiate();
+            foreach (MeshInstance3D part in scene.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
+                for (int s = 0; s < part.Mesh.GetSurfaceCount(); s++) Paint(tool, part.Mesh, s, new Transform3D(Basis.Identity, at) * part.Transform);
+            scene.Free();
+        }
         return tool.Commit();
     }
 
