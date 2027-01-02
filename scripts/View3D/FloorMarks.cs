@@ -77,9 +77,11 @@ public class FloorMarks
                     var at = new Vector2(x, y);
                     float far = at.DistanceTo(area.GetCenter());
                     if (far >= least || !Free(new Rect2(at - room / 2, room + Vector2.Down * Hidden / 2))) continue;
-                    // Mejor donde la pared de abajo no lo tape nada, aunque quede algo más lejos del centro.
+                    // Mejor donde las paredes de abajo y de los lados no lo tapen, aunque quede algo más lejos del centro.
                     for (float i = x - room.X / 2; i < x + room.X / 2; i += Cell / 2)
                         if (_solid(Mathf.FloorToInt(i / Cell), Mathf.FloorToInt((y + room.Y / 2 + Hidden) / Cell))) far += Cell / 4;
+                    foreach (float side in new[] { x - room.X / 2 - Hidden, x + room.X / 2 + Hidden })
+                        if (_solid(Mathf.FloorToInt(side / Cell), Mathf.FloorToInt(y / Cell))) far += Cell / 2;
                     if (far < least) (least, best) = (far, at);
                 }
             if (best is not { } spot) continue;
